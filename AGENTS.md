@@ -24,3 +24,6 @@
 - The default My Blue Dots profile view reads bounded keyset slices from the pipeline, joins instance-scoped apply actions, and stitches slices client-side so full-table responses never exceed the framework cap; role hierarchy RPC views remain separate.
 
 - Scoped seeker drawers use one source get_bluedot_seekers RPC capped at 1,000 rows; preserve previous query results during scope changes to avoid blanking the view.
+
+- My Blue Dots V2 (`UnifiedBluedotsV2`) is an email-gated pilot (`BLUEDOTS_V2_PILOT_EMAILS`); V1 stays untouched and V2 extras come only from the pilot-checked `fetchV2District`, so non-pilot users see zero change.
+- Coordinator names are only shown masked via `src/lib/mask-name.ts` (source already pre-masks `coordinator_name_masked`); never read or display raw coordinator names.

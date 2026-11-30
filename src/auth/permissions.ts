@@ -39,6 +39,10 @@ export const ATLAS_PILOT_EMAILS = new Set(["aryan@bluedots.com", "aryan@eksteppl
 export function isAtlasPilot(email?: string | null) {
   return !!email && ATLAS_PILOT_EMAILS.has(email.trim().toLowerCase());
 }
+export const BLUEDOTS_V2_PILOT_EMAILS = new Set(["gaurav.khandelwal@ekstepplus.org"]);
+export function isBlueDotsV2Pilot(email?: string | null) {
+  return !!email && BLUEDOTS_V2_PILOT_EMAILS.has(email.trim().toLowerCase());
+}
 export function canAccessAtlas(role: Role | undefined, email?: string | null) {
   return role === "admin" || isAtlasPilot(email);
 }
