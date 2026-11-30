@@ -91,6 +91,8 @@ export interface ProgramAnalyticsProps {
     region: string | null;          // 'GZB' | 'KA' | null = all
     label: string;                  // e.g. "vs GZB avg"
   };
+  /** Campaign Overview V2 pilot wording (gated by the caller). */
+  pilot?: boolean;
 }
 
 export function ProgramAnalytics({
@@ -99,6 +101,7 @@ export function ProgramAnalytics({
   onClearFilters,
   campaign,
   comparison,
+  pilot,
 }: ProgramAnalyticsProps) {
   const isDkb = config.id === "dkb";
   const navigate = useNavigate();
@@ -290,6 +293,7 @@ export function ProgramAnalytics({
             comparisonLabel={comparisonLabel}
             onFunnelStageClick={handleStageClick}
             stageDurations={stageDurations}
+            pilot={pilot}
           />
         ) : (
           <KkbOverviewMetrics

@@ -3,7 +3,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { useConcurrencyUsage } from "@/hooks/useConcurrencyUsage";
 import { cn } from "@/lib/utils";
 
-export function ConcurrencyChip() {
+export function ConcurrencyChip({ explain = false }: { explain?: boolean } = {}) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { data, isLoading } = useConcurrencyUsage({ enabled: pathname !== "/launch" });
   const cap = data?.cap ?? 20;
@@ -26,9 +26,13 @@ export function ConcurrencyChip() {
       ? `Active batches:\n${data.batches.map((b) => `· ${b.program.toUpperCase()} ${b.batchName} (${b.concurrency})`).join("\n")}`
       : "No batches currently consuming concurrency";
 
+  const explanation = explain
+    ? `${used} = calling slots in use right now: the sum of the concurrency setting of every Raya batch that is running, scheduled or queued, across all agents and both programs (KKB + DKB).\n${cap} = the account-wide cap, shared by every agent. Default 20, changeable in Settings on this browser.\nRed means used ≥ cap: new batches will wait until slots free up.\n\n${title}`
+    : title;
+
   return (
     <div
-      title={title}
+      title={explanation}
       className={cn(
         "inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium",
         tone,

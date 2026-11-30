@@ -11,12 +11,15 @@ import {
   useAutoFreshness,
 } from "@/programs/useProgramAggregates";
 import { ConcurrencyChip } from "@/components/ConcurrencyChip";
+import { isBlueDotsV2Pilot } from "@/auth/permissions";
+import { PilotSyncLabel } from "@/components/layout/PilotSyncLabel";
 
 export function TopBar() {
   const { config } = useProgram();
   const { session } = useAuth();
   const canDirectLaunch = session?.role === "admin" || session?.role === "jfc";
   const readOnly = session?.role === "jfc_readonly";
+  const pilot = isBlueDotsV2Pilot(session?.email);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isUserOverview = pathname === "/user-level-analysis";
   const sync = useSyncProgram(config.id);
@@ -44,11 +47,12 @@ export function TopBar() {
       <div className="flex items-center gap-2 ml-auto">
         {!isUserOverview && (
           <>
-            <ConcurrencyChip />
+            <ConcurrencyChip explain={pilot} />
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft text-brand px-3 py-1 text-xs font-medium">
               <span className="h-1.5 w-1.5 rounded-full bg-brand" />
               {config.label} program
             </span>
+            {pilot ? <PilotSyncLabel programId={config.id} syncing={isSyncing} /> : (
             <span
               className={`text-xs ${
                 isSyncing
@@ -61,6 +65,7 @@ export function TopBar() {
             >
               {isSyncing ? "Updating…" : `Updated ${ago}`}
             </span>
+            )}
             <Button
               variant="outline"
               size="sm"

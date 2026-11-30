@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { Info } from "lucide-react";
 import { MetricSection, SplitBar } from "@/components/metrics/primitives";
 import { MetricCard } from "@/components/metrics/MetricCard";
 import { VerticalFunnel, type VerticalFunnelStage, type FunnelColor } from "@/components/metrics/VerticalFunnel";
@@ -293,7 +294,9 @@ export function DkbOverviewMetrics({
   comparisonLabel,
   onFunnelStageClick,
   stageDurations,
+  pilot,
 }: {
+  pilot?: boolean;
   m: DkbMetrics;
   previous?: DkbMetrics;
   perDay?: DailyPoint[];
@@ -384,43 +387,84 @@ export function DkbOverviewMetrics({
         </div>
       </MetricSection>
 
-      <MetricSection
-        title="Active hiring"
-        subtitle="Vacancy-weighted (sum of num_vacancies_input)"
-      >
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <MetricCard
-            label="Active Openings"
-            value={m.activeOpenings}
-            sub="Vacancies currently hiring (post-campaign)"
-            previous={prev(previous, "activeOpenings")}
-            comparisonLabel={comparisonLabel}
-          />
-          <MetricCard
-            label="Active Providers"
-            value={m.jobsActive}
-            sub="Companies actively hiring"
-            previous={prev(previous, "jobsActive")}
-            comparisonLabel={comparisonLabel}
-          />
-          <MetricCard
-            label="New jobs posted"
-            value={m.newJobsPosted}
-            sub="Companies that posted new roles"
-            previous={prev(previous, "newJobsPosted")}
-            comparisonLabel={comparisonLabel}
-          />
-          <MetricCard
-            label="New job openings"
-            value={m.newOpenings}
-            sub="New vacancies posted during calls"
-            previous={prev(previous, "newOpenings")}
-            comparisonLabel={comparisonLabel}
-          />
+      {pilot ? (
+        <MetricSection
+          title="Active hiring"
+          subtitle="From campaign calls · Companies = distinct providers · Openings = sum of vacancies"
+        >
+          <p className="-mt-2 mb-3 flex items-start gap-1.5 text-xs text-muted-foreground">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>These figures come from what providers told the bot on DKB campaign calls. They are not the Blue Dots listings and openings on My Blue Dots, which are read from the Blue Dots platform itself, so the numbers differ. Companies are distinct providers (by phone) across the selected calls.</span>
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <MetricCard
+              label="Active openings"
+              value={m.activeOpenings}
+              sub="Openings (sum of vacancies) at companies still actively hiring · from campaign calls"
+              previous={prev(previous, "activeOpenings")}
+              comparisonLabel={comparisonLabel}
+            />
+            <MetricCard
+              label="Companies actively hiring"
+              value={m.jobsActive}
+              sub="Distinct providers that confirmed an active job · from campaign calls"
+              previous={prev(previous, "jobsActive")}
+              comparisonLabel={comparisonLabel}
+            />
+            <MetricCard
+              label="Companies that posted new listings"
+              value={m.newJobsPosted}
+              sub="Distinct providers that posted a new listing during the call · counts companies, not listings"
+              previous={prev(previous, "newJobsPosted")}
+              comparisonLabel={comparisonLabel}
+            />
+            <MetricCard
+              label="New openings"
+              value={m.newOpenings}
+              sub="Openings (sum of vacancies) on those new listings · from campaign calls"
+              previous={prev(previous, "newOpenings")}
+              comparisonLabel={comparisonLabel}
+            />
+          </div>
+        </MetricSection>
+      ) : (
+        <MetricSection
+          title="Active hiring"
+          subtitle="Vacancy-weighted (sum of num_vacancies_input)"
+        >
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <MetricCard
+              label="Active Openings"
+              value={m.activeOpenings}
+              sub="Vacancies currently hiring (post-campaign)"
+              previous={prev(previous, "activeOpenings")}
+              comparisonLabel={comparisonLabel}
+            />
+            <MetricCard
+              label="Active Providers"
+              value={m.jobsActive}
+              sub="Companies actively hiring"
+              previous={prev(previous, "jobsActive")}
+              comparisonLabel={comparisonLabel}
+            />
+            <MetricCard
+              label="New jobs posted"
+              value={m.newJobsPosted}
+              sub="Companies that posted new roles"
+              previous={prev(previous, "newJobsPosted")}
+              comparisonLabel={comparisonLabel}
+            />
+            <MetricCard
+              label="New job openings"
+              value={m.newOpenings}
+              sub="New vacancies posted during calls"
+              previous={prev(previous, "newOpenings")}
+              comparisonLabel={comparisonLabel}
+            />
 
-        </div>
-      </MetricSection>
-
+          </div>
+        </MetricSection>
+      )}
 
       <MetricSection title="Call metrics" subtitle="Per call (raw rows)">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
