@@ -4,7 +4,7 @@ export type { DistrictRollup, RollupOrg, RollupCoordinator, RollupMember, Rollup
 
 export async function loadDistrictRollup(instance: string, aggregatorId?: string | null, offset = 0, coordinatorId?: string | null, from?: string | null, to?: string | null, source?: string | null): Promise<DistrictRollup> {
   try {
-    const { data, error } = await blueDotsClient().rpc("get_bluedot_rollup", { p_instance: instance, p_from: from ?? null, p_to: to ?? null, p_source: source ?? null });
+    const { data, error } = await blueDotsClient(instance).rpc("get_bluedot_rollup", { p_instance: instance, p_from: from ?? null, p_to: to ?? null, p_source: source ?? null });
     if (error) throw new Error(error.message);
     const rows = (data ?? []) as ArmCounts[];
     const updatedAt = rows[0]?.updated_at ?? null;
@@ -26,7 +26,7 @@ export async function loadDistrictRollup(instance: string, aggregatorId?: string
 }
 
 export async function loadArmMembers(input: { instance: string; aggregatorId?: string | null; coordinatorId?: string | null; kind: string }): Promise<RollupMember[]> {
-  const { data, error } = await blueDotsClient().rpc("get_bluedot_members", { p_instance: input.instance, p_org_id: input.aggregatorId ?? null, p_coordinator_id: input.coordinatorId ?? null, p_kind: input.kind });
+  const { data, error } = await blueDotsClient(input.instance).rpc("get_bluedot_members", { p_instance: input.instance, p_org_id: input.aggregatorId ?? null, p_coordinator_id: input.coordinatorId ?? null, p_kind: input.kind });
   if (error) throw new Error("Couldn't load participants");
   return (data ?? []).map((m: { id: string; joined: string; kind: "seeker" | "provider"; applications: number; live_postings: number; lifecycle: RollupMember["lifecycle"] }) => ({ id: m.id, joined: m.joined, kind: m.kind, applications: Number(m.applications), livePostings: Number(m.live_postings), lifecycle: m.lifecycle }));
 }

@@ -10,7 +10,7 @@ export type ScopedSeekers = { rows: ScopedSeekerRow[]; capped: boolean };
 const CAP = 1000;
 
 export async function loadScopedSeekers(instance: string, coordinatorId: string, from?: string | null, to?: string | null, source?: string | null): Promise<ScopedSeekers> {
-  const db = blueDotsClient();
+  const db = blueDotsClient(instance);
   const { data, error } = await db.rpc("get_bluedot_seekers", {
     p_instance: instance, p_coordinator: coordinatorId,
     p_from: from ?? null, p_to: to ?? null, p_source: source ?? null, p_limit: CAP,
@@ -30,7 +30,7 @@ export async function loadScopedSeekers(instance: string, coordinatorId: string,
 export type FieldCompletion = { total: number; role: number; location: number; experience: number; age: number; education: number };
 
 export async function loadFieldCompletion(instance: string, coordinatorId: string, from?: string | null, to?: string | null, source?: string | null): Promise<FieldCompletion> {
-  const db = blueDotsClient();
+  const db = blueDotsClient(instance);
   const { data, error } = await db.rpc("get_bluedot_field_completion", {
     p_instance: instance, p_coordinator: coordinatorId, p_from: from ?? null, p_to: to ?? null, p_source: source ?? null,
   });
@@ -44,7 +44,7 @@ export type QrRow = { linkId: string; title: string; location: string | null; ev
   liveProfiles: number; applied: number; avgCompleteness: number | null; firstSignup: string | null; lastSignup: string | null };
 
 export async function loadCoordinatorQrs(instance: string, coordinatorId: string): Promise<QrRow[]> {
-  const db = blueDotsClient();
+  const db = blueDotsClient(instance);
   const { data, error } = await db.rpc("get_bluedot_coordinator_qrs", { p_instance: instance, p_coordinator: coordinatorId });
   if (error) throw new Error("Couldn't load QR codes");
   return ((data ?? []) as Array<{ link_id: string; title: string | null; location: string | null; event_date: string | null; status: string | null; registration_url: string | null; brought: number; brought_30d: number; brought_7d: number; seekers: number; providers: number; live_profiles: number; applied: number; avg_completeness: number | null; first_signup: string | null; last_signup: string | null }>).map(r => ({
@@ -60,7 +60,7 @@ export async function loadCoordinatorQrs(instance: string, coordinatorId: string
 export type ProviderFieldCompletion = { total: number; role: number; pay: number; positions: number; experience: number; education: number };
 
 export async function loadProviderFieldCompletion(instance: string, coordinatorId: string, from?: string | null, to?: string | null): Promise<ProviderFieldCompletion> {
-  const db = blueDotsClient();
+  const db = blueDotsClient(instance);
   const { data, error } = await db.rpc("get_bluedot_provider_field_completion", {
     p_instance: instance, p_coordinator: coordinatorId, p_from: from ?? null, p_to: to ?? null,
   });
@@ -78,7 +78,7 @@ export type ScopedProviders = { rows: ProviderRow[]; capped: boolean };
 const PROVIDER_CAP = 1000;
 
 export async function loadScopedProviders(instance: string, coordinatorId: string, from?: string | null, to?: string | null): Promise<ScopedProviders> {
-  const db = blueDotsClient();
+  const db = blueDotsClient(instance);
   const { data, error } = await db.rpc("get_bluedot_providers", {
     p_instance: instance, p_coordinator: coordinatorId, p_from: from ?? null, p_to: to ?? null, p_limit: PROVIDER_CAP,
   });
