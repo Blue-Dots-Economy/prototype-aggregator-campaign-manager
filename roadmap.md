@@ -28,3 +28,7 @@
 
 - [x] Replace scoped seeker paging with one bounded RPC and preserve previous filter results with subtle updating opacity.
 - [x] Verify scoped seeker mapping/cap, regression tests, and live drawer/filter updates.
+
+- [x] Finish pilot-only live/combined lifecycle, signal and coordinator field aggregates; inspect source job descriptions.
+- [x] Test pilot aggregate rules, authorization and real-source reconciliation.
+- [ ] Verify pilot/non-pilot pages signed in locally — blocked: neither named app account exists in this draft; no registry writes or production credential copying performed.

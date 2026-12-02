@@ -9,7 +9,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useLiveRollup, Freshness, LiveState } from "./live-rollup";
-import { fetchScopedSeekers, fetchFieldCompletion, fetchCoordinatorQrs, fetchProviderFieldCompletion, fetchScopedProviders, type ScopedSeekerRow, type FieldCompletion, type QrRow, type ProviderFieldCompletion, type ProviderRow, type ScopedProviders } from "@/lib/scoped-seekers.functions";
+import { fetchScopedSeekers, fetchCoordinatorQrs, fetchProviderFieldCompletion, fetchScopedProviders, type ScopedSeekerRow, type QrRow, type ProviderFieldCompletion, type ProviderRow, type ScopedProviders } from "@/lib/scoped-seekers.functions";
 import type { RollupStats } from "@/lib/rollup.functions";
 import { fetchV2District, type V2District, type V2Qr, type V2Fields, type V2CoordJobs } from "@/lib/bluedots-v2.functions";
 import { coordinatorLabel } from "@/lib/mask-name";
@@ -18,7 +18,7 @@ import { coordinatorLabel } from "@/lib/mask-name";
 const V2Ctx = createContext<{ d?: V2District; liveOnly: boolean }>({ liveOnly: true });
 const SIGNAL_RULES = "Each seeker profile gets five checks: Job role (filled and not “any”), Age, Education, Experience, and Location (a real map pin, not the default). Strong = all 5 pass. Moderate = Job role, Age and Location pass, but Education or Experience is missing. Weak = Job role, Age or Location is missing.";
 const COMP_RULE = "Each profile scores 20% per check passed (Job role, Age, Education, Experience, Location → 0–100%). This card is the mean of those scores across all seekers in scope, weighted by participant, over live + draft profiles. The field bars in a drawer instead show, for one field at a time, what share of profiles have it — so a coordinator can be 60% complete on average while one field sits at 20%.";
-const OTHER_RULE = "Seekers whose profiles are neither live nor draft: every profile they have is paused or retired in the source platform (checked in the data). They still count in the lifecycle cards, so they are shown here to make the totals add up.";
+const OTHER_RULE = "Seekers whose profiles are neither live nor draft: every profile they have is paused or retired in the source platform (checked in the data). They are excluded from both Count modes and shown here to reconcile the full district total.";
 const BROUGHT_TIP = "Brought = everyone who ever registered through this QR link — seekers and providers, all time. It ignores the Period and Source filters. ▲ = registrations in the last 30 days. The coordinator row counts only seekers, follows the Period/Source filters, and also includes people that coordinator added by voice, bulk upload or self sign-up — so the two numbers can differ.";
 const REFRESH_TIP = "Totals are read live from the Blue Dots data pipeline whenever this page loads. “Updated …” is when that pipeline last synced from the campaign platform — this dashboard can't make it sync sooner. There is no automatic refresh interval: your browser reuses a loaded view for up to 5 minutes. Refresh drops that copy and re-reads everything now (totals, drawers, QR codes).";
 function Tip({ children, label = "More info" }: { children: ReactNode; label?: string }) {
@@ -75,8 +75,8 @@ function ProviderRows({ instance, coordId }: { instance: string; coordId: string
   const qrReady = !!qrq.data;
   return <tr className="border-t"><td colSpan={7} className="p-0">
     {(hasPf || qrReady) && <div className="grid border-t divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0">
-      {hasPf && <ProviderFieldPanel pf={pfq.data!} coordId={coordId} full={!qrReady} />}
-      {qrReady && <QrPanel qrs={qrq.data!} full={!hasPf} />}
+      {pfq.data && hasPf && <ProviderFieldPanel pf={pfq.data} coordId={coordId} full={!qrReady} />}
+      {qrq.data && <QrPanel qrs={qrq.data} full={!hasPf} />}
     </div>}
     <ProviderTable rows={rows}>
       {!rows.length && <tr className="border-t"><td colSpan={7} className="px-3 py-3 text-xs text-muted-foreground">No providers found.</td></tr>}
@@ -185,7 +185,7 @@ const FIELDS: { key: "role" | "location" | "experience" | "age" | "education"; l
   { key: "role", label: "Job role" }, { key: "location", label: "Location" },
   { key: "experience", label: "Experience" }, { key: "age", label: "Age" }, { key: "education", label: "Education" },
 ];
-function FieldBars({ caption, items, full, note }: { caption: string; items: { label: string; pct: number; n: number }[]; full?: boolean; note?: string }) {
+function FieldBars({ caption, items, full, note }: { caption: string; items: { label: string; pct: number; n: number; unavailable?: boolean }[]; full?: boolean; note?: string }) {
   const sorted = items;
   const bar = (p: number) => p < 40 ? "bg-rose-500" : p < 75 ? "bg-amber-500" : "bg-emerald-500";
   const txt = (p: number) => p < 40 ? "text-rose-600 dark:text-rose-400" : p < 75 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400";
@@ -194,16 +194,17 @@ function FieldBars({ caption, items, full, note }: { caption: string; items: { l
     <div className="space-y-1.5">
       {sorted.map(f => <div key={f.label} className="flex items-center gap-2.5">
         <span className="w-20 shrink-0 text-[11px] text-muted-foreground">{f.label}</span>
-        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className={cn("block h-full rounded-full", bar(f.pct))} style={{ width: `${f.pct}%` }} /></span>
-        <span className={cn("w-20 shrink-0 text-right text-[11px] font-semibold tabular-nums", txt(f.pct))}>{f.pct}% · {fmt(f.n)}</span>
+        {f.unavailable ? <span className="flex-1 text-[11px] text-muted-foreground">not captured in source data</span> : <><span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className={cn("block h-full rounded-full", bar(f.pct))} style={{ width: `${f.pct}%` }} /></span>
+        <span className={cn("w-20 shrink-0 text-right text-[11px] font-semibold tabular-nums", txt(f.pct))}>{f.pct}% · {fmt(f.n)}</span></>}
       </div>)}
     </div>
     {note && <p className="mt-2 text-[10px] text-muted-foreground">{note}</p>}
   </div>;
 }
-function FieldCompletionPanel({ fc, full }: { fc: FieldCompletion; full?: boolean }) {
-  const items = FIELDS.map(f => ({ label: f.label, n: fc[f.key] as number, pct: fc.total ? Math.round((fc[f.key] as number) / fc.total * 100) : 0 }));
-  return <FieldBars caption={`over all ${fmt(fc.total)} profiles (live + draft)`} items={items} full={full} />;
+function FieldCompletionPanel({ fc, full }: { fc: V2Fields; full?: boolean }) {
+  const { liveOnly } = useContext(V2Ctx);
+  const items = FIELDS.map(f => ({ label: f.label, n: fc[f.key], pct: fc.total ? Math.round(fc[f.key] / fc.total * 100) : 0 }));
+  return <FieldBars caption={`over ${fmt(fc.total)} ${liveOnly ? "live" : "live + draft"} profiles`} items={items} full={full} />;
 }
 const PFIELDS: { key: "role" | "pay" | "positions" | "experience" | "education"; label: string }[] = [
   { key: "role", label: "Job role" }, { key: "pay", label: "Pay" }, { key: "positions", label: "Positions" },
@@ -212,9 +213,10 @@ const PFIELDS: { key: "role" | "pay" | "positions" | "experience" | "education";
 function ProviderFieldPanel({ pf, full, coordId }: { pf: ProviderFieldCompletion; full?: boolean; coordId?: string }) {
   const { d } = useContext(V2Ctx);
   const j: V2CoordJobs | undefined = coordId ? d?.jobs.byCoord[coordId] : undefined;
-  const items = PFIELDS.map(f => ({ label: f.label, n: pf[f.key] as number, pct: pf.total ? Math.round((pf[f.key] as number) / pf.total * 100) : 0 }));
+  const items: { label: string; n: number; pct: number; unavailable?: boolean }[] = PFIELDS.map(f => ({ label: f.label, n: pf[f.key] as number, pct: pf.total ? Math.round((pf[f.key] as number) / pf.total * 100) : 0 }));
   if (j && j.postings) items.push({ label: "Salary range", n: j.salary, pct: Math.round(j.salary / j.postings * 100) }, { label: "Location", n: j.location, pct: Math.round(j.location / j.postings * 100) });
-  return <FieldBars caption={`over all ${fmt(pf.total)} postings (live + draft)`} items={items} full={full} note={`Salary range = a min or max salary is set${j ? ` (over ${fmt(j.postings)} postings, all time)` : ""}; Location = a real map pin. Description is not captured in the source data yet.`} />;
+  items.push({ label: "Description", n: j?.description ?? 0, pct: j?.postings && j.description != null ? Math.round(j.description / j.postings * 100) : 0, unavailable: j?.description == null });
+  return <FieldBars caption={`over all ${fmt(pf.total)} postings (live + draft)`} items={items} full={full} note={`Salary range = a min or max salary is set${j ? ` (over ${fmt(j.postings)} postings, all time)` : ""}; Location = a real map pin.`} />;
 }
 function ProviderRow({ r }: { r: ProviderRow }) {
   return <tr className="border-t hover:bg-muted/30">
@@ -362,8 +364,8 @@ function QrPanel({ qrs, full }: { qrs: QrRow[]; full?: boolean }) {
 function SeekerRows({ instance, coordId, filters, from, to, source }: { instance: string; coordId: string; filters: Filters; from: string | null; to: string | null; source: string | null }) {
   const fn = useServerFn(fetchScopedSeekers);
   const q = useQuery({ queryKey: ["scoped-seekers", instance, coordId, from ?? "", to ?? "", source ?? ""], queryFn: () => fn({ data: { instance, coordinatorId: coordId, from, to, source } }), placeholderData: keepPreviousData, staleTime: 5 * 60_000 });
-  const fcFn = useServerFn(fetchFieldCompletion);
-  const fcq = useQuery({ queryKey: ["field-completion", instance, coordId, from ?? "", to ?? "", source ?? ""], queryFn: () => fcFn({ data: { instance, coordinatorId: coordId, from, to, source } }), placeholderData: keepPreviousData, staleTime: 5 * 60_000 });
+  const { d, liveOnly } = useContext(V2Ctx);
+  const fc = d?.seekers.byCoord[coordId]?.[liveOnly ? "live" : "combined"].fields;
   const qrFn = useServerFn(fetchCoordinatorQrs);
   const qrq = useQuery({ queryKey: ["coord-qrs", instance, coordId], queryFn: () => qrFn({ data: { instance, coordinatorId: coordId } }), staleTime: 5 * 60_000 });
   if (q.isPending) return <tr className="border-t bg-muted/20"><td colSpan={7} className="px-3 py-3 text-xs text-muted-foreground"><LoaderCircle className="mr-2 inline h-3.5 w-3.5 animate-spin" />Loading seekers…</td></tr>;
@@ -371,12 +373,12 @@ function SeekerRows({ instance, coordId, filters, from, to, source }: { instance
   const rows = q.data.rows.filter(r => passes(r, filters));
   return <tr className="border-t"><td colSpan={7} className="p-0">
     {(() => {
-      const hasFc = !!fcq.data && fcq.data.total > 0;
+      const hasFc = !!fc;
       const qrReady = !!qrq.data;
       if (!hasFc && !qrReady) return null;
       return <div className="grid border-t divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0">
-        {hasFc && <FieldCompletionPanel fc={fcq.data!} full={!qrReady} />}
-        {qrReady && <QrPanel qrs={qrq.data!} full={!hasFc} />}
+        {fc && <FieldCompletionPanel fc={fc} full={!qrReady} />}
+        {qrq.data && <QrPanel qrs={qrq.data} full={!hasFc} />}
       </div>;
     })()}
     <SeekerTable rows={rows}>
@@ -486,17 +488,23 @@ export function UnifiedBluedotsV2({ district, readOnly: _readOnly = false }: { d
   const [count, setCount] = useState<"live" | "all">("live");
   const qc = useQueryClient();
   const v2Fn = useServerFn(fetchV2District);
-  const v2 = useQuery({ queryKey: ["bluedots-v2-district", instance], queryFn: () => v2Fn({ data: { instance } }), staleTime: 5 * 60_000 });
-  const d = v2.data;
   const scope = useMemo(() => ({ ...timeRange(filters.time, Date.now()), source: source === "all" ? null : source }), [filters.time, source]);
+  const v2 = useQuery({ queryKey: ["bluedots-v2-district", instance, scope], queryFn: () => v2Fn({ data: { instance, ...scope } }), placeholderData: keepPreviousData, staleTime: 5 * 60_000 });
+  const d = v2.data;
   const live = useLiveRollup(instance, undefined, undefined, scope);
   const windowed = filters.time !== "all" || source !== "all";
   const toggle = (id: string) => setOpen(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
-  const liveOrgs = useMemo(() => { const hide = windowed || view === "provider"; return live.orgs.map(o => ({ id: o.id, name: o.name, s: view === "provider" ? o.providers : o.seekers, lp: o.livePostings, coords: o.coordinators.map(c => ({ id: c.id, name: d ? coordinatorLabel(c.id, d.names[c.id]) : c.name, s: view === "provider" ? c.providers : c.seekers, lp: c.livePostings, op: d?.jobs.byCoord[c.id]?.openings ?? 0 })).filter(c => !hide || c.s.dots > 0) })).filter(o => !hide || o.s.dots > 0).map(o => {
+  const liveOrgs = useMemo(() => {
+    const signals = (stats: RollupStats, ids: string[]) => {
+      if (view === "provider" || !d) return stats;
+      const selected = ids.map(id => d.seekers.byCoord[id]?.[count === "live" ? "live" : "combined"].stats);
+      return { ...stats, strong: selected.reduce((n, s) => n + (s?.strong ?? 0), 0), moderate: selected.reduce((n, s) => n + (s?.moderate ?? 0), 0), weak: selected.reduce((n, s) => n + (s?.weak ?? 0), 0) };
+    };
+    const hide = windowed || view === "provider"; return live.orgs.map(o => ({ id: o.id, name: o.name, s: view === "provider" ? o.providers : signals(o.seekers, o.coordinators.map(c => c.id)), lp: o.livePostings, coords: o.coordinators.map(c => ({ id: c.id, name: d ? coordinatorLabel(c.id, d.names[c.id]) : c.name, s: view === "provider" ? c.providers : signals(c.seekers, [c.id]), lp: c.livePostings, op: d?.jobs.byCoord[c.id]?.openings ?? 0 })).filter(c => !hide || c.s.dots > 0) })).filter(o => !hide || o.s.dots > 0).map(o => {
     const seen = new Map<string, number>(); for (const c of o.coords) seen.set(c.name, (seen.get(c.name) ?? 0) + 1);
     const coords = o.coords.map(c => (seen.get(c.name) ?? 0) > 1 && !c.name.startsWith("Coordinator ·") ? { ...c, name: `${c.name} · ${c.id.slice(-4)}` } : c);
     return { ...o, coords, op: coords.reduce((n, c) => n + c.op, 0) };
-  }); }, [live.orgs, windowed, view, d]);
+  }); }, [live.orgs, windowed, view, d, count]);
   const orgOf = useMemo(() => { const m = new Map<string, { org: string; coord: string }>(); for (const o of live.orgs) for (const c of o.coordinators) m.set(c.id, { org: o.name, coord: d ? coordinatorLabel(c.id, d.names[c.id]) : c.name }); return m; }, [live.orgs, d]);
   const liveSeekerOrgs = useMemo(() => live.orgs.map(o => o.seekers).filter(s => !windowed || s.dots > 0), [live.orgs, windowed]);
   const lastSeekerOrgs = useRef<RollupStats[]>([]);
@@ -512,7 +520,8 @@ export function UnifiedBluedotsV2({ district, readOnly: _readOnly = false }: { d
   const providerTotals = useMemo(() => orgs.reduce((t, o) => ({ dots: t.dots + o.s.dots, new7d: t.new7d + o.s.new7d, active: t.active + o.s.active, inactive: t.inactive + o.s.inactive, lp: t.lp + o.lp, op: t.op + o.op }), { dots: 0, new7d: 0, active: 0, inactive: 0, lp: 0, op: 0 }), [orgs]);
   const liveOnly = count === "live";
   const other = Math.max(0, totals.dots - totals.live - totals.draft);
-  const lifeSum = totals.new7d + totals.active + totals.atRisk + totals.inactive;
+  const modeStats = d?.seekers.totals[liveOnly ? "live" : "combined"].stats;
+  const lifeSum = modeStats ? modeStats.new7d + modeStats.active + modeStats.atRisk + modeStats.inactive : null;
   const refreshAll = () => { live.refresh(); for (const k of ["bluedots-v2-district", "scoped-seekers", "scoped-providers", "field-completion", "provider-fields", "coord-qrs"]) void qc.invalidateQueries({ queryKey: [k] }); };
   const card = (label: string, value: ReactNode, sub: ReactNode, Icon: typeof Users, c: string, tip?: ReactNode) => <div className="rounded-xl border bg-card p-5">
     <div className="flex items-center gap-2 text-muted-foreground"><Icon className={cn("h-4 w-4", c)} /><span className="text-sm font-medium">{label}</span>{tip && <Tip label={`About ${label}`}>{tip}</Tip>}</div>
@@ -521,6 +530,7 @@ export function UnifiedBluedotsV2({ district, readOnly: _readOnly = false }: { d
   </div>;
 
   if (live.loading && !orgs.length) return <LiveState loading retry={live.retry} />;
+  if (v2.isError) return <LiveState loading={false} retry={() => void v2.refetch()} />;
   if (live.isError || !live.available) return <LiveState loading={false} retry={live.retry} />;
 
   const activeCount = Number(filters.time !== "all") + Number(source !== "all") + Number(filters.signal !== "all") + Number(filters.status !== "all");
@@ -549,7 +559,7 @@ export function UnifiedBluedotsV2({ district, readOnly: _readOnly = false }: { d
         {card("Organisations", fmt(orgCount), "In this scope", Building2, "text-indigo-600 dark:text-indigo-400")}
       </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        {LIFE.map(l => <Fragment key={l.status}>{card(l.status, fmt(totals[l.key]), <>{l.desc}<br /><span className="text-muted-foreground/70">counts include drafts</span></>, l.Icon, l.c)}</Fragment>)}
+        {LIFE.map(l => <Fragment key={l.status}>{card(l.status, modeStats ? fmt(modeStats[l.key as "new7d" | "active" | "atRisk" | "inactive"]) : "…", <>{l.desc}<br /><span className="text-muted-foreground/70">{liveOnly ? "live seekers" : "live + draft seekers"}</span></>, l.Icon, l.c)}</Fragment>)}
         {card("Average completeness", avgComp === null ? "—" : `${avgComp}%`, "Participant-weighted, live + draft", Gauge, "text-cyan-600 dark:text-cyan-400", COMP_RULE)}
       </div>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border bg-card px-4 py-2.5 text-xs text-muted-foreground tabular-nums">
@@ -557,8 +567,7 @@ export function UnifiedBluedotsV2({ district, readOnly: _readOnly = false }: { d
         <span>Live {fmt(totals.live)}</span><span>+</span><span>Draft {fmt(totals.draft)}</span><span>+</span>
         <span className="inline-flex items-center gap-1">Other {fmt(other)}<Tip label="What Other means">{OTHER_RULE}</Tip></span>
         <span className="mx-2 h-4 w-px bg-border" />
-        <span>New + Active + At Risk + Inactive = {fmt(lifeSum)}</span>
-        <span className="text-muted-foreground/70">· lifecycle cards can't be split by live in the rollup, so they include drafts and other</span>
+        <span>New + Active + At Risk + Inactive = {lifeSum === null ? "…" : fmt(lifeSum)} ({liveOnly ? "live" : "live + draft"})</span>
       </div>
     </div>)}
 
@@ -582,10 +591,10 @@ export function UnifiedBluedotsV2({ district, readOnly: _readOnly = false }: { d
 
     {view === "seeker" && level !== "qr" && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><span className="font-medium text-foreground">Profile status:</span>{SIG.map(x => <span key={x.key} className="inline-flex items-center gap-1.5"><span className={cn("h-2 w-2 rounded-full", x.dot)} />{x.label[0]} = {x.label}{x.key === "strong" ? " (all 5 fields)" : x.key === "moderate" ? " (role, age, location set)" : " (role, age or location missing)"}</span>)}<Tip label="Signal rules">{SIGNAL_RULES}</Tip></p>}
     <V2Ctx.Provider value={{ d, liveOnly }}>
-    <div className={cn("overflow-auto rounded-xl border bg-card", live.fetching && "opacity-60 transition-opacity")}>
+    <div className={cn("overflow-auto rounded-xl border bg-card", (live.fetching || v2.isFetching) && "opacity-60 transition-opacity")}>
       {level === "qr" ? <QrFlatTable orgOf={orgOf} /> : level === "flat" ? (view === "provider" ? <ProviderFlatRows instance={instance} coords={coords.filter(c => c.s.dots > 0)} /> : <FlatRows instance={instance} coords={coords.filter(c => c.s.dots > 0)} filters={filters} from={scope.from} to={scope.to} source={scope.source} />) : <table className="w-full text-sm">
         <thead className="bg-muted/50 text-xs text-muted-foreground">
-          {view === "provider" ? <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th>{["Providers", "New", "Active", "Inactive"].map(h => <th key={h} scope="col" className={cn(th, "tabular-nums")}>{h}</th>)}<th scope="col" className={cn(th, "tabular-nums")} title="Live job postings (count)">Listings</th><th scope="col" className={cn(th, "tabular-nums")} title="Sum of positions on live postings">Openings</th></tr> : <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th><th scope="col" className={cn(th, "tabular-nums")}>Seekers</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with ≥1 published profile">Live</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with only draft profiles">Draft</th><th scope="col" className={cn(th, "tabular-nums")}><span className="inline-flex items-center gap-1">Profile status<Tip label="Profile status rules">{SIGNAL_RULES} Shares here are over live + draft seekers — the rollup can't split them by live, so the Count toggle doesn't change them.</Tip></span></th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with ≥1 application">Applied</th><th scope="col" className={cn(th, "tabular-nums")}>Apply rate</th></tr>}
+          {view === "provider" ? <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th>{["Providers", "New", "Active", "Inactive"].map(h => <th key={h} scope="col" className={cn(th, "tabular-nums")}>{h}</th>)}<th scope="col" className={cn(th, "tabular-nums")} title="Live job postings (count)">Listings</th><th scope="col" className={cn(th, "tabular-nums")} title="Sum of positions on live postings">Openings</th></tr> : <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th><th scope="col" className={cn(th, "tabular-nums")}>Seekers</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with ≥1 published profile">Live</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with only draft profiles">Draft</th><th scope="col" className={cn(th, "tabular-nums")}><span className="inline-flex items-center gap-1">Profile status<Tip label="Profile status rules">{SIGNAL_RULES} Shares follow Count: one signal per seeker, using their most complete eligible profile; paused/retired profiles are excluded.</Tip></span></th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with ≥1 application">Applied</th><th scope="col" className={cn(th, "tabular-nums")}>Apply rate</th></tr>}
         </thead>
         <tbody>
           {level === "org" && orgs.map(o => <Fragment key={o.id}>

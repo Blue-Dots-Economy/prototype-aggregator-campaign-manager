@@ -25,6 +25,6 @@
 
 - Scoped seeker drawers use one source get_bluedot_seekers RPC capped at 1,000 rows; preserve previous query results during scope changes to avoid blanking the view.
 
-- My Blue Dots V2 (`UnifiedBluedotsV2`) is an email-gated pilot (`BLUEDOTS_V2_PILOT_EMAILS`); V1 stays untouched and V2 extras come only from the pilot-checked `fetchV2District`, so non-pilot users see zero change.
+- My Blue Dots V2 (`UnifiedBluedotsV2`) is an email-gated pilot (`BLUEDOTS_V2_PILOT_EMAILS`); V1 stays untouched and V2 extras come only from the pilot-checked `fetchV2District`. The pilot-only model projects both live and live+draft participant cohorts plus profile-denominator field bars server-side, so Count changes reconcile without changing shared reads or exposing participant payloads.
 - Coordinator names are only shown masked via `src/lib/mask-name.ts` (source already pre-masks `coordinator_name_masked`); never read or display raw coordinator names.
 - Campaign Overview V2 pilot extras (KKB inbound district scoping by campaign name, cheap header sync label, DKB hiring wording, concurrency explanation) are gated by `isBlueDotsV2Pilot` and only read via existing RPCs or the pilot-checked `fetchV2SyncStatus`; non-pilot render paths stay unchanged.
