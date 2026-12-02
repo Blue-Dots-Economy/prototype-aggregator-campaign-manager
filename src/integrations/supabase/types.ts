@@ -29,6 +29,7 @@ export type Database = {
           role: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -83,6 +84,7 @@ export type Database = {
           urgency: number | null
           urgency_reason: string | null
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           cohort_id?: string | null
@@ -159,6 +161,7 @@ export type Database = {
           status: string
           total_count: number | null
         }
+        ComputedFields: never
         Insert: {
           budget?: number | null
           confidence_min?: number | null
@@ -206,6 +209,7 @@ export type Database = {
           killed: boolean
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           dispatch_enabled?: boolean
           id?: boolean
@@ -231,6 +235,7 @@ export type Database = {
           org_name: string | null
           test_flag: boolean | null
         }
+        ComputedFields: never
         Insert: {
           coordinator_org_id: string
           coordinator_org_name?: string | null
@@ -261,6 +266,7 @@ export type Database = {
           loaded_at: string
           source_item_owner: string | null
         }
+        ComputedFields: never
         Insert: {
           action_id: string
           created_at?: string | null
@@ -284,6 +290,7 @@ export type Database = {
           item_id: string
           loaded_at: string
         }
+        ComputedFields: never
         Insert: {
           created_by?: string | null
           instance: string
@@ -300,19 +307,20 @@ export type Database = {
       }
       bd_sync_stage: {
         Row: {
-          payload: Json
+          payload: NonNullable<Json>
           row_key: string
           run_id: string
           table_name: string
         }
+        ComputedFields: never
         Insert: {
-          payload: Json
+          payload: NonNullable<Json>
           row_key: string
           run_id: string
           table_name: string
         }
         Update: {
-          payload?: Json
+          payload?: NonNullable<Json>
           row_key?: string
           run_id?: string
           table_name?: string
@@ -328,6 +336,7 @@ export type Database = {
           sync_token: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           id?: boolean
           last_error?: string | null
@@ -355,6 +364,7 @@ export type Database = {
           loaded_at: string
           onboarded_by_org_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           domains?: string[] | null
@@ -389,7 +399,7 @@ export type Database = {
           channel: string
           city_campaign: string | null
           connection_id: string | null
-          data: Json
+          data: NonNullable<Json>
           drop_reason: string | null
           id: string
           intent_score: number | null
@@ -404,6 +414,7 @@ export type Database = {
           talent_insights_shown: string | null
           tried_to_apply: boolean | null
         }
+        ComputedFields: never
         Insert: {
           applications_count?: number | null
           applied_to_job?: boolean | null
@@ -419,7 +430,7 @@ export type Database = {
           channel?: string
           city_campaign?: string | null
           connection_id?: string | null
-          data: Json
+          data: NonNullable<Json>
           drop_reason?: string | null
           id?: string
           intent_score?: number | null
@@ -449,7 +460,7 @@ export type Database = {
           channel?: string
           city_campaign?: string | null
           connection_id?: string | null
-          data?: Json
+          data?: NonNullable<Json>
           drop_reason?: string | null
           id?: string
           intent_score?: number | null
@@ -482,7 +493,7 @@ export type Database = {
           channel: string
           city_campaign: string | null
           connection_id: string | null
-          data: Json
+          data: NonNullable<Json>
           drop_reason: string | null
           id: string
           intent_score: number | null
@@ -497,6 +508,7 @@ export type Database = {
           talent_insights_shown: string | null
           tried_to_apply: boolean | null
         }
+        ComputedFields: never
         Insert: {
           applications_count?: number | null
           applied_to_job?: boolean | null
@@ -512,7 +524,7 @@ export type Database = {
           channel?: string
           city_campaign?: string | null
           connection_id?: string | null
-          data: Json
+          data: NonNullable<Json>
           drop_reason?: string | null
           id?: string
           intent_score?: number | null
@@ -542,7 +554,7 @@ export type Database = {
           channel?: string
           city_campaign?: string | null
           connection_id?: string | null
-          data?: Json
+          data?: NonNullable<Json>
           drop_reason?: string | null
           id?: string
           intent_score?: number | null
@@ -574,7 +586,7 @@ export type Database = {
           cohort_intent: string | null
           concurrency: number | null
           contact_count: number
-          contacts: Json
+          contacts: NonNullable<Json>
           created_at: string
           decline_reason: string | null
           id: string
@@ -592,6 +604,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           agent_id: string
           agent_name?: string | null
@@ -606,7 +619,7 @@ export type Database = {
           cohort_intent?: string | null
           concurrency?: number | null
           contact_count?: number
-          contacts?: Json
+          contacts?: NonNullable<Json>
           created_at?: string
           decline_reason?: string | null
           id?: string
@@ -638,7 +651,7 @@ export type Database = {
           cohort_intent?: string | null
           concurrency?: number | null
           contact_count?: number
-          contacts?: Json
+          contacts?: NonNullable<Json>
           created_at?: string
           decline_reason?: string | null
           id?: string
@@ -666,6 +679,7 @@ export type Database = {
           submission_id: string | null
           type: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           detail?: Json | null
@@ -716,6 +730,7 @@ export type Database = {
           zeffy_payment_id: string | null
           zeffy_tags: Json | null
         }
+        ComputedFields: never
         Insert: {
           amount_sek?: number | null
           city?: string | null
@@ -776,11 +791,12 @@ export type Database = {
           id: string
           normalized_phone: string
           program: string
-          raw: Json
+          raw: NonNullable<Json>
           recommendations: string | null
           updated_at: string
           user_intent: string | null
         }
+        ComputedFields: never
         Insert: {
           batch_id: string
           contact_name?: string | null
@@ -788,7 +804,7 @@ export type Database = {
           id?: string
           normalized_phone: string
           program: string
-          raw?: Json
+          raw?: NonNullable<Json>
           recommendations?: string | null
           updated_at?: string
           user_intent?: string | null
@@ -800,7 +816,7 @@ export type Database = {
           id?: string
           normalized_phone?: string
           program?: string
-          raw?: Json
+          raw?: NonNullable<Json>
           recommendations?: string | null
           updated_at?: string
           user_intent?: string | null
@@ -823,6 +839,7 @@ export type Database = {
           region: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           agent_id?: string | null
           agent_name?: string | null
@@ -864,6 +881,7 @@ export type Database = {
           threshold: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           enabled?: boolean
           key: string
@@ -892,6 +910,7 @@ export type Database = {
           program: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           agent_id: string
           created_at?: string
@@ -925,6 +944,7 @@ export type Database = {
           tab_name: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           enabled?: boolean
@@ -960,6 +980,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           last_error?: string | null
           last_synced_at?: string | null
@@ -983,6 +1004,7 @@ export type Database = {
           added_at: string
           email: string
         }
+        ComputedFields: never
         Insert: {
           added_at?: string
           email: string
@@ -1008,6 +1030,7 @@ export type Database = {
           status: string
           tab_name: string | null
         }
+        ComputedFields: never
         Insert: {
           channel?: string
           created_at?: string
@@ -1064,6 +1087,7 @@ export type Database = {
           summary_match: string | null
           turn_flags: string | null
         }
+        ComputedFields: never
         Insert: {
           call_id?: string | null
           call_outcome?: string | null
@@ -1150,6 +1174,7 @@ export type Database = {
           tried_to_apply: string | null
           user_intent: string | null
         }
+        ComputedFields: never
         Insert: {
           applications_count?: number | null
           applied_to_job?: never
