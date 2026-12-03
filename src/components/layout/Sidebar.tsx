@@ -141,7 +141,10 @@ export function Sidebar() {
   const role = session?.role;
   const groups = GROUPS.map((g) => ({
     ...g,
-    items: g.items
+    items: (role === "voicera"
+      ? g.items.filter((item) => item.to === "/" || item.to === "/review")
+      : g.items
+    )
       .flatMap((item) => {
         if (item.to !== "/launch") return [item];
         if (role === "admin" || role === "jfc") return [item];
