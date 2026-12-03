@@ -783,6 +783,28 @@ export type Database = {
         }
         Relationships: []
       }
+      kkb_sync_cursor: {
+        Row: {
+          done: boolean
+          last_id: string
+          source: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          done?: boolean
+          last_id?: string
+          source: string
+          updated_at?: string
+        }
+        Update: {
+          done?: boolean
+          last_id?: string
+          source?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       launched_batch_inputs: {
         Row: {
           batch_id: string

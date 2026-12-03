@@ -11,7 +11,7 @@
 
 ## Rules
 
-- Non-cutover KKB snapshot sync delegates to the server-only master-sheet importer; DKB retains Sheets sync so ingestion changes do not alter the read layer.
+- Non-cutover KKB snapshot sync uses lean server-only master-sheet pulls and service-only per-source cursors saved after successful page upserts; capped keyset backfill switches to a recent-date incremental window so retries resume safely without altering DKB Sheets sync or the read layer.
 
 - My Blue Dots reads count and member RPCs directly from the campaign-manager source DB (no local mirror sync) with a shared pure hierarchy projection; initial responses contain bounded counts, while IDs load lazily through the scoped member RPC.
 - Blue Dots server functions require a signed httpOnly login credential and registry-validated persona scope, never a client-set role.

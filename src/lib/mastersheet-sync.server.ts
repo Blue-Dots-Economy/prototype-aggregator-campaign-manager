@@ -5,6 +5,8 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 const OPTS = { auth: { persistSession: false, autoRefreshToken: false } } as const;
+const MAX_PER_RUN = 40000;
+const MASTER_COLUMNS = "id,jfc_campaign,bot_language,test_flag,phone_number,phone,name,seeker_name,call_duration_seconds,call_outcome,drop_reasom,call_answered,call_engaged,jobs_shown,applied_to_job,applications_count,intent_score,intent_score_reasoning,jobs_recommended,jobs_applied,jobs_failed_to_apply,campaign_day,call_id,raya_call_id,campaign_date,channel,campaign_name,primary_topic,user_intent";
 
 type SourceKey = "GZB" | "KA";
 interface Source { key: SourceKey; url?: string; serviceKey?: string; channelDefault: string; }
@@ -96,9 +98,9 @@ function mapMaster(m: Record<string, unknown>, src: Source, nowIso: string) {
     jobs_shown: asBool(m.jobs_shown),
     primary_topic: String(m.primary_topic ?? ""),
     call_language: String(m.bot_language ?? ""),
-    call_recording_url: String(m.call_recording_url ?? ""),
-    final_summary: String(m.call_summary ?? ""),
-    call_transcript: String(m.call_transcript ?? ""),
+    call_recording_url: "",
+    final_summary: "",
+    call_transcript: "",
     tried_to_apply: triedToApply,
     drop_reason: String(m.drop_reasom ?? ""),
     city_campaign: region,
@@ -143,7 +145,7 @@ function mapMaster(m: Record<string, unknown>, src: Source, nowIso: string) {
 
 export interface MasterSyncResult {
   ok: boolean;
-  perSource: Array<{ source: SourceKey; host: string; read: number; upserted: number; skippedTest: number; error?: string }>;
+  perSource: Array<{ source: SourceKey; host: string; read: number; upserted: number; skippedTest: number; mode: "backfill" | "incremental"; done: boolean; error?: string }>;
   total: number;
 }
 
@@ -151,28 +153,47 @@ export interface MasterSyncResult {
 export async function performMastersheetSync(opts?: { source?: SourceKey }): Promise<MasterSyncResult> {
   const local = localClient();
   const nowIso = new Date().toISOString();
+  const cutoff = new Date(Date.now() - 21 * 86400000).toISOString().slice(0, 10);
   const result: MasterSyncResult = { ok: true, perSource: [], total: 0 };
 
   for (const src of sources()) {
     if (opts?.source && opts.source !== src.key) continue;
     const host = (src.url ?? "").replace(/^https?:\/\//, "").split(".")[0];
     if (!src.url || !src.serviceKey) {
-      result.perSource.push({ source: src.key, host, read: 0, upserted: 0, skippedTest: 0, error: "missing credentials" });
+      result.perSource.push({ source: src.key, host, read: 0, upserted: 0, skippedTest: 0, mode: "backfill", done: false, error: "missing credentials" });
       result.ok = false;
       continue;
     }
     const remote = createClient(src.url, src.serviceKey, OPTS);
     let read = 0, upserted = 0, skippedTest = 0, from = 0, err: string | undefined;
+    let lastId = "", done = false;
+    let mode: "backfill" | "incremental" = "backfill";
     try {
+      const { error: initError } = await local.from("kkb_sync_cursor").upsert(
+        { source: src.key }, { onConflict: "source", ignoreDuplicates: true },
+      );
+      if (initError) throw new Error(initError.message);
+      const { data: cursor, error: cursorError } = await local.from("kkb_sync_cursor")
+        .select("last_id,done").eq("source", src.key).single();
+      if (cursorError) throw new Error(cursorError.message);
+      lastId = String(cursor.last_id ?? "");
+      done = cursor.done === true;
+      mode = done ? "incremental" : "backfill";
+
       for (;;) {
-        const { data: rows, error } = await remote
-          .from("kkb_mastersheet")
-          .select("*")
-          .order("id", { ascending: true })
-          .range(from, from + 999);
+        let query = remote.from("kkb_mastersheet").select(MASTER_COLUMNS);
+        if (mode === "backfill") {
+          // An empty initial cursor is not a valid UUID/numeric source id.
+          if (lastId) query = query.gt("id", lastId);
+        } else {
+          query = query.gte("campaign_date", cutoff);
+        }
+        const ordered = query.order("id", { ascending: true });
+        const { data: rows, error } = await (mode === "backfill"
+          ? ordered.limit(1000)
+          : ordered.range(from, from + 999));
         if (error) { err = error.message; break; }
         const batch = (rows ?? []) as Array<Record<string, unknown>>;
-        if (batch.length === 0) break;
         read += batch.length;
         const mapped = batch
           .filter((m) => { if (asBool(m.test_flag)) { skippedTest++; return false; } return true; })
@@ -184,14 +205,33 @@ export async function performMastersheetSync(opts?: { source?: SourceKey }): Pro
           upserted += slice.length;
         }
         if (err) break;
+        if (mode === "backfill") {
+          const last = batch.at(-1);
+          if (last) {
+            if (last.id == null || String(last.id) === "") throw new Error("Source page has no cursor id");
+            lastId = String(last.id);
+          }
+          const pageDone = batch.length < 1000;
+          const { error: saveError } = await local.from("kkb_sync_cursor").upsert({
+            source: src.key, last_id: lastId, done: pageDone, updated_at: new Date().toISOString(),
+          }, { onConflict: "source" });
+          if (saveError) throw new Error(saveError.message);
+          done = pageDone;
+          if (done || read >= MAX_PER_RUN) break;
+        } else {
+          const { error: saveError } = await local.from("kkb_sync_cursor").upsert({
+            source: src.key, last_id: lastId, done: true, updated_at: new Date().toISOString(),
+          }, { onConflict: "source" });
+          if (saveError) throw new Error(saveError.message);
+          if (batch.length < 1000) break;
+        }
         from += batch.length;
-        if (batch.length < 1000) break;
       }
     } catch (e) {
       err = e instanceof Error ? e.message : String(e);
     }
     if (err) result.ok = false;
-    result.perSource.push({ source: src.key, host, read, upserted, skippedTest, error: err });
+    result.perSource.push({ source: src.key, host, read, upserted, skippedTest, mode, done, error: err });
     result.total += upserted;
   }
 

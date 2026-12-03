@@ -71,6 +71,13 @@
       "when": 1796271449616,
       "tag": "0009_kkb_fill_city_campaign_from_jfc",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796274577602,
+      "tag": "0010_create_kkb_sync_cursor",
+      "breakpoints": true
     }
   ]
 }

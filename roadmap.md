@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Add private KKB sync cursors and lean, capped resumable backfill with recent-date incremental sync.
+- [x] Verify KKB cursor/cap/date-window tests and clean compilation without running a live backfill.
+
 - [x] Replace default My Blue Dots CSV with scoped, paginated live pipeline profiles and the real apply funnel.
 - [x] Remove participant CSV assets/controls; test privacy-safe completeness and verify live counts, filters, refresh, and errors.
 
