@@ -26,8 +26,8 @@ describe("KKB master-sheet sync", () => {
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-local");
     vi.stubEnv("GZB_SUPABASE_URL", "https://gzb.example");
     vi.stubEnv("GZB_SUPABASE_SERVICE_ROLE_KEY", "test-gzb");
-    vi.stubEnv("NEW_SUPABASE_URL", "https://ka.example");
-    vi.stubEnv("NEW_SUPABASE_SERVICE_ROLE_KEY", "test-ka");
+    vi.stubEnv("KA_SUPABASE_URL", "https://ka.example");
+    vi.stubEnv("KA_SUPABASE_SERVICE_ROLE_KEY", "test-ka");
     rowUpsert.mockResolvedValue({ error: null });
     stateUpsert.mockResolvedValue({ error: null });
     cursorUpsert.mockImplementation(async (row, opts) => {

@@ -42,8 +42,8 @@ async function signed(role = "voicera") {
 beforeEach(async () => {
   vi.resetAllMocks();
   vi.stubEnv("BD_SESSION_SECRET", secret);
-  vi.stubEnv("NEW_SUPABASE_URL", "");
-  vi.stubEnv("NEW_SUPABASE_SERVICE_ROLE_KEY", "");
+  vi.stubEnv("KA_SUPABASE_URL", "");
+  vi.stubEnv("KA_SUPABASE_SERVICE_ROLE_KEY", "");
   mocks.rpc.mockResolvedValue({ data: {}, error: null });
   await signed();
 });
@@ -135,8 +135,8 @@ describe("VoiceEra server scope", () => {
     const chain = query({ data: [], error: null });
     chain.maybeSingle.mockResolvedValue({ data: { channel: "outbound", data: {} }, error: null });
     mocks.query.mockReturnValue(chain);
-    vi.stubEnv("NEW_SUPABASE_URL", "https://source.example.invalid");
-    vi.stubEnv("NEW_SUPABASE_SERVICE_ROLE_KEY", "test-key");
+    vi.stubEnv("KA_SUPABASE_URL", "https://source.example.invalid");
+    vi.stubEnv("KA_SUPABASE_SERVICE_ROLE_KEY", "test-key");
     const first = query({ data: [], error: null });
     const second = query({ data: [{ call_transcript: "test transcript", call_summary: "test summary", call_recording_url: "test recording" }], error: null });
     mocks.master.mockReturnValueOnce(first).mockReturnValueOnce(second);
