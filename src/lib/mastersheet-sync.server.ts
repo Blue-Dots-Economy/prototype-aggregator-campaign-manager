@@ -1,0 +1,210 @@
+// Server-only. Supabase-native KKB sync. Pulls the campaign master sheets from
+// the source projects (GZB = campaign-manager, KA = campaign-manager-ka) into
+// THIS project's call_rows, mapped to the same shape the old Google-Sheets sync
+// produced. Upsert-only (never deletes). Never import from client code.
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+const OPTS = { auth: { persistSession: false, autoRefreshToken: false } } as const;
+
+type SourceKey = "GZB" | "KA";
+interface Source { key: SourceKey; url?: string; serviceKey?: string; channelDefault: string; }
+
+function sources(): Source[] {
+  return [
+    {
+      key: "GZB",
+      url: process.env.GZB_SUPABASE_URL || "https://vqvonmoktpvfvzlhtiqo.supabase.co",
+      serviceKey: process.env.GZB_SUPABASE_SERVICE_ROLE_KEY,
+      channelDefault: "outbound",
+    },
+    {
+      key: "KA",
+      url: process.env.NEW_SUPABASE_URL,
+      serviceKey: process.env.NEW_SUPABASE_SERVICE_ROLE_KEY,
+      channelDefault: "outbound",
+    },
+  ];
+}
+
+function localClient(): SupabaseClient {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new Error("Local sync destination is unavailable");
+  return createClient(url, key, OPTS);
+}
+
+function asBool(v: unknown): boolean {
+  if (v === true) return true;
+  if (v === false || v == null) return false;
+  const s = String(v).trim().toLowerCase();
+  return s === "true" || s === "yes" || s === "y" || s === "1";
+}
+function asNum(v: unknown): number {
+  if (v === null || v === undefined || v === "") return 0;
+  const n = Number(String(v).replace(/[,%]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+}
+function asArr(v: unknown): string[] {
+  if (Array.isArray(v)) return v.map((x) => String(x));
+  if (v == null) return [];
+  const s = String(v).trim();
+  if (s.startsWith("[")) { try { const p = JSON.parse(s); if (Array.isArray(p)) return p.map((x) => String(x)); } catch { /* ignore */ } }
+  return s.split(/[|,;]/).map((x) => x.trim()).filter(Boolean);
+}
+function normDate(v: unknown): string {
+  const s = String(v ?? "").trim();
+  if (!s) return "";
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  if (/^[0-9]{4,6}$/.test(s)) {
+    const ms = Date.UTC(1899, 11, 30) + Number(s) * 86400000;
+    const d = new Date(ms);
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+  }
+  return s;
+}
+function computeRowHash(r: unknown): string {
+  const str = JSON.stringify(r);
+  let h1 = 0x811c9dc5, h2 = 0x01000193;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    h1 ^= c; h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ c, 0x85ebca6b) >>> 0;
+  }
+  return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
+}
+
+function mapMaster(m: Record<string, unknown>, src: Source, nowIso: string) {
+  const region = String(m.jfc_campaign ?? "");
+  const callId = (String(m.call_id ?? m.raya_call_id ?? "").trim()) || `${src.key}:${String(m.id ?? "")}`;
+  const applied = asBool(m.applied_to_job);
+  const jobsFailed = asArr(m.jobs_failed_to_apply);
+  const triedToApply = applied || jobsFailed.length > 0;
+  const data = {
+    campaign_day: String(m.campaign_day ?? ""),
+    campaign_date: normDate(m.campaign_date),
+    campaign_type: String(m.campaign_name ?? ""),
+    language: String(m.bot_language ?? ""),
+    call_id: callId,
+    phone: String(m.phone ?? m.phone_number ?? ""),
+    call_duration_seconds: asNum(m.call_duration_seconds),
+    call_datetime_ist: "",
+    call_outcome: String(m.call_outcome ?? ""),
+    call_answered: asBool(m.call_answered),
+    call_engaged: asBool(m.call_engaged),
+    applied_to_job: applied,
+    applications_count: asNum(m.applications_count),
+    jobs_shown: asBool(m.jobs_shown),
+    primary_topic: String(m.primary_topic ?? ""),
+    call_language: String(m.bot_language ?? ""),
+    call_recording_url: String(m.call_recording_url ?? ""),
+    final_summary: String(m.call_summary ?? ""),
+    call_transcript: String(m.call_transcript ?? ""),
+    tried_to_apply: triedToApply,
+    drop_reason: String(m.drop_reasom ?? ""),
+    city_campaign: region,
+    seeker_name: String(m.seeker_name ?? m.name ?? ""),
+    user_intent: String(m.user_intent ?? "low"),
+    jobs_recommended: asArr(m.jobs_recommended),
+    jobs_applied: asArr(m.jobs_applied),
+    jobs_failed_to_apply: jobsFailed,
+    "Intent Score": asNum(m.intent_score),
+    "Intent Score Reasoning": String(m.intent_score_reasoning ?? ""),
+    raw: m,
+  };
+  const base = {
+    program: "kkb" as const,
+    connection_id: null as string | null,
+    channel: String(m.channel ?? src.channelDefault ?? "outbound"),
+    call_id: callId,
+    campaign_day: String(m.campaign_day ?? ""),
+    intent_score: Number.isFinite(asNum(m.intent_score)) ? asNum(m.intent_score) : null,
+    call_answered: asBool(m.call_answered),
+    call_engaged: asBool(m.call_engaged),
+    applied_to_job: applied,
+    tried_to_apply: triedToApply,
+    call_status: asBool(m.call_answered) ? "answered" : "",
+    job_status: "",
+    new_job_posted: "",
+    talent_insights_shown: "",
+    phases_reached: "",
+    drop_reason: String(m.drop_reasom ?? ""),
+    call_outcome: String(m.call_outcome ?? ""),
+    city_campaign: region,
+    campaign_date: normDate(m.campaign_date),
+    campaign_type: String(m.campaign_name ?? ""),
+    language: String(m.bot_language ?? ""),
+    phone: String(m.phone ?? m.phone_number ?? ""),
+    call_duration_seconds: Number.isFinite(asNum(m.call_duration_seconds)) ? asNum(m.call_duration_seconds) : null,
+    applications_count: Number.isFinite(asNum(m.applications_count)) ? asNum(m.applications_count) : null,
+    data,
+  };
+  return { ...base, row_hash: computeRowHash(base), synced_at: nowIso };
+}
+
+export interface MasterSyncResult {
+  ok: boolean;
+  perSource: Array<{ source: SourceKey; host: string; read: number; upserted: number; skippedTest: number; error?: string }>;
+  total: number;
+}
+
+/** Pull KKB master sheets into call_rows. opts.source limits to one source (for staged runs). */
+export async function performMastersheetSync(opts?: { source?: SourceKey }): Promise<MasterSyncResult> {
+  const local = localClient();
+  const nowIso = new Date().toISOString();
+  const result: MasterSyncResult = { ok: true, perSource: [], total: 0 };
+
+  for (const src of sources()) {
+    if (opts?.source && opts.source !== src.key) continue;
+    const host = (src.url ?? "").replace(/^https?:\/\//, "").split(".")[0];
+    if (!src.url || !src.serviceKey) {
+      result.perSource.push({ source: src.key, host, read: 0, upserted: 0, skippedTest: 0, error: "missing credentials" });
+      result.ok = false;
+      continue;
+    }
+    const remote = createClient(src.url, src.serviceKey, OPTS);
+    let read = 0, upserted = 0, skippedTest = 0, from = 0, err: string | undefined;
+    try {
+      for (;;) {
+        const { data: rows, error } = await remote
+          .from("kkb_mastersheet")
+          .select("*")
+          .order("id", { ascending: true })
+          .range(from, from + 999);
+        if (error) { err = error.message; break; }
+        const batch = (rows ?? []) as Array<Record<string, unknown>>;
+        if (batch.length === 0) break;
+        read += batch.length;
+        const mapped = batch
+          .filter((m) => { if (asBool(m.test_flag)) { skippedTest++; return false; } return true; })
+          .map((m) => mapMaster(m, src, nowIso));
+        for (let i = 0; i < mapped.length; i += 500) {
+          const slice = mapped.slice(i, i + 500);
+          const { error: upErr } = await local.from("call_rows").upsert(slice, { onConflict: "program,call_id" });
+          if (upErr) { err = upErr.message; break; }
+          upserted += slice.length;
+        }
+        if (err) break;
+        from += batch.length;
+        if (batch.length < 1000) break;
+      }
+    } catch (e) {
+      err = e instanceof Error ? e.message : String(e);
+    }
+    if (err) result.ok = false;
+    result.perSource.push({ source: src.key, host, read, upserted, skippedTest, error: err });
+    result.total += upserted;
+  }
+
+  // Record freshness so the dashboard's status reflects the new source.
+  const { count } = await local.from("call_rows").select("*", { count: "exact", head: true }).eq("program", "kkb");
+  await local.from("program_sync_state").upsert({
+    program: "kkb",
+    last_synced_at: nowIso,
+    row_count: count ?? result.total,
+    status: result.ok ? "ok" : "partial",
+    last_error: result.ok ? null : (result.perSource.find((s) => s.error)?.error ?? "sync error"),
+    updated_at: nowIso,
+  });
+
+  return result;
+}

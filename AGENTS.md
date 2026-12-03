@@ -11,6 +11,8 @@
 
 ## Rules
 
+- Non-cutover KKB snapshot sync delegates to the server-only master-sheet importer; DKB retains Sheets sync so ingestion changes do not alter the read layer.
+
 - My Blue Dots reads count and member RPCs directly from the campaign-manager source DB (no local mirror sync) with a shared pure hierarchy projection; initial responses contain bounded counts, while IDs load lazily through the scoped member RPC.
 - Blue Dots server functions require a signed httpOnly login credential and registry-validated persona scope, never a client-set role.
 - Blue Dots data is keyed by instance plus source ID because UP and KA reuse user and item IDs.

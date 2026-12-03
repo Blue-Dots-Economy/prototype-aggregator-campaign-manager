@@ -130,6 +130,18 @@ export async function performSync(program: ProgramId, opts?: { force?: boolean }
     // Pilot user's data comes from the Raya pipeline in the second project; call_rows is a read-only view there.
     return { ok: true, skipped: true } as any;
   }
+  if (program === "kkb") {
+    const { performMastersheetSync } = await import("@/lib/mastersheet-sync.server");
+    const r = await performMastersheetSync();
+    return {
+      ok: r.ok,
+      program,
+      rowCount: r.total,
+      connectionCount: r.perSource.length,
+      errors: r.perSource.flatMap((s) => s.error ? [{ id: s.source, name: s.source, message: s.error }] : []),
+      lastSyncedAt: new Date().toISOString(),
+    };
+  }
   const existing = inflight.get(program);
   if (existing && !opts?.force) return existing;
   const p = (async (): Promise<SyncResult> => {
