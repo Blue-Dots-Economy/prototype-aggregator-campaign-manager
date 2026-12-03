@@ -39,6 +39,7 @@ export interface OverviewFilters {
 const STALE_AFTER_MS = 4 * 60 * 60_000; // 4 hours — on-load freshness trigger
 
 export function useProgramAggregates(config: ProgramConfig, filters?: OverviewFilters) {
+  const { session } = useAuth();
   const fn = useServerFn(fetchProgramAggregates);
   const state = filters?.state ?? "all";
   const dateFrom = filters?.dateFrom ?? null;
@@ -54,7 +55,7 @@ export function useProgramAggregates(config: ProgramConfig, filters?: OverviewFi
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-    refetchOnMount: false,
+    refetchOnMount: session?.role === "voicera" ? "always" : false,
     refetchInterval: false,
     retry: 1,
     retryDelay: 1500,
