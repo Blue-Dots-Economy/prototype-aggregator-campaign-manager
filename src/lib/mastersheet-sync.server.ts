@@ -21,8 +21,8 @@ function sources(): Source[] {
     },
     {
       key: "KA",
-      url: process.env.NEW_SUPABASE_URL,
-      serviceKey: process.env.NEW_SUPABASE_SERVICE_ROLE_KEY,
+      url: process.env.KA_SUPABASE_URL || "https://esbpdppzqwvywwuvszoo.supabase.co",
+      serviceKey: process.env.KA_SUPABASE_SERVICE_ROLE_KEY,
       channelDefault: "outbound",
     },
   ];
