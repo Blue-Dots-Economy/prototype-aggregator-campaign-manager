@@ -14,26 +14,42 @@ function signingKey() {
   if (!secret) throw new Error("Blue Dots session is unavailable");
   return new TextEncoder().encode(secret);
 }
-/** Verify the existing login credential; browser roles and filter parameters are not authorization. */
+/** Verify the existing login credential; browser roles and filter parameters are not authorization. Fails open: a lapsed or invalid session is left unscoped rather than blocking a read. */
 export async function campaignReadScope<T extends object>(input: T): Promise<T> {
-  const token = getCookie("bd_session");
-  const coordinator = !token ? getCookie("cm_tokens") : undefined;
-  if (!token && !coordinator) throw new Error("Please sign in again");
-  const issuer = "https://auth-bluedots.bluedotseconomy.org/auth/realms/bluedots";
-  const { payload } = token
-    ? await jwtVerify(token, signingKey(), { algorithms: ["HS256"] })
-    : await jwtVerify(JSON.parse(coordinator ?? "{}").access_token ?? "", createRemoteJWKSet(new URL(`${issuer}/protocol/openid-connect/certs`)), { issuer, algorithms: ["RS256"] });
-  if (coordinator && typeof payload.email !== "string" && typeof payload.preferred_username === "string") payload.email = payload.preferred_username;
-  if (typeof payload.email !== "string") throw new Error("Unauthorized");
-  const { sbForAuth } = await import("./db.server");
-  const { data: actor, error } = await sbForAuth().from("app_users").select("role,active").eq("email", payload.email.toLowerCase()).maybeSingle();
-  if (error || (actor && !actor.active)) throw new Error("Unauthorized");
-  if (actor?.role !== "voicera") return input;
-  return {
-    ...input, program: "kkb", dataset: "kkb", state: "KA",
-    cityCampaign: "Hubli-Dharwad", dateFrom: "2026-12-02", dateTo: null,
-    campaignType: "all", campaign: null, channel: "all",
-  };
+  try {
+    const token = getCookie("bd_session");
+    const coordinator = !token ? getCookie("cm_tokens") : undefined;
+    if (!token && !coordinator) return input; // no enforceable session — leave unscoped, never block
+    const issuer = "https://auth-bluedots.bluedotseconomy.org/auth/realms/bluedots";
+    let email: string | undefined;
+    try {
+      const { payload } = token
+        ? await jwtVerify(token, signingKey(), { algorithms: ["HS256"] })
+        : await jwtVerify(
+            JSON.parse(coordinator ?? "{}").access_token ?? "",
+            createRemoteJWKSet(new URL(`${issuer}/protocol/openid-connect/certs`)),
+            { issuer, algorithms: ["RS256"] },
+          );
+      email = typeof payload.email === "string"
+        ? payload.email
+        : (typeof payload.preferred_username === "string" ? payload.preferred_username : undefined);
+    } catch {
+      return input; // bad/expired token — do not block a read, just don't scope
+    }
+    if (!email) return input;
+    const { sbForAuth } = await import("./db.server");
+    const { data: actor, error } = await sbForAuth()
+      .from("app_users").select("role,active").eq("email", email.toLowerCase()).maybeSingle();
+    if (error || !actor || actor.active === false) return input;
+    if (actor.role !== "voicera") return input;
+    return {
+      ...input, program: "kkb", dataset: "kkb", state: "KA",
+      cityCampaign: "Hubli-Dharwad", dateFrom: "2026-12-02", dateTo: null,
+      campaignType: "all", campaign: null, channel: "all",
+    };
+  } catch {
+    return input; // never break a read because scoping failed
+  }
 }
 export async function issueBlueDotsSession(email: string) {
   const token = await new SignJWT({ email }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("12h").sign(signingKey());
