@@ -21,3 +21,13 @@ describe("read-only JFC", () => {
   it("requires a verified role", () => expect(() => assertWritableRole(null)).toThrow());
   it("preserves JFC writes", () => expect(() => assertWritableRole("jfc")).not.toThrow());
 });
+describe("VoiceEra access", () => {
+  for (const path of ["/", "/review", "/review/call-123"]) {
+    it(`can read ${path}`, () => expect(canAccess("voicera", path)).toBe(true));
+  }
+  for (const path of ["/campaigns", "/user-level-analysis", "/ecosystem-view", "/launch", "/settings", "/cm-test"]) {
+    it(`cannot open ${path}`, () => expect(canAccess("voicera", path)).toBe(false));
+  }
+  it("lands on Overview", () => expect(landingFor("voicera")).toBe("/"));
+  it("cannot submit or modify content", () => expect(() => assertWritableRole("voicera")).toThrow("read-only"));
+});

@@ -1,12 +1,12 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { CallRow } from "@/programs/data";
 import type { ProgramId } from "@/programs/registry";
 
 
-async function sb(program?: ProgramId | string) {
+const sb = createServerOnlyFn(async (program?: ProgramId | string) => {
   const { sbFor } = await import("@/lib/db.server");
   return sbFor(program);
-}
+});
 
 function asYesNoBool(v: string | undefined): boolean {
   if (!v) return false;
@@ -124,7 +124,7 @@ export interface SyncResult {
 // processes / serverless invocations.
 const inflight = new Map<ProgramId, Promise<SyncResult>>();
 
-export async function performSync(program: ProgramId, opts?: { force?: boolean }): Promise<SyncResult> {
+export const performSync = createServerOnlyFn(async (program: ProgramId, opts?: { force?: boolean }): Promise<SyncResult> => {
   const { usesSecondProject } = await import("@/lib/db.server");
   if (usesSecondProject(program)) {
     // Pilot user's data comes from the Raya pipeline in the second project; call_rows is a read-only view there.
@@ -457,11 +457,16 @@ export async function performSync(program: ProgramId, opts?: { force?: boolean }
   } finally {
     inflight.delete(program);
   }
-}
+});
 
 export const syncProgramSnapshot = createServerFn({ method: "POST" })
   .inputValidator((d: { program: ProgramId; force?: boolean }) => d)
-  .handler(async ({ data }) => performSync(data.program, { force: data.force }));
+  .handler(async ({ data }) => {
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    const scope = await campaignReadScope({ ...data, cityCampaign: undefined as string | undefined });
+    if (scope.cityCampaign) throw new Error("This account is read-only.");
+    return performSync(data.program, { force: data.force });
+  });
 
 export interface CampaignRollup {
   day: string;
@@ -667,6 +672,8 @@ function normalizeMetricGroups(value: unknown): MetricGroup[] {
 export const fetchProgramAggregates = createServerFn({ method: "GET" })
   .inputValidator((d: { program: ProgramId; state?: string; dateFrom?: string | null; dateTo?: string | null; campaignType?: string; campaign?: string | null; channel?: string }) => d)
   .handler(async ({ data }): Promise<AggregatePayload> => {
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    data = await campaignReadScope(data);
     const program = data.program;
     const state = data.state && data.state !== "all" ? data.state : "all";
     const dateFrom = data.dateFrom ?? null;
@@ -762,6 +769,8 @@ export const fetchKkbDropAnalysis = createServerFn({ method: "GET" })
     (d: { state?: string; dateFrom?: string | null; dateTo?: string | null; campaignType?: string; campaign?: string | null; channel?: string }) => d,
   )
   .handler(async ({ data }): Promise<KkbDropAnalysisPayload> => {
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    data = await campaignReadScope(data);
     const empty: KkbDropAnalysisPayload = { stages: [], buckets: [], maxCell: 0, grandTotal: 0 };
     try {
       const client = await sb("kkb");
@@ -970,6 +979,8 @@ export const fetchFunnelCallIds = createServerFn({ method: "GET" })
     }) => d,
   )
   .handler(async ({ data }): Promise<{ count: number; ids: string[] }> => {
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    data = await campaignReadScope(data);
     try {
       const client = await sb(data.program);
       const { data: rpcData, error } = await client.rpc("get_funnel_call_ids", {
@@ -1007,6 +1018,8 @@ export const fetchFunnelDurations = createServerFn({ method: "GET" })
     }) => d,
   )
   .handler(async ({ data }): Promise<Record<string, number>> => {
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    data = await campaignReadScope(data);
     try {
       const client = await sb(data.program);
       const { data: rpcData, error } = await client.rpc("get_funnel_durations", {
@@ -1039,6 +1052,8 @@ export const fetchKkbCallOutcomes = createServerFn({ method: "GET" })
     (d: { state?: string; dateFrom?: string | null; dateTo?: string | null; campaignType?: string; campaign?: string | null; channel?: string }) => d,
   )
   .handler(async ({ data }): Promise<CallOutcomeCount[]> => {
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    data = await campaignReadScope(data);
     try {
       const client = await sb("kkb");
       const { data: rpcData, error } = await client.rpc("get_kkb_call_outcomes", {

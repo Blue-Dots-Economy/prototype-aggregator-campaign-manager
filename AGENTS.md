@@ -30,3 +30,6 @@
 - My Blue Dots V2 (`UnifiedBluedotsV2`) is an email-gated pilot (`BLUEDOTS_V2_PILOT_EMAILS`); V1 stays untouched and V2 extras come only from the pilot-checked `fetchV2District`. The pilot-only model projects both live and live+draft participant cohorts plus profile-denominator field bars server-side, so Count changes reconcile without changing shared reads or exposing participant payloads.
 - Coordinator names are only shown masked via `src/lib/mask-name.ts` (source already pre-masks `coordinator_name_masked`); never read or display raw coordinator names.
 - Campaign Overview V2 pilot extras (KKB inbound district scoping by campaign name, cheap header sync label, DKB hiring wording, concurrency explanation) are gated by `isBlueDotsV2Pilot` and only read via existing RPCs or the pilot-checked `fetchV2SyncStatus`; non-pilot render paths stay unchanged.
+
+- Campaign reads apply registry-verified signed-session scopes server-side, including background Overview comparisons and Review detail reads; browser roles only control read-only affordances.
+- Unit tests use the dedicated Vitest config without the app's RPC transformer so handler authorization is actually executed.

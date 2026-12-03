@@ -159,6 +159,8 @@ export function MobileNav() {
           { to: "/", label: "Campaign Overview", icon: LayoutDashboard },
         ] as NavItem[],
       }]
+    : session?.role === "voicera"
+      ? GROUPS.map(g => ({ ...g, items: g.items.filter(item => item.to === "/" || item.to === "/review") })).filter(g => g.items.length)
     : session?.role === "jfc_readonly"
       ? GROUPS.map(g => ({ ...g, items: g.items.filter(item => item.to !== "/launch") }))
       : GROUPS;
@@ -201,7 +203,7 @@ export function MobileNav() {
         </SheetHeader>
 
         <div className="px-5 pb-4">
-          <div
+          {session?.role !== "voicera" && <div
             role="group"
             aria-label="Select program"
             className="inline-flex rounded-lg bg-muted p-1 w-full"
@@ -222,7 +224,7 @@ export function MobileNav() {
                 {id}
               </button>
             ))}
-          </div>
+          </div>}
         </div>
 
         <nav className="flex-1 px-3 py-1 space-y-5 overflow-y-auto">
@@ -246,7 +248,7 @@ export function MobileNav() {
           ))}
         </nav>
 
-        {!isEcosystem && session?.role !== "jfc_readonly" && (
+        {!isEcosystem && session?.role !== "jfc_readonly" && session?.role !== "voicera" && (
           <div className="border-t px-3 py-2">
             {(() => {
               const item = SETTINGS;

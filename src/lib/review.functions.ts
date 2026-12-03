@@ -91,15 +91,21 @@ function mapReviewRow(r: Record<string, unknown>): Record<string, string> {
 /** One slice of the Review hub list. `total` is the full row count for the
  *  dataset, so the caller knows how many slices remain. */
 export const fetchReviewCalls = createServerFn({ method: "GET" })
-  .inputValidator((data: { dataset: ReviewDataset; offset?: number; limit?: number }) => data)
+  .inputValidator((data: { dataset: ReviewDataset; offset?: number; limit?: number; cityCampaign?: string; dateFrom?: string }) => data)
   .handler(async ({ data }): Promise<ReviewCallsPage> => {
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    const scope = await campaignReadScope({ cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined, ...data });
+    data = scope;
     const client = await sb(data.dataset);
     const offset = Math.max(0, Math.floor(data.offset ?? 0));
     const limit = Math.min(Math.max(1, Math.floor(data.limit ?? LIST_PAGE)), MAX_LIST_ROWS);
-    const { data: batch, error, count } = await client
+    let query = client
       .from("call_rows")
       .select(REVIEW_LIST_COLS, { count: "exact" })
-      .eq("program", data.dataset)
+      .eq("program", data.dataset);
+    if (scope.cityCampaign) query = query.eq("city_campaign", scope.cityCampaign);
+    if (scope.dateFrom) query = query.gte("campaign_date", scope.dateFrom);
+    const { data: batch, error, count } = await query
       // id is unique so offset slices are stable; call_id is not.
       .order("id", { ascending: true })
       .range(offset, offset + limit - 1);
@@ -110,8 +116,11 @@ export const fetchReviewCalls = createServerFn({ method: "GET" })
 
 /** Targeted fetch for a cohort: chunks of 150 ids, at most 5 chunks in flight. */
 export const fetchReviewCallsByIds = createServerFn({ method: "GET" })
-  .inputValidator((data: { dataset: ReviewDataset; ids: string[] }) => data)
+  .inputValidator((data: { dataset: ReviewDataset; ids: string[]; cityCampaign?: string; dateFrom?: string }) => data)
   .handler(async ({ data }): Promise<Array<Record<string, string>>> => {
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    const scope = await campaignReadScope({ cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined, ...data });
+    data = scope;
     const ids = Array.from(new Set((data.ids ?? []).map((x) => String(x ?? "").trim()).filter(Boolean)));
     if (ids.length === 0) return [];
     const client = await sb(data.dataset);
@@ -122,11 +131,14 @@ export const fetchReviewCallsByIds = createServerFn({ method: "GET" })
     const worker = async () => {
       while (next < chunks.length) {
         const chunk = chunks[next++];
-        const { data: batch, error } = await client
+        let query = client
           .from("call_rows")
           .select(REVIEW_LIST_COLS)
           .eq("program", data.dataset)
           .in("call_id", chunk);
+        if (scope.cityCampaign) query = query.eq("city_campaign", scope.cityCampaign);
+        if (scope.dateFrom) query = query.gte("campaign_date", scope.dateFrom);
+        const { data: batch, error } = await query;
         if (error) throw new Error(error.message);
         rows.push(...((batch ?? []) as unknown as Record<string, unknown>[]));
       }
@@ -144,23 +156,22 @@ export const fetchReviewCallsByIds = createServerFn({ method: "GET" })
 export const fetchReviewCall = createServerFn({ method: "GET" })
   .inputValidator((data: { dataset: ReviewDataset; callId: string }) => data)
   .handler(async ({ data }): Promise<Record<string, string> | null> => {
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    const scope = await campaignReadScope({ cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined, ...data });
+    data = scope;
     const client = await sb(data.dataset);
-    const { data: row, error } = await client
-      .from("call_rows")
-      .select(REVIEW_COLS)
-      .eq("program", data.dataset)
-      .eq("call_id", data.callId)
-      .maybeSingle();
-    // call_rows can hold >1 row per call_id; maybeSingle errors on multiples, so
-    // fall back to a bounded read instead of blanking the page.
+    const scopedQuery = () => {
+      let query = client.from("call_rows").select(REVIEW_COLS)
+        .eq("program", data.dataset).eq("call_id", data.callId);
+      if (scope.cityCampaign) query = query.eq("city_campaign", scope.cityCampaign);
+      if (scope.dateFrom) query = query.gte("campaign_date", scope.dateFrom);
+      return query;
+    };
+    const { data: row, error } = await scopedQuery().maybeSingle();
+    // Preserve the bounded duplicate-call fallback for existing roles.
     if (error) {
-      const { data: rows } = await client
-        .from("call_rows")
-        .select(REVIEW_COLS)
-        .eq("program", data.dataset)
-        .eq("call_id", data.callId)
-        .limit(1);
-      const first = (rows ?? [])[0] as Record<string, unknown> | undefined;
+      const { data: rows } = await scopedQuery().limit(1);
+      const first = rows?.[0] as Record<string, unknown> | undefined;
       return first ? mapReviewRow(first) : null;
     }
     if (!row) return null;
@@ -170,13 +181,17 @@ export const fetchReviewCall = createServerFn({ method: "GET" })
 export const fetchCallDetail = createServerFn({ method: "GET" })
   .inputValidator((data: { dataset: ReviewDataset; callId: string }) => data)
   .handler(async ({ data }) => {
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    const scope = await campaignReadScope({ cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined, ...data });
+    data = scope;
     const client = await sb(data.dataset);
-    const { data: row } = await client
-      .from("call_rows")
-      .select("channel, data")
-      .eq("program", data.dataset)
-      .eq("call_id", data.callId)
-      .maybeSingle();
+    let query = client.from("call_rows").select("channel, data")
+      .eq("program", data.dataset).eq("call_id", data.callId);
+    if (scope.cityCampaign) query = query.eq("city_campaign", scope.cityCampaign);
+    if (scope.dateFrom) query = query.gte("campaign_date", scope.dateFrom);
+    const { data: row, error } = await query.maybeSingle();
+    if (scope.cityCampaign && error) throw new Error(error.message);
+    if (scope.cityCampaign && !row) throw new Error("Call is outside your scope");
 
     // Prefer Supabase: the pipeline stores transcript/recording (and sometimes a
     // summary) inside call_rows.data. Tolerant to key naming across sources.
@@ -196,6 +211,23 @@ export const fetchCallDetail = createServerFn({ method: "GET" })
       return { call_transcript: transcript, final_summary: summary, call_recording_url: recording, effectiveTab: "supabase" };
     }
 
+    // Lean KKB sync leaves the heavy fields in the KA master sheet.
+    if (data.dataset === "kkb") {
+      const url = process.env["NEW_SUPABASE_URL"];
+      const key = process.env["NEW_SUPABASE_SERVICE_ROLE_KEY"];
+      if (url && key) {
+        const { createClient } = await import("@supabase/supabase-js");
+        const master = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+        const columns = "call_transcript, call_summary, call_recording_url";
+        let { data: matches } = await master.from("kkb_mastersheet").select(columns).eq("call_id", data.callId).limit(1);
+        if (!matches?.length) {
+          ({ data: matches } = await master.from("kkb_mastersheet").select(columns).eq("raya_call_id", data.callId).limit(1));
+        }
+        const match = matches?.[0];
+        if (match) return { call_transcript: String(match.call_transcript ?? ""), final_summary: String(match.call_summary ?? ""), call_recording_url: String(match.call_recording_url ?? ""), effectiveTab: "ka_master" };
+      }
+    }
+
     // Fallback: heavy columns still only in the sheet (older calls / summary).
     const channel = ((row as Record<string, unknown> | null)?.channel as string | undefined) ?? "outbound";
     try {
@@ -208,7 +240,37 @@ export const fetchCallDetail = createServerFn({ method: "GET" })
     return { call_transcript: transcript, final_summary: summary, call_recording_url: recording, effectiveTab: "supabase" };
   });
 
+async function loadScopedReviewMap(scope: { dataset: ReviewDataset; cityCampaign: string; dateFrom: string }) {
+  const client = await sb(scope.dataset);
+  const reviewClient = await sb();
+  const out: Array<{ call_id: string | null; job_id: string | null; reviewer_email: string | null }> = [];
+  for (let offset = 0; ; ) {
+    const { data: calls, error } = await client.from("call_rows").select("call_id")
+      .eq("program", scope.dataset).eq("city_campaign", scope.cityCampaign).gte("campaign_date", scope.dateFrom)
+      .order("id", { ascending: true }).range(offset, offset + 149);
+    if (error) throw new Error(error.message);
+    if (!calls?.length) break;
+    const ids = calls.map(c => c.call_id).filter((id): id is string => typeof id === "string");
+    if (ids.length) {
+      for (let from = 0; ; ) {
+        const { data: reviews, error: reviewError } = await reviewClient.from("transcript_reviews")
+          .select("call_id, job_id, reviewer_email").eq("dataset", "kkb").in("call_id", ids)
+          .order("id", { ascending: true }).range(from, from + 999);
+        if (reviewError) throw new Error(reviewError.message);
+        if (!reviews?.length) break;
+        out.push(...reviews);
+        from += reviews.length;
+      }
+    }
+    offset += calls.length;
+  }
+  return out;
+}
+
 export const fetchReviewMap = createServerFn({ method: "GET" }).handler(async () => {
+  const { campaignReadScope } = await import("./blue-dots-auth.server");
+  const scope = await campaignReadScope({ cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined, dataset: "kkb" as ReviewDataset });
+  if (scope.cityCampaign && scope.dateFrom) return loadScopedReviewMap({ dataset: scope.dataset, cityCampaign: scope.cityCampaign, dateFrom: scope.dateFrom });
   const client = await sb();
   type Row = { call_id: string | null; job_id: string | null; reviewer_email: string | null };
   const out: Row[] = [];
@@ -267,6 +329,12 @@ export const fetchReviewedCallIds = createServerFn({ method: "GET" })
 export const fetchAllReviewedCallIds = createServerFn({ method: "GET" })
   .inputValidator((data: { program: ReviewDataset }) => data)
   .handler(async ({ data }): Promise<string[]> => {
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    const scope = await campaignReadScope({ dataset: data.program, cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined });
+    if (scope.cityCampaign && scope.dateFrom) {
+      const reviews = await loadScopedReviewMap({ dataset: scope.dataset, cityCampaign: scope.cityCampaign, dateFrom: scope.dateFrom });
+      return Array.from(new Set(reviews.flatMap(r => r.call_id ? [r.call_id] : [])));
+    }
     const client = await sb();
     const ids = new Set<string>();
     // 1) Supabase transcript_reviews for this program (+ legacy null-dataset rows), paginated.
@@ -301,6 +369,16 @@ export const fetchExistingReviews = createServerFn({ method: "GET" })
     const client = await sb();
     const callId = (data.callId ?? "").trim();
     const jobId = (data.jobId ?? "").trim();
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    const scope = await campaignReadScope({ dataset: "kkb", cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined });
+    if (scope.cityCampaign && scope.dateFrom) {
+      if (!callId) return [];
+      const source = await sb("kkb");
+      const { data: calls, error } = await source.from("call_rows").select("call_id").eq("program", "kkb")
+        .eq("city_campaign", scope.cityCampaign).gte("campaign_date", scope.dateFrom).eq("call_id", callId).limit(1);
+      if (error) throw new Error(error.message);
+      if (!calls?.length) return [];
+    }
     let query = client
       .from("transcript_reviews")
       .select(

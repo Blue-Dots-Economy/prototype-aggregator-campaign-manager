@@ -80,8 +80,10 @@ function StatCard({ label, value, tone }: { label: string; value: number; tone?:
 
 function ReviewHub() {
   const { programId } = useProgram();
-  const dataset = programId;
   const { session } = useAuth();
+  const voicera = session?.role === "voicera";
+  const dataset = voicera ? "kkb" : programId;
+  const scope = voicera ? { cityCampaign: "Hubli-Dharwad", dateFrom: "2026-12-02" } : {};
   const email = session?.email;
   const navigate = useNavigate();
 
@@ -89,8 +91,8 @@ function ReviewHub() {
   const [cohortIds, setCohortIds] = useState<string[] | null>(null);
   const [cohortReady, setCohortReady] = useState(false);
   const useTargeted = !!cohortIds && cohortIds.length > 0 && cohortIds.length <= 5000;
-  const fullQuery = useReviewCalls(dataset, { enabled: cohortReady && !useTargeted });
-  const targetedQuery = useReviewCallsByIds(dataset, cohortIds ?? [], { enabled: useTargeted });
+  const fullQuery = useReviewCalls(dataset, { enabled: cohortReady && !useTargeted, ...scope });
+  const targetedQuery = useReviewCallsByIds(dataset, cohortIds ?? [], { enabled: useTargeted, ...scope });
   const mapQuery = useReviewMap();
   const calls: ReviewCall[] | null = ((useTargeted ? targetedQuery.data : fullQuery.data) ?? null) as ReviewCall[] | null;
 
@@ -163,11 +165,11 @@ function ReviewHub() {
       return rows;
     }
     const rows = baseSet.filter((c) => {
-      if (filters.day !== "All" && c.campaign_day !== filters.day) return false;
-      if (filters.date.length > 0 && !filters.date.includes(c.campaign_date)) return false;
+      if (!voicera && filters.day !== "All" && c.campaign_day !== filters.day) return false;
+      if (!voicera && filters.date.length > 0 && !filters.date.includes(c.campaign_date)) return false;
       if (filters.campaign !== "All" && c.campaign_type !== filters.campaign) return false;
       if (filters.lang !== "All" && c.language !== filters.lang) return false;
-      if (filters.city !== "All" && c.city_campaign !== filters.city) return false;
+      if (!voicera && filters.city !== "All" && c.city_campaign !== filters.city) return false;
       if (filters.outcome !== "All" && c.call_outcome !== filters.outcome) return false;
       if (filters.dropReason !== "All" && c.drop_reason !== filters.dropReason) return false;
       if (dataset === "kkb" && filters.channel !== "All" && String(c.channel || "outbound").toLowerCase() !== filters.channel.toLowerCase()) return false;
@@ -196,7 +198,7 @@ function ReviewHub() {
       return parseIst(b.call_datetime_ist) - parseIst(a.call_datetime_ist);
     });
     return rows;
-  }, [calls, baseSet, filters, searchTokens, statusMap]);
+  }, [calls, baseSet, filters, searchTokens, statusMap, voicera]);
 
   const searchDiag = useMemo(() => {
     if (searchTokens.length === 0) return null;
@@ -315,10 +317,10 @@ function ReviewHub() {
 
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-2">
           {dataset === "kkb" && <SelectFilter value={filters.channel} onChange={(v) => set("channel", v)} options={CHANNEL_OPTIONS} placeholder="Channel" />}
-          <SelectFilter value={filters.day} onChange={(v) => set("day", v)} options={["All", ...options.days]} placeholder="Day" />
+          {!voicera && <SelectFilter value={filters.day} onChange={(v) => set("day", v)} options={["All", ...options.days]} placeholder="Day" />}
           <SelectFilter value={filters.campaign} onChange={(v) => set("campaign", v)} options={["All", ...options.campaigns]} placeholder="Campaign" />
           <SelectFilter value={filters.lang} onChange={(v) => set("lang", v)} options={["All", ...options.langs]} placeholder="Language" />
-          <SelectFilter value={filters.city} onChange={(v) => set("city", v)} options={["All", ...options.cities]} placeholder="City" />
+          {!voicera && <SelectFilter value={filters.city} onChange={(v) => set("city", v)} options={["All", ...options.cities]} placeholder="City" />}
           <SelectFilter value={filters.outcome} onChange={(v) => set("outcome", v)} options={["All", ...options.outcomes]} placeholder="Outcome" />
           <SelectFilter value={filters.duration} onChange={(v) => set("duration", v)} options={DURATION_OPTIONS} placeholder="Duration" />
           <SelectFilter value={filters.intent} onChange={(v) => set("intent", v)} options={INTENT_OPTIONS} placeholder="Intent" />
@@ -341,7 +343,7 @@ function ReviewHub() {
               </button>
             ))}
           </div>
-          {session?.role !== "jfc_readonly" && <button
+          {session?.role !== "jfc_readonly" && !voicera && <button
             type="button"
             onClick={startBulk}
             className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"

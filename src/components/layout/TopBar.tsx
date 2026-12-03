@@ -18,7 +18,7 @@ export function TopBar() {
   const { config } = useProgram();
   const { session } = useAuth();
   const canDirectLaunch = session?.role === "admin" || session?.role === "jfc";
-  const readOnly = session?.role === "jfc_readonly";
+  const readOnly = session?.role === "jfc_readonly" || session?.role === "voicera";
   const pilot = isBlueDotsV2Pilot(session?.email);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isUserOverview = pathname === "/user-level-analysis";
@@ -66,7 +66,7 @@ export function TopBar() {
               {isSyncing ? "Updating…" : `Updated ${ago}`}
             </span>
             )}
-            <Button
+            {session?.role !== "voicera" && <Button
               variant="outline"
               size="sm"
               className="gap-1.5"
@@ -76,7 +76,7 @@ export function TopBar() {
             >
               <RefreshCw className={`h-4 w-4 ${isSyncing ? "animate-spin" : ""}`} />
               {isSyncing ? "Syncing…" : "Refresh"}
-            </Button>
+            </Button>}
             {canDirectLaunch && (
               <Link to="/launch">
                 <Button variant="outline" size="sm" className="gap-1.5">

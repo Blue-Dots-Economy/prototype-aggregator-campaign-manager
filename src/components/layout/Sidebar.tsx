@@ -197,7 +197,7 @@ export function Sidebar() {
       <div className="px-5 pt-6 pb-4">
         <BlueDotsMark />
 
-        <div
+        {role !== "voicera" && <div
           role="group"
           aria-label="Select program"
           title={programLocked ? "Program filter doesn't apply on My Bluedots" : undefined}
@@ -221,7 +221,7 @@ export function Sidebar() {
               {id}
             </button>
           ))}
-        </div>
+        </div>}
       </div>
 
       <nav className="flex-1 px-3 py-2 space-y-5 overflow-y-auto">

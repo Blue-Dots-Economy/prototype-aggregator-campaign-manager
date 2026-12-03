@@ -24,6 +24,7 @@ import {
 } from "@/lib/review.functions";
 import type { ProgramConfig, ProgramId } from "./registry";
 import { toast } from "sonner";
+import { useAuth } from "@/auth/context";
 
 
 export interface OverviewFilters {
@@ -129,6 +130,7 @@ export function useFunnelDurations(config: ProgramConfig, filters?: OverviewFilt
 }
 
 export function useDkbDropAnalysis(filters?: OverviewFilters) {
+  const { session } = useAuth();
   const fn = useServerFn(fetchDkbDropAnalysis);
   const state = filters?.state ?? "all";
   const dateFrom = filters?.dateFrom ?? null;
@@ -138,6 +140,7 @@ export function useDkbDropAnalysis(filters?: OverviewFilters) {
   const channel = filters?.channel ?? "all";
   return useQuery<KkbDropAnalysisPayload>({
     queryKey: ["dkb-drop-analysis", state, dateFrom, dateTo, campaignType, campaign, channel],
+    enabled: session?.role !== "voicera",
     queryFn: () => fn({ data: { state, dateFrom, dateTo, campaignType, campaign, channel } }),
     staleTime: 5 * 60_000,
     gcTime: 30 * 60_000,
@@ -207,8 +210,10 @@ export function useSyncProgram(programId: ProgramId) {
  * aggregates refetch when the sync finishes.
  */
 export function useAutoFreshness(programId: ProgramId, lastSyncedAt: string | null | undefined) {
+  const { session } = useAuth();
   const sync = useSyncProgram(programId);
   useEffect(() => {
+    if (session?.role === "voicera") return;
     if (sync.isPending) return;
     const ageMs = lastSyncedAt ? Date.now() - new Date(lastSyncedAt).getTime() : Infinity;
     if (ageMs > STALE_AFTER_MS) {
@@ -216,19 +221,19 @@ export function useAutoFreshness(programId: ProgramId, lastSyncedAt: string | nu
     }
     // We intentionally only re-run when the program or the timestamp changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [programId, lastSyncedAt]);
+  }, [programId, lastSyncedAt, session?.role]);
   return sync;
 }
 
-export function useReviewCallsByIds(dataset: ReviewDataset, ids: string[], opts?: { enabled?: boolean }) {
+export function useReviewCallsByIds(dataset: ReviewDataset, ids: string[], opts?: { enabled?: boolean; cityCampaign?: string; dateFrom?: string }) {
   const fn = useServerFn(fetchReviewCallsByIds);
   const sorted = [...ids].sort();
   let h = 0;
   for (const id of sorted) for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
   const key = `${sorted.length}:${h}:${sorted[0] ?? ""}:${sorted[sorted.length - 1] ?? ""}`;
   return useQuery<Array<Record<string, string>>>({
-    queryKey: ["review-calls-by-ids", dataset, key],
-    queryFn: () => fn({ data: { dataset, ids: sorted } }),
+    queryKey: ["review-calls-by-ids", dataset, key, opts?.cityCampaign, opts?.dateFrom],
+    queryFn: () => fn({ data: { dataset, ids: sorted, cityCampaign: opts?.cityCampaign, dateFrom: opts?.dateFrom } }),
     enabled: (opts?.enabled ?? true) && ids.length > 0,
     staleTime: 60_000,
     gcTime: 5 * 60_000,
@@ -242,14 +247,14 @@ export function useReviewCallsByIds(dataset: ReviewDataset, ids: string[], opts?
 const REVIEW_PAGE = 1000;
 const REVIEW_PAGE_CONCURRENCY = 6;
 
-export function useReviewCalls(dataset: ReviewDataset, opts?: { enabled?: boolean }) {
+export function useReviewCalls(dataset: ReviewDataset, opts?: { enabled?: boolean; cityCampaign?: string; dateFrom?: string }) {
   const fn = useServerFn(fetchReviewCalls);
   return useQuery<Array<Record<string, string>>>({
-    queryKey: ["review-calls", dataset],
+    queryKey: ["review-calls", dataset, opts?.cityCampaign, opts?.dateFrom],
     queryFn: async () => {
       // The full list is larger than one server-function response can carry, so
       // pull it in slices and stitch them back into the server's order.
-      const first = await fn({ data: { dataset, offset: 0, limit: REVIEW_PAGE } });
+      const first = await fn({ data: { dataset, offset: 0, limit: REVIEW_PAGE, cityCampaign: opts?.cityCampaign, dateFrom: opts?.dateFrom } });
       // The database may hand back fewer rows than asked; step by what actually
       // arrived so no slice of calls is ever skipped.
       const step = first.rows.length || REVIEW_PAGE;
@@ -260,7 +265,7 @@ export function useReviewCalls(dataset: ReviewDataset, opts?: { enabled?: boolea
       const worker = async () => {
         while (next < offsets.length) {
           const i = next++;
-          const page = await fn({ data: { dataset, offset: offsets[i], limit: REVIEW_PAGE } });
+          const page = await fn({ data: { dataset, offset: offsets[i], limit: REVIEW_PAGE, cityCampaign: opts?.cityCampaign, dateFrom: opts?.dateFrom } });
           slots[i + 1] = page.rows;
         }
       };

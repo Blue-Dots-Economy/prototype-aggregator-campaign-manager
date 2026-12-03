@@ -37,6 +37,9 @@ export const fetchNorthStar = createServerFn({ method: "GET" })
 export const saveNorthStar = createServerFn({ method: "POST" })
   .inputValidator((d: { program: string; key: string; threshold: number | null; enabled?: boolean }) => d)
   .handler(async ({ data }) => {
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    const scope = await campaignReadScope({ ...data, cityCampaign: undefined as string | undefined });
+    if (scope.cityCampaign) throw new Error("This account is read-only.");
     const client = await sb();
     const { error } = await client.from("north_star_config").upsert(
       {

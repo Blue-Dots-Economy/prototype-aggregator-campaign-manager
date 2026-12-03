@@ -10,6 +10,7 @@ import {
 import { useAuth } from "@/auth/context";
 import { isBlueDotsV2Pilot } from "@/auth/permissions";
 import { pilotFilters } from "@/lib/campaign-v2-filters";
+import { registry } from "@/programs/registry";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -24,7 +25,10 @@ export const Route = createFileRoute("/")({
 });
 
 function Overview() {
-  const { config } = useProgram();
+  const { session } = useAuth();
+  const voicera = session?.role === "voicera";
+  const { config: selectedConfig } = useProgram();
+  const config = voicera ? registry.kkb : selectedConfig;
   const isDkb = config.id === "dkb";
   const [filters, setFilters] = useState<OverviewFilterValue>({
     state: "all",
@@ -33,15 +37,17 @@ function Overview() {
     campaignType: "all",
     channel: "all",
   });
-  const { session } = useAuth();
   const pilot = isBlueDotsV2Pilot(session?.email);
   const pf = pilot ? pilotFilters(config.id, filters) : null;
-  const query = useProgramAggregates(config, pf ? pf.filters : filters);
+  const effectiveFilters: OverviewFilterValue = voicera
+    ? { state: "KA", dateFrom: "2026-12-02", dateTo: null, campaignType: "all", channel: "all" }
+    : pf ? pf.filters : filters;
+  const query = useProgramAggregates(config, effectiveFilters);
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <OverviewFilters value={filters} onChange={setFilters} showCampaignType={!isDkb} showChannel />
+        {voicera ? <span className="text-xs text-muted-foreground">Karnataka · from 2 Dec 2026 · Read-only</span> : <OverviewFilters value={filters} onChange={setFilters} showCampaignType={!isDkb} showChannel />}
         {query.isFetching && (
           <span className="text-xs text-muted-foreground">Updating…</span>
         )}
@@ -52,10 +58,10 @@ function Overview() {
       )}
       <ProgramAnalytics
         config={config}
-        filters={pf ? pf.filters : filters}
+        filters={effectiveFilters}
         campaign={pf?.filters.campaign ?? undefined}
         pilot={pilot}
-        onClearFilters={() =>
+        onClearFilters={voicera ? undefined : () =>
           setFilters({
             state: "all",
             dateFrom: null,

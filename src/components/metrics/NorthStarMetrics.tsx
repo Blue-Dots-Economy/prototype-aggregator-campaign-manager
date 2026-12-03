@@ -6,6 +6,7 @@ import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover
 import { Button } from "@/components/ui/button";
 import { fetchNorthStar, saveNorthStar } from "@/lib/north-star.functions";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/auth/context";
 
 type Def = { key: string; label: string; num: string; den: string };
 const KKB_DEFS: Def[] = [
@@ -23,6 +24,8 @@ function statusColor(value: number | null, threshold: number | null): string {
 }
 
 export function NorthStarMetrics({ program, m }: { program: string; m: Record<string, number> }) {
+  const { session } = useAuth();
+  const readOnly = session?.role === "voicera";
   const qc = useQueryClient();
   const fetchFn = useServerFn(fetchNorthStar);
   const saveFn = useServerFn(saveNorthStar);
@@ -68,9 +71,9 @@ export function NorthStarMetrics({ program, m }: { program: string; m: Record<st
       <PopoverContent align="end" className="w-[400px] p-0">
         <div className="flex items-center justify-between border-b border-border px-3 py-2">
           <span className="text-sm font-semibold">North Star Metrics</span>
-          <button type="button" onClick={() => setEdit((e) => !e)} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+          {!readOnly && <button type="button" onClick={() => setEdit((e) => !e)} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
             {edit ? <><Check className="h-3.5 w-3.5" /> Done</> : <><Pencil className="h-3 w-3" /> Edit</>}
-          </button>
+          </button>}
         </div>
         <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-4 gap-y-2 px-3 py-3 text-xs">
           <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Metric</div>
@@ -80,7 +83,7 @@ export function NorthStarMetrics({ program, m }: { program: string; m: Record<st
             <Fragment key={it.key}>
               <div className="truncate text-foreground">{it.label}</div>
               <div className="text-right tabular-nums text-muted-foreground">
-                {edit ? (
+                {edit && !readOnly ? (
                   <input
                     type="number"
                     defaultValue={it.threshold ?? ""}

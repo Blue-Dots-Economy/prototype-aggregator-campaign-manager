@@ -160,9 +160,9 @@ function TranscriptReview() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { programId } = useProgram();
-  const dataset = programId;
   const { session } = useAuth();
-  const readOnly = session?.role === "jfc_readonly";
+  const dataset = session?.role === "voicera" ? "kkb" : programId;
+  const readOnly = session?.role === "jfc_readonly" || session?.role === "voicera";
   const reviewerEmail = (session?.email || "").toLowerCase();
   const isAdmin = reviewerEmail === "admin@bluedots.com";
 
