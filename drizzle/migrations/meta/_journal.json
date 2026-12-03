@@ -64,6 +64,13 @@
       "when": 1796201906852,
       "tag": "0008_lock_down_server_only_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796271449616,
+      "tag": "0009_kkb_fill_city_campaign_from_jfc",
+      "breakpoints": true
     }
   ]
 }
