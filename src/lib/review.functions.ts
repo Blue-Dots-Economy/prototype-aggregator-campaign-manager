@@ -10,9 +10,12 @@ import {
 
 export type ReviewDataset = "kkb" | "dkb";
 
-async function sb(program?: ReviewDataset) {
-  const { sbFor } = await import("@/lib/db.server");
-  return sbFor(program);
+// `region` ("KA" for Hubli-Dharwad scope) routes KKB call_rows reads to the KA project (esbp),
+// which carries the Karnataka data. Omit region to keep the default routing (used for
+// sheet_connections and the transcript_reviews client, which live on the main project).
+async function sb(program?: ReviewDataset, region?: string) {
+  const { sbForRead } = await import("@/lib/db.server");
+  return sbForRead(program, region);
 }
 
 function normKey(h: string): string {
@@ -96,7 +99,8 @@ export const fetchReviewCalls = createServerFn({ method: "GET" })
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     const scope = await campaignReadScope({ cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined, ...data });
     data = scope;
-    const client = await sb(data.dataset);
+    const region = scope.cityCampaign === "Hubli-Dharwad" ? "KA" : undefined;
+    const client = await sb(data.dataset, region);
     const offset = Math.max(0, Math.floor(data.offset ?? 0));
     const limit = Math.min(Math.max(1, Math.floor(data.limit ?? LIST_PAGE)), MAX_LIST_ROWS);
     let query = client
@@ -123,7 +127,8 @@ export const fetchReviewCallsByIds = createServerFn({ method: "GET" })
     data = scope;
     const ids = Array.from(new Set((data.ids ?? []).map((x) => String(x ?? "").trim()).filter(Boolean)));
     if (ids.length === 0) return [];
-    const client = await sb(data.dataset);
+    const region = scope.cityCampaign === "Hubli-Dharwad" ? "KA" : undefined;
+    const client = await sb(data.dataset, region);
     const chunks: string[][] = [];
     for (let i = 0; i < ids.length; i += 150) chunks.push(ids.slice(i, i + 150));
     const rows: Record<string, unknown>[] = [];
@@ -159,7 +164,8 @@ export const fetchReviewCall = createServerFn({ method: "GET" })
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     const scope = await campaignReadScope({ cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined, ...data });
     data = scope;
-    const client = await sb(data.dataset);
+    const region = scope.cityCampaign === "Hubli-Dharwad" ? "KA" : undefined;
+    const client = await sb(data.dataset, region);
     const scopedQuery = () => {
       let query = client.from("call_rows").select(REVIEW_COLS)
         .eq("program", data.dataset).eq("call_id", data.callId);
@@ -184,7 +190,8 @@ export const fetchCallDetail = createServerFn({ method: "GET" })
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     const scope = await campaignReadScope({ cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined, ...data });
     data = scope;
-    const client = await sb(data.dataset);
+    const region = scope.cityCampaign === "Hubli-Dharwad" ? "KA" : undefined;
+    const client = await sb(data.dataset, region);
     let query = client.from("call_rows").select("channel, data")
       .eq("program", data.dataset).eq("call_id", data.callId);
     if (scope.cityCampaign) query = query.eq("city_campaign", scope.cityCampaign);
@@ -241,7 +248,8 @@ export const fetchCallDetail = createServerFn({ method: "GET" })
   });
 
 async function loadScopedReviewMap(scope: { dataset: ReviewDataset; cityCampaign: string; dateFrom: string }) {
-  const client = await sb(scope.dataset);
+  const region = scope.cityCampaign === "Hubli-Dharwad" ? "KA" : undefined;
+  const client = await sb(scope.dataset, region);
   const reviewClient = await sb();
   const out: Array<{ call_id: string | null; job_id: string | null; reviewer_email: string | null }> = [];
   for (let offset = 0; ; ) {

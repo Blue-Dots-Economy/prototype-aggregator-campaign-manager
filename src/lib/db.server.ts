@@ -33,6 +33,16 @@ function secondClient(): SupabaseClient | null {
   if (!url || !key) return null;
   return createClient(url, key, OPTS);
 }
+// KA source project (esbp / campaign-manager-ka). Holds the Karnataka (Hubli-Dharwad) KKB
+// data plus a ported read model (call_rows view + aggregate RPCs). KA-scoped KKB reads come
+// from here — see sbForRead. Gated on KA_SUPABASE_SERVICE_ROLE_KEY: absent => no-op (reads
+// stay on the existing project, so GZB/all are untouched).
+function kaReadClient(): SupabaseClient | null {
+  const url = process.env.KA_SUPABASE_URL || "https://esbpdppzqwvywwuvszoo.supabase.co";
+  const key = process.env.KA_SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) return null;
+  return createClient(url, key, OPTS);
+}
 function actorEmail(): string | null {
   try {
     const cookie = getRequest()?.headers?.get("cookie");
@@ -64,6 +74,19 @@ export function sbFor(program?: string): SupabaseClient {
     }
   } catch { /* fall through to current */ }
   return currentClient();
+}
+/** Read-path selector that also honours the read REGION. KA-scoped KKB reads come from the KA
+ *  project (esbp, which carries the Hubli-Dharwad data); every other read keeps the existing
+ *  per-actor/per-program routing (sbFor). `region` is the already-verified scope value
+ *  ("KA"/"GZB"/"all") set server-side by campaignReadScope — never raw client input. */
+export function sbForRead(program?: string, region?: string): SupabaseClient {
+  try {
+    if (program === "kkb" && region === "KA") {
+      const ka = kaReadClient();
+      if (ka) return ka;
+    }
+  } catch { /* fall through to sbFor */ }
+  return sbFor(program);
 }
 /** Project selector for AUTH/LOGIN paths (no actor cookie exists yet), so it must be
  *  flag-based only. New project when cutover is ON and its env is present; else current. */

@@ -3,9 +3,11 @@ import type { CallRow } from "@/programs/data";
 import type { ProgramId } from "@/programs/registry";
 
 
-const sb = createServerOnlyFn(async (program?: ProgramId | string) => {
-  const { sbFor } = await import("@/lib/db.server");
-  return sbFor(program);
+// `region` is the verified scope value ("KA"/"GZB"/"all") from campaignReadScope. KA-scoped
+// KKB reads are routed to the KA project (esbp); all other reads keep the default routing.
+const sb = createServerOnlyFn(async (program?: ProgramId | string, region?: string) => {
+  const { sbForRead } = await import("@/lib/db.server");
+  return sbForRead(program, region);
 });
 
 function asYesNoBool(v: string | undefined): boolean {
@@ -683,7 +685,7 @@ export const fetchProgramAggregates = createServerFn({ method: "GET" })
     try {
       let payload: AggregateRpcPayload;
       try {
-        const client = await sb(program);
+        const client = await sb(program, state);
         const { data: rpcData, error } = await client.rpc("get_program_aggregate_payload", {
           _program: program,
           _state: state,
@@ -773,7 +775,7 @@ export const fetchKkbDropAnalysis = createServerFn({ method: "GET" })
     data = await campaignReadScope(data);
     const empty: KkbDropAnalysisPayload = { stages: [], buckets: [], maxCell: 0, grandTotal: 0 };
     try {
-      const client = await sb("kkb");
+      const client = await sb("kkb", data.state && data.state !== "all" ? data.state : "all");
       const { data: rpcData, error } = await client.rpc("get_kkb_drop_analysis", {
         _state: data.state && data.state !== "all" ? data.state : "all",
         _date_from: data.dateFrom ?? null,
@@ -844,7 +846,7 @@ export const fetchCampaignList = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }): Promise<CampaignListItem[]> => {
     try {
-      const client = await sb(data.program);
+      const client = await sb(data.program, data.state && data.state !== "all" ? data.state : "all");
       const { data: rpcData, error } = await client.rpc("get_campaign_list", {
         _program: data.program,
         _state: data.state && data.state !== "all" ? data.state : "all",
@@ -901,7 +903,7 @@ export const fetchCampaignDropCauses = createServerFn({ method: "GET" })
       phaseShare: [],
     };
     try {
-      const client = await sb("kkb");
+      const client = await sb("kkb", data.state && data.state !== "all" ? data.state : "all");
       const { data: rpcData, error } = await client.rpc("get_campaign_drop_causes", {
         _campaign: data.campaign,
         _state: data.state && data.state !== "all" ? data.state : "all",
@@ -982,7 +984,7 @@ export const fetchFunnelCallIds = createServerFn({ method: "GET" })
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     data = await campaignReadScope(data);
     try {
-      const client = await sb(data.program);
+      const client = await sb(data.program, data.state && data.state !== "all" ? data.state : "all");
       const { data: rpcData, error } = await client.rpc("get_funnel_call_ids", {
         _program: data.program,
         _state: data.state && data.state !== "all" ? data.state : "all",
@@ -1021,7 +1023,7 @@ export const fetchFunnelDurations = createServerFn({ method: "GET" })
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     data = await campaignReadScope(data);
     try {
-      const client = await sb(data.program);
+      const client = await sb(data.program, data.state && data.state !== "all" ? data.state : "all");
       const { data: rpcData, error } = await client.rpc("get_funnel_durations", {
         _program: data.program,
         _state: data.state && data.state !== "all" ? data.state : "all",
@@ -1055,7 +1057,7 @@ export const fetchKkbCallOutcomes = createServerFn({ method: "GET" })
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     data = await campaignReadScope(data);
     try {
-      const client = await sb("kkb");
+      const client = await sb("kkb", data.state && data.state !== "all" ? data.state : "all");
       const { data: rpcData, error } = await client.rpc("get_kkb_call_outcomes", {
         _state: data.state && data.state !== "all" ? data.state : "all",
         _date_from: data.dateFrom ?? null,

@@ -13,6 +13,7 @@ vi.mock("@tanstack/react-start", () => ({
 vi.mock("./db.server", () => ({
   sbForAuth: () => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: mocks.actor }) }) }) }),
   sbFor: () => ({ from: mocks.query, rpc: mocks.rpc }),
+  sbForRead: () => ({ from: mocks.query, rpc: mocks.rpc }),
 }));
 vi.mock("./sheets.server", () => ({ getCallDetail: mocks.sheet }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ from: mocks.master }) }));
