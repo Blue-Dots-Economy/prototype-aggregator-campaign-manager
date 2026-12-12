@@ -35,8 +35,15 @@ describe("pilot session hydration", () => {
     expect(fetchServer).not.toHaveBeenCalled();
   });
 
-  it("never silently restores an admin, including a pilot admin", async () => {
-    await expect(resolvePilotHydration({ email: verified.email, role: "admin" }, async () => ({ ...verified, role: "admin" }))).resolves.toBeNull();
+  it("restores a pilot admin only from a verified server session", async () => {
+    await expect(resolvePilotHydration({ email: verified.email, role: "admin" }, async () => ({ ...verified, role: "admin" }))).resolves.toMatchObject({ email: verified.email, role: "admin" });
+    await expect(resolvePilotHydration({ email: verified.email, role: "admin" }, async () => null)).resolves.toBeNull();
+  });
+
+  it("never restores a non-pilot admin", async () => {
+    const fetchServer = vi.fn(async () => ({ ...verified, email: "admin@example.com", role: "admin" as const }));
+    await expect(resolvePilotHydration({ email: "admin@example.com", role: "admin" }, fetchServer)).resolves.toBeNull();
+    expect(fetchServer).not.toHaveBeenCalled();
   });
 });
 

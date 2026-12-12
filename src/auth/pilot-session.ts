@@ -24,8 +24,8 @@ export async function resolvePilotHydration(
   if (typeof storedEmail !== "string" || !isBlueDotsV2Pilot(storedEmail)) return null;
 
   const verified = await fetchServer();
-  // The existing admin rule always wins: admins are never silently restored.
-  if (!verified || verified.role === "admin" || !isBlueDotsV2Pilot(verified.email)) return null;
+  // Pilot accounts (including a pilot admin) restore only from the signed httpOnly cookie plus an active registry row.
+  if (!verified || !isBlueDotsV2Pilot(verified.email)) return null;
   return {
     email: verified.email.trim().toLowerCase(),
     role: verified.role,
