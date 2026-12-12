@@ -1,0 +1,43 @@
+import { isBlueDotsV2Pilot } from "@/auth/permissions";
+import type { Role, Session } from "@/auth/context";
+
+export const PILOT_SESSION_NOTICE_KEY = "rozgar-pilot-session-expired";
+export const PILOT_SESSION_NOTICE = "Your session expired, please sign in again.";
+
+export type PilotServerSession = {
+  email: string;
+  role: Role;
+  name: string | null;
+  district: string | null;
+  program: string | null;
+  node_type: string | null;
+  node_name: string | null;
+};
+
+/** Only a pilot's server-verified registry session may replace the stored browser session. */
+export async function resolvePilotHydration(
+  stored: unknown,
+  fetchServer: () => Promise<PilotServerSession | null>,
+): Promise<Session | null> {
+  if (!stored || typeof stored !== "object") return null;
+  const storedEmail = (stored as { email?: unknown }).email;
+  if (typeof storedEmail !== "string" || !isBlueDotsV2Pilot(storedEmail)) return null;
+
+  const verified = await fetchServer();
+  // The existing admin rule always wins: admins are never silently restored.
+  if (!verified || verified.role === "admin" || !isBlueDotsV2Pilot(verified.email)) return null;
+  return {
+    email: verified.email.trim().toLowerCase(),
+    role: verified.role,
+    name: verified.name,
+    district: verified.district,
+    program: verified.program,
+    nodeType: verified.node_type,
+    nodeName: verified.node_name,
+  };
+}
+
+export function isPilotSessionError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  return /please sign in again|unauthorized|jwt\s*expired|jwtexpired|session.*(?:expired|missing)|(?:expired|missing).*session/i.test(message);
+}

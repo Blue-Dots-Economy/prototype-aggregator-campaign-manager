@@ -32,4 +32,5 @@
 - Campaign Overview V2 pilot extras (KKB inbound district scoping by campaign name, cheap header sync label, reason-specific empty states, DKB hiring wording and concurrency explanation) are gated by `isBlueDotsV2Pilot` and only read via existing RPCs or the pilot-checked `fetchV2SyncStatus`; non-pilot render paths stay unchanged.
 
 - Campaign reads apply registry-verified signed-session scopes server-side, including background Overview comparisons and Review detail reads; browser roles only control read-only affordances.
+- Pilot session restore uses `fetchPilotSession` to verify the signed cookie and active registry row before replacing browser state; shared query/mutation expiry handling and login-page notices remain gated by `isBlueDotsV2Pilot`, while admins are never silently restored.
 - Unit tests use the dedicated Vitest config without the app's RPC transformer so handler authorization is actually executed.

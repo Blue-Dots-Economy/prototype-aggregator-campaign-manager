@@ -1,7 +1,11 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useNavigate } from "@tanstack/react-router";
 import { resolveLogin } from "@/lib/reviewers.functions";
+import { fetchPilotSession } from "@/lib/pilot-session.functions";
+import { isBlueDotsV2Pilot } from "@/auth/permissions";
+import { isPilotSessionError, PILOT_SESSION_NOTICE_KEY, resolvePilotHydration } from "@/auth/pilot-session";
 
 const STORAGE_KEY = "rozgar-auth";
 const COOKIE_KEY = "rozgar_auth";
@@ -42,33 +46,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const resolve = useServerFn(resolveLogin);
+  const fetchPilot = useServerFn(fetchPilotSession);
+  const sessionRef = useRef<Session | null>(null);
+  const logoutRef = useRef<() => void>(() => {});
+  const expiryHandledRef = useRef(false);
+  sessionRef.current = session;
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      try {
-        let raw = window.localStorage.getItem(STORAGE_KEY);
-        if (!raw) raw = readCookie(COOKIE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed?.email && (parsed.role === "user" || parsed.role === "coordinator" || parsed.role === "jfc_readonly" || parsed.role === "voicera")) {
-            // Low-risk UI sessions may restore; server permissions still use the signed credential.
-            setSession(parsed);
-            // Re-sync both stores so whichever was missing gets refilled.
-            try { window.localStorage.setItem(STORAGE_KEY, raw); } catch { /* ignore */ }
-            writeCookie(COOKIE_KEY, raw);
-          } else {
-            // Never silently restore an admin (or unknown) session — admin must
-            // log in explicitly every time so a shared browser can't leave the
-            // next person signed in as admin. Clear the stale stored session.
-            try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
-            clearCookie(COOKIE_KEY);
-            queryClient.clear();
+    let cancelled = false;
+    const clearStored = () => {
+      try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+      clearCookie(COOKIE_KEY);
+      queryClient.clear();
+    };
+    const restore = (next: Session, raw: string) => {
+      expiryHandledRef.current = false;
+      setSession(next);
+      try { window.localStorage.setItem(STORAGE_KEY, raw); } catch { /* ignore */ }
+      writeCookie(COOKIE_KEY, raw);
+    };
+
+    const hydrate = async () => {
+      if (typeof window !== "undefined") {
+        try {
+          let raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) raw = readCookie(COOKIE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed?.email && isBlueDotsV2Pilot(parsed.email)) {
+              // A pilot's browser role is only a hint; the signed cookie and active registry row decide.
+              let verified: Session | null = null;
+              try { verified = await resolvePilotHydration(parsed, () => fetchPilot()); } catch { /* clear below */ }
+              if (cancelled) return;
+              if (verified) restore(verified, JSON.stringify(verified));
+              else clearStored();
+            } else if (parsed?.email && (parsed.role === "user" || parsed.role === "coordinator" || parsed.role === "jfc_readonly" || parsed.role === "voicera")) {
+              // Existing low-risk roles restore exactly as before.
+              restore(parsed, raw);
+            } else {
+              // Never silently restore an admin (or unknown) session — admin must
+              // log in explicitly every time so a shared browser can't leave the
+              // next person signed in as admin. Clear the stale stored session.
+              clearStored();
+            }
           }
-        }
-      } catch { /* ignore */ }
-    }
-    setHydrated(true);
+        } catch { /* ignore */ }
+      }
+      if (!cancelled) setHydrated(true);
+    };
+    void hydrate();
+    return () => { cancelled = true; };
   }, []);
 
   const login = async (email: string, password: string) => {
@@ -80,6 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try { window.localStorage.setItem(STORAGE_KEY, raw); } catch { /* ignore */ }
         writeCookie(COOKIE_KEY, raw);
       }
+      expiryHandledRef.current = false;
       setSession(s);
       queryClient.clear();
       return s.role;
@@ -94,6 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try { window.localStorage.setItem(STORAGE_KEY, raw); } catch { /* ignore */ }
       writeCookie(COOKIE_KEY, raw);
     }
+    expiryHandledRef.current = false;
     setSession(s);
     queryClient.clear();
     return s;
@@ -107,7 +138,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
     queryClient.clear();
   };
+  logoutRef.current = logout;
 
+  useEffect(() => {
+    const handleError = (error: unknown) => {
+      const current = sessionRef.current;
+      if (!current || !isBlueDotsV2Pilot(current.email) || expiryHandledRef.current || !isPilotSessionError(error)) return;
+      expiryHandledRef.current = true;
+      try { window.sessionStorage.setItem(PILOT_SESSION_NOTICE_KEY, "1"); } catch { /* ignore */ }
+      logoutRef.current();
+      navigate({ to: "/login", replace: true });
+    };
+
+    const queryCache = queryClient.getQueryCache();
+    const mutationCache = queryClient.getMutationCache();
+    const previousQueryError = queryCache.config.onError;
+    const previousMutationError = mutationCache.config.onError;
+    queryCache.config.onError = (error, query) => {
+      previousQueryError?.(error, query);
+      handleError(error);
+    };
+    mutationCache.config.onError = (error, variables, onMutateResult, mutation, mutationContext) => {
+      previousMutationError?.(error, variables, onMutateResult, mutation, mutationContext);
+      handleError(error);
+    };
+    return () => {
+      queryCache.config.onError = previousQueryError;
+      mutationCache.config.onError = previousMutationError;
+    };
+  }, [navigate, queryClient]);
 
   return (
     <AuthContext.Provider value={{ session, isAuthenticated: !!session, isAdmin: session?.role === "admin", hydrated, login, loginCoordinator, logout }}>

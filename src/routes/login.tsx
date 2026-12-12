@@ -1,14 +1,25 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Briefcase } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/auth/context";
 import { landingFor } from "@/auth/permissions";
 import { AuroraFlow } from "@/components/AuroraFlow";
+import { PILOT_SESSION_NOTICE, PILOT_SESSION_NOTICE_KEY } from "@/auth/pilot-session";
 
 
 export const Route = createFileRoute("/login")({
+  head: () => ({
+    meta: [
+      { title: "Sign in · Blue Dots Dashboard" },
+      { name: "description", content: "Sign in to the Blue Dots operations dashboard." },
+      { property: "og:title", content: "Sign in · Blue Dots Dashboard" },
+      { property: "og:description", content: "Sign in to the Blue Dots operations dashboard." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: LoginPage,
 });
 
@@ -18,9 +29,20 @@ function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem(PILOT_SESSION_NOTICE_KEY)) {
+        setSessionExpired(true);
+        window.sessionStorage.removeItem(PILOT_SESSION_NOTICE_KEY);
+      }
+    } catch { /* ignore */ }
+  }, []);
 
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setSessionExpired(false);
     const role = await login(email, password);
     if (role) navigate({ to: landingFor(role) });
     else setError(true);
@@ -53,7 +75,7 @@ function LoginPage() {
               type="email"
               autoComplete="email"
               value={email}
-              onChange={(e) => { setEmail(e.target.value); setError(false); }}
+              onChange={(e) => { setEmail(e.target.value); setError(false); setSessionExpired(false); }}
               required
               aria-invalid={error || undefined}
               aria-describedby={error ? "login-error" : undefined}
@@ -66,12 +88,13 @@ function LoginPage() {
               type="password"
               autoComplete="current-password"
               value={password}
-              onChange={(e) => { setPassword(e.target.value); setError(false); }}
+              onChange={(e) => { setPassword(e.target.value); setError(false); setSessionExpired(false); }}
               aria-invalid={error || undefined}
               aria-describedby={error ? "login-error" : undefined}
             />
           </div>
-          {error && (
+          {sessionExpired && <p id="login-error" role="alert" className="text-xs text-rose-600">{PILOT_SESSION_NOTICE}</p>}
+          {error && !sessionExpired && (
             <p id="login-error" role="alert" className="text-xs text-rose-600">Not an authorised email, or wrong admin password.</p>
           )}
           <Button type="submit" className="w-full">Sign in</Button>
