@@ -135,6 +135,8 @@ function UserLevelAnalysis() {
     if (isBlueDotsV2Pilot(session.email)) return <UnifiedBluedotsV2 district={session.district} readOnly={session.role === "jfc_readonly"} />;
     return <UnifiedBluedots district={session.district} readOnly={session.role === "jfc_readonly"} />;
   }
+  // The V2 pilot email keeps the district V2 page in any role (e.g. admin); LiveBluedots returns the whole instance in one response and fails.
+  if (session?.district && isBlueDotsV2Pilot(session.email)) return <UnifiedBluedotsV2 district={session.district} readOnly={session.role === "jfc_readonly"} />;
   return <LiveBluedots />;
 }
 
