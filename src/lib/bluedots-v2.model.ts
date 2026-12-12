@@ -6,7 +6,7 @@ export type V2Modes = { live: V2Mode; combined: V2Mode };
 export type V2Profile = { item_id: string; created_by: string; created_at: string | null; lifecycle_status: string | null; role_wanted_raw: string | null; age_masked: string | null; education_category: string | null; work_experience: string | null; is_default_geo: boolean | null };
 export type V2User = { id: string; created_at: string; domains: string[] | null; onboarded_by_org_id: string | null; onboarded_via: string | null };
 export type V2Apply = { source_item_owner: string; created_at: string };
-export type V2Period = "all" | "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month" | `month:${string}`;
+export type V2Period = "all" | "today" | "yesterday" | "last_15_days" | "this_week" | "last_week" | "this_month" | "last_month" | "month_before_last" | `month:${string}` | `custom:${string}`;
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -23,10 +23,18 @@ export function v2TimeWindow(key: V2Period, now: number): [number, number] | nul
   const thisMonth = istStart(year, month, 1);
   if (key === "today") return [today, now];
   if (key === "yesterday") return [today - DAY_MS, today];
+  if (key === "last_15_days") return [today - 14 * DAY_MS, now];
   if (key === "this_week") return [week, now];
   if (key === "last_week") return [week - 7 * DAY_MS, week];
   if (key === "this_month") return [thisMonth, now];
   if (key === "last_month") return [istStart(year, month - 1, 1), thisMonth];
+  if (key === "month_before_last") return [istStart(year, month - 2, 1), istStart(year, month - 1, 1)];
+  const custom = /^custom:(\d{4})-(\d{2})-(\d{2}):(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  if (custom) {
+    const [y1, m1, d1, y2, m2, d2] = custom.slice(1).map(Number) as [number, number, number, number, number, number];
+    const from = istStart(y1, m1 - 1, d1), to = istStart(y2, m2 - 1, d2 + 1);
+    return from < to ? [from, to] : null;
+  }
   const match = /^month:(\d{4})-(\d{2})$/.exec(key);
   if (!match) return null;
   const y = Number(match[1]), m = Number(match[2]);
