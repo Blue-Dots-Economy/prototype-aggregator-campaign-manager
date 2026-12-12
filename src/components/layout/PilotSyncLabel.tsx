@@ -22,9 +22,11 @@ export function PilotSyncLabel({ programId, syncing }: { programId: ProgramId; s
   });
   const last = q.data?.lastSyncedAt ?? null;
   const stale = last ? Date.now() - new Date(last).getTime() > 60 * 60_000 : false;
-  const label = syncing ? "Updating…" : q.isLoading ? "Updated …" : q.isError ? "Updated: unavailable" : last ? `Updated ${ago(last)}` : "Never synced";
+  const baseLabel = syncing ? "Updating…" : q.isLoading ? "Updated …" : q.isError ? "Updated: unavailable" : last ? `Updated ${ago(last)}` : "Never synced";
+  const label = !syncing && q.data?.syncIncomplete ? `${baseLabel} · incomplete` : baseLabel;
   const lines = [
-    last ? `Call data last refreshed: ${new Date(last).toLocaleString()}` : "No refresh recorded for this program",
+    last ? `Call data last refreshed: ${new Date(last).toLocaleString()}` : "No refresh timestamp recorded; this does not establish that call data is absent.",
+    ...(q.data?.syncIncomplete ? ["The latest pipeline refresh is incomplete; some source rows may be missing."] : []),
     ...(q.data?.connections ?? []).map((c) => `· ${c.name} (${c.channel}): sheet ${c.lastSyncedAt ? `last read ${new Date(c.lastSyncedAt).toLocaleString()}` : "never read"}`),
   ];
   return (

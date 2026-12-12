@@ -6,6 +6,49 @@ export type V2Modes = { live: V2Mode; combined: V2Mode };
 export type V2Profile = { item_id: string; created_by: string; created_at: string | null; lifecycle_status: string | null; role_wanted_raw: string | null; age_masked: string | null; education_category: string | null; work_experience: string | null; is_default_geo: boolean | null };
 export type V2User = { id: string; created_at: string; domains: string[] | null; onboarded_by_org_id: string | null; onboarded_via: string | null };
 export type V2Apply = { source_item_owner: string; created_at: string };
+export type V2Period = "all" | "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month" | `month:${string}`;
+
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const istStart = (year: number, month: number, day: number) => Date.UTC(year, month, day) - IST_OFFSET_MS;
+
+/** IST calendar windows: inclusive from, exclusive to. Current periods end at the read time. */
+export function v2TimeWindow(key: V2Period, now: number): [number, number] | null {
+  if (key === "all") return null;
+  const ist = new Date(now + IST_OFFSET_MS);
+  const year = ist.getUTCFullYear(), month = ist.getUTCMonth(), day = ist.getUTCDate();
+  const today = istStart(year, month, day);
+  const dow = (ist.getUTCDay() + 6) % 7;
+  const week = today - dow * DAY_MS;
+  const thisMonth = istStart(year, month, 1);
+  if (key === "today") return [today, now];
+  if (key === "yesterday") return [today - DAY_MS, today];
+  if (key === "this_week") return [week, now];
+  if (key === "last_week") return [week - 7 * DAY_MS, week];
+  if (key === "this_month") return [thisMonth, now];
+  if (key === "last_month") return [istStart(year, month - 1, 1), thisMonth];
+  const match = /^month:(\d{4})-(\d{2})$/.exec(key);
+  if (!match) return null;
+  const y = Number(match[1]), m = Number(match[2]);
+  if (m < 1 || m > 12) return null;
+  return [istStart(y, m - 1, 1), istStart(y, m, 1)];
+}
+
+export function v2TimeRange(key: V2Period, now: number): { from: string | null; to: string | null } {
+  const window = v2TimeWindow(key, now);
+  return window ? { from: new Date(window[0]).toISOString(), to: new Date(window[1]).toISOString() } : { from: null, to: null };
+}
+
+/** Twelve complete IST calendar months, newest first. */
+export function v2MonthOptions(now: number): { value: V2Period; label: string }[] {
+  const ist = new Date(now + IST_OFFSET_MS);
+  return Array.from({ length: 12 }, (_, index) => {
+    const date = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() - index - 1, 1));
+    const value = `month:${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}` as V2Period;
+    return { value, label: date.toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }) };
+  });
+}
+
 export const emptyV2Fields = (): V2Fields => ({ total: 0, role: 0, location: 0, experience: 0, age: 0, education: 0 });
 const emptyMode = (): V2Mode => ({ stats: { dots: 0, new7d: 0, active: 0, atRisk: 0, inactive: 0, strong: 0, moderate: 0, weak: 0, applied: 0 }, fields: emptyV2Fields() });
 export const emptyV2Modes = (): V2Modes => ({ live: emptyMode(), combined: emptyMode() });
@@ -17,13 +60,18 @@ export function addV2Profile(f: V2Fields, p: Omit<V2Profile, 'item_id' | 'create
   f.total++;
   for (const [key, filled] of Object.entries(profileChecks(p))) if (filled) f[key as Exclude<keyof V2Fields, 'total'>]++;
 }
+export function v2DateInScope(date: string | null, scope: { from?: string | null; to?: string | null }) {
+  const time = Date.parse(date ?? "");
+  return (!scope.from || time >= Date.parse(scope.from)) && (!scope.to || time < Date.parse(scope.to));
+}
+
 export function aggregateV2Seekers(users: V2User[], profiles: V2Profile[], applies: V2Apply[], coordIds: string[], scope: { from?: string | null; to?: string | null; source?: string | null }, now = Date.now()) {
   const byCoord: Record<string, V2Modes> = Object.fromEntries(coordIds.map(id => [id, emptyV2Modes()]));
   const byUser = new Map<string, V2Profile[]>();
   for (const p of profiles) { const ps = byUser.get(p.created_by) ?? []; ps.push(p); byUser.set(p.created_by, ps); }
   const latest = new Map<string, number>();
   for (const a of applies) latest.set(a.source_item_owner, Math.max(latest.get(a.source_item_owner) ?? 0, Date.parse(a.created_at) || 0));
-  const inWindow = (date: string | null) => (!scope.from || Date.parse(date ?? '') >= Date.parse(scope.from)) && (!scope.to || Date.parse(date ?? '') < Date.parse(scope.to));
+  const inWindow = (date: string | null) => v2DateInScope(date, scope);
   const sourceOf = (s: string | null) => s === 'link' ? 'qr' : s === 'jobstack_migration' ? 'bulk' : s;
   const DAY = 86400000;
   for (const u of users) {

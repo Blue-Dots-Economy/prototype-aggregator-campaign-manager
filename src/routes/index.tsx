@@ -54,7 +54,7 @@ function Overview() {
       </div>
       {pf?.note && <p className="-mt-3 text-xs text-muted-foreground">{pf.note}</p>}
       {pilot && isDkb && filters.channel === "inbound" && (
-        <p className="-mt-3 text-xs text-muted-foreground">Inbound shows calls providers made to the DKB inbound line (tagged with their city).</p>
+        <p className="-mt-3 text-xs text-muted-foreground">Inbound shows provider call records from the DKB inbound line, using available city or language tags. These are not QR-registration totals.</p>
       )}
       <ProgramAnalytics
         config={config}

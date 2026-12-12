@@ -390,7 +390,7 @@ export function DkbOverviewMetrics({
       {pilot ? (
         <MetricSection
           title="Active hiring"
-          subtitle="From campaign calls · Companies = distinct providers · Openings = sum of vacancies"
+          subtitle="From selected campaign calls · Companies = distinct providers · Openings = summed reported vacancies"
         >
           <p className="-mt-2 mb-3 flex items-start gap-1.5 text-xs text-muted-foreground">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -400,7 +400,7 @@ export function DkbOverviewMetrics({
             <MetricCard
               label="Active openings"
               value={m.activeOpenings}
-              sub="Openings (sum of vacancies) at companies still actively hiring · from campaign calls"
+              sub="Sum of reported vacancies on calls marked active; repeat calls may count the same vacancies more than once"
               previous={prev(previous, "activeOpenings")}
               comparisonLabel={comparisonLabel}
             />

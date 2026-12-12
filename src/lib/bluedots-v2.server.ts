@@ -6,7 +6,7 @@ import { loadCoordinatorQrs, type QrRow } from "./scoped-seekers.server";
 import { isBlueDotsV2Pilot } from "@/auth/permissions";
 import { maskCoordinatorName } from "./mask-name";
 
-import { aggregateV2Seekers, type V2User, type V2Profile, type V2Apply, type V2Modes } from "./bluedots-v2.model";
+import { aggregateV2Seekers, v2DateInScope, type V2User, type V2Profile, type V2Apply, type V2Modes } from "./bluedots-v2.model";
 export type { V2Fields } from "./bluedots-v2.model";
 import type { V2Fields } from "./bluedots-v2.model";
 export type V2QrExtra = { live: number; draft: number; fieldsAll: V2Fields; fieldsLive: V2Fields };
@@ -17,6 +17,8 @@ export type V2District = {
   names: Record<string, string | null>;
   jobs: { listings: number; openings: number; byCoord: Record<string, V2CoordJobs> };
   qrs: V2Qr[];
+  qrsCapped: boolean;
+  qrsFailed: boolean;
 };
 
 /** Same signed credential + registry scope as every Blue Dots read, plus the pilot allow-list. */
@@ -88,8 +90,8 @@ export async function loadV2District(instance: string, scope: { from?: string | 
     if (lastKey) q = q.gt("id", lastKey);
     return q.order("id").limit(size);
   });
-  const postingsP = readAll<{ item_id: string; created_by: string; lifecycle_status: string | null; positions: number | null; salary_min: number | null; salary_max: number | null; is_default_geo: boolean | null }>("item_id", (lastKey, size) => {
-    let q = db.from("bluedot_job_postings").select("item_id,created_by,lifecycle_status,positions,salary_min,salary_max,is_default_geo").eq("instance", instance);
+  const postingsP = readAll<{ item_id: string; created_by: string; created_at: string | null; lifecycle_status: string | null; positions: number | null; salary_min: number | null; salary_max: number | null; is_default_geo: boolean | null }>("item_id", (lastKey, size) => {
+    let q = db.from("bluedot_job_postings").select("item_id,created_by,created_at,lifecycle_status,positions,salary_min,salary_max,is_default_geo").eq("instance", instance);
     if (lastKey) q = q.gt("item_id", lastKey);
     return q.order("item_id").limit(size);
   });
@@ -114,22 +116,36 @@ export async function loadV2District(instance: string, scope: { from?: string | 
   for (const p of postings) {
     const c = coordOf.get(p.created_by);
     if (!c || !inScope.has(c)) continue;
+    if (!v2DateInScope(p.created_at, scope)) continue;
     const live = p.lifecycle_status === "live";
+    const eligible = live || p.lifecycle_status === "draft";
     if (live) { listings++; openings += Number(p.positions ?? 0); }
     const j = (byCoord[c] ??= { postings: 0, listings: 0, openings: 0, salary: 0, location: 0, description: null });
-    j.postings++;
     if (live) { j.listings++; j.openings += Number(p.positions ?? 0); }
+    if (!eligible) continue;
+    j.postings++;
     if (p.salary_min !== null || p.salary_max !== null) j.salary++;
     if (p.is_default_geo === false) j.location++;
   }
 
   // Per-QR extras: users who registered through each link, then their seeker profiles.
   const linkIds = links.map(l => l.link_id);
-  const users = (await Promise.all(chunks(linkIds, 40).map(ids => readAll<{ id: string; onboarded_source_id: string; domains: string[] | null }>("id", (lastKey, size) => {
-    let q = db.from("bluedot_users").select("id,onboarded_source_id,domains").eq("instance", instance).in("onboarded_source_id", ids);
-    if (lastKey) q = q.gt("id", lastKey);
-    return q.order("id").limit(size);
-  })))).flat();
+  const linkChunks = chunks(linkIds, 40);
+  const usersByChunk: Awaited<ReturnType<typeof readAll<{ id: string; onboarded_source_id: string; domains: string[] | null }>>>[] = Array.from({ length: linkChunks.length }, () => []);
+  let nextChunk = 0;
+  await Promise.all(Array.from({ length: Math.min(5, linkChunks.length) }, async () => {
+    while (nextChunk < linkChunks.length) {
+      const index = nextChunk++;
+      const ids = linkChunks[index];
+      if (!ids) continue;
+      usersByChunk[index] = await readAll<{ id: string; onboarded_source_id: string; domains: string[] | null }>("id", (lastKey, size) => {
+        let q = db.from("bluedot_users").select("id,onboarded_source_id,domains").eq("instance", instance).in("onboarded_source_id", ids);
+        if (lastKey) q = q.gt("id", lastKey);
+        return q.order("id").limit(size);
+      });
+    }
+  }));
+  const users = usersByChunk.flat();
   const profilesBy = new Map<string, Profile[]>();
   for (const p of profiles) { const l = profilesBy.get(p.created_by) ?? []; l.push(p); profilesBy.set(p.created_by, l); }
   const extras = new Map<string, V2QrExtra>();
@@ -146,6 +162,7 @@ export async function loadV2District(instance: string, scope: { from?: string | 
   const coordIds = [...new Set(links.map(l => l.coordinator_org_id).filter((c): c is string => !!c && inScope.has(c)))];
   const perCoord: V2Qr[][] = Array.from({ length: coordIds.length }, () => []);
   let nextCoord = 0;
+  let qrsFailed = false;
   await Promise.all(Array.from({ length: Math.min(5, coordIds.length) }, async () => {
     while (nextCoord < coordIds.length) {
       const index = nextCoord++;
@@ -157,10 +174,12 @@ export async function loadV2District(instance: string, scope: { from?: string | 
           extra: extras.get(q.linkId) ?? { live: 0, draft: 0, fieldsAll: emptyFields(), fieldsLive: emptyFields() },
         }));
       } catch (error) {
+        qrsFailed = true;
         console.error("Couldn't load pilot coordinator QR codes", { instance, coordinatorId: c, error });
       }
     }
   }));
-  const qrs = perCoord.flat().sort((a, b) => b.brought - a.brought).slice(0, 2000);
-  return { seekers, names, jobs: { listings, openings, byCoord }, qrs };
+  const allQrs = perCoord.flat().sort((a, b) => b.brought - a.brought);
+  const qrs = allQrs.slice(0, 2000);
+  return { seekers, names, jobs: { listings, openings, byCoord }, qrs, qrsCapped: allQrs.length > qrs.length, qrsFailed };
 }

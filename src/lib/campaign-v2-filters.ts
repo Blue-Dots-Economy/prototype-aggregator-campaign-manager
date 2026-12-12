@@ -15,13 +15,13 @@ export function pilotFilters(program: string, f: OverviewFilterValue): { filters
     const campaign = KKB_INBOUND_CAMPAIGN[f.state];
     return {
       filters: { ...f, state: "all", campaign },
-      note: `Inbound calls have no city or language tagged, so they are matched to ${f.state === "GZB" ? "Ghaziabad" : "Hubli-Dharwad"} by their campaign name (${campaign}).`,
+      note: `Inbound calls are matched to ${f.state === "GZB" ? "Ghaziabad" : "Hubli-Dharwad"} by campaign name (${campaign}) because region tags can be incomplete. These are call records, not live aggregator or QR-registration totals.`,
     };
   }
   if (program === "kkb" && f.state !== "all") {
     return {
       filters: f,
-      note: "District is inferred from call language, so inbound calls and outbound calls with no language recorded are not counted here. Choose Inbound to see this district's inbound calls.",
+      note: "District is inferred from city or call language. Calls without either tag may be excluded. Choose Inbound to use the district-specific inbound campaign name.",
     };
   }
   return { filters: f, note: null };

@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Address Parth's My Blue Dots V2 and Campaign Overview feedback with pilot-only IST periods, live/draft reconciliation, field-level completion, QR downloads, and source-aware empty states.
+- [x] Diagnose inbound/sync/jobs definitions with read-only production checks; verify lifecycle invariants and run the full regression suite.
+
 - [x] Add private KKB sync cursors and lean, capped resumable backfill with recent-date incremental sync.
 - [x] Verify KKB cursor/cap/date-window tests and clean compilation without running a live backfill.
 

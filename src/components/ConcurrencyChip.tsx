@@ -27,7 +27,7 @@ export function ConcurrencyChip({ explain = false }: { explain?: boolean } = {})
       : "No batches currently consuming concurrency";
 
   const explanation = explain
-    ? `${used} = calling slots in use right now: the sum of the concurrency setting of every Raya batch that is running, scheduled or queued, across all agents and both programs (KKB + DKB).\n${cap} = the account-wide cap, shared by every agent. Default 20, changeable in Settings on this browser.\nRed means used ≥ cap: new batches will wait until slots free up.\n\n${title}`
+    ? `${used} = configured slots allocated to active or waiting batches: the sum of the concurrency setting of every Raya batch that is running, scheduled or queued, across all agents and both programs (KKB + DKB). It does not create or filter Overview call rows.\n${cap} = the account-wide cap, shared by every agent. Default 20, changeable in Settings on this browser.\nRed means used ≥ cap: new batches will wait until slots free up.\n\n${title}`
     : title;
 
   return (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aggregateV2Seekers, type V2Profile, type V2User } from './bluedots-v2.model';
+import { aggregateV2Seekers, v2MonthOptions, v2TimeRange, type V2Profile, type V2User } from './bluedots-v2.model';
 const now = Date.parse('2026-12-02T08:19:00Z');
 const ago = (days: number) => new Date(now - days * 86400000).toISOString();
 const user = (id: string, days = 100): V2User => ({ id, created_at: ago(days), domains: ['seeker'], onboarded_by_org_id: 'c', onboarded_via: 'link' });
@@ -41,5 +41,21 @@ describe('pilot-only count modes', () => {
     expect(totals.live.fields.total).toBe(1);
     expect(byCoord['excluded']).toBeUndefined();
     expect(byCoord['c']?.combined.stats.dots).toBe(1);
+  });
+});
+
+describe('pilot IST period windows', () => {
+  const readAt = Date.parse('2026-12-02T20:00:00.000Z'); // 03 Dec, 01:30 IST
+  it('uses IST rather than the browser or UTC day', () => {
+    expect(v2TimeRange('today', readAt)).toEqual({ from: '2026-12-02T18:30:00.000Z', to: '2026-12-02T20:00:00.000Z' });
+    expect(v2TimeRange('yesterday', readAt)).toEqual({ from: '2026-12-01T18:30:00.000Z', to: '2026-12-02T18:30:00.000Z' });
+  });
+  it('uses Monday-start IST weeks and calendar months', () => {
+    expect(v2TimeRange('this_week', readAt).from).toBe('2026-11-29T18:30:00.000Z');
+    expect(v2TimeRange('last_month', readAt)).toEqual({ from: '2026-10-31T18:30:00.000Z', to: '2026-11-30T18:30:00.000Z' });
+  });
+  it('supports complete month-picker windows', () => {
+    expect(v2TimeRange('month:2026-11', readAt)).toEqual({ from: '2026-10-31T18:30:00.000Z', to: '2026-11-30T18:30:00.000Z' });
+    expect(v2MonthOptions(readAt)[0]).toEqual({ value: 'month:2026-11', label: 'Nov 2026' });
   });
 });
