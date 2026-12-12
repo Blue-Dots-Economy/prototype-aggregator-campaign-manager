@@ -5,7 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { resolveLogin } from "@/lib/reviewers.functions";
 import { fetchPilotSession } from "@/lib/pilot-session.functions";
 import { isBlueDotsV2Pilot } from "@/auth/permissions";
-import { isPilotSessionError, PILOT_SESSION_NOTICE_KEY, resolvePilotHydration } from "@/auth/pilot-session";
+import { isPilotSessionError, pilotSessionLost, PILOT_SESSION_NOTICE_KEY, resolvePilotHydration } from "@/auth/pilot-session";
 
 const STORAGE_KEY = "rozgar-auth";
 const COOKIE_KEY = "rozgar_auth";
@@ -52,6 +52,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const sessionRef = useRef<Session | null>(null);
   const logoutRef = useRef<() => void>(() => {});
   const expiryHandledRef = useRef(false);
+  const lastSessionCheckRef = useRef(0);
+  const fetchPilotRef = useRef(fetchPilot);
+  fetchPilotRef.current = fetchPilot;
   sessionRef.current = session;
 
   useEffect(() => {
@@ -144,10 +147,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const handleError = (error: unknown) => {
       const current = sessionRef.current;
       if (!current || !isBlueDotsV2Pilot(current.email) || expiryHandledRef.current || !isPilotSessionError(error)) return;
-      expiryHandledRef.current = true;
-      try { window.sessionStorage.setItem(PILOT_SESSION_NOTICE_KEY, "1"); } catch { /* ignore */ }
-      logoutRef.current();
-      navigate({ to: "/login", replace: true });
+      // Error text is only a hint ("Unauthorized" also means wrong scope); the signed cookie decides. One check per 30s.
+      if (Date.now() - lastSessionCheckRef.current < 30_000) return;
+      lastSessionCheckRef.current = Date.now();
+      void pilotSessionLost(() => fetchPilotRef.current()).then((lost) => {
+        if (!lost || expiryHandledRef.current || sessionRef.current?.email !== current.email) return;
+        expiryHandledRef.current = true;
+        try { window.sessionStorage.setItem(PILOT_SESSION_NOTICE_KEY, "1"); } catch { /* ignore */ }
+        logoutRef.current();
+        navigate({ to: "/login", replace: true });
+      });
     };
 
     const queryCache = queryClient.getQueryCache();

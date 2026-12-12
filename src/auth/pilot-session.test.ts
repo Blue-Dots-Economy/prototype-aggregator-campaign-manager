@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { isPilotSessionError, resolvePilotHydration, type PilotServerSession } from "./pilot-session";
+import { isPilotSessionError, pilotSessionLost, resolvePilotHydration, type PilotServerSession } from "./pilot-session";
 
 const verified: PilotServerSession = {
   email: "gaurav.khandelwal@ekstepplus.org",
@@ -45,8 +45,21 @@ describe("pilot session expiry detection", () => {
     new Error("Please sign in again to view Blue Dots"),
     new Error("Unauthorized"),
     new Error("JWTExpired"),
+    new Error('"exp" claim timestamp check failed'),
     new Error("Session middleware: missing session"),
-  ])("recognizes $message", (error) => expect(isPilotSessionError(error)).toBe(true));
+  ])("treats $message as a hint to check", (error) => expect(isPilotSessionError(error)).toBe(true));
 
   it("ignores unrelated query failures", () => expect(isPilotSessionError(new Error("Network unavailable"))).toBe(false));
+
+  it("keeps the user signed in when the server still has a valid session (scope error, not expiry)", async () => {
+    await expect(pilotSessionLost(async () => verified)).resolves.toBe(false);
+  });
+
+  it("logs out only when the server confirms no session", async () => {
+    await expect(pilotSessionLost(async () => null)).resolves.toBe(true);
+  });
+
+  it("keeps the user signed in when the check itself fails", async () => {
+    await expect(pilotSessionLost(async () => { throw new Error("offline"); })).resolves.toBe(false);
+  });
 });
