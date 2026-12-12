@@ -462,9 +462,9 @@ export function UnifiedBluedotsV2({ district, readOnly: _readOnly = false }: { d
       ]);
     } finally { setRefreshing(false); }
   };
-  const card = (label: string, value: ReactNode, sub: ReactNode, Icon: typeof Users, c: string, tip?: ReactNode) => <div className="rounded-xl border bg-card p-5">
+  const card = (label: string, value: ReactNode, sub: ReactNode, Icon: typeof Users, c: string, tip?: ReactNode) => <div className="bg-card p-4 sm:p-5">
     <div className="flex items-center gap-2 text-muted-foreground"><Icon className={cn("h-4 w-4", c)} /><span className="text-sm font-medium">{label}</span>{tip && <Tip label={`About ${label}`}>{tip}</Tip>}</div>
-    <div className={cn("mt-3 text-3xl font-bold tabular-nums", c)}>{value}</div>
+    <div className="mt-2 font-display text-2xl font-bold tabular-nums text-brand-navy sm:text-3xl">{value}</div>
     <div className="mt-1 text-xs text-muted-foreground">{sub}</div>
   </div>;
 
@@ -480,7 +480,7 @@ export function UnifiedBluedotsV2({ district, readOnly: _readOnly = false }: { d
   const th = "px-3 py-2 font-medium text-right";
   return <section className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-3xl font-bold">My Blue Dots</h1><p className="text-sm text-muted-foreground">Organisations, coordinators and seekers in one view.</p></div>
+      <div><h1 className="font-display text-xl font-bold text-brand-navy sm:text-2xl">My Blue Dots</h1><p className="text-sm text-muted-foreground">Organisations, coordinators and seekers in one view.</p></div>
       <div className="flex items-center gap-3"><Freshness updatedAt={live.updatedAt} error={live.refreshError} /><Tip label="How refresh works">{REFRESH_TIP}</Tip><Button variant="outline" size="sm" onClick={() => void refreshAll()} disabled={refreshing || live.refreshing}><RefreshCw className={cn("mr-2 h-4 w-4", (refreshing || live.refreshing) && "animate-spin")} />{refreshing ? "Refreshing…" : "Refresh"}</Button></div>
     </div>
 
@@ -489,13 +489,13 @@ export function UnifiedBluedotsV2({ district, readOnly: _readOnly = false }: { d
     {live.loading && orgs.length > 0 && <p role="status" className="text-xs text-muted-foreground">Loading more…</p>}
 
     {view === "provider" ? (
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {card("Unique MSMEs", fmt(providerTotals.dots), "Providers in this scope and period", Building2, "text-violet-600 dark:text-violet-400")}
+      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3">
+        {card("Unique MSMEs", fmt(providerTotals.dots), "Providers in this scope and period", Building2, "text-primary")}
         {card("Unique job listings", v2.isError ? "—" : d ? fmt(providerTotals.lp) : "…", "Live job postings in this period", FileText, "text-amber-600 dark:text-amber-400")}
         {card("Total vacancies", v2.isError ? "—" : d ? fmt(providerTotals.op) : "…", "Sum of positions on those postings", Briefcase, "text-emerald-600 dark:text-emerald-400", "Sum of the “positions” on every live posting by these providers in the selected Period. One listing can have many vacancies.")}
       </div>
     ) : (
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 overflow-hidden rounded-xl border sm:max-w-sm">
         {card("Total seekers", fmt(totals.dots), "Seekers who joined in this scope and period", Users, "text-emerald-600 dark:text-emerald-400")}
       </div>
     )}

@@ -47,6 +47,8 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Barlow Semi Condensed", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-brand-navy: var(--brand-navy, var(--foreground));
 }
 
 :root {
@@ -126,6 +128,86 @@
   --sidebar-accent-foreground: oklch(0.97 0.01 175);
   --sidebar-border: oklch(1 0 0 / 8%);
   --sidebar-ring: oklch(0.9 0 0);
+}
+
+/* Blue Dots look, only for the V2 pilot login: AuthGate sets <html data-ui="bd">. */
+html[data-ui="bd"] {
+  --radius: 0.625rem;
+  --brand-navy: #283571;
+  --background: #f4f7fb;
+  --foreground: #1b2140;
+  --card: #ffffff;
+  --card-foreground: #1b2140;
+  --popover: #ffffff;
+  --popover-foreground: #1b2140;
+  --primary: #0062db;
+  --primary-foreground: #ffffff;
+  --secondary: #eaf1f9;
+  --secondary-foreground: #283571;
+  --muted: #eef2f7;
+  --muted-foreground: #556079;
+  --accent: #e6f0fc;
+  --accent-foreground: #005893;
+  --destructive: #c42b2b;
+  --destructive-foreground: #ffffff;
+  --border: #dfe6ef;
+  --input: #cfd9e6;
+  --ring: #0074ff;
+  --brand: #0062db;
+  --brand-foreground: #ffffff;
+  --brand-muted: #9ec5f4;
+  --brand-soft: #e6f0fc;
+  --chart-1: #0074ff;
+  --chart-2: #eb6834;
+  --chart-3: #1baf7a;
+  --chart-4: #eda100;
+  --chart-5: #e87ba4;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #3a4466;
+  --sidebar-primary: #0062db;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e8f1ff;
+  --sidebar-accent-foreground: #283571;
+  --sidebar-border: #e3e9f1;
+  --sidebar-ring: #0074ff;
+}
+html.dark[data-ui="bd"] {
+  --brand-navy: #c9d6ff;
+  --background: #0e1424;
+  --foreground: #e6eaf5;
+  --card: #151c30;
+  --card-foreground: #e6eaf5;
+  --popover: #151c30;
+  --popover-foreground: #e6eaf5;
+  --primary: #3b8bff;
+  --primary-foreground: #06101f;
+  --secondary: #1d2640;
+  --secondary-foreground: #c9d6ff;
+  --muted: #1a2238;
+  --muted-foreground: #9aa6c4;
+  --accent: #1b2a4a;
+  --accent-foreground: #8cc0ff;
+  --destructive: #f06a6a;
+  --destructive-foreground: #1a0606;
+  --border: #263050;
+  --input: #2f3b60;
+  --ring: #3b8bff;
+  --brand: #3b8bff;
+  --brand-foreground: #06101f;
+  --brand-muted: #5b86c4;
+  --brand-soft: #1b2a4a;
+  --sidebar: #111830;
+  --sidebar-foreground: #b9c4e0;
+  --sidebar-primary: #3b8bff;
+  --sidebar-primary-foreground: #06101f;
+  --sidebar-accent: #1b2a4a;
+  --sidebar-accent-foreground: #e6eaf5;
+  --sidebar-border: #232d4a;
+  --sidebar-ring: #3b8bff;
+}
+html[data-ui="bd"] :is(h1, h2, h3) {
+  font-family: var(--font-display);
+  color: var(--brand-navy);
 }
 
 @layer base {

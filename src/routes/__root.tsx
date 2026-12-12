@@ -100,6 +100,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&display=swap",
       },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap",
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -132,7 +136,7 @@ import { AppShell } from "../components/layout/AppShell";
 import { AuthProvider, useAuth } from "../auth/context";
 import { ThemeProvider } from "../lib/theme";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { canAccess, landingFor, canAccessAtlas } from "../auth/permissions";
+import { canAccess, landingFor, canAccessAtlas, isBlueDotsV2Pilot } from "../auth/permissions";
 
 
 function AuthGate({ children }: { children: ReactNode }) {
@@ -143,6 +147,13 @@ function AuthGate({ children }: { children: ReactNode }) {
   const role = session?.role;
   const isAtlas = pathname === "/atlas" || pathname.startsWith("/atlas/");
   const allowed = isLogin || (isAtlas ? canAccessAtlas(role, session?.email) : canAccess(role, pathname));
+
+  // Blue Dots look (styles.css html[data-ui="bd"]) only for the V2 pilot login.
+  const bdUi = isAuthenticated && isBlueDotsV2Pilot(session?.email);
+  useEffect(() => {
+    if (bdUi) document.documentElement.dataset.ui = "bd";
+    else delete document.documentElement.dataset.ui;
+  }, [bdUi]);
 
   useEffect(() => {
     if (!hydrated) return;
