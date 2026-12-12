@@ -27,7 +27,7 @@ export function aggregateV2Seekers(users: V2User[], profiles: V2Profile[], appli
   const sourceOf = (s: string | null) => s === 'link' ? 'qr' : s === 'jobstack_migration' ? 'bulk' : s;
   const DAY = 86400000;
   for (const u of users) {
-    const c = u.onboarded_by_org_id ? byCoord[u.onboarded_by_org_id] : undefined;
+    const c = byCoord[u.onboarded_by_org_id || 'unattributed'];
     if (!c || !(u.domains ?? []).includes('seeker') || !inWindow(u.created_at) || (scope.source && sourceOf(u.onboarded_via) !== scope.source)) continue;
     const ps = byUser.get(u.id) ?? [];
     for (const mode of ['live', 'combined'] as const) {
