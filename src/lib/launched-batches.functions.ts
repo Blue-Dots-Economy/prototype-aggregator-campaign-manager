@@ -130,6 +130,8 @@ export const getNextCampaignDay = createServerFn({ method: "GET" })
     return d;
   })
   .handler(async ({ data }) => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
     const c = sb();
     const { data: rows } = await c
       .from("launched_batches")

@@ -15,7 +15,7 @@ export const Route = createFileRoute("/api/public/hooks/zeffy-webhook")({
             headers: { "Content-Type": "application/json" },
           });
         }
-        const token = new URL(request.url).searchParams.get("token");
+        const token = new URL(request.url).searchParams.get("token") ?? "";
         const result = (await processZeffyWebhook({ data: { token, payload: body as Record<string, unknown> } })) as {
           ok: boolean;
         };

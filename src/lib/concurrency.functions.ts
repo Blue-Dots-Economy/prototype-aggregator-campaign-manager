@@ -58,6 +58,8 @@ function pickConcurrency(item: any): number {
 export const getConcurrencyUsage = createServerFn({ method: "GET" })
   .inputValidator((d: { cap?: number }) => d ?? {})
   .handler(async ({ data }) => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
     const cap = Number.isFinite(data?.cap) && (data!.cap as number) > 0
       ? (data!.cap as number)
       : CONCURRENCY_CAP_DEFAULT;

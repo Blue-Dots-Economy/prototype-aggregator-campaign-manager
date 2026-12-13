@@ -146,6 +146,8 @@ export const rayaStartBatch = createServerFn({ method: "POST" })
 export const rayaListAgents = createServerFn({ method: "GET" })
   .inputValidator((data: { page?: number; pageSize?: number }) => data)
   .handler(async ({ data }) => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
     const qs = new URLSearchParams();
     if (data.page) qs.set("page", String(data.page));
     if (data.pageSize) qs.set("page_size", String(data.pageSize));
@@ -172,6 +174,8 @@ export const validateContacts = createServerFn({ method: "POST" })
     },
   )
   .handler(async ({ data }) => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
     const lc = data.headers.map((h) => h.trim().toLowerCase());
     const find = (cands: string[]) => {
       for (const c of cands) {
@@ -284,6 +288,8 @@ export const rayaStopBatch = createServerFn({ method: "POST" })
 export const rayaListBatches = createServerFn({ method: "GET" })
   .inputValidator((data: { agentId?: string; page?: number; pageSize?: number }) => data)
   .handler(async ({ data }) => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
     const qs = new URLSearchParams();
     if (data.agentId) qs.set("agent_id", data.agentId);
     if (data.page) qs.set("page", String(data.page));
@@ -300,6 +306,8 @@ export const rayaGetBatchContacts = createServerFn({ method: "GET" })
     return data;
   })
   .handler(async ({ data }) => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
     const qs = new URLSearchParams();
     if (data.page) qs.set("page", String(data.page));
     if (data.pageSize) qs.set("page_size", String(data.pageSize));
@@ -338,5 +346,7 @@ export const rayaInitiateCall = createServerFn({ method: "POST" })
 
 // ---------- key status (does not expose the key) ----------
 export const rayaKeyStatus = createServerFn({ method: "GET" }).handler(async () => {
+  const { requireSessionRead } = await import("./write-auth.server");
+  await requireSessionRead();
   return { configured: Boolean(process.env.RAYA_API_KEY) };
 });

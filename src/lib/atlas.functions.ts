@@ -26,27 +26,15 @@ function masterClient(): SupabaseClient | null {
 }
 
 async function requireAtlasActor(): Promise<string> {
-  const { getRequest } = await import("@tanstack/react-start/server");
   const { isAtlasPilot } = await import("@/auth/permissions");
-  let email: string | null = null;
-  let role: string | null = null;
+  const { verifySessionEmail } = await import("./write-auth.server");
+  let email: string;
   try {
-    const headers = getRequest()?.headers;
-    const cookie = headers?.get("cookie") ?? "";
-    const m = cookie.split(/;\s*/).find((c) => c.startsWith("rozgar_auth="));
-    const hdr = headers?.get("x-rozgar-auth") ?? "";
-    const enc = hdr || (m ? m.split("=").slice(1).join("=") : "");
-    if (enc) {
-      const parsed = JSON.parse(decodeURIComponent(enc));
-      email = String(parsed?.email ?? "").trim().toLowerCase() || null;
-      role = String(parsed?.role ?? "").trim().toLowerCase() || null;
-    }
-  } catch { email = null; role = null; }
-  if (!email) throw new Error("Not authorized for ATLAS.");
-  // 1) named pilot, 2) admin role from the same cookie the page gate uses,
-  // 3) registered active admin in the user registry (fallback).
+    email = await verifySessionEmail();
+  } catch {
+    throw new Error("Not authorized for ATLAS.");
+  }
   if (isAtlasPilot(email)) return email;
-  if (role === "admin") return email;
   const { data } = await stateDb().from("app_users").select("role, active").eq("email", email).maybeSingle();
   if (data && (data as any).role === "admin" && (data as any).active !== false) return email;
   throw new Error("Not authorized for ATLAS.");

@@ -1,23 +1,81 @@
 import { getCookie } from "@tanstack/react-start/server";
-import { jwtVerify } from "jose";
+import { createRemoteJWKSet, jwtVerify } from "jose";
 import { assertWritableRole } from "@/auth/write-policy";
 
-export async function requireWriteAccess() {
+const LEGACY_EMAILS = ["admin@bluedots.com", "sanketika@bluedots.com", "aggregator-coordinator@bluedots.com", "aggregator-owner@bluedots.com", "ecosystem@bluedots.com"];
+const COORDINATOR_ISSUER = "https://auth-bluedots.bluedotseconomy.org/auth/realms/bluedots";
+
+export function isLegacyEmail(email: string): boolean {
+  return LEGACY_EMAILS.includes(email);
+}
+
+/** Verify the server-issued login credential, never the browser-written role session. */
+export async function verifySessionEmail(allowCoordinator = false): Promise<string> {
   const token = getCookie("bd_session");
-  const secret = process.env.BD_SESSION_SECRET;
-  if (!token || !secret) throw new Error("Please sign in again before making changes.");
-  const { payload } = await jwtVerify(token, new TextEncoder().encode(secret), { algorithms: ["HS256"] });
-  if (typeof payload.email !== "string") throw new Error("Unauthorized");
+  const coordinator = allowCoordinator && !token ? getCookie("cm_tokens") : undefined;
+  if (!token && !coordinator) throw new Error("Please sign in again");
+  try {
+    const { payload } = token
+      ? await jwtVerify(token, new TextEncoder().encode(process.env.BD_SESSION_SECRET ?? ""), { algorithms: ["HS256"] })
+      : await jwtVerify(
+          JSON.parse(coordinator ?? "{}").access_token ?? "",
+          createRemoteJWKSet(new URL(`${COORDINATOR_ISSUER}/protocol/openid-connect/certs`)),
+          { issuer: COORDINATOR_ISSUER, algorithms: ["RS256"] },
+        );
+    const email = typeof payload.email === "string"
+      ? payload.email
+      : (typeof payload.preferred_username === "string" ? payload.preferred_username : undefined);
+    if (!email) throw new Error("Missing email");
+    return email.trim().toLowerCase();
+  } catch {
+    throw new Error("Please sign in again");
+  }
+}
+
+async function findActor(email: string) {
   const { sbForAuth } = await import("./db.server");
   const client = sbForAuth();
-  const { data: actor, error } = await client.from("app_users").select("role,active").eq("email", payload.email).maybeSingle();
+  const result = await client.from("app_users").select("role,active").eq("email", email).maybeSingle();
+  return { client, ...result };
+}
+
+export async function requireAdmin(): Promise<string> {
+  let email: string;
+  try {
+    email = await verifySessionEmail();
+  } catch {
+    throw new Error("Unauthorized");
+  }
+  const { data: actor, error } = await findActor(email);
+  if (error || !actor || actor.active !== true || actor.role !== "admin") throw new Error("Unauthorized");
+  return email;
+}
+
+export async function requireSessionRead(): Promise<string> {
+  const email = await verifySessionEmail(true);
+  const { client, data: actor, error } = await findActor(email);
+  if (error) throw new Error("Unable to verify read access.");
+  if (actor) {
+    if (actor.active !== true) throw new Error("Unauthorized");
+    return email;
+  }
+  const { data: reviewer, error: reviewerError } = await client.from("reviewers").select("email").eq("email", email).maybeSingle();
+  if (reviewerError) throw new Error("Unable to verify read access.");
+  if (!reviewer && !LEGACY_EMAILS.includes(email)) throw new Error("Unauthorized");
+  return email;
+}
+
+export async function requireWriteAccess(): Promise<string> {
+  const email = await verifySessionEmail();
+  const { client, data: actor, error } = await findActor(email);
   if (error) throw new Error("Unable to verify write access.");
   if (actor) {
-    if (!actor.active) throw new Error("Unauthorized");
+    if (actor.active !== true) throw new Error("Unauthorized");
     assertWritableRole(actor.role);
-    return;
+    return email;
   }
-  const { data: reviewer } = await client.from("reviewers").select("email").eq("email", payload.email).maybeSingle();
-  const legacy = ["admin@bluedots.com", "sanketika@bluedots.com", "aggregator-coordinator@bluedots.com", "aggregator-owner@bluedots.com", "ecosystem@bluedots.com"];
-  if (!reviewer && !legacy.includes(payload.email)) throw new Error("Unauthorized");
+  const { data: reviewer, error: reviewerError } = await client.from("reviewers").select("email").eq("email", email).maybeSingle();
+  if (reviewerError) throw new Error("Unable to verify write access.");
+  if (!reviewer && !LEGACY_EMAILS.includes(email)) throw new Error("Unauthorized");
+  return email;
 }

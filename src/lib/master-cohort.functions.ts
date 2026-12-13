@@ -40,6 +40,8 @@ function rpcArgs(f: MasterFilters) {
 export const previewMasterCohort = createServerFn({ method: "POST" })
   .inputValidator((d: MasterFilters) => d)
   .handler(async ({ data }) => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
     const client = masterClient();
     if (!client) return { available: false, total: 0, confidenceAvailable: false, sample: [] as PreviewSampleRow[], regions: [] as string[], statuses: [] as string[] };
     const { data: res, error } = await client.rpc("pick_preview", rpcArgs(data));
@@ -58,6 +60,8 @@ export const previewMasterCohort = createServerFn({ method: "POST" })
 export const resolveMasterCohort = createServerFn({ method: "POST" })
   .inputValidator((d: MasterFilters) => d)
   .handler(async ({ data }) => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
     const client = masterClient();
     if (!client) return { contacts: [] as Array<Record<string, string>>, enrichedCount: 0, enrichmentSkipped: false };
     const { data: res, error } = await client.rpc("pick_resolve", { ...rpcArgs(data), _lim: data.limit ?? null });
@@ -75,6 +79,8 @@ export const resolveMasterCohort = createServerFn({ method: "POST" })
 export const createMasterBatch = createServerFn({ method: "POST" })
   .inputValidator((d: { filters: MasterFilters; agentId: string; batchName: string }) => d)
   .handler(async ({ data }) => {
+    const { requireWriteAccess } = await import("./write-auth.server");
+    await requireWriteAccess();
     if (!data.agentId) throw new Error("Missing agent id.");
     if (!data.batchName) throw new Error("Missing batch name.");
     const client = masterClient();

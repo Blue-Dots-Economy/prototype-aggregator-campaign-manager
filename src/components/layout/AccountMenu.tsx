@@ -36,7 +36,7 @@ export function AccountMenu() {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          onClick={() => { logout(); navigate({ to: "/login" }); }}
+          onClick={async () => { await logout(); navigate({ to: "/login" }); }}
           className="text-rose-600 focus:text-rose-600"
         >
           <LogOut className="h-4 w-4" />

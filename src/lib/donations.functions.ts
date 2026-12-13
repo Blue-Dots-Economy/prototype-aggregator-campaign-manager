@@ -116,7 +116,7 @@ function extractPayment(payload: Record<string, unknown>): ZeffyPayment {
   return data as ZeffyPayment;
 }
 
-function toCsv(row: Record<string, string | number | null | undefined>): string {
+export function toCsv(row: Record<string, string | number | null | undefined>): string {
   const header = [
     "Datum", "Förnamn", "Efternamn", "E-post", "Telefon", "Adress", "Postnummer", "Stad", "Land",
     "Betaltyp", "Belopp SEK", "Vad det betalas för", "Betalmetod", "Kommentar",
@@ -128,7 +128,8 @@ function toCsv(row: Record<string, string | number | null | undefined>): string 
     row.payment_id, row.contact_id, row.receipt,
   ];
   const cell = (v: string | number | null | undefined) => {
-    const s = String(v ?? "");
+    const raw = String(v ?? "");
+    const s = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
     return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return `${header.join(";")}\n${values.map(cell).join(";")}`;
@@ -171,11 +172,11 @@ export const processZeffyWebhook = createServerFn({ method: "POST" })
     }
 
     // Match the paid submission: pending row for that email, else a previously seen payment id.
-    let matched: { id: string; plan: string; email: string } | null = null;
+    let matched: { id: string; plan: string; email: string; status: string } | null = null;
     if (email) {
       const { data: rows } = await supabaseAdmin
         .from("donation_submissions")
-        .select("id, plan, email")
+        .select("id, plan, email, status")
         .eq("email", email)
         .eq("status", "pending")
         .order("created_at", { ascending: false })
@@ -186,7 +187,7 @@ export const processZeffyWebhook = createServerFn({ method: "POST" })
     if (!matched && paymentId) {
       const { data: rows } = await supabaseAdmin
         .from("donation_submissions")
-        .select("id, plan, email")
+        .select("id, plan, email, status")
         .eq("zeffy_payment_id", paymentId)
         .limit(1);
       matched = rows?.[0] ?? null;
@@ -195,6 +196,9 @@ export const processZeffyWebhook = createServerFn({ method: "POST" })
     if (!matched) {
       await logEvent(supabaseAdmin, null, "webhook_unmatched", { email, payment_id: paymentId });
       return { ok: true as const, matched: false };
+    }
+    if (matched.status === "paid") {
+      return { ok: true as const, matched: true, submissionId: matched.id, duplicate: true };
     }
 
     const buyer = payment.buyer ?? {};

@@ -276,9 +276,9 @@ export function MobileNav() {
 
         <div className="mt-auto border-t px-5 py-4">
           <button
-            onClick={() => {
+            onClick={async () => {
               setOpen(false);
-              logout();
+              await logout();
               navigate({ to: "/login" });
             }}
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"

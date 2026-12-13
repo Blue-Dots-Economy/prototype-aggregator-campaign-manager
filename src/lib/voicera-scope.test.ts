@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SignJWT } from "jose";
 
-const mocks = vi.hoisted(() => ({ cookie: vi.fn(), actor: vi.fn(), rpc: vi.fn(), query: vi.fn(), sheet: vi.fn(), master: vi.fn() }));
+const mocks = vi.hoisted(() => ({ cookie: vi.fn(), actor: vi.fn(), reviewer: vi.fn(), rpc: vi.fn(), query: vi.fn(), sheet: vi.fn(), master: vi.fn() }));
 vi.mock("@tanstack/react-start/server", () => ({ getCookie: mocks.cookie, setCookie: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({
   createServerOnlyFn: (fn: unknown) => fn,
@@ -11,7 +11,7 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("./db.server", () => ({
-  sbForAuth: () => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: mocks.actor }) }) }) }),
+  sbForAuth: () => ({ from: (table: string) => ({ select: () => ({ eq: () => ({ maybeSingle: table === "app_users" ? mocks.actor : mocks.reviewer }) }) }) }),
   sbFor: () => ({ from: mocks.query, rpc: mocks.rpc }),
   sbForRead: () => ({ from: mocks.query, rpc: mocks.rpc }),
 }));
@@ -20,7 +20,7 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ from: mocks.mas
 
 import { campaignReadScope } from "./blue-dots-auth.server";
 import { fetchReviewCalls, fetchReviewCallsByIds, fetchReviewCall, fetchCallDetail, fetchExistingReviews, fetchAllReviewedCallIds } from "./review.functions";
-import { fetchProgramAggregates, fetchKkbDropAnalysis, fetchFunnelDurations, fetchKkbCallOutcomes, syncProgramSnapshot } from "./snapshot.functions";
+import { fetchProgramAggregates, fetchKkbDropAnalysis, fetchFunnelDurations, fetchKkbCallOutcomes, fetchCampaignList, fetchCampaignDropCauses, fetchDkbDropAnalysis, fetchDkbCampaignCauses, syncProgramSnapshot } from "./snapshot.functions";
 import { saveNorthStar } from "./north-star.functions";
 
 const secret = "voicera-test-only-signing-secret";
@@ -46,6 +46,7 @@ beforeEach(async () => {
   vi.stubEnv("KA_SUPABASE_URL", "");
   vi.stubEnv("KA_SUPABASE_SERVICE_ROLE_KEY", "");
   mocks.rpc.mockResolvedValue({ data: {}, error: null });
+  mocks.reviewer.mockResolvedValue({ data: null, error: null });
   await signed();
 });
 
@@ -62,16 +63,34 @@ describe("VoiceEra server scope", () => {
   it("forces all campaign types and channels", async () => {
     expect(await campaignReadScope(outOfScope)).toMatchObject({ campaignType: "all", channel: "all" });
   });
-  it("leaves a lapsed session unscoped instead of blocking the read", async () => {
+  it("blocks a lapsed session instead of allowing an unscoped read", async () => {
     mocks.cookie.mockReturnValue(undefined);
-    expect(await campaignReadScope(outOfScope)).toEqual(outOfScope);
+    await expect(campaignReadScope(outOfScope)).rejects.toThrow("Please sign in again");
   });
-  it("leaves an invalid signed credential unscoped instead of blocking the read", async () => {
+  it("blocks an invalid signed credential instead of allowing an unscoped read", async () => {
     mocks.cookie.mockReturnValue("forged");
+    await expect(campaignReadScope(outOfScope)).rejects.toThrow("Please sign in again");
+  });
+  it("blocks an inactive registry account", async () => {
+    mocks.actor.mockResolvedValue({ data: { role: "voicera", active: false }, error: null });
+    await expect(campaignReadScope(outOfScope)).rejects.toThrow("Unauthorized");
+  });
+  it("blocks registry lookup errors and unknown identities", async () => {
+    mocks.actor.mockResolvedValue({ data: null, error: { message: "failed" } });
+    await expect(campaignReadScope(outOfScope)).rejects.toThrow("Unable to verify read access");
+    mocks.actor.mockResolvedValue({ data: null, error: null });
+    await expect(campaignReadScope(outOfScope)).rejects.toThrow("Unauthorized");
+  });
+  it("accepts reviewers without an app_users row", async () => {
+    mocks.actor.mockResolvedValue({ data: null, error: null });
+    mocks.reviewer.mockResolvedValue({ data: { email: "scope-test@example.invalid" }, error: null });
     expect(await campaignReadScope(outOfScope)).toEqual(outOfScope);
   });
-  it("leaves an inactive registry account unscoped instead of blocking the read", async () => {
-    mocks.actor.mockResolvedValue({ data: { role: "voicera", active: false }, error: null });
+  it("accepts legacy accounts without an app_users row", async () => {
+    mocks.actor.mockResolvedValue({ data: null, error: null });
+    const token = await new SignJWT({ email: "admin@bluedots.com" })
+      .setProtectedHeader({ alg: "HS256" }).setExpirationTime("1h").sign(new TextEncoder().encode(secret));
+    mocks.cookie.mockImplementation((name: string) => name === "bd_session" ? token : undefined);
     expect(await campaignReadScope(outOfScope)).toEqual(outOfScope);
   });
   it("leaves a normal JFC's requested scope unchanged", async () => {
@@ -126,6 +145,16 @@ describe("VoiceEra server scope", () => {
     expect(chain.eq).toHaveBeenCalledWith("city_campaign", "Hubli-Dharwad");
     expect(chain.gte).toHaveBeenCalledWith("campaign_date", "2026-12-02");
     expect(mocks.sheet).not.toHaveBeenCalled();
+  });
+  it("scopes campaign lists and causes while denying VoiceEra DKB breakdowns", async () => {
+    await fetchCampaignList({ data: { program: "dkb", state: "GZB", dateFrom: "2020-01-01" } });
+    await fetchCampaignDropCauses({ data: { campaign: "selected-campaign", state: "GZB", dateFrom: "2020-01-01" } });
+    expect(await fetchDkbDropAnalysis({ data: { state: "GZB" } })).toEqual({ stages: [], buckets: [], maxCell: 0, grandTotal: 0 });
+    expect(await fetchDkbCampaignCauses({ data: { campaign: "selected-campaign", state: "GZB" } })).toEqual({ sampleCalls: 0, region: null, phaseShare: [] });
+    expect(mocks.rpc).toHaveBeenCalledWith("get_campaign_list", expect.objectContaining({ _program: "kkb", _state: "KA", _date_from: "2026-12-02" }));
+    expect(mocks.rpc).toHaveBeenCalledWith("get_campaign_drop_causes", expect.objectContaining({ _campaign: "selected-campaign", _state: "KA", _date_from: "2026-12-02" }));
+    expect(mocks.rpc).not.toHaveBeenCalledWith("get_dkb_drop_analysis", expect.anything());
+    expect(mocks.rpc).not.toHaveBeenCalledWith("get_dkb_campaign_causes", expect.anything());
   });
   it("rejects sync and North Star writes without touching the database", async () => {
     await expect(syncProgramSnapshot({ data: { program: "kkb" } })).rejects.toThrow("read-only");

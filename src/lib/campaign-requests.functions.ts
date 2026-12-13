@@ -35,7 +35,7 @@ export const submitCampaignRequest = createServerFn({ method: "POST" })
   .inputValidator((data: { request: CampaignRequestInput }) => data)
   .handler(async ({ data }): Promise<{ ok: boolean; id: string | null }> => {
     const { requireWriteAccess } = await import("./write-auth.server");
-    await requireWriteAccess();
+    const requestedBy = await requireWriteAccess();
     const r = data.request;
     if (!r.agent_id) throw new Error("Missing agent.");
     if (r.source !== "pick" && !r.contacts?.length) throw new Error("No contacts to request.");
@@ -48,7 +48,7 @@ export const submitCampaignRequest = createServerFn({ method: "POST" })
       source: r.source ?? null, cohort_intent: r.cohort_intent ?? null, cohort_filters: r.cohort_filters ?? null,
       contacts: r.contacts ?? [], contact_count: r.contact_count ?? (r.contacts?.length ?? 0), schedule: r.schedule ?? null,
       concurrency: r.concurrency ?? null, max_retries: r.max_retries ?? null, retry_after_hrs: r.retry_after_hrs ?? null,
-      selected_statuses: r.selected_statuses ?? null, requested_by: r.requested_by ?? null, status: "pending",
+      selected_statuses: r.selected_statuses ?? null, requested_by: requestedBy, status: "pending",
       note: r.note ?? null,
     };
     const { data: ins, error } = await client.from("campaign_requests").insert(row).select("id").single();
@@ -59,8 +59,12 @@ export const submitCampaignRequest = createServerFn({ method: "POST" })
 export const listCampaignRequests = createServerFn({ method: "GET" })
   .inputValidator((data: { status?: string; program?: string }) => data)
   .handler(async ({ data }) => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
     const client = await sb();
-    let q = client.from("campaign_requests").select("*").order("created_at", { ascending: false });
+    let q = client.from("campaign_requests")
+      .select("id,created_at,updated_at,program,agent_id,agent_name,batch_name,campaign_day,campaign_date,campaign_type,region,language,city_campaign,channel,source,cohort_intent,cohort_filters,contact_count,schedule,concurrency,max_retries,retry_after_hrs,selected_statuses,requested_by,status,reviewer_email,batch_id,decline_reason,note")
+      .order("created_at", { ascending: false });
     if (data?.status) q = q.eq("status", data.status);
     if (data?.program) q = q.eq("program", data.program);
     const { data: rows, error } = await q;
@@ -87,10 +91,9 @@ export const setCampaignRequestStatus = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string; status: string; reviewer_email?: string; batch_id?: string; decline_reason?: string }) => data)
   .handler(async ({ data }): Promise<{ ok: boolean }> => {
     const { requireWriteAccess } = await import("./write-auth.server");
-    await requireWriteAccess();
+    const reviewerEmail = await requireWriteAccess();
     const client = await sb();
-    const patch: Record<string, unknown> = { status: data.status, updated_at: new Date().toISOString() };
-    if (data.reviewer_email) patch["reviewer_email"] = data.reviewer_email;
+    const patch: Record<string, unknown> = { status: data.status, updated_at: new Date().toISOString(), reviewer_email: reviewerEmail };
     if (data.batch_id) patch["batch_id"] = data.batch_id;
     if (data.decline_reason) patch["decline_reason"] = data.decline_reason;
     const { error } = await client.from("campaign_requests").update(patch).eq("id", data.id);

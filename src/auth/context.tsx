@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
 import { resolveLogin } from "@/lib/reviewers.functions";
 import { fetchPilotSession } from "@/lib/pilot-session.functions";
+import { endSession } from "@/lib/session.functions";
 import { isBlueDotsV2Pilot } from "@/auth/permissions";
 import { isPilotSessionError, pilotSessionLost, PILOT_SESSION_NOTICE_KEY, resolvePilotHydration } from "@/auth/pilot-session";
 
@@ -37,7 +38,7 @@ type AuthContextValue = {
   hydrated: boolean;
   login: (email: string, password: string) => Promise<Role | null>;
   loginCoordinator: (identity: { email: string; name?: string | null; org_id?: string | null; aggregator_id?: string | null }) => Session;
-  logout: () => void;
+  logout: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -49,8 +50,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const resolve = useServerFn(resolveLogin);
   const fetchPilot = useServerFn(fetchPilotSession);
+  const endServerSession = useServerFn(endSession);
   const sessionRef = useRef<Session | null>(null);
-  const logoutRef = useRef<() => void>(() => {});
+  const logoutRef = useRef<() => Promise<void>>(async () => {});
   const expiryHandledRef = useRef(false);
   const lastSessionCheckRef = useRef(0);
   const fetchPilotRef = useRef(fetchPilot);
@@ -133,7 +135,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return s;
   };
 
-  const logout = () => {
+  const logout = async () => {
+    await endServerSession();
     if (typeof window !== "undefined") {
       try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
       clearCookie(COOKIE_KEY);
@@ -150,11 +153,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Error text is only a hint ("Unauthorized" also means wrong scope); the signed cookie decides. One check per 30s.
       if (Date.now() - lastSessionCheckRef.current < 30_000) return;
       lastSessionCheckRef.current = Date.now();
-      void pilotSessionLost(() => fetchPilotRef.current()).then((lost) => {
+      void pilotSessionLost(() => fetchPilotRef.current()).then(async (lost) => {
         if (!lost || expiryHandledRef.current || sessionRef.current?.email !== current.email) return;
         expiryHandledRef.current = true;
         try { window.sessionStorage.setItem(PILOT_SESSION_NOTICE_KEY, "1"); } catch { /* ignore */ }
-        logoutRef.current();
+        await logoutRef.current();
         navigate({ to: "/login", replace: true });
       });
     };

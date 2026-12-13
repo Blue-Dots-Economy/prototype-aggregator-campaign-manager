@@ -24,6 +24,8 @@ async function getServerSupabase() {
 export const listConnections = createServerFn({ method: "GET" })
   .inputValidator((d: { program: ProgramId }) => d)
   .handler(async ({ data }) => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
     const sb = await getServerSupabase();
     const { data: rows, error } = await sb
       .from("sheet_connections")
@@ -37,6 +39,8 @@ export const listConnections = createServerFn({ method: "GET" })
 export const createConnection = createServerFn({ method: "POST" })
   .inputValidator((d: { program: ProgramId; name: string; sheet_id: string; tab_name?: string }) => d)
   .handler(async ({ data }) => {
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const sb = await getServerSupabase();
     const { data: row, error } = await sb
       .from("sheet_connections")
@@ -57,6 +61,8 @@ export const createConnection = createServerFn({ method: "POST" })
 export const updateConnection = createServerFn({ method: "POST" })
   .inputValidator((d: { id: string; enabled?: boolean; name?: string; tab_name?: string | null }) => d)
   .handler(async ({ data }) => {
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const sb = await getServerSupabase();
     const patch: Record<string, unknown> = {};
     if (data.enabled !== undefined) patch.enabled = data.enabled;
@@ -75,6 +81,8 @@ export const updateConnection = createServerFn({ method: "POST" })
 export const deleteConnection = createServerFn({ method: "POST" })
   .inputValidator((d: { id: string }) => d)
   .handler(async ({ data }) => {
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const sb = await getServerSupabase();
     const { error } = await sb.from("sheet_connections").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
@@ -84,6 +92,8 @@ export const deleteConnection = createServerFn({ method: "POST" })
 export const listSheetTabsFn = createServerFn({ method: "POST" })
   .inputValidator((d: { sheet_id: string }) => d)
   .handler(async ({ data }) => {
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const { listSheetTabs } = await import("./sheets.server");
     try {
       const tabs = await listSheetTabs(data.sheet_id);
@@ -96,6 +106,8 @@ export const listSheetTabsFn = createServerFn({ method: "POST" })
 export const testConnection = createServerFn({ method: "POST" })
   .inputValidator((d: { id?: string; sheet_id: string; tab_name?: string }) => d)
   .handler(async ({ data }) => {
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const { readSheet } = await import("./sheets.server");
     try {
       const result = await readSheet(data.sheet_id, data.tab_name);
@@ -135,6 +147,8 @@ export const testConnection = createServerFn({ method: "POST" })
 export const revalidateConnections = createServerFn({ method: "POST" })
   .inputValidator((d: { program: ProgramId }) => d)
   .handler(async ({ data }) => {
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const sb = await getServerSupabase();
     const { data: rows } = await sb
       .from("sheet_connections")
@@ -262,6 +276,8 @@ function mapRow(headers: string[], values: string[]): CallRow {
 export const getCallDetailFn = createServerFn({ method: "POST" })
   .inputValidator((d: { program: ProgramId; call_id: string }) => d)
   .handler(async ({ data }) => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
     const sb = await getServerSupabase();
     const { data: conns } = await sb
       .from("sheet_connections")
@@ -287,6 +303,8 @@ export const getCallDetailFn = createServerFn({ method: "POST" })
 export const fetchProgramRows = createServerFn({ method: "GET" })
   .inputValidator((d: { program: ProgramId }) => d)
   .handler(async ({ data }) => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
     const sb = await getServerSupabase();
     const { data: conns, error } = await sb
       .from("sheet_connections")

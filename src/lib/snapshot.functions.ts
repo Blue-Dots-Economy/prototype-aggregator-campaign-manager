@@ -464,6 +464,8 @@ export const performSync = createServerOnlyFn(async (program: ProgramId, opts?: 
 export const syncProgramSnapshot = createServerFn({ method: "POST" })
   .inputValidator((d: { program: ProgramId; force?: boolean }) => d)
   .handler(async ({ data }) => {
+    const { requireWriteAccess } = await import("./write-auth.server");
+    await requireWriteAccess();
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     const scope = await campaignReadScope({ ...data, cityCampaign: undefined as string | undefined });
     if (scope.cityCampaign) throw new Error("This account is read-only.");
@@ -740,20 +742,6 @@ export const fetchProgramAggregates = createServerFn({ method: "GET" })
   });
 
 
-export const fetchCampaignDayRowsFn = createServerFn({ method: "GET" })
-  .inputValidator((d: { program: ProgramId; day: string }) => d)
-  .handler(async ({ data }): Promise<{ rows: CallRow[] }> => {
-    const client = await sb(data.program);
-    const { data: out, error } = await client
-      .from("call_rows")
-      .select("data")
-      .eq("program", data.program)
-      .eq("campaign_day", data.day)
-      .limit(5000);
-    if (error) throw new Error(error.message);
-    return { rows: (out ?? []).map((r: { data: CallRow }) => r.data) };
-  });
-
 export interface KkbDropAnalysisPayload {
   stages: Array<{ key: string; label: string }>;
   buckets: Array<{
@@ -804,6 +792,10 @@ export const fetchDkbDropAnalysis = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }): Promise<KkbDropAnalysisPayload> => {
     const empty: KkbDropAnalysisPayload = { stages: [], buckets: [], maxCell: 0, grandTotal: 0 };
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    const scope = await campaignReadScope({ ...data, program: "dkb" as ProgramId });
+    if (scope.program !== "dkb") return empty;
+    data = scope;
     try {
       const client = await sb("dkb");
       const { data: rpcData, error } = await client.rpc("get_dkb_drop_analysis", {
@@ -845,6 +837,8 @@ export const fetchCampaignList = createServerFn({ method: "GET" })
     (d: { program: ProgramId; state?: string; dateFrom?: string | null; dateTo?: string | null; channel?: string }) => d,
   )
   .handler(async ({ data }): Promise<CampaignListItem[]> => {
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    data = await campaignReadScope(data);
     try {
       const client = await sb(data.program, data.state && data.state !== "all" ? data.state : "all");
       const { data: rpcData, error } = await client.rpc("get_campaign_list", {
@@ -896,6 +890,10 @@ export const fetchCampaignDropCauses = createServerFn({ method: "GET" })
     (d: { campaign: string; state?: string; dateFrom?: string | null; dateTo?: string | null; channel?: string }) => d,
   )
   .handler(async ({ data }): Promise<CampaignDropCausesPayload> => {
+    const campaign = data.campaign;
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    data = await campaignReadScope({ ...data, program: "kkb" as ProgramId });
+    data = { ...data, campaign };
     const empty: CampaignDropCausesPayload = {
       sampleCalls: 0,
       region: null,
@@ -945,6 +943,11 @@ export const fetchDkbCampaignCauses = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }): Promise<DkbCampaignCausesPayload> => {
     const empty: DkbCampaignCausesPayload = { sampleCalls: 0, region: null, phaseShare: [] };
+    const campaign = data.campaign;
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    const scope = await campaignReadScope({ ...data, program: "dkb" as ProgramId });
+    if (scope.program !== "dkb") return empty;
+    data = { ...scope, campaign };
     try {
       const client = await sb("dkb");
       const { data: rpcData, error } = await client.rpc("get_dkb_campaign_causes", {

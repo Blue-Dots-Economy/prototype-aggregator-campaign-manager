@@ -34,11 +34,17 @@ export const loadAgent = createServerFn({ method: "POST" })
     if (!d.agentId?.trim()) throw new Error("agentId required");
     return d;
   })
-  .handler(async ({ data }) => rayaGetAgent(data.agentId.trim()));
+  .handler(async ({ data }) => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
+    return rayaGetAgent(data.agentId.trim());
+  });
 
 export const listProgramAgents = createServerFn({ method: "GET" })
   .inputValidator((d: { program?: ProgramId }) => d)
   .handler(async ({ data }) => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
     const c = await sb();
     let q = c.from("program_agents").select("*").order("created_at", { ascending: true });
     if (data.program) q = q.eq("program", data.program);
@@ -54,6 +60,8 @@ export const createProgramAgent = createServerFn({ method: "POST" })
     return d;
   })
   .handler(async ({ data }) => {
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const fetched = await rayaGetAgent(data.agentId.trim());
     const status = fetched.ok ? "loaded" : "error";
     const last_error = fetched.ok ? null : fetched.error;
@@ -81,6 +89,8 @@ export const createProgramAgent = createServerFn({ method: "POST" })
 export const refreshProgramAgent = createServerFn({ method: "POST" })
   .inputValidator((d: { id: string }) => d)
   .handler(async ({ data }) => {
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const c = await sb();
     const { data: existing, error: e1 } = await c
       .from("program_agents")
@@ -106,6 +116,8 @@ export const refreshProgramAgent = createServerFn({ method: "POST" })
 export const deleteProgramAgent = createServerFn({ method: "POST" })
   .inputValidator((d: { id: string }) => d)
   .handler(async ({ data }) => {
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const c = await sb();
     const { error } = await c.from("program_agents").delete().eq("id", data.id);
     if (error) throw new Error(error.message);

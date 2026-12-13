@@ -6,7 +6,14 @@ import { performSync } from "@/lib/snapshot.functions";
 export const Route = createFileRoute("/api/public/hooks/sync-snapshots")({
   server: {
     handlers: {
-      POST: async () => {
+      POST: async ({ request }) => {
+        const secret = process.env.SYNC_CRON_SECRET;
+        if (secret && request.headers.get("x-sync-secret") !== secret) {
+          return new Response(JSON.stringify({ ok: false, error: "Unauthorized" }), {
+            status: 401,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
         const results = await Promise.allSettled([
           performSync("kkb"),
           performSync("dkb"),

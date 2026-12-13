@@ -49,6 +49,8 @@ export const getExportTarget = createServerFn({ method: "GET" })
     return d;
   })
   .handler(async ({ data }) => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
     const c = sb();
     const { data: row } = await c
       .from("program_export_targets")

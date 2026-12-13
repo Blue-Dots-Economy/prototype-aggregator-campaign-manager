@@ -301,8 +301,8 @@ export const fetchReviewMap = createServerFn({ method: "GET" }).handler(async ()
 export const fetchReviewedCallIds = createServerFn({ method: "GET" })
   .inputValidator((data: { email: string; program?: ReviewDataset }) => data)
   .handler(async ({ data }): Promise<string[]> => {
-    const email = (data.email || "").trim().toLowerCase();
-    if (!email) return [];
+    const { requireSessionRead } = await import("./write-auth.server");
+    const email = await requireSessionRead();
     const client = await sb();
     const ids = new Set<string>();
     // 1) Supabase transcript_reviews (paginated past the ~1000-row cap)
@@ -335,7 +335,10 @@ export const fetchReviewedCallIds = createServerFn({ method: "GET" })
 
 /** Every call_id/job_id reviewed by ANY reviewer for a program (DB ∪ sheet). */
 export const fetchAllReviewedCallIds = createServerFn({ method: "GET" })
-  .inputValidator((data: { program: ReviewDataset }) => data)
+  .inputValidator((data: { program: ReviewDataset }) => {
+    if (data.program !== "kkb" && data.program !== "dkb") throw new Error("Invalid program");
+    return data;
+  })
   .handler(async ({ data }): Promise<string[]> => {
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     const scope = await campaignReadScope({ dataset: data.program, cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined });
@@ -381,7 +384,7 @@ export const fetchExistingReviews = createServerFn({ method: "GET" })
     const scope = await campaignReadScope({ dataset: "kkb", cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined });
     if (scope.cityCampaign && scope.dateFrom) {
       if (!callId) return [];
-      const source = await sb("kkb");
+      const source = await sb("kkb", scope.cityCampaign === "Hubli-Dharwad" ? "KA" : undefined);
       const { data: calls, error } = await source.from("call_rows").select("call_id").eq("program", "kkb")
         .eq("city_campaign", scope.cityCampaign).gte("campaign_date", scope.dateFrom).eq("call_id", callId).limit(1);
       if (error) throw new Error(error.message);
@@ -455,8 +458,8 @@ export const submitReview = createServerFn({ method: "POST" })
   .inputValidator((data: { review: ReviewInput }) => data)
   .handler(async ({ data }) => {
     const { requireWriteAccess } = await import("./write-auth.server");
-    await requireWriteAccess();
-    const review: ReviewInput = { review_type: "transcript", ...data.review, company_name: "" };
+    const reviewerEmail = await requireWriteAccess();
+    const review: ReviewInput = { review_type: "transcript", ...data.review, company_name: "", reviewer_email: reviewerEmail, reviewer_name: reviewerEmail };
     const client = await sb();
     const { error } = await client
       .from("transcript_reviews")

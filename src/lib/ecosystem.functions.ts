@@ -3,6 +3,8 @@ import { createServerFn } from "@tanstack/react-start";
 export const fetchEcosystemData = createServerFn({ method: "POST" })
   .inputValidator((d: { state: string; district: string }) => d)
   .handler(async ({ data }) => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
     try {
       const { usesSecondProject } = await import("./db.server");
       const { ecoBlueDotsAvailable, loadEcosystemFromBlueDots } = await import("./ecosystem.bluedot.server");

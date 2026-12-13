@@ -112,6 +112,8 @@ export const listProgramLiveBatches = createServerFn({ method: "GET" })
     return d;
   })
   .handler(async ({ data }) => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
     if (!process.env.RAYA_API_KEY) {
       return { ok: false as const, batches: [] as LiveBatch[], error: "RAYA_API_KEY not set" };
     }
@@ -199,6 +201,8 @@ export const getBatchLiveDetail = createServerFn({ method: "GET" })
     return d;
   })
   .handler(async ({ data }) => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
     if (!process.env.RAYA_API_KEY) {
       throw new Error("RAYA_API_KEY not set");
     }
