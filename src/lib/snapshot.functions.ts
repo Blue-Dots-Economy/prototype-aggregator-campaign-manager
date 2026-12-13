@@ -178,7 +178,24 @@ export const performSync = createServerOnlyFn(async (program: ProgramId, opts?: 
 
     if (program === "kkb") {
       const { performMastersheetSync } = await import("@/lib/mastersheet-sync.server");
-      const r = await performMastersheetSync();
+      let r: Awaited<ReturnType<typeof performMastersheetSync>> | undefined;
+      let failure: string | null = null;
+      try {
+        r = await performMastersheetSync();
+      } catch (e) {
+        failure = e instanceof Error ? e.message : String(e);
+        throw e;
+      } finally {
+        // Always release the claim; the sync records its own status when it completes.
+        if (!r) {
+          await client.from("program_sync_state").upsert({
+            program,
+            status: "error",
+            last_error: failure ?? "sync error",
+            updated_at: new Date().toISOString(),
+          });
+        }
+      }
       return {
         ok: r.ok,
         program,

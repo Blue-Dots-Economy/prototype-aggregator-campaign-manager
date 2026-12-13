@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ master: vi.fn(), claim: vi.fn() }));
+const mocks = vi.hoisted(() => ({ master: vi.fn(), claim: vi.fn(), upsert: vi.fn(async (_row: unknown, _opts?: unknown) => ({ error: null })) }));
 vi.mock("@tanstack/react-start", () => ({
   createServerOnlyFn: (fn: unknown) => fn,
   createServerFn: () => {
@@ -12,7 +12,7 @@ vi.mock("@/lib/db.server", () => ({
   usesSecondProject: () => false,
   sbForRead: () => ({
     from: () => ({
-      upsert: vi.fn(async () => ({ error: null })),
+      upsert: mocks.upsert,
       update: () => {
         const chain = {
           eq: () => chain,
@@ -50,5 +50,13 @@ describe("KKB snapshot sync locking", () => {
       perSource: [{ source: "GZB", error: "source unavailable" }],
     });
     await expect(performSync("kkb")).resolves.toMatchObject({ ok: false, lastSyncedAt: null });
+  });
+
+  it("releases the claim and records the error when the mastersheet sync throws", async () => {
+    mocks.claim.mockResolvedValue({ data: [{ program: "kkb" }], error: null });
+    mocks.master.mockRejectedValue(new Error("source exploded"));
+    mocks.upsert.mockClear();
+    await expect(performSync("kkb")).rejects.toThrow("source exploded");
+    expect(mocks.upsert).toHaveBeenCalledWith(expect.objectContaining({ program: "kkb", status: "error", last_error: "source exploded" }));
   });
 });

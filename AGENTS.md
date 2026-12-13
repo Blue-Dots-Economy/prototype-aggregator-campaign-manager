@@ -33,6 +33,7 @@
 
 - Campaign reads apply registry-verified signed-session scopes server-side, including background Overview comparisons and Review detail reads; browser roles only control read-only affordances.
 - Shared admin/read/write guards live in `write-auth.server.ts` and return the verified email so identity fields cannot be spoofed; `campaignReadScope` fails closed because public reads must not bypass VoiceEra scope, and `session.functions.ts` clears both server login cookies on logout.
+- Session-loss auto-logout applies to every user via `fetchSessionAlive` (bd_session or verified cm_tokens); verified coordinator tokens may read without an app_users row.
 - Pilot session restore uses `fetchPilotSession` to verify the signed cookie and active registry row before replacing browser state; shared query/mutation expiry handling and login-page notices remain gated by `isBlueDotsV2Pilot`, while admins are never silently restored.
 - Unit tests use the dedicated Vitest config without the app's RPC transformer so handler authorization is actually executed.
 - Combined Blue Dots coordinator scopes are verified through `get_bluedot_rollup` in `rollup.server.ts`; never authorize against `bluedot_aggregators`, and keep coordinator-name masking idempotent.

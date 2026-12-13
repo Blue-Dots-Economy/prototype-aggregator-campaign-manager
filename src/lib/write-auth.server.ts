@@ -11,6 +11,11 @@ export function isLegacyEmail(email: string): boolean {
 
 /** Verify the server-issued login credential, never the browser-written role session. */
 export async function verifySessionEmail(allowCoordinator = false): Promise<string> {
+  return (await verifySessionIdentity(allowCoordinator)).email;
+}
+
+/** Like verifySessionEmail, but also says which verified credential supplied the identity. */
+export async function verifySessionIdentity(allowCoordinator = false): Promise<{ email: string; source: "bd_session" | "cm_tokens" }> {
   const token = getCookie("bd_session");
   const coordinator = allowCoordinator && !token ? getCookie("cm_tokens") : undefined;
   if (!token && !coordinator) throw new Error("Please sign in again");
@@ -26,7 +31,7 @@ export async function verifySessionEmail(allowCoordinator = false): Promise<stri
       ? payload.email
       : (typeof payload.preferred_username === "string" ? payload.preferred_username : undefined);
     if (!email) throw new Error("Missing email");
-    return email.trim().toLowerCase();
+    return { email: email.trim().toLowerCase(), source: token ? "bd_session" : "cm_tokens" };
   } catch {
     throw new Error("Please sign in again");
   }
@@ -52,7 +57,7 @@ export async function requireAdmin(): Promise<string> {
 }
 
 export async function requireSessionRead(): Promise<string> {
-  const email = await verifySessionEmail(true);
+  const { email, source } = await verifySessionIdentity(true);
   const { client, data: actor, error } = await findActor(email);
   if (error) throw new Error("Unable to verify read access.");
   if (actor) {
@@ -61,7 +66,8 @@ export async function requireSessionRead(): Promise<string> {
   }
   const { data: reviewer, error: reviewerError } = await client.from("reviewers").select("email").eq("email", email).maybeSingle();
   if (reviewerError) throw new Error("Unable to verify read access.");
-  if (!reviewer && !LEGACY_EMAILS.includes(email)) throw new Error("Unauthorized");
+  // A Keycloak-verified coordinator token is a real coordinator even without a registry row.
+  if (!reviewer && !LEGACY_EMAILS.includes(email) && source !== "cm_tokens") throw new Error("Unauthorized");
   return email;
 }
 

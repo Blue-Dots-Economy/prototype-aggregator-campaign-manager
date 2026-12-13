@@ -25,6 +25,7 @@ function arm(orgId: string, coordinatorId: string): ArmCounts {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("BD_SESSION_SECRET", "owner-scope-test-secret");
   vi.stubEnv("NEW_SUPABASE_URL", "https://source.example.invalid");
   vi.stubEnv("NEW_SUPABASE_SERVICE_ROLE_KEY", "test-only");
   mocks.verify.mockResolvedValue({ payload: { email: "owner@example.com" } });

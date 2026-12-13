@@ -49,6 +49,7 @@ import {
   X,
   Gauge,
   Layers,
+  RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ScheduleEditor, type ScheduleState, makeDefaultSchedule } from "@/components/ScheduleEditor";
@@ -296,7 +297,7 @@ function LaunchWizard() {
 
   const startCreatedBatch = async (id: string, logRows?: number) => {
     if (usageUnknown) {
-      setLaunchError("Concurrency usage is unknown. Refresh the check before starting this batch.");
+      setLaunchError("Concurrency usage is unknown. Use Refresh concurrency before starting this batch.");
       setStartPending(true);
       return;
     }
@@ -438,7 +439,7 @@ function LaunchWizard() {
     if (usageUnknown) {
       const msg = usage.isLoading
         ? "Concurrency usage is still loading. Wait for the check before launching."
-        : "Concurrency usage could not be verified. Refresh it before launching.";
+        : "Concurrency usage could not be verified. Use Refresh concurrency before launching.";
       setLaunchError(msg);
       toast.error(msg);
       return;
@@ -729,7 +730,12 @@ function LaunchWizard() {
             <div>
               <strong>{usage.isLoading ? "…" : available ?? "Unknown"}</strong> of {cap} concurrency available right now (account-wide, shared by KKB + DKB).
               {usageUnknown && (
-                <div className="mt-1 font-medium">Launching is blocked until concurrency usage is loaded and complete.</div>
+                <div className="mt-1 flex flex-wrap items-center gap-2 font-medium">
+                  <span>Launching is blocked until concurrency usage is loaded and complete.</span>
+                  <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={usage.isFetching} onClick={() => void usage.refetch()}>
+                  <RefreshCw className={cn("h-4 w-4", usage.isFetching && "animate-spin")} /> Refresh concurrency
+                </Button>
+                </div>
               )}
               {usage.data?.batches?.length ? (
                 <span className="ml-1 opacity-80">In use by {usage.data.batches.length} batch{usage.data.batches.length === 1 ? "" : "es"}.</span>
@@ -873,12 +879,17 @@ function LaunchWizard() {
               </div>
             )}
             {startPending && batchId && !launching && (
-              <Button
-                onClick={() => startCreatedBatch(batchId)}
-                className="bg-brand text-brand-foreground hover:bg-brand/90 gap-1.5"
-              >
-                <Rocket className="h-4 w-4" /> Retry start
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  onClick={() => startCreatedBatch(batchId)}
+                  className="bg-brand text-brand-foreground hover:bg-brand/90 gap-1.5"
+                >
+                  <Rocket className="h-4 w-4" /> Retry start
+                </Button>
+                <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={usage.isFetching} onClick={() => void usage.refetch()}>
+                    <RefreshCw className={cn("h-4 w-4", usage.isFetching && "animate-spin")} /> Refresh concurrency
+                  </Button>
+              </div>
             )}
             {startStatus && (
               <div className="rounded-md bg-brand-soft text-brand px-3 py-2 text-sm flex items-center gap-2">

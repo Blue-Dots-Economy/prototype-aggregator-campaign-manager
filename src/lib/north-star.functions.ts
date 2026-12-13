@@ -15,6 +15,8 @@ export interface NorthStarConfigRow {
 export const fetchNorthStar = createServerFn({ method: "GET" })
   .inputValidator((d: { program: string }) => d)
   .handler(async ({ data }): Promise<NorthStarConfigRow[]> => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
     const client = await sb();
     const { data: rows, error } = await client
       .from("north_star_config")

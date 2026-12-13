@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
 import { resolveLogin } from "@/lib/reviewers.functions";
 import { fetchPilotSession } from "@/lib/pilot-session.functions";
-import { endSession } from "@/lib/session.functions";
+import { endSession, fetchSessionAlive } from "@/lib/session.functions";
 import { isBlueDotsV2Pilot } from "@/auth/permissions";
 import { isPilotSessionError, pilotSessionLost, PILOT_SESSION_NOTICE_KEY, resolvePilotHydration } from "@/auth/pilot-session";
 
@@ -55,8 +55,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logoutRef = useRef<() => Promise<void>>(async () => {});
   const expiryHandledRef = useRef(false);
   const lastSessionCheckRef = useRef(0);
-  const fetchPilotRef = useRef(fetchPilot);
-  fetchPilotRef.current = fetchPilot;
+  const fetchAlive = useServerFn(fetchSessionAlive);
+  const fetchAliveRef = useRef(fetchAlive);
+  fetchAliveRef.current = fetchAlive;
   sessionRef.current = session;
 
   useEffect(() => {
@@ -149,11 +150,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const handleError = (error: unknown) => {
       const current = sessionRef.current;
-      if (!current || !isBlueDotsV2Pilot(current.email) || expiryHandledRef.current || !isPilotSessionError(error)) return;
+      if (!current || expiryHandledRef.current || !isPilotSessionError(error)) return;
       // Error text is only a hint ("Unauthorized" also means wrong scope); the signed cookie decides. One check per 30s.
       if (Date.now() - lastSessionCheckRef.current < 30_000) return;
       lastSessionCheckRef.current = Date.now();
-      void pilotSessionLost(() => fetchPilotRef.current()).then(async (lost) => {
+      void pilotSessionLost(async () => ((await fetchAliveRef.current()).alive ? {} : null)).then(async (lost) => {
         if (!lost || expiryHandledRef.current || sessionRef.current?.email !== current.email) return;
         expiryHandledRef.current = true;
         try { window.sessionStorage.setItem(PILOT_SESSION_NOTICE_KEY, "1"); } catch { /* ignore */ }

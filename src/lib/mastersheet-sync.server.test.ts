@@ -6,6 +6,8 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: mocks.createClient }));
 
 describe("KKB master-sheet sync", () => {
   const rowUpsert = vi.fn();
+  const rowDeleteIn = vi.fn();
+  const rowDeleteEq = vi.fn();
   const stateUpsert = vi.fn();
   const cursorUpsert = vi.fn();
   const limit = vi.fn();
@@ -29,6 +31,7 @@ describe("KKB master-sheet sync", () => {
     vi.stubEnv("KA_SUPABASE_URL", "https://ka.example");
     vi.stubEnv("KA_SUPABASE_SERVICE_ROLE_KEY", "test-ka");
     rowUpsert.mockResolvedValue({ error: null });
+    rowDeleteIn.mockResolvedValue({ error: null });
     stateUpsert.mockResolvedValue({ error: null });
     cursorUpsert.mockImplementation(async (row, opts) => {
       if (!opts.ignoreDuplicates || !cursors.has(row.source)) {
@@ -44,6 +47,7 @@ describe("KKB master-sheet sync", () => {
       if (table === "program_sync_state") return { upsert: stateUpsert };
       if (table === "call_rows") return {
         upsert: rowUpsert,
+        delete: () => ({ eq: (...args: unknown[]) => { rowDeleteEq(...args); return { in: rowDeleteIn }; } }),
         select: () => ({ eq: vi.fn().mockResolvedValue({ count: 42 }) }),
       };
       throw new Error(`Unexpected local table ${table}`);
@@ -67,6 +71,19 @@ describe("KKB master-sheet sync", () => {
     expect(result).toMatchObject({ ok: true, total: 1, perSource: [{ source: "GZB", read: 2, upserted: 1, skippedTest: 1, mode: "backfill", done: true }] });
     expect(rowUpsert).toHaveBeenCalledWith([expect.objectContaining({ program: "kkb", call_id: "GZB:2", connection_id: null, city_campaign: "Ghaziabad", tried_to_apply: true, call_answered: true })], { onConflict: "program,call_id" });
     expect(stateUpsert).toHaveBeenCalledWith(expect.objectContaining({ program: "kkb", row_count: 42, status: "ok" }));
+  });
+
+  it("deletes the old fallback-key row only for records now keyed by raya_call_id", async () => {
+    limit.mockResolvedValue({ data: [
+      { id: 7, call_id: "", raya_call_id: "raya-7" },
+      { id: 8, call_id: "call-8", raya_call_id: "raya-8" },
+      { id: 9, call_id: "", raya_call_id: "" },
+    ], error: null });
+    await performMastersheetSync({ source: "GZB" });
+    expect(rowUpsert.mock.calls[0]?.[0].map((r: { call_id: string }) => r.call_id)).toEqual(["raya-7", "call-8", "GZB:9"]);
+    expect(rowDeleteEq).toHaveBeenCalledWith("program", "kkb");
+    expect(rowDeleteIn).toHaveBeenCalledTimes(1);
+    expect(rowDeleteIn).toHaveBeenCalledWith("call_id", ["GZB:7"]);
   });
 
   it("pulls the explicit lean columns and leaves transcript fields empty", async () => {

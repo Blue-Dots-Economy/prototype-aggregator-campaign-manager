@@ -9,6 +9,8 @@ export const fetchV2SyncStatus = createServerFn({ method: "POST" })
     return { program: d.program as "kkb" | "dkb" };
   })
   .handler(async ({ data }): Promise<V2SyncStatus> => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
     const { loadV2SyncStatus } = await import("./campaign-v2.server");
     return loadV2SyncStatus(data.program);
   });

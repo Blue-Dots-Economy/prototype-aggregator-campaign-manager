@@ -47,7 +47,7 @@ export function isPilotSessionError(error: unknown): boolean {
 }
 
 /** True only when the server confirms there is no valid signed session. A failed check keeps the user signed in. */
-export async function pilotSessionLost(fetchServer: () => Promise<PilotServerSession | null>): Promise<boolean> {
+export async function pilotSessionLost(fetchServer: () => Promise<object | null>): Promise<boolean> {
   try {
     return (await fetchServer()) === null;
   } catch {

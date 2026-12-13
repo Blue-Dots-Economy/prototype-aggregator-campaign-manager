@@ -33,6 +33,8 @@ async function getSystemToken(cfg: typeof UAT): Promise<string> {
 // Tests the whole Phase B pipe: system token -> GET /v1/campaign/dump -> download the
 // smallest file (user) and parse it, to prove the data is reachable. All non-PII.
 export const testCampaignDump = createServerFn({ method: "POST" }).handler(async () => {
+  const { requireAdmin } = await import("./write-auth.server");
+  await requireAdmin();
   const cfg = UAT;
   try {
     if (!process.env[cfg.secretEnv]) return { ok: false as const, step: "config", error: `${cfg.secretEnv} not set` };

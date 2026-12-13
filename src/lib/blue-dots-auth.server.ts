@@ -16,8 +16,8 @@ function signingKey() {
 }
 /** Authenticate campaign reads and force VoiceEra's server-side scope. */
 export async function campaignReadScope<T extends object>(input: T): Promise<T> {
-  const { verifySessionEmail, isLegacyEmail } = await import("./write-auth.server");
-  const email = await verifySessionEmail(true);
+  const { verifySessionIdentity, isLegacyEmail } = await import("./write-auth.server");
+  const { email, source } = await verifySessionIdentity(true);
   const { sbForAuth } = await import("./db.server");
   const client = sbForAuth();
   const { data: actor, error } = await client
@@ -34,7 +34,8 @@ export async function campaignReadScope<T extends object>(input: T): Promise<T> 
   }
   const { data: reviewer, error: reviewerError } = await client.from("reviewers").select("email").eq("email", email).maybeSingle();
   if (reviewerError) throw new Error("Unable to verify read access.");
-  if (!reviewer && !isLegacyEmail(email)) throw new Error("Unauthorized");
+  // A Keycloak-verified coordinator token is a real coordinator even without a registry row.
+  if (!reviewer && !isLegacyEmail(email) && source !== "cm_tokens") throw new Error("Unauthorized");
   return input;
 }
 export async function issueBlueDotsSession(email: string) {

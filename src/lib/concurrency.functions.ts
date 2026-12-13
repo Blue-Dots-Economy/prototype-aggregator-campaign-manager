@@ -34,18 +34,21 @@ interface ActiveBatch {
   status: string;
 }
 
-async function rayaListAgentBatches(agentId: string): Promise<any[]> {
+/** Raya gives no "running only" filter or sort guarantee, so walk at most this many pages per agent. */
+export const MAX_BATCH_PAGES = 5;
+
+async function rayaListAgentBatches(agentId: string): Promise<{ items: any[]; truncated: boolean }> {
   const out: any[] = [];
-  for (let page = 1; page <= 100; page++) {
+  for (let page = 1; page <= MAX_BATCH_PAGES; page++) {
     const qs = new URLSearchParams({ agent_id: agentId, page: String(page), page_size: "100" });
     const parsed = await rayaFetch(`/batch?${qs.toString()}`, { method: "GET" }) as any;
     const items = parsed?.items ?? parsed?.data ?? parsed?.batches ?? (Array.isArray(parsed) ? parsed : null);
     if (!Array.isArray(items)) throw new Error("Raya returned an invalid batch list");
     out.push(...items);
-    if (items.length < 100) return out;
-    await delay(400);
+    if (items.length < 100) return { items: out, truncated: false };
   }
-  throw new Error("Raya batch list exceeded the pagination limit");
+  // Cap hit: older batches were not checked, so usage is only partially known.
+  return { items: out, truncated: true };
 }
 
 function pickConcurrency(item: any): number {
@@ -87,7 +90,8 @@ export const getConcurrencyUsage = createServerFn({ method: "GET" })
     // Sequential to respect Raya's API request-rate limit; avoid parallel bursts across agents.
     for (const a of agents ?? []) {
       try {
-        const items = await rayaListAgentBatches(a.agent_id);
+        const { items, truncated } = await rayaListAgentBatches(a.agent_id);
+        if (truncated) partial = true;
         for (const item of items) {
           const status = String(item?.status ?? "").toLowerCase().trim();
           if (!ACTIVE_STATUSES.has(status)) continue;

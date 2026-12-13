@@ -118,3 +118,22 @@ describe("requireWriteAccess", () => {
     await expect(requireWriteAccess()).resolves.toBe("person@example.com");
   });
 });
+
+describe("coordinator SSO reads without a registry row", () => {
+  it("allows a verified cm_tokens coordinator", async () => {
+    credential("coord@example.com", true);
+    mocks.actor.mockResolvedValue({ data: null, error: null });
+    await expect(requireSessionRead()).resolves.toBe("coord@example.com");
+  });
+
+  it("still rejects the same email from bd_session, an invalid token, and anonymous callers", async () => {
+    mocks.actor.mockResolvedValue({ data: null, error: null });
+    credential("coord@example.com");
+    await expect(requireSessionRead()).rejects.toThrow("Unauthorized");
+    credential("coord@example.com", true);
+    mocks.verify.mockRejectedValue(new Error("bad token"));
+    await expect(requireSessionRead()).rejects.toThrow("Please sign in again");
+    mocks.cookie.mockReturnValue(undefined);
+    await expect(requireSessionRead()).rejects.toThrow("Please sign in again");
+  });
+});

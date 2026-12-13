@@ -6,3 +6,14 @@ export const endSession = createServerFn({ method: "POST" }).handler(async () =>
   deleteCookie("cm_tokens", { path: "/" });
   return { ok: true as const };
 });
+
+/** True while a signed login credential (bd_session or a verified coordinator token) is still valid. */
+export const fetchSessionAlive = createServerFn({ method: "GET" }).handler(async () => {
+  const { verifySessionEmail } = await import("./write-auth.server");
+  try {
+    await verifySessionEmail(true);
+    return { alive: true as const };
+  } catch {
+    return { alive: false as const };
+  }
+});

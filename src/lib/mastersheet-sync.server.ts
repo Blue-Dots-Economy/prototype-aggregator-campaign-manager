@@ -75,6 +75,13 @@ function computeRowHash(r: unknown): string {
   return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
 }
 
+/** Rows once stored under the old `${source}:${id}` key now key on raya_call_id; return those stale keys. */
+export function legacyFallbackKeys(rows: Array<Record<string, unknown>>, sourceKey: string): string[] {
+  return rows
+    .filter((m) => !String(m.call_id ?? "").trim() && String(m.raya_call_id ?? "").trim() && m.id != null && String(m.id) !== "")
+    .map((m) => `${sourceKey}:${String(m.id)}`);
+}
+
 function mapMaster(m: Record<string, unknown>, src: Source, nowIso: string) {
   const region = String(m.jfc_campaign ?? "");
   const callId = String(m.call_id ?? "").trim() || String(m.raya_call_id ?? "").trim() || `${src.key}:${String(m.id ?? "")}`;
@@ -204,6 +211,12 @@ export async function performMastersheetSync(opts?: { source?: SourceKey }): Pro
           const { error: upErr } = await local.from("call_rows").upsert(slice, { onConflict: "program,call_id" });
           if (upErr) { err = upErr.message; break; }
           upserted += slice.length;
+          // Remove duplicates left under the old fallback key for exactly these records.
+          const stale = legacyFallbackKeys(slice.map((r) => r.data.raw), src.key);
+          if (stale.length) {
+            const { error: delErr } = await local.from("call_rows").delete().eq("program", "kkb").in("call_id", stale);
+            if (delErr) { err = delErr.message; break; }
+          }
         }
         if (err) break;
         if (mode === "backfill") {
