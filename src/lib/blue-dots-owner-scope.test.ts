@@ -1,20 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ArmCounts } from "./rollup.model";
 
-const mocks = vi.hoisted(() => ({ actor: vi.fn(), coordinator: vi.fn(), verify: vi.fn(), from: vi.fn() }));
+const mocks = vi.hoisted(() => ({ actor: vi.fn(), verify: vi.fn(), rpc: vi.fn() }));
 vi.mock("@tanstack/react-start/server", () => ({ getCookie: vi.fn(() => "signed"), setCookie: vi.fn() }));
 vi.mock("jose", () => ({ SignJWT: vi.fn(), jwtVerify: mocks.verify }));
 vi.mock("./db.server", () => ({
   sbForAuth: () => ({ from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: mocks.actor }) }) }) }) }),
 }));
-vi.mock("@supabase/supabase-js", () => ({
-  createClient: () => ({
-    from: mocks.from.mockImplementation(() => ({
-      select: () => ({ eq: () => ({ maybeSingle: mocks.coordinator }) }),
-    })),
-  }),
-}));
+vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ rpc: mocks.rpc }) }));
 
 import { blueDotsScope } from "./blue-dots-auth.server";
+import { loadArmMembers, loadDistrictRollup } from "./rollup.server";
+
+function arm(orgId: string, coordinatorId: string): ArmCounts {
+  return {
+    org_id: orgId, org_name: orgId, coordinator_org_id: coordinatorId, coordinator_org_name: null, coordinator_type: "seeker",
+    s_total: 0, s_new: 0, s_active: 0, s_at_risk: 0, s_inactive: 0, s_applied: 0,
+    s_strong: 0, s_moderate: 0, s_weak: 0, s_live: 0, s_draft: 0,
+    s_comp_sum: 0, s_comp_users: 0, s_below60: 0,
+    p_total: 0, p_new: 0, p_active: 0, p_inactive: 0, p_live_postings: 0,
+    updated_at: "2026-12-13T00:00:00Z",
+  };
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -22,22 +29,37 @@ beforeEach(() => {
   vi.stubEnv("NEW_SUPABASE_SERVICE_ROLE_KEY", "test-only");
   mocks.verify.mockResolvedValue({ payload: { email: "owner@example.com" } });
   mocks.actor.mockResolvedValue({ data: { role: "owner", district: "Ghaziabad", node_name: "org-a", active: true }, error: null });
-  mocks.coordinator.mockResolvedValue({ data: { org_id: "org-a" }, error: null });
+  mocks.rpc.mockImplementation(async (name: string) => name === "get_bluedot_rollup"
+    ? { data: [arm("org-a", "arm-1"), arm("org-a", "arm-2"), arm("org-b", "arm-3")], error: null }
+    : { data: [], error: null });
 });
 
 describe("owner coordinator scope", () => {
-  it("allows a coordinator arm belonging to the owner's organisation", async () => {
+  it("keeps the verified owner scope without querying the obsolete table", async () => {
     await expect(blueDotsScope({ instance: "UP", aggregatorId: "org-b", coordinatorId: "arm-1" })).resolves.toMatchObject({ aggregatorId: "org-a", coordinatorId: "arm-1" });
-    expect(mocks.from).toHaveBeenCalledWith("bluedot_aggregators");
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
-  it("rejects a coordinator arm from another organisation", async () => {
-    mocks.coordinator.mockResolvedValue({ data: { org_id: "org-b" }, error: null });
-    await expect(blueDotsScope({ instance: "UP", aggregatorId: "org-b", coordinatorId: "arm-1" })).rejects.toThrow("Unauthorized coordinator scope");
+  it("finds a coordinator only inside the resolved owner organisation", async () => {
+    const allowed = await loadDistrictRollup("UP", "org-a", 0, "arm-1");
+    expect(allowed.available && allowed.orgs[0]?.coordinators[0]?.id).toBe("arm-1");
+    const foreign = await loadDistrictRollup("UP", "org-a", 0, "arm-3");
+    expect(foreign).toMatchObject({ available: true, orgs: [] });
   });
 
-  it("rejects an unknown arm instead of falling back to district-wide access", async () => {
-    mocks.coordinator.mockResolvedValue({ data: null, error: null });
-    await expect(blueDotsScope({ instance: "UP", coordinatorId: "missing" })).rejects.toThrow("Unauthorized coordinator scope");
+  it("supports an owner registered by arm ID and verifies membership before member reads", async () => {
+    await loadArmMembers({ instance: "UP", aggregatorId: "arm-1", coordinatorId: "arm-2", kind: "all" });
+    expect(mocks.rpc).toHaveBeenCalledWith("get_bluedot_members", { p_instance: "UP", p_org_id: "org-a", p_coordinator_id: "arm-2", p_kind: "all" });
+  });
+
+  it("rejects an unknown or foreign arm before the member RPC", async () => {
+    await expect(loadArmMembers({ instance: "UP", aggregatorId: "org-a", coordinatorId: "arm-3", kind: "all" })).rejects.toThrow("Unauthorized coordinator scope");
+    await expect(loadArmMembers({ instance: "UP", aggregatorId: "org-a", coordinatorId: "missing", kind: "all" })).rejects.toThrow("Unauthorized coordinator scope");
+    expect(mocks.rpc).not.toHaveBeenCalledWith("get_bluedot_members", expect.anything());
+  });
+
+  it("propagates rollup failures instead of reporting no rollup", async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: "rollup unavailable" } });
+    await expect(loadDistrictRollup("UP")).rejects.toThrow("rollup unavailable");
   });
 });

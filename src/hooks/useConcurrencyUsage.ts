@@ -6,7 +6,7 @@ import { useConcurrencyCap } from "@/lib/concurrency-cap";
 export interface ConcurrencyUsage {
   cap: number;
   used: number;
-  available: number;
+  available: number | null;
   batches: {
     program: string;
     agentName: string;
@@ -17,6 +17,7 @@ export interface ConcurrencyUsage {
     status: string;
   }[];
   error?: string;
+  partial?: boolean;
 }
 
 export function useConcurrencyUsage(options: { enabled?: boolean } = {}) {

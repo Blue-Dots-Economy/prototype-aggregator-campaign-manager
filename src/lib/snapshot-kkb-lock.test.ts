@@ -1,0 +1,54 @@
+import { describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ master: vi.fn(), claim: vi.fn() }));
+vi.mock("@tanstack/react-start", () => ({
+  createServerOnlyFn: (fn: unknown) => fn,
+  createServerFn: () => {
+    const builder = { inputValidator: () => builder, handler: (fn: unknown) => fn };
+    return builder;
+  },
+}));
+vi.mock("@/lib/db.server", () => ({
+  usesSecondProject: () => false,
+  sbForRead: () => ({
+    from: () => ({
+      upsert: vi.fn(async () => ({ error: null })),
+      update: () => {
+        const chain = {
+          eq: () => chain,
+          or: () => chain,
+          select: mocks.claim,
+        };
+        return chain;
+      },
+    }),
+  }),
+}));
+vi.mock("@/lib/mastersheet-sync.server", () => ({ performMastersheetSync: mocks.master }));
+import { performSync } from "./snapshot.functions";
+
+describe("KKB snapshot sync locking", () => {
+  it("uses the database claim and shares one in-flight mastersheet run", async () => {
+    let finish: ((value: unknown) => void) | undefined;
+    mocks.claim.mockResolvedValue({ data: [{ program: "kkb" }], error: null });
+    mocks.master.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const first = performSync("kkb");
+    const second = performSync("kkb");
+    await vi.waitFor(() => expect(mocks.master).toHaveBeenCalledTimes(1));
+    expect(mocks.claim).toHaveBeenCalledTimes(1);
+    finish?.({
+      ok: true, total: 0, lastSyncedAt: "2026-12-13T00:00:00Z",
+      perSource: [],
+    });
+    await expect(Promise.all([first, second])).resolves.toMatchObject([{ ok: true }, { ok: true }]);
+  });
+
+  it("does not invent a fresh timestamp when every source fails", async () => {
+    mocks.claim.mockResolvedValue({ data: [{ program: "kkb" }], error: null });
+    mocks.master.mockResolvedValue({
+      ok: false, total: 0, lastSyncedAt: null,
+      perSource: [{ source: "GZB", error: "source unavailable" }],
+    });
+    await expect(performSync("kkb")).resolves.toMatchObject({ ok: false, lastSyncedAt: null });
+  });
+});

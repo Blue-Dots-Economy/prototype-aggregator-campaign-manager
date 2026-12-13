@@ -61,7 +61,7 @@ export interface ReviewCallsPage {
   offset: number;
 }
 
-function mapReviewRow(r: Record<string, unknown>): Record<string, string> {
+export function mapReviewRow(r: Record<string, unknown>): Record<string, string> {
   const d = (r.data ?? {}) as Record<string, unknown>;
   const raw = (d.raw ?? {}) as Record<string, unknown>;
   const pick = (...keys: string[]) => {
@@ -87,6 +87,7 @@ function mapReviewRow(r: Record<string, unknown>): Record<string, string> {
     drop_reason: s(r.drop_reason),
     job_status: s(r.job_status),
     channel: r.channel != null ? String(r.channel) : "outbound",
+    contact_phone: s(r.phone),
     call_recording_url: "",
   };
 }
@@ -174,9 +175,11 @@ export const fetchReviewCall = createServerFn({ method: "GET" })
       return query;
     };
     const { data: row, error } = await scopedQuery().maybeSingle();
-    // Preserve the bounded duplicate-call fallback for existing roles.
+    // Preserve the bounded duplicate-call fallback, but never hide real database failures.
+    if (error && error.code !== "PGRST116") throw new Error(error.message);
     if (error) {
-      const { data: rows } = await scopedQuery().limit(1);
+      const { data: rows, error: fallbackError } = await scopedQuery().limit(1);
+      if (fallbackError) throw new Error(fallbackError.message);
       const first = rows?.[0] as Record<string, unknown> | undefined;
       return first ? mapReviewRow(first) : null;
     }
@@ -312,6 +315,8 @@ export const fetchReviewedCallIds = createServerFn({ method: "GET" })
         .from("transcript_reviews")
         .select("call_id, job_id")
         .eq("reviewer_email", email)
+        .order("call_id", { ascending: true })
+        .order("id", { ascending: true })
         .range(from, from + 999);
       if (error) throw new Error(error.message);
       const rows = batch ?? [];
@@ -355,6 +360,8 @@ export const fetchAllReviewedCallIds = createServerFn({ method: "GET" })
         .from("transcript_reviews")
         .select("call_id, job_id")
         .or(`dataset.eq.${data.program},dataset.is.null`)
+        .order("call_id", { ascending: true })
+        .order("id", { ascending: true })
         .range(from, from + 999);
       if (error) throw new Error(error.message);
       const rows = batch ?? [];

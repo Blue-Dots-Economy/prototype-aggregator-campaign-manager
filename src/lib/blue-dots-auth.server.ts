@@ -41,14 +41,6 @@ export async function issueBlueDotsSession(email: string) {
   const token = await new SignJWT({ email }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("12h").sign(signingKey());
   setCookie("bd_session", token, { httpOnly: true, secure: import.meta.env.PROD, sameSite: "lax", path: "/", maxAge: 43200 });
 }
-async function validateCoordinatorOrg<T extends { instance: string; aggregatorId?: string | null; coordinatorId?: string | null }>(input: T): Promise<T> {
-  if (!input.aggregatorId || !input.coordinatorId) return input;
-  const { data, error } = await blueDotsClient(input.instance)
-    .from("bluedot_aggregators").select("org_id").eq("id", input.coordinatorId).maybeSingle();
-  if (error || !data || data.org_id !== input.aggregatorId) throw new Error("Unauthorized coordinator scope");
-  return input;
-}
-
 export async function blueDotsScope(input: { instance: string; aggregatorId?: string | null; coordinatorId?: string | null }) {
   const token = getCookie("bd_session");
   if (!token) throw new Error("Please sign in again to view Blue Dots");
@@ -57,12 +49,12 @@ export async function blueDotsScope(input: { instance: string; aggregatorId?: st
   const { sbForAuth } = await import("./db.server");
   const { data: actor, error } = await sbForAuth().from("app_users").select("role,district,node_name,active").eq("email", payload.email).eq("active", true).maybeSingle();
   if (error || !actor) throw new Error("Unauthorized");
-  if (actor.role === "admin") return validateCoordinatorOrg(input);
+  if (actor.role === "admin") return input;
   const districts: Record<string, string> = { Ghaziabad: "UP", GZB: "UP", UP: "UP", "Hubli-Dharwad": "KA", Dharwad: "KA", Karnataka: "KA", KA: "KA" };
   const instance = districts[actor.district ?? ""];
   if (!instance || instance !== input.instance) throw new Error("Unauthorized district");
-  if (actor.role === "jfc" || actor.role === "jfc_readonly") return validateCoordinatorOrg(input);
-  if (actor.role === "owner" && actor.node_name) return validateCoordinatorOrg({ ...input, aggregatorId: actor.node_name });
+  if (actor.role === "jfc" || actor.role === "jfc_readonly") return input;
+  if (actor.role === "owner" && actor.node_name) return { ...input, aggregatorId: actor.node_name };
   if (actor.role === "coordinator" && actor.node_name) return { ...input, coordinatorId: actor.node_name, aggregatorId: null };
   throw new Error("Unauthorized");
 }

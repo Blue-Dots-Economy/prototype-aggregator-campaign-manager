@@ -9,6 +9,11 @@ describe("maskCoordinatorName", () => {
     expect(maskCoordinatorName("Abh*** Gad***")).toBe("Abhxxx Gadxxx");
     expect(maskCoordinatorName("Sha*** P***")).toBe("Shaxxx Pxxx");
   });
+  it("masks short words and remains stable when applied twice", () => {
+    expect(maskCoordinatorName("Ram Lal")).toBe("Rxxx Lxxx");
+    expect(maskCoordinatorName("Rxxx Lxxx")).toBe("Rxxx Lxxx");
+    expect(maskCoordinatorName(maskCoordinatorName("Abhishek Gaddi"))).toBe("Abhxxx Gadxxx");
+  });
   it("returns null for blank names", () => {
     expect(maskCoordinatorName("  ")).toBeNull();
     expect(maskCoordinatorName(null)).toBeNull();

@@ -35,11 +35,17 @@ interface ActiveBatch {
 }
 
 async function rayaListAgentBatches(agentId: string): Promise<any[]> {
-  const qs = new URLSearchParams({ agent_id: agentId, page_size: "100" });
-  const parsed = await rayaFetch(`/batch?${qs.toString()}`, { method: "GET" }) as any;
-  const items: any[] =
-    parsed?.items ?? parsed?.data ?? parsed?.batches ?? (Array.isArray(parsed) ? parsed : []);
-  return items;
+  const out: any[] = [];
+  for (let page = 1; page <= 100; page++) {
+    const qs = new URLSearchParams({ agent_id: agentId, page: String(page), page_size: "100" });
+    const parsed = await rayaFetch(`/batch?${qs.toString()}`, { method: "GET" }) as any;
+    const items = parsed?.items ?? parsed?.data ?? parsed?.batches ?? (Array.isArray(parsed) ? parsed : null);
+    if (!Array.isArray(items)) throw new Error("Raya returned an invalid batch list");
+    out.push(...items);
+    if (items.length < 100) return out;
+    await delay(400);
+  }
+  throw new Error("Raya batch list exceeded the pagination limit");
 }
 
 function pickConcurrency(item: any): number {
@@ -65,7 +71,7 @@ export const getConcurrencyUsage = createServerFn({ method: "GET" })
       : CONCURRENCY_CAP_DEFAULT;
 
     if (!process.env.RAYA_API_KEY) {
-      return { cap, used: 0, available: cap, batches: [] as ActiveBatch[], error: "RAYA_API_KEY not set" };
+      return { cap, used: 0, available: null, batches: [] as ActiveBatch[], error: "RAYA_API_KEY not set", partial: true };
     }
 
     const c = await sb();
@@ -73,10 +79,11 @@ export const getConcurrencyUsage = createServerFn({ method: "GET" })
       .from("program_agents")
       .select("program,agent_id,name");
     if (error) {
-      return { cap, used: 0, available: cap, batches: [] as ActiveBatch[], error: error.message };
+      return { cap, used: 0, available: null, batches: [] as ActiveBatch[], error: error.message, partial: true };
     }
 
     const active: ActiveBatch[] = [];
+    let partial = false;
     // Sequential to respect Raya's API request-rate limit; avoid parallel bursts across agents.
     for (const a of agents ?? []) {
       try {
@@ -97,6 +104,7 @@ export const getConcurrencyUsage = createServerFn({ method: "GET" })
           });
         }
       } catch (e) {
+        partial = true;
         console.warn("[raya] concurrency usage check skipped an agent", {
           agentId: a.agent_id,
           error: e instanceof Error ? e.message : String(e),
@@ -106,6 +114,13 @@ export const getConcurrencyUsage = createServerFn({ method: "GET" })
     }
 
     const used = active.reduce((s, b) => s + b.concurrency, 0);
-    const available = Math.max(0, cap - used);
-    return { cap, used, available, batches: active };
+    const available = partial ? null : Math.max(0, cap - used);
+    return {
+      cap,
+      used,
+      available,
+      batches: active,
+      partial,
+      ...(partial ? { error: "Some agents could not be checked; available concurrency is unknown." } : {}),
+    };
   });

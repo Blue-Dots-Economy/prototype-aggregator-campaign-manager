@@ -96,7 +96,7 @@ export const setCampaignRequestStatus = createServerFn({ method: "POST" })
     const patch: Record<string, unknown> = { status: data.status, updated_at: new Date().toISOString(), reviewer_email: reviewerEmail };
     if (data.batch_id) patch["batch_id"] = data.batch_id;
     if (data.decline_reason) patch["decline_reason"] = data.decline_reason;
-    const { error } = await client.from("campaign_requests").update(patch).eq("id", data.id);
+    const { error } = await client.from("campaign_requests").update(patch).eq("id", data.id).eq("status", "pending");
     if (error) throw new Error(error.message);
     return { ok: true };
   });

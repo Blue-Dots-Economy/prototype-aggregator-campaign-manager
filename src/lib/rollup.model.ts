@@ -1,3 +1,5 @@
+import { maskCoordinatorName } from "./mask-name";
+
 export type Lifecycle = "New" | "Active" | "At Risk" | "Inactive";
 export interface RollupMember { id: string; kind: "seeker" | "provider"; joined: string; applications: number; livePostings: number; lifecycle: Lifecycle }
 export interface RollupStats { dots: number; new7d: number; active: number; atRisk: number; inactive: number; applied: number; strong: number; moderate: number; weak: number; live: number; draft: number; compSum: number; compUsers: number; below60: number }
@@ -28,7 +30,7 @@ export function buildRollup(arms: AggregatorRow[], users: UserRow[], applies: Ap
   const coordInfo = new Map<string, { orgId: string; orgName: string; coordName: string | undefined; type: string }>();
   for (const a of arms) {
     if (!a.coordinator_org_id || !a.org_id || excludedParents.has(a.org_id)) continue;
-    coordInfo.set(a.coordinator_org_id, { orgId: a.org_id, orgName: a.org_name?.trim() || a.org_id, coordName: a.coordinator_org_name?.trim(), type: a.coordinator_type ?? "" });
+    coordInfo.set(a.coordinator_org_id, { orgId: a.org_id, orgName: a.org_name?.trim() || a.org_id, coordName: maskCoordinatorName(a.coordinator_org_name) ?? undefined, type: a.coordinator_type ?? "" });
   }
   const orgs = new Map<string, RollupOrg>();
   const coords = new Map<string, RollupCoordinator>();
@@ -126,7 +128,7 @@ export function rollupFromCounts(rows: ArmCounts[]): RollupOrg[] {
     // Provider applied counts participants with live postings, including New participants.
     providers.applied = Number(r.p_applied ?? r.p_active);
     const type = r.coordinator_type ?? "";
-    org.coordinators.push({ id: r.coordinator_org_id, name: r.coordinator_org_name?.trim() || typeLabelFor(type), type, typeLabel: typeLabelFor(type), seekers, providers, livePostings: Number(r.p_live_postings), members: [] });
+    org.coordinators.push({ id: r.coordinator_org_id, name: maskCoordinatorName(r.coordinator_org_name) || typeLabelFor(type), type, typeLabel: typeLabelFor(type), seekers, providers, livePostings: Number(r.p_live_postings), members: [] });
     for (const key of Object.keys(seekers) as (keyof RollupStats)[]) { org.seekers[key] += seekers[key]; org.providers[key] += providers[key]; }
     org.livePostings += Number(r.p_live_postings);
   }

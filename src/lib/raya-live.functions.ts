@@ -24,6 +24,7 @@ export interface LiveBatch {
   retryAfterHrs: number | null;
   total: number;
   dialed: number;
+  estimated: boolean;
   pickedUp: number;
   pending: number;
   inProgress: number;
@@ -49,22 +50,31 @@ function pickNum(item: any, ...keys: string[]): number {
   return 0;
 }
 
-function extractStatusCounts(item: any) {
-  // Raya batch object often includes counts like total_contacts, completed, pending, etc.
-  // Try a variety of keys and fall back to 0.
-  const counts =
-    item?.status_counts ?? item?.statusCounts ?? item?.counts ?? item?.summary ?? {};
-  const total =
-    pickNum(item, "total_contacts", "totalContacts", "total", "contacts_count") ||
-    pickNum(counts, "total");
-  const pending = pickNum(counts, "Pending", "pending");
-  const inProgress = pickNum(counts, "In Progress", "InProgress", "in_progress", "Calling", "calling");
-  const completed = pickNum(counts, "Completed", "completed");
-  const unanswered = pickNum(counts, "Unanswered", "unanswered");
-  const failed = pickNum(counts, "Failed", "failed");
-  const pickedUp = pickNum(counts, "PickedUp", "Picked Up", "picked_up", "Answered", "answered") || completed;
-  const dialed = total ? Math.max(0, total - pending) : (inProgress + completed + unanswered + failed);
-  return { total, pending, inProgress, completed, unanswered, failed, pickedUp, dialed };
+function hasNum(item: any, ...keys: string[]): boolean {
+  return keys.some((key) => {
+    const value = item?.[key];
+    return (typeof value === "number" && Number.isFinite(value)) || (typeof value === "string" && value !== "" && Number.isFinite(Number(value)));
+  });
+}
+
+export function extractStatusCounts(item: any) {
+  // Prefer Raya's batch-level counts; missing counters must not be treated as zero.
+  const nested = item?.status_counts ?? item?.statusCounts ?? item?.counts ?? item?.summary ?? null;
+  const counts = nested ?? (hasNum(item, "Pending", "pending") ? item : null);
+  const total = pickNum(item, "total_contacts", "totalContacts", "total", "contacts_count") || pickNum(counts, "total");
+  if (counts && hasNum(counts, "Pending", "pending")) {
+    const pending = pickNum(counts, "Pending", "pending");
+    const inProgress = pickNum(counts, "In Progress", "InProgress", "in_progress", "Calling", "calling");
+    const completed = pickNum(counts, "Completed", "completed");
+    const unanswered = pickNum(counts, "Unanswered", "unanswered");
+    const failed = pickNum(counts, "Failed", "failed");
+    const pickedUp = hasNum(counts, "PickedUp", "Picked Up", "picked_up", "Answered", "answered")
+      ? pickNum(counts, "PickedUp", "Picked Up", "picked_up", "Answered", "answered")
+      : completed;
+    const dialed = total ? Math.max(0, total - pending) : inProgress + completed + unanswered + failed;
+    return { total, pending, inProgress, completed, unanswered, failed, pickedUp, dialed, estimated: false };
+  }
+  return { total, pending: 0, inProgress: 0, completed: 0, unanswered: 0, failed: 0, pickedUp: 0, dialed: 0, estimated: true };
 }
 
 function toLiveBatch(item: any, agentId: string, agentName: string): LiveBatch {
@@ -176,6 +186,7 @@ export interface BatchLiveDetail {
   failed: number;
   pickedUp: number;
   dialed: number;
+  estimated: boolean;
   concurrency: number;
   maxRetries: number | null;
   retryAfterHrs: number | null;
@@ -193,6 +204,43 @@ function contactDuration(c: any): number {
     c?.call_duration_seconds ?? c?.duration_seconds ?? c?.duration ?? c?.call_duration ?? 0;
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
+}
+
+export function summarizeLiveContacts(batchMeta: any, contacts: any[], totalReported: number) {
+  let pending = 0, inProgress = 0, completed = 0, unanswered = 0, failed = 0, pickedUp = 0;
+  for (const c of contacts) {
+    const s = contactStatus(c).toLowerCase();
+    if (s === "pending") pending++;
+    else if (s.includes("progress") || s === "calling" || s === "in_progress") inProgress++;
+    else if (s === "completed" || s === "answered") completed++;
+    else if (s === "unanswered" || s === "no_answer" || s === "no answer") unanswered++;
+    else if (s === "failed" || s === "error") failed++;
+    if (contactDuration(c) > 0 || s === "completed" || s === "answered") pickedUp++;
+  }
+
+  const batchCounts = batchMeta ? extractStatusCounts(batchMeta) : null;
+  const total = batchCounts?.total || totalReported || contacts.length;
+  if (batchCounts && !batchCounts.estimated) return { ...batchCounts, total };
+
+  const sampled = { pending, inProgress, completed, unanswered, failed, pickedUp };
+  const sampledDialed = inProgress + completed + unanswered + failed;
+  if (contacts.length === 0) {
+    return { total, ...sampled, dialed: 0, estimated: total > 0 };
+  }
+  if (total <= contacts.length) {
+    return { total, ...sampled, dialed: sampledDialed, estimated: false };
+  }
+  const scale = total / contacts.length;
+  const scaled = Object.fromEntries(Object.entries(sampled).map(([key, value]) => [key, Math.round(value * scale)]));
+  return {
+    total,
+    ...scaled,
+    dialed: Math.min(total, Math.round(sampledDialed * scale)),
+    estimated: true,
+  } as {
+    total: number; pending: number; inProgress: number; completed: number; unanswered: number;
+    failed: number; pickedUp: number; dialed: number; estimated: boolean;
+  };
 }
 
 export const getBatchLiveDetail = createServerFn({ method: "GET" })
@@ -230,19 +278,7 @@ export const getBatchLiveDetail = createServerFn({ method: "GET" })
       await delay(400);
     }
 
-    let pending = 0, inProgress = 0, completed = 0, unanswered = 0, failed = 0, pickedUp = 0;
-    for (const c of contacts) {
-      const s = contactStatus(c).toLowerCase();
-      if (s === "pending") pending++;
-      else if (s.includes("progress") || s === "calling" || s === "in_progress") inProgress++;
-      else if (s === "completed" || s === "answered") completed++;
-      else if (s === "unanswered" || s === "no_answer" || s === "no answer") unanswered++;
-      else if (s === "failed" || s === "error") failed++;
-      if (contactDuration(c) > 0 || s === "completed" || s === "answered") pickedUp++;
-    }
-
-    const total = totalReported || contacts.length;
-    const dialed = Math.max(0, total - pending);
+    const summary = summarizeLiveContacts(batchMeta, contacts, totalReported);
 
     // Sort recent by updated/created desc
     const sorted = [...contacts].sort((a, b) => {
@@ -263,14 +299,7 @@ export const getBatchLiveDetail = createServerFn({ method: "GET" })
       batchName: String(batchMeta?.name ?? batchMeta?.batch_name ?? data.batchName ?? "—"),
       agentName: String(batchMeta?.agent_name ?? data.agentName ?? "—"),
       status: normalizeStatus(batchMeta?.status),
-      total,
-      pending,
-      inProgress,
-      completed,
-      unanswered,
-      failed,
-      pickedUp,
-      dialed,
+      ...summary,
       concurrency: pickNum(batchMeta, "concurrency", "max_concurrency", "parallel_calls"),
       maxRetries: typeof batchMeta?.max_retries === "number" ? batchMeta.max_retries : null,
       retryAfterHrs: typeof batchMeta?.retry_after_hrs === "number" ? batchMeta.retry_after_hrs : null,

@@ -77,7 +77,7 @@ function computeRowHash(r: unknown): string {
 
 function mapMaster(m: Record<string, unknown>, src: Source, nowIso: string) {
   const region = String(m.jfc_campaign ?? "");
-  const callId = (String(m.call_id ?? m.raya_call_id ?? "").trim()) || `${src.key}:${String(m.id ?? "")}`;
+  const callId = String(m.call_id ?? "").trim() || String(m.raya_call_id ?? "").trim() || `${src.key}:${String(m.id ?? "")}`;
   const applied = asBool(m.applied_to_job);
   const jobsFailed = asArr(m.jobs_failed_to_apply);
   const triedToApply = applied || jobsFailed.length > 0;
@@ -147,6 +147,7 @@ export interface MasterSyncResult {
   ok: boolean;
   perSource: Array<{ source: SourceKey; host: string; read: number; upserted: number; skippedTest: number; mode: "backfill" | "incremental"; done: boolean; error?: string }>;
   total: number;
+  lastSyncedAt: string | null;
 }
 
 /** Pull KKB master sheets into call_rows. opts.source limits to one source (for staged runs). */
@@ -154,7 +155,7 @@ export async function performMastersheetSync(opts?: { source?: SourceKey }): Pro
   const local = localClient();
   const nowIso = new Date().toISOString();
   const cutoff = new Date(Date.now() - 21 * 86400000).toISOString().slice(0, 10);
-  const result: MasterSyncResult = { ok: true, perSource: [], total: 0 };
+  const result: MasterSyncResult = { ok: true, perSource: [], total: 0, lastSyncedAt: null };
 
   for (const src of sources()) {
     if (opts?.source && opts.source !== src.key) continue;
@@ -235,11 +236,12 @@ export async function performMastersheetSync(opts?: { source?: SourceKey }): Pro
     result.total += upserted;
   }
 
-  // Record freshness so the dashboard's status reflects the new source.
+  // Record freshness only when at least one selected source completed successfully.
+  result.lastSyncedAt = result.perSource.some((s) => !s.error) ? nowIso : null;
   const { count } = await local.from("call_rows").select("*", { count: "exact", head: true }).eq("program", "kkb");
   await local.from("program_sync_state").upsert({
     program: "kkb",
-    last_synced_at: nowIso,
+    ...(result.lastSyncedAt ? { last_synced_at: result.lastSyncedAt } : {}),
     row_count: count ?? result.total,
     status: result.ok ? "ok" : "partial",
     last_error: result.ok ? null : (result.perSource.find((s) => s.error)?.error ?? "sync error"),

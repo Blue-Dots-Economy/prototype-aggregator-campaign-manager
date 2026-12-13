@@ -19,17 +19,17 @@ vi.mock("./sheets.server", () => ({ getCallDetail: mocks.sheet }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ from: mocks.master }) }));
 
 import { campaignReadScope } from "./blue-dots-auth.server";
-import { fetchReviewCalls, fetchReviewCallsByIds, fetchReviewCall, fetchCallDetail, fetchExistingReviews, fetchAllReviewedCallIds } from "./review.functions";
+import { fetchReviewCalls, fetchReviewCallsByIds, fetchReviewCall, fetchCallDetail, fetchExistingReviews, fetchAllReviewedCallIds, fetchReviewedCallIds } from "./review.functions";
 import { fetchProgramAggregates, fetchKkbDropAnalysis, fetchFunnelDurations, fetchKkbCallOutcomes, fetchCampaignList, fetchCampaignDropCauses, fetchDkbDropAnalysis, fetchDkbCampaignCauses, syncProgramSnapshot } from "./snapshot.functions";
-import { saveNorthStar } from "./north-star.functions";
+import { saveNorthStar, fetchNorthStar } from "./north-star.functions";
 
 const secret = "voicera-test-only-signing-secret";
 const outOfScope = { dataset: "dkb" as const, program: "dkb" as const, state: "GZB", cityCampaign: "Ghaziabad", dateFrom: "2020-01-01", dateTo: "2026-01-01", campaignType: "normal", channel: "inbound" };
 function query(result: unknown) {
   const chain = {
-    select: vi.fn((..._args: unknown[]) => chain), eq: vi.fn((..._args: unknown[]) => chain), gte: vi.fn((..._args: unknown[]) => chain), in: vi.fn((..._args: unknown[]) => chain),
+    select: vi.fn((..._args: unknown[]) => chain), eq: vi.fn((..._args: unknown[]) => chain), gte: vi.fn((..._args: unknown[]) => chain), in: vi.fn((..._args: unknown[]) => chain), or: vi.fn((..._args: unknown[]) => chain),
     order: vi.fn((..._args: unknown[]) => chain), range: vi.fn((..._args: unknown[]) => chain), limit: vi.fn((..._args: unknown[]) => chain),
-    maybeSingle: vi.fn(async () => ({ data: null as Record<string, unknown> | null, error: null })),
+    maybeSingle: vi.fn(async () => ({ data: null as Record<string, unknown> | null, error: null as { code?: string; message: string } | null })),
     then: (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve),
   };
   return chain;
@@ -174,5 +174,33 @@ describe("VoiceEra server scope", () => {
     expect(first.eq).toHaveBeenCalledWith("call_id", "ka-call");
     expect(second.eq).toHaveBeenCalledWith("raya_call_id", "ka-call");
     expect(mocks.sheet).not.toHaveBeenCalled();
+  });
+  it("rethrows real Review detail database errors", async () => {
+    const chain = query({ data: [], error: null });
+    chain.maybeSingle.mockResolvedValue({ data: null, error: { code: "XX000", message: "database read failed" } });
+    mocks.query.mockReturnValue(chain);
+    await expect(fetchReviewCall({ data: { dataset: "kkb", callId: "call-1" } })).rejects.toThrow("database read failed");
+  });
+  it("uses stable call_id ordering for reviewed-ID offset pages", async () => {
+    const chain = query({ data: [], error: null });
+    mocks.query.mockReturnValue(chain);
+    await fetchReviewedCallIds({ data: { email: "ignored@example.com", program: "kkb" } });
+    expect(chain.order).toHaveBeenCalledWith("call_id", { ascending: true });
+    await signed("jfc");
+    await fetchAllReviewedCallIds({ data: { program: "kkb" } });
+    expect(chain.order).toHaveBeenCalledWith("call_id", { ascending: true });
+  });
+  it("propagates campaign breakdown failures instead of returning zeros", async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: "RPC unavailable" } });
+    await expect(fetchKkbDropAnalysis({ data: outOfScope })).rejects.toThrow("RPC unavailable");
+    await expect(fetchCampaignList({ data: { program: "kkb" } })).rejects.toThrow("RPC unavailable");
+    await expect(fetchCampaignDropCauses({ data: { campaign: "Campaign" } })).rejects.toThrow("RPC unavailable");
+    await signed("jfc");
+    await expect(fetchDkbDropAnalysis({ data: { state: "GZB" } })).rejects.toThrow("RPC unavailable");
+    await expect(fetchDkbCampaignCauses({ data: { campaign: "Campaign", state: "GZB" } })).rejects.toThrow("RPC unavailable");
+  });
+  it("propagates North Star read failures", async () => {
+    mocks.query.mockReturnValue(query({ data: null, error: { message: "North Star unavailable" } }));
+    await expect(fetchNorthStar({ data: { program: "kkb" } })).rejects.toThrow("North Star unavailable");
   });
 });

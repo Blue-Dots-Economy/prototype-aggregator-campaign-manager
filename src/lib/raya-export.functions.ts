@@ -290,13 +290,39 @@ function stripIst(s: string): string {
   return String(s ?? "").replace(/\s*IST\s*$/i, "").trim();
 }
 
+const HAS_TIMEZONE = /(?:Z|[+-]\d{2}:?\d{2})$/i;
+const IST_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Kolkata",
+  year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", second: "2-digit",
+  hourCycle: "h23",
+});
+
+function formatDateIst(d: Date): string {
+  const parts = Object.fromEntries(IST_FORMATTER.formatToParts(d).map(p => [p.type, p.value]));
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
+function istTimestamp(v: any): number {
+  const raw = stripIst(String(v ?? ""));
+  if (!raw) return 0;
+  if (HAS_TIMEZONE.test(raw)) return Date.parse(raw) || 0;
+  const m = raw.match(/^(\d{4}-\d{2}-\d{2})[ T]?(\d{2}:\d{2}(?::\d{2})?)?/);
+  if (m) return Date.parse(`${m[1]}T${m[2] ?? "00:00:00"}+05:30`) || 0;
+  return Date.parse(raw) || 0;
+}
+
 function datePart(s: string): string {
   const t = stripIst(s);
   if (!t) return "";
+  if (HAS_TIMEZONE.test(t)) {
+    const d = new Date(t);
+    return Number.isFinite(d.getTime()) ? formatDateIst(d).slice(0, 10) : "";
+  }
   const m = t.match(/^(\d{4}-\d{2}-\d{2})/);
   if (m) return m[1];
   const d = new Date(t);
-  return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : "";
+  return Number.isFinite(d.getTime()) ? formatDateIst(d).slice(0, 10) : "";
 }
 
 function pickLastCall(contact: any): any | null {
@@ -305,17 +331,15 @@ function pickLastCall(contact: any): any | null {
   const completed = arr.filter(isCompletedCall);
   if (completed.length === 0) return null;
   const sorted = [...completed].sort((a, b) => {
-    const ta =
-      Date.parse(stripIst(pickCallTime(a))) || 0;
-    const tb =
-      Date.parse(stripIst(pickCallTime(b))) || 0;
+    const ta = istTimestamp(pickCallTime(a));
+    const tb = istTimestamp(pickCallTime(b));
     return tb - ta;
   });
   return sorted[0] ?? null;
 }
 
 function pickCallTime(call: any): any {
-  return call?.call_start_time ?? call?.start_time ?? call?.call_start_time_ist ?? call?.created_at ?? call?.call_time ?? "";
+  return call?.call_start_time_ist ?? call?.call_start_time ?? call?.start_time ?? call?.created_at ?? call?.call_time ?? "";
 }
 
 function isCompletedCall(call: any): boolean {
@@ -374,30 +398,44 @@ function fmtInt(v: any): string {
 }
 
 function fmtDateTimeIst(v: any): string {
-  // "YYYY-MM-DD HH:MM:SS" — Raya gives "YYYY-MM-DD HH:MM:SS IST" or ISO; strip IST + ms.
-  const raw = stripIst(String(v ?? "")).replace(/T/, " ");
-  const m = raw.match(/^(\d{4}-\d{2}-\d{2})[ T]?(\d{2}:\d{2}:\d{2})?/);
+  const value = stripIst(String(v ?? ""));
+  if (!value) return "";
+  if (HAS_TIMEZONE.test(value)) {
+    const d = new Date(value);
+    return Number.isFinite(d.getTime()) ? formatDateIst(d) : value;
+  }
+  const raw = value.replace(/T/, " ");
+  const m = raw.match(/^(\d{4}-\d{2}-\d{2})[ ]?(\d{2}:\d{2}:\d{2})?/);
   if (m) return m[2] ? `${m[1]} ${m[2]}` : m[1];
-  const d = new Date(raw);
-  if (!Number.isFinite(d.getTime())) return raw;
-  return d.toISOString().slice(0, 19).replace("T", " ");
+  const d = new Date(value);
+  return Number.isFinite(d.getTime()) ? formatDateIst(d) : value;
 }
 
-function fmtDateTimeIstFromApi(v: any): string {
-  const raw = stripIst(String(v ?? "")).replace(/T/, " ");
-  const m = raw.match(/^(\d{4}-\d{2}-\d{2})[ T]?(\d{2}:\d{2}:\d{2})?/);
+export function fmtDateTimeIstFromApi(v: any): string {
+  const value = stripIst(String(v ?? ""));
+  if (!value) return "";
+  if (HAS_TIMEZONE.test(value)) {
+    const d = new Date(value);
+    return Number.isFinite(d.getTime()) ? formatDateIst(d) : value;
+  }
+  const raw = value.replace(/T/, " ");
+  const m = raw.match(/^(\d{4}-\d{2}-\d{2})[ ]?(\d{2}:\d{2}:\d{2})?/);
   if (m) return `${m[1]} ${m[2] ?? "00:00:00"}`;
-  const d = new Date(raw);
-  if (!Number.isFinite(d.getTime())) return raw;
-  return d.toISOString().slice(0, 19).replace("T", " ");
+  const d = new Date(value);
+  return Number.isFinite(d.getTime()) ? formatDateIst(d) : value;
 }
 
-function fmtDateOnly(v: any): string {
-  const raw = stripIst(String(v ?? "")).replace(/T/, " ");
-  const m = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+export function fmtDateOnly(v: any): string {
+  const value = stripIst(String(v ?? ""));
+  if (!value) return "";
+  if (HAS_TIMEZONE.test(value)) {
+    const d = new Date(value);
+    return Number.isFinite(d.getTime()) ? formatDateIst(d).slice(0, 10) : "";
+  }
+  const m = value.match(/^(\d{4}-\d{2}-\d{2})/);
   if (m) return m[1];
-  const d = new Date(raw);
-  return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : "";
+  const d = new Date(value);
+  return Number.isFinite(d.getTime()) ? formatDateIst(d).slice(0, 10) : "";
 }
 
 function yesNo(v: any, fallback = false): string {
@@ -554,7 +592,7 @@ function buildRow(contact: any, lastCall: any, ctx: BuildCtx): string[] | null {
 
   // Campaign metadata (from launched_batches join)
   const campaignDay = String(lm.campaignDay ?? "").trim();
-  const campaignDate = fmtDateOnly(lm.campaignDate) || datePart(callDateIst) || new Date().toISOString().slice(0, 10);
+  const campaignDate = fmtDateOnly(lm.campaignDate) || datePart(callDateIst) || fmtDateOnly(new Date().toISOString());
   const dayNum = (campaignDay.match(/\d+/) || ["1"])[0];
   const campaignType = String(lm.campaignType ?? "").trim() || `${ctx.program.toUpperCase()}_${region.language || ""}_Day${dayNum}`;
 
@@ -658,6 +696,16 @@ async function fetchCallDetail(callId: string): Promise<any | null> {
     console.warn("[raya-export] call detail unavailable", callId, e instanceof Error ? e.message : String(e));
     return null;
   }
+}
+
+export function needsCallDetail(call: any): boolean {
+  const output = call?.call_output;
+  if (!output || typeof output !== "object" || Array.isArray(output)) return true;
+  const required = [
+    "call_answered", "call_engaged", "applied_to_job", "jobs_shown",
+    "jobs_recommended", "jobs_applied", "jobs_failed_to_apply", "final_summary",
+  ];
+  return required.some((key) => !Object.prototype.hasOwnProperty.call(output, key));
 }
 
 function mergeCallDetail(call: any, detail: any | null): any {
@@ -812,12 +860,18 @@ export const exportBatchToStaging = createServerFn({ method: "POST" })
     const inputByPhone = new Map<string, InputRow>();
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: inputRows } = await supabaseAdmin
-        .from("launched_batch_inputs")
-        .select("normalized_phone,contact_name,recommendations,user_intent,raw")
-        .eq("batch_id", data.batchId);
-      for (const r of inputRows ?? []) {
-        inputByPhone.set(String((r as any).normalized_phone), r as InputRow);
+      let inputOffset = 0;
+      for (;;) {
+        const { data: inputRows, error: inputError } = await supabaseAdmin
+          .from("launched_batch_inputs")
+          .select("normalized_phone,contact_name,recommendations,user_intent,raw")
+          .eq("batch_id", data.batchId)
+          .order("normalized_phone", { ascending: true })
+          .range(inputOffset, inputOffset + 999);
+        if (inputError) throw inputError;
+        for (const r of inputRows ?? []) inputByPhone.set(String((r as any).normalized_phone), r as InputRow);
+        if (!inputRows || inputRows.length < 1000) break;
+        inputOffset += inputRows.length;
       }
     } catch (e) {
       console.warn("[raya-export] input rows unavailable", e instanceof Error ? e.message : String(e));
@@ -838,12 +892,29 @@ export const exportBatchToStaging = createServerFn({ method: "POST" })
     let skippedNoCall = 0;
     let skippedDup = 0;
     let skippedNoId = 0;
-    for (const contact of contacts) {
-      let lastCall = pickLastCall(contact);
-      if (!lastCall) { skippedNoCall++; continue; }
-      const callIdForDetail = asStr(lastCall?.uuid ?? lastCall?.id ?? lastCall?.execution_id ?? "");
-      lastCall = mergeCallDetail(lastCall, await fetchCallDetail(callIdForDetail));
-      await delay(350);
+    const selectedCalls = contacts.map((contact) => pickLastCall(contact));
+    const enrichedCalls: Array<any | null> = new Array(contacts.length).fill(null);
+    let nextContact = 0;
+    const enrichWorker = async () => {
+      while (nextContact < contacts.length) {
+        const index = nextContact++;
+        const call = selectedCalls[index];
+        if (!call) continue;
+        if (!needsCallDetail(call)) {
+          enrichedCalls[index] = call;
+          continue;
+        }
+        const callId = asStr(call?.uuid ?? call?.id ?? call?.execution_id ?? "");
+        enrichedCalls[index] = mergeCallDetail(call, await fetchCallDetail(callId));
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, contacts.length) }, enrichWorker));
+
+    for (let index = 0; index < contacts.length; index++) {
+      const contact = contacts[index];
+      const selectedCall = selectedCalls[index];
+      if (!selectedCall) { skippedNoCall++; continue; }
+      const lastCall = enrichedCalls[index] ?? selectedCall;
       const row = buildRow(contact, lastCall, ctx);
       if (!row) { skippedNoId++; continue; }
       allRowsForStatus.push(row);

@@ -136,7 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = async () => {
-    await endServerSession();
+    try { await endServerSession(); } catch { /* local sign-out must still complete */ }
     if (typeof window !== "undefined") {
       try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
       clearCookie(COOKIE_KEY);

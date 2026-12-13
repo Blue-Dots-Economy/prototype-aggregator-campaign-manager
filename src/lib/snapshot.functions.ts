@@ -118,7 +118,7 @@ export interface SyncResult {
   rowCount: number;
   connectionCount: number;
   errors: { id: string; name: string; message: string }[];
-  lastSyncedAt: string;
+  lastSyncedAt: string | null;
   skipped?: boolean;
 }
 
@@ -131,18 +131,6 @@ export const performSync = createServerOnlyFn(async (program: ProgramId, opts?: 
   if (usesSecondProject(program)) {
     // Pilot user's data comes from the Raya pipeline in the second project; call_rows is a read-only view there.
     return { ok: true, skipped: true } as any;
-  }
-  if (program === "kkb") {
-    const { performMastersheetSync } = await import("@/lib/mastersheet-sync.server");
-    const r = await performMastersheetSync();
-    return {
-      ok: r.ok,
-      program,
-      rowCount: r.total,
-      connectionCount: r.perSource.length,
-      errors: r.perSource.flatMap((s) => s.error ? [{ id: s.source, name: s.source, message: s.error }] : []),
-      lastSyncedAt: new Date().toISOString(),
-    };
   }
   const existing = inflight.get(program);
   if (existing && !opts?.force) return existing;
@@ -186,6 +174,19 @@ export const performSync = createServerOnlyFn(async (program: ProgramId, opts?: 
           skipped: true,
         };
       }
+    }
+
+    if (program === "kkb") {
+      const { performMastersheetSync } = await import("@/lib/mastersheet-sync.server");
+      const r = await performMastersheetSync();
+      return {
+        ok: r.ok,
+        program,
+        rowCount: r.total,
+        connectionCount: r.perSource.length,
+        errors: r.perSource.flatMap((s) => s.error ? [{ id: s.source, name: s.source, message: s.error }] : []),
+        lastSyncedAt: r.lastSyncedAt,
+      };
     }
 
     const { data: conns } = await client
@@ -258,7 +259,7 @@ export const performSync = createServerOnlyFn(async (program: ProgramId, opts?: 
 
     try {
       if (process.env.GOOGLE_SERVICE_ACCOUNT_JSON && list.length > 0) {
-        const { readSheet } = await import("./sheets.server");
+        const { readSheet, assertConfiguredSyncTab } = await import("./sheets.server");
 
         for (const c of list) {
           const connSeen = new Set<string>();
@@ -297,10 +298,11 @@ export const performSync = createServerOnlyFn(async (program: ProgramId, opts?: 
             while (connReadOk) {
               const { headers, rows, effectiveTab } = await readSheet(
                 c.sheet_id,
-                c.tab_name ?? undefined,
+                effectiveTabForConn ?? c.tab_name ?? undefined,
                 pageStart,
                 PAGE,
               );
+              assertConfiguredSyncTab(c.tab_name, effectiveTab);
               effectiveTabForConn = effectiveTab;
               if (rows.length === 0) break;
 
@@ -368,7 +370,7 @@ export const performSync = createServerOnlyFn(async (program: ProgramId, opts?: 
                 .eq("program", program);
 
               totalMappedForConn += rows.length;
-              if (rows.length < PAGE) break;
+              // Google trims trailing blank rows, so only an empty page proves completion.
               pageStart += PAGE;
             }
 
@@ -781,8 +783,8 @@ export const fetchKkbDropAnalysis = createServerFn({ method: "GET" })
         maxCell: Number(p.maxCell ?? 0) || 0,
         grandTotal: Number(p.grandTotal ?? 0) || 0,
       };
-    } catch {
-      return empty;
+    } catch (e) {
+      throw e;
     }
   });
 
@@ -815,8 +817,8 @@ export const fetchDkbDropAnalysis = createServerFn({ method: "GET" })
         maxCell: Number(p.maxCell ?? 0) || 0,
         grandTotal: Number(p.grandTotal ?? 0) || 0,
       };
-    } catch {
-      return empty;
+    } catch (e) {
+      throw e;
     }
   });
 
@@ -865,8 +867,8 @@ export const fetchCampaignList = createServerFn({ method: "GET" })
           converted: Number(o.converted ?? 0) || 0,
         }];
       });
-    } catch {
-      return [];
+    } catch (e) {
+      throw e;
     }
   });
 
@@ -921,8 +923,8 @@ export const fetchCampaignDropCauses = createServerFn({ method: "GET" })
         },
         phaseShare: Array.isArray(p.phaseShare) ? p.phaseShare : [],
       };
-    } catch {
-      return empty;
+    } catch (e) {
+      throw e;
     }
   });
 
@@ -965,8 +967,8 @@ export const fetchDkbCampaignCauses = createServerFn({ method: "GET" })
         region: p.region ?? null,
         phaseShare: Array.isArray(p.phaseShare) ? p.phaseShare : [],
       };
-    } catch {
-      return empty;
+    } catch (e) {
+      throw e;
     }
   });
 

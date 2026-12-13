@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { blueDotsClient } from "./blue-dots-auth.server";
 import { getCookie } from "@tanstack/react-start/server";
 import { jwtVerify } from "jose";
 import { aggregateActions, mapLiveProfile, summarizeSeekers, type ApplyAction, type LiveProfile } from "./my-blue-dots-live.model";
@@ -23,10 +23,7 @@ async function authorizeInstance(instance: string) {
 // One server call: page profiles and apply actions server-side (server->DB), aggregate, return once.
 export async function loadLiveInstance(input: { instance: string }) {
   await authorizeInstance(input.instance);
-  const url = process.env['NEW_SUPABASE_URL'];
-  const key = process.env['NEW_SUPABASE_SERVICE_ROLE_KEY'];
-  if (!url || !key) throw new Error("Blue Dots source is unavailable.");
-  const sb = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const sb = blueDotsClient(input.instance);
   const asOf = new Date().toISOString();
   const loadProfiles = async () => {
     const out: LiveProfile[] = [];

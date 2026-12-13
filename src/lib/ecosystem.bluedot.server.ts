@@ -104,10 +104,11 @@ export async function loadEcosystemFromBlueDots(state: string, district: string)
     applied_date: a.created_at || "",
   }));
 
-  const { count: profileCount } = await sb
+  const { count: profileCount, error: profileError } = await sb
     .from("seeker_profiles")
     .select("*", { count: "exact", head: true })
     .eq("instance", inst);
+  if (profileError) throw new Error(profileError.message);
   const profiles = profileCount ?? 0;
 
   const now = Date.now();
@@ -127,5 +128,6 @@ export async function loadEcosystemFromBlueDots(state: string, district: string)
     seekerCounts: { profiles, accounts: profiles, orgs: 0 },
     lastSyncedAt: new Date().toISOString(),
     unmapped: [],
+    districtUnmapped: false,
   };
 }

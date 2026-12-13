@@ -156,11 +156,20 @@ describe("KKB master-sheet sync", () => {
     expect(rowUpsert.mock.calls[2]?.[0]).toEqual([expect.objectContaining({ call_id: "KA:7", program: "kkb" })]);
   });
 
-  it("reports missing source credentials without attempting that source", async () => {
+  it("reports missing source credentials without attempting that source or claiming freshness", async () => {
     vi.stubEnv("GZB_SUPABASE_SERVICE_ROLE_KEY", "");
     const result = await performMastersheetSync({ source: "GZB" });
-    expect(result).toMatchObject({ ok: false, total: 0, perSource: [{ source: "GZB", error: "missing credentials" }] });
+    expect(result).toMatchObject({ ok: false, total: 0, lastSyncedAt: null, perSource: [{ source: "GZB", error: "missing credentials" }] });
     expect(remoteFrom).not.toHaveBeenCalled();
     expect(stateUpsert).toHaveBeenCalledWith(expect.objectContaining({ status: "partial", last_error: "missing credentials" }));
+    expect(stateUpsert.mock.calls[0]?.[0]).not.toHaveProperty("last_synced_at");
+  });
+
+  it("uses raya_call_id when call_id is blank and records successful-source freshness", async () => {
+    limit.mockResolvedValue({ data: [{ id: 9, call_id: "  ", raya_call_id: "raya-9" }], error: null });
+    const result = await performMastersheetSync({ source: "GZB" });
+    expect(rowUpsert).toHaveBeenCalledWith([expect.objectContaining({ call_id: "raya-9" })], { onConflict: "program,call_id" });
+    expect(result.lastSyncedAt).toBe("2026-12-03T05:09:00.000Z");
+    expect(stateUpsert).toHaveBeenCalledWith(expect.objectContaining({ last_synced_at: "2026-12-03T05:09:00.000Z" }));
   });
 });

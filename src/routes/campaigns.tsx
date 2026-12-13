@@ -320,7 +320,7 @@ function LiveBatchCard({ batch, onOpen, compact }: { batch: LiveBatch; onOpen: (
         <div className="min-w-0"><div className="flex items-center gap-2">{isRunning && <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" /></span>}<p className="truncate text-sm font-semibold text-foreground">{batch.batchName}</p></div><p className="mt-0.5 truncate text-xs text-muted-foreground">{batch.agentName}</p></div>
         <Badge variant="outline" className={cn("shrink-0", statusBadgeClass(batch.status))}>{isRunning ? "● Live" : batch.status || "—"}</Badge>
       </div>
-      <div className={cn(compact ? "mt-2" : "mt-3", "space-y-1")}><Progress value={p} className="h-1.5" /><p className="text-[11px] text-muted-foreground tabular-nums">{batch.dialed} / {batch.total || "?"} dialed · {batch.pickedUp} picked up</p></div>
+      <div className={cn(compact ? "mt-2" : "mt-3", "space-y-1")}><Progress value={p} className="h-1.5" /><p className="text-[11px] text-muted-foreground tabular-nums">{batch.estimated ? "≈" : ""}{batch.dialed} / {batch.total || "?"} dialed · {batch.pickedUp} picked up</p></div>
     </button>
   );
 }
@@ -351,6 +351,7 @@ function LiveBatchDetailDialog({ batch, program, onClose }: { batch: LiveBatch |
   const d = query.data;
   const total = d?.total ?? batch?.total ?? 0;
   const dialed = d?.dialed ?? batch?.dialed ?? 0;
+  const estimated = d?.estimated ?? batch?.estimated ?? true;
   const p = total > 0 ? Math.round((dialed / total) * 100) : 0;
   const agoSec = Math.max(0, Math.floor((now - updatedAt) / 1000));
   const isRunning = d ? RUNNING_STATUSES.has(d.status) : batch ? RUNNING_STATUSES.has(batch.status) : false;
@@ -360,7 +361,7 @@ function LiveBatchDetailDialog({ batch, program, onClose }: { batch: LiveBatch |
         <DialogHeader><DialogTitle className="flex items-center gap-3"><span>{batch?.batchName || "Batch"}</span>{batch && <Badge variant="outline" className={statusBadgeClass(d?.status || batch.status)}>{isRunning ? "● Live" : d?.status || batch.status || "—"}</Badge>}<span className="ml-auto text-[11px] font-normal text-muted-foreground">{query.isFetching ? "Refreshing…" : `Updated ${agoSec}s ago`}</span></DialogTitle></DialogHeader>
         {!batch ? null : (
           <div className="space-y-5">
-            <div><div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground tabular-nums"><span>{dialed} / {total || "?"} dialed</span><span>{p}%</span></div><Progress value={p} className="h-2" /></div>
+            <div><div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground tabular-nums"><span>{estimated ? "≈" : ""}{dialed} / {total || "?"} dialed</span><span>{estimated ? "≈" : ""}{p}%</span></div><Progress value={p} className="h-2" /></div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6"><StatusTile label="Pending" value={d?.pending ?? 0} accent="muted" /><StatusTile label="Calling" value={d?.inProgress ?? 0} accent="amber" /><StatusTile label="Picked up" value={d?.pickedUp ?? 0} accent="brand" /><StatusTile label="Completed" value={d?.completed ?? 0} accent="brand" /><StatusTile label="Unanswered" value={d?.unanswered ?? 0} accent="muted" /><StatusTile label="Failed" value={d?.failed ?? 0} accent="rose" /></div>
             <div className="grid gap-2 rounded-lg border bg-muted/20 p-3 text-xs sm:grid-cols-2"><Meta label="Agent" value={d?.agentName || batch.agentName} /><Meta label="Schedule" value={formatSchedule(d?.schedule ?? batch.schedule)} /><Meta label="Concurrency" value={String(d?.concurrency ?? batch.concurrency ?? "—")} /><Meta label="Max retries" value={String(d?.maxRetries ?? batch.maxRetries ?? "—")} /><Meta label="Batch ID" value={batch.batchId} mono /><Meta label="Created" value={d?.createdAt ? new Date(d.createdAt).toLocaleString() : batch.createdAt ? new Date(batch.createdAt).toLocaleString() : "—"} /></div>
             <div><h4 className="mb-2 text-sm font-semibold">Recent calls</h4>{!d || d.recent.length === 0 ? <p className="text-xs text-muted-foreground">No recent calls yet.</p> : (<div className="overflow-hidden rounded-md border"><Table><TableHeader><TableRow><TableHead>Phone</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Duration</TableHead></TableRow></TableHeader><TableBody>{d.recent.map((c, i) => <TableRow key={`${c.phone}-${i}`}><TableCell className="font-mono text-xs">{maskPhone(c.phone)}</TableCell><TableCell className="text-xs">{c.status}</TableCell><TableCell className="text-right tabular-nums text-xs">{c.duration > 0 ? `${c.duration}s` : "—"}</TableCell></TableRow>)}</TableBody></Table></div>)}</div>

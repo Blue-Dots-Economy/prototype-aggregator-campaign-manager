@@ -1,7 +1,7 @@
 // Server-only helpers for the Ecosystem View.
 // Reads Google Sheets via the shared sheets.server reader and produces a
 // compact, UI-shaped payload.
-import { listSheetTabs, readSheet, getSheetRowCount } from "./sheets.server";
+import { listSheetTabs, readSheet } from "./sheets.server";
 import { REGION_CONFIGS, type RegionConfig } from "./ecosystem-config";
 
 export interface EcoJob {
@@ -47,6 +47,7 @@ export interface EcoPayload {
   seekerCounts: { profiles: number; accounts: number; orgs: number };
   lastSyncedAt: string;
   unmapped: string[];
+  districtUnmapped: boolean;
 }
 
 const normKey = (h: string): string =>
@@ -109,7 +110,7 @@ async function resolveTabs(
   return hit ?? tabs[0] ?? preferred;
 }
 
-async function readJobs(cfg: RegionConfig, district: string, unmapped: Set<string>): Promise<EcoJob[]> {
+async function readJobs(cfg: RegionConfig, district: string, unmapped: Set<string>): Promise<{ jobs: EcoJob[]; districtUnmapped: boolean }> {
   const tab = await resolveTabs(cfg.jobsSheet, cfg.jobsTab, (t) =>
     /open_?roles|jobs?_post|job_posts?/i.test(t),
   );
@@ -172,7 +173,7 @@ async function readJobs(cfg: RegionConfig, district: string, unmapped: Set<strin
   });
 
   const filtered = mapped.filter((j) => ci(j.location_district) === districtCi);
-  return filtered.length > 0 ? filtered : mapped;
+  return { jobs: filtered, districtUnmapped: mapped.length > 0 && filtered.length === 0 };
 }
 
 async function readApplications(
@@ -180,7 +181,7 @@ async function readApplications(
   district: string,
   jobIds: Set<string>,
   unmapped: Set<string>,
-): Promise<EcoApplication[]> {
+): Promise<{ applications: EcoApplication[]; districtUnmapped: boolean }> {
   const tab = await resolveTabs(cfg.jobsSheet, cfg.applicationsTab, (t) =>
     /application/i.test(t),
   );
@@ -194,29 +195,25 @@ async function readApplications(
   const mapped: EcoApplication[] = rows.map((row, i) => ({
     id: pick(idx, row, ["id"]) || `${cfg.state}-A-${i}`,
     seeker_role: pick(idx, row, ["seeker_role", "job_role", "role", "title"]) || "—",
-    location: pick(idx, row, ["location", "user_district", "llm_location_district", "area"]),
+    location: pick(idx, row, ["user_district", "llm_location_district", "location", "area"]),
     job_id: pick(idx, row, ["job_id"]),
     applied_date: pick(idx, row, ["applied_at", "applied_date", "application_date", "created_at", "timestamp"]),
   }));
 
-  // Filter by district column if present; else by job_id membership.
+  // Filter by district column if present; else by job_id membership. Never widen
+  // an empty district result back to the whole state.
   const districtCol = "user_district" in idx || "llm_location_district" in idx;
-  let out = mapped;
-  if (districtCol) {
-    const filtered = mapped.filter((a) => ci(a.location || "") === districtCi);
-    if (filtered.length > 0) out = filtered;
-  } else if (jobIds.size > 0) {
-    const filtered = mapped.filter((a) => jobIds.has(a.job_id));
-    if (filtered.length > 0) out = filtered;
-  }
-  return out;
+  const out = districtCol
+    ? mapped.filter((a) => ci(a.location || "") === districtCi)
+    : mapped.filter((a) => jobIds.has(a.job_id));
+  return { applications: out, districtUnmapped: mapped.length > 0 && out.length === 0 };
 }
 
 async function readSeekerCounts(
   cfg: RegionConfig,
   district: string,
   unmapped: Set<string>,
-): Promise<{ profiles: number; accounts: number; orgs: number }> {
+): Promise<{ counts: { profiles: number; accounts: number; orgs: number }; districtUnmapped: boolean }> {
   const tab = await resolveTabs(cfg.seekerSheet, cfg.seekerTab, (t) => /seeker/i.test(t));
   // Read all rows but only the light columns we need (id, user_id, organization/institution, district).
   const { headers, rows } = await readSheet(cfg.seekerSheet, tab);
@@ -244,16 +241,13 @@ async function readSeekerCounts(
     const org = pick(idx, row, ["org_name", "organization_name", "organisation", "organization", "institution_name", "institution", "institute"]);
     if (org) orgs.add(org.trim());
   }
-  // If district filter yielded nothing, fall back to region-wide row count.
-  if (matched === 0) {
-    try {
-      const total = await getSheetRowCount(cfg.seekerSheet, tab);
-      return { profiles: total, accounts: total, orgs: orgs.size };
-    } catch {
-      return { profiles: rows.length, accounts: 0, orgs: 0 };
-    }
+  if (!districtColKey || matched === 0) {
+    return {
+      counts: { profiles: 0, accounts: 0, orgs: 0 },
+      districtUnmapped: rows.length > 0,
+    };
   }
-  return { profiles: profiles.size, accounts: accounts.size, orgs: orgs.size };
+  return { counts: { profiles: profiles.size, accounts: accounts.size, orgs: orgs.size }, districtUnmapped: false };
 }
 
 export async function loadEcosystem(state: string, district: string): Promise<EcoPayload> {
@@ -261,11 +255,14 @@ export async function loadEcosystem(state: string, district: string): Promise<Ec
   if (!cfg) throw new Error(`Unknown region state: ${state}`);
   const unmapped = new Set<string>();
 
-  const jobs = await readJobs(cfg, district, unmapped);
-  const jobIds = new Set(jobs.map((j) => j.id).filter(Boolean));
-
-  const apps = await readApplications(cfg, district, jobIds, unmapped);
-  const seekerCounts = await readSeekerCounts(cfg, district, unmapped);
+  const jobResult = await readJobs(cfg, district, unmapped);
+  const jobIds = new Set(jobResult.jobs.map((j) => j.id).filter(Boolean));
+  const appResult = await readApplications(cfg, district, jobIds, unmapped);
+  const seekerResult = await readSeekerCounts(cfg, district, unmapped);
+  const districtUnmapped = jobResult.districtUnmapped || appResult.districtUnmapped || seekerResult.districtUnmapped;
+  const jobs = jobResult.jobs;
+  const apps = appResult.applications;
+  const seekerCounts = seekerResult.counts;
 
   const now = Date.now();
   const buckets = { week: 0, month: 0, older: 0 };
@@ -288,5 +285,6 @@ export async function loadEcosystem(state: string, district: string): Promise<Ec
     seekerCounts,
     lastSyncedAt: new Date().toISOString(),
     unmapped: Array.from(unmapped),
+    districtUnmapped,
   };
 }

@@ -35,3 +35,5 @@
 - Shared admin/read/write guards live in `write-auth.server.ts` and return the verified email so identity fields cannot be spoofed; `campaignReadScope` fails closed because public reads must not bypass VoiceEra scope, and `session.functions.ts` clears both server login cookies on logout.
 - Pilot session restore uses `fetchPilotSession` to verify the signed cookie and active registry row before replacing browser state; shared query/mutation expiry handling and login-page notices remain gated by `isBlueDotsV2Pilot`, while admins are never silently restored.
 - Unit tests use the dedicated Vitest config without the app's RPC transformer so handler authorization is actually executed.
+- Combined Blue Dots coordinator scopes are verified through `get_bluedot_rollup` in `rollup.server.ts`; never authorize against `bluedot_aggregators`, and keep coordinator-name masking idempotent.
+- Sheet sync rejects renamed configured tabs before reconciliation and stops only on an empty page; KKB shares the DKB claim, while Raya launches fail closed on unknown concurrency and reconcile ambiguous creates by exact batch name.

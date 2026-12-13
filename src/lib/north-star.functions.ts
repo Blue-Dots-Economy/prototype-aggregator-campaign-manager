@@ -15,23 +15,19 @@ export interface NorthStarConfigRow {
 export const fetchNorthStar = createServerFn({ method: "GET" })
   .inputValidator((d: { program: string }) => d)
   .handler(async ({ data }): Promise<NorthStarConfigRow[]> => {
-    try {
-      const client = await sb();
-      const { data: rows, error } = await client
-        .from("north_star_config")
-        .select("key, threshold, enabled, sort")
-        .eq("program", data.program)
-        .order("sort", { ascending: true });
-      if (error) throw new Error(error.message);
-      return (rows ?? []).map((r: Record<string, unknown>) => ({
-        key: String(r.key),
-        threshold: r.threshold == null ? null : Number(r.threshold),
-        enabled: r.enabled !== false,
-        sort: Number(r.sort) || 0,
-      }));
-    } catch {
-      return [];
-    }
+    const client = await sb();
+    const { data: rows, error } = await client
+      .from("north_star_config")
+      .select("key, threshold, enabled, sort")
+      .eq("program", data.program)
+      .order("sort", { ascending: true });
+    if (error) throw new Error(error.message);
+    return (rows ?? []).map((r: Record<string, unknown>) => ({
+      key: String(r.key),
+      threshold: r.threshold == null ? null : Number(r.threshold),
+      enabled: r.enabled !== false,
+      sort: Number(r.sort) || 0,
+    }));
   });
 
 export const saveNorthStar = createServerFn({ method: "POST" })

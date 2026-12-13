@@ -2,6 +2,8 @@
 
 - [x] Apply batch 1 server authorization, scoped-read, sign-out, webhook and CSV safety fixes.
 - [x] Add focused auth regression tests; run the full suite and typecheck, then verify preserved login paths.
+- [x] Apply batch 2 coordinator-scope corrections and server data/campaign fixes.
+- [x] Add focused batch 2 regression tests; run typecheck, the full suite and the production build.
 
 - [x] Address Parth's My Blue Dots V2 and Campaign Overview feedback with pilot-only IST periods, live/draft reconciliation, field-level completion, QR downloads, and source-aware empty states.
 - [x] Diagnose inbound/sync/jobs definitions with read-only production checks; verify lifecycle invariants and run the full regression suite.

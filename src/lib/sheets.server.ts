@@ -374,6 +374,13 @@ export async function getSheetRowCount(sheetId: string, tab: string): Promise<nu
   return (data.values ?? []).length;
 }
 
+export function assertConfiguredSyncTab(configuredTab: string | null | undefined, effectiveTab: string): void {
+  const configured = configuredTab?.trim() ?? "";
+  if (configured && effectiveTab !== configured) {
+    throw new Error(`Configured tab "${configured}" was not found; sync skipped to protect existing rows.`);
+  }
+}
+
 /**
  * Reads a sheet. If tabName is missing or invalid, falls back to the first
  * tab in the spreadsheet. The returned `effectiveTab` reflects the tab actually

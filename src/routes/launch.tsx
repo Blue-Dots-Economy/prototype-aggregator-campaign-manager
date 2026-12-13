@@ -7,6 +7,7 @@ import { useProgramOverrides } from "@/lib/program-overrides";
 import {
   rayaCreateBatch,
   rayaStartBatch,
+  rayaFindBatchByName,
   validateContacts,
 } from "@/lib/raya.functions";
 import { listProgramAgents } from "@/lib/agents.functions";
@@ -143,6 +144,7 @@ function LaunchWizard() {
   const [startStatus, setStartStatus] = useState<string | null>(null);
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [startPending, setStartPending] = useState(false);
+  const [createUncertain, setCreateUncertain] = useState(false);
   const [requested, setRequested] = useState(false);
   const { session } = useAuth();
   const canDirectLaunch = session?.role === "admin" || session?.role === "jfc";
@@ -150,6 +152,7 @@ function LaunchWizard() {
   const listAgentsFn = useServerFn(listProgramAgents);
   const validateFn = useServerFn(validateContacts);
   const createBatchFn = useServerFn(rayaCreateBatch);
+  const findBatchFn = useServerFn(rayaFindBatchByName);
   const startBatchFn = useServerFn(rayaStartBatch);
   const recordBatchFn = useServerFn(recordLaunchedBatch);
   const submitRequestFn = useServerFn(submitCampaignRequest);
@@ -157,8 +160,10 @@ function LaunchWizard() {
   const nextDayFn = useServerFn(getNextCampaignDay);
   const usage = useConcurrencyUsage({ enabled: !launching });
   const refreshUsage = useRefreshConcurrency();
-  const available = usage.data?.available ?? Infinity;
+  const available = usage.data?.available ?? null;
+  const usageUnknown = usage.isLoading || usage.isError || available === null || usage.data?.partial === true || Boolean(usage.data?.error);
   const cap = usage.data?.cap ?? 20;
+  const fileValidationRef = useRef(0);
 
   // Derive language + city_campaign from region.
   const regionInfo = useMemo(() => {
@@ -191,6 +196,13 @@ function LaunchWizard() {
     () => (seekers ? buildCohort(seekers, { intent: cohortIntent, profileStatuses, confidenceBand }) : []),
     [seekers, cohortIntent, profileStatuses, confidenceBand],
   );
+
+  // A program switch must never retain the previous program's agent.
+  useEffect(() => {
+    setAgentId(defaultAgentId);
+    setAgentName("");
+    setCreateUncertain(false);
+  }, [program, defaultAgentId]);
 
   // Fetch next campaign day suggestion when program changes.
   useEffect(() => {
@@ -233,7 +245,7 @@ function LaunchWizard() {
     if (step === 2) {
       if (source === "cohort") return cohortContacts.length > 0;
       if (source === "pick") return pickCount > 0;
-      if (!report) return false;
+      if (validating || !report) return false;
       if (report.missingCols.length > 0) return false;
       if (report.invalid === 0) return true;
       return proceedInvalid;
@@ -241,11 +253,12 @@ function LaunchWizard() {
     if (step === 3) return schedule.startTime < schedule.endTime && schedule.days.length > 0;
     if (step === 4) {
       if (!(concurrency > 0 && maxRetries >= 0 && retryAfterHrs > 0)) return false;
-      if (Number.isFinite(available) && concurrency > (available as number)) return false;
+      if (usageUnknown) return false;
+      if (typeof available === "number" && concurrency > available) return false;
       return true;
     }
     return true;
-  }, [step, program, agentId, report, proceedInvalid, schedule, concurrency, maxRetries, retryAfterHrs, available, source, cohortContacts.length, pickCount]);
+  }, [step, program, agentId, report, validating, proceedInvalid, schedule, concurrency, maxRetries, retryAfterHrs, available, usageUnknown, source, cohortContacts.length, pickCount]);
 
   const pickFilters = (): MasterFilters => ({
     program,
@@ -257,26 +270,39 @@ function LaunchWizard() {
   });
 
   const onFile = useCallback(async (f: File) => {
+    const requestId = ++fileValidationRef.current;
     setFile(f);
+    setParsed(null);
     setReport(null);
     setProceedInvalid(false);
     setRegion(detectRegion(f.name).region);
-    // batchName auto-derives from campaignType (program + language + Day N).
-    const text = await f.text();
-    const p = parseCsv(text);
-    setParsed(p);
     setValidating(true);
     try {
+      const text = await f.text();
+      if (requestId !== fileValidationRef.current) return;
+      const p = parseCsv(text);
+      setParsed(p);
       const res = await validateFn({ data: { headers: p.headers, rows: p.rows } });
+      if (requestId !== fileValidationRef.current) return;
       setReport(res as ValidationReport);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Validation failed");
+      if (requestId === fileValidationRef.current) toast.error(e instanceof Error ? e.message : "Validation failed");
     } finally {
-      setValidating(false);
+      if (requestId === fileValidationRef.current) setValidating(false);
     }
   }, [validateFn]);
 
   const startCreatedBatch = async (id: string, logRows?: number) => {
+    if (usageUnknown) {
+      setLaunchError("Concurrency usage is unknown. Refresh the check before starting this batch.");
+      setStartPending(true);
+      return;
+    }
+    if (typeof available === "number" && concurrency > available) {
+      setLaunchError(`Only ${available} concurrency available — reduce concurrency or stop a running batch before retrying.`);
+      setStartPending(true);
+      return;
+    }
     setLaunching(true);
     setLaunchError(null);
     setStartPending(false);
@@ -330,6 +356,10 @@ function LaunchWizard() {
           }));
 
   const requestCampaign = async () => {
+    if (createUncertain) {
+      toast.error("Verify or rename the unconfirmed Raya batch before requesting another campaign.");
+      return;
+    }
     if (source === "pick") {
       try {
         await submitRequestFn({ data: { request: {
@@ -399,16 +429,30 @@ function LaunchWizard() {
   };
 
   const launch = async () => {
-    if (Number.isFinite(available) && concurrency > (available as number)) {
+    if (createUncertain) {
+      setLaunchError("The previous create result is unverified. Rename the batch or verify it in Raya before trying again.");
+      return;
+    }
+    if (usageUnknown) {
+      const msg = usage.isLoading
+        ? "Concurrency usage is still loading. Wait for the check before launching."
+        : "Concurrency usage could not be verified. Refresh it before launching.";
+      setLaunchError(msg);
+      toast.error(msg);
+      return;
+    }
+    if (typeof available === "number" && concurrency > available) {
       const msg = `Only ${available} concurrency available — reduce concurrency or stop a running batch.`;
       setLaunchError(msg);
       toast.error(msg);
       return;
     }
     setLaunching(true); setLaunchError(null); setStartPending(false); setStartStatus(null);
+    let reconcileCreate = false;
     try {
       if (source === "pick") {
         if (pickCount === 0) { toast.error("Pick an audience first."); setLaunching(false); return; }
+        reconcileCreate = true;
         const created = await createMasterBatchFn({ data: { filters: pickFilters(), agentId, batchName } });
         const id = created.batchId;
         setBatchId(id);
@@ -433,11 +477,13 @@ function LaunchWizard() {
         setLaunching(false);
         return;
       }
+      reconcileCreate = true;
       const created = await createBatchFn({ data: { agentId, batchName, contacts } }) as
         | { ok: true; batchId: string; contactsInserted?: number; totalRows?: number; message?: string }
         | { ok: false; batchId: null; validation: { message: string; totalRows?: number; validRows?: number; invalidRows?: number; errors: Array<{ row?: number; field?: string; message?: string; value?: any }> } };
 
       if (!created.ok) {
+        reconcileCreate = false;
         const v = created.validation;
         const sample = (v.errors ?? []).slice(0, 5)
           .map((er) => `row ${er.row ?? "?"}${er.field ? ` · ${er.field}` : ""}${er.message ? `: ${er.message}` : ""}`)
@@ -473,7 +519,35 @@ function LaunchWizard() {
       }
       await startCreatedBatch(id, contacts.length);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Launch failed";
+      let msg = e instanceof Error ? e.message : "Launch failed";
+      if (reconcileCreate) {
+        try {
+          const lookup = await findBatchFn({ data: { agentId, batchName } });
+          if (lookup.complete && lookup.matches.length === 1) {
+            const existing = lookup.matches[0];
+            setBatchId(existing.batchId);
+            setStartPending(true);
+            setCreateUncertain(false);
+            msg += `\nRaya already has batch ${existing.batchId} with this name. Use Retry start — do not create it again.`;
+            try {
+              await recordBatchFn({
+                data: {
+                  batchId: existing.batchId, program, agentId, agentName, batchName,
+                  campaignDay, campaignDate, campaignType, language: regionInfo.language,
+                  cityCampaign: regionInfo.city, region,
+                  inputRows: source === "pick" ? [] : buildContacts(),
+                },
+              });
+            } catch (recordError) { console.error("recordLaunchedBatch recovery failed", recordError); }
+          } else if (!lookup.complete || lookup.matches.length > 1) {
+            setCreateUncertain(true);
+            msg += "\nThe create result could not be verified uniquely. Rename the batch or verify it in Raya before retrying.";
+          }
+        } catch (lookupError) {
+          setCreateUncertain(true);
+          msg += `\nCould not check whether Raya created the batch (${lookupError instanceof Error ? lookupError.message : "lookup failed"}). Rename it or verify in Raya before retrying.`;
+        }
+      }
       setLaunchError(msg);
       toast.error(msg.split("\n")[0]);
       appendLaunchLog({
@@ -593,7 +667,7 @@ function LaunchWizard() {
               proceedInvalid={proceedInvalid}
               setProceedInvalid={setProceedInvalid}
               onFile={onFile}
-              onReset={() => { setFile(null); setParsed(null); setReport(null); setProceedInvalid(false); }}
+              onReset={() => { fileValidationRef.current++; setValidating(false); setFile(null); setParsed(null); setReport(null); setProceedInvalid(false); }}
             />
           ) : source === "pick" ? (
             <PickDataStep
@@ -641,19 +715,22 @@ function LaunchWizard() {
           </div>
           <div className={cn(
             "mb-4 max-w-2xl rounded-md border px-3 py-2 text-sm flex items-start gap-2",
-            available === 0
+            usageUnknown || available === 0
               ? "border-red-500/30 bg-red-500/15 text-red-700 dark:text-red-400"
-              : available <= 5
+              : available !== null && available <= 5
                 ? "border-amber-500/30 bg-amber-500/15 text-amber-800 dark:text-amber-300"
                 : "border-brand/20 bg-brand-soft text-brand",
           )}>
             <Gauge className="h-4 w-4 mt-0.5 shrink-0" />
             <div>
-              <strong>{usage.isLoading ? "…" : available}</strong> of {cap} concurrency available right now (account-wide, shared by KKB + DKB).
+              <strong>{usage.isLoading ? "…" : available ?? "Unknown"}</strong> of {cap} concurrency available right now (account-wide, shared by KKB + DKB).
+              {usageUnknown && (
+                <div className="mt-1 font-medium">Launching is blocked until concurrency usage is loaded and complete.</div>
+              )}
               {usage.data?.batches?.length ? (
                 <span className="ml-1 opacity-80">In use by {usage.data.batches.length} batch{usage.data.batches.length === 1 ? "" : "es"}.</span>
               ) : null}
-              {concurrency > (available as number) && Number.isFinite(available) && (
+              {typeof available === "number" && concurrency > available && (
                 <div className="mt-1 font-medium">Reduce concurrency to {available} or stop a running batch to proceed.</div>
               )}
             </div>
@@ -664,7 +741,7 @@ function LaunchWizard() {
               value={concurrency}
               onChange={setConcurrency}
               min={1}
-              max={Math.max(1, Math.min(100, Number.isFinite(available) ? (available as number) : 100))}
+              max={Math.max(1, Math.min(100, typeof available === "number" ? available : 100))}
             />
             <NumberField label="Max retries" value={maxRetries} onChange={setMaxRetries} min={0} max={10} />
             <NumberField label="Retry after (hrs)" value={retryAfterHrs} onChange={setRetryAfterHrs} min={1} max={168} />
@@ -741,7 +818,7 @@ function LaunchWizard() {
           <div className="mt-6 grid gap-4 sm:grid-cols-3 max-w-3xl">
             <div>
               <Label htmlFor="bn" className="text-xs">Edit batch name</Label>
-              <Input id="bn" value={batchName} onChange={(e) => setBatchName(e.target.value)} className="mt-1" />
+              <Input id="bn" value={batchName} onChange={(e) => { setBatchName(e.target.value); setCreateUncertain(false); }} className="mt-1" />
             </div>
             <div>
               <Label htmlFor="cday" className="text-xs">Campaign day</Label>
@@ -764,12 +841,13 @@ function LaunchWizard() {
                   onClick={requestCampaign}
                   className="bg-brand text-brand-foreground hover:bg-brand/90 gap-1.5"
                   size="lg"
+                  disabled={createUncertain}
                 >
                   <Rocket className="h-4 w-4" /> Request campaign
                 </Button>
                 {canDirectLaunch && (
                   <div className="space-y-1">
-                    <Button onClick={launch} variant="outline" className="gap-1.5">
+                    <Button onClick={launch} variant="outline" className="gap-1.5" disabled={createUncertain}>
                       <Rocket className="h-4 w-4" /> Launch campaign
                     </Button>
                     <p className="text-xs text-muted-foreground">Launch now (skips the request queue)</p>
@@ -822,7 +900,7 @@ function LaunchWizard() {
             Next <ChevronRight className="ml-1 h-4 w-4" />
           </Button>
         ) : (
-          <Button variant="outline" onClick={() => { setStep(0); setBatchId(null); setStartStatus(null); setStartPending(false); setFile(null); setParsed(null); setReport(null); }}>
+          <Button variant="outline" onClick={() => { fileValidationRef.current++; setStep(0); setBatchId(null); setStartStatus(null); setStartPending(false); setCreateUncertain(false); setValidating(false); setFile(null); setParsed(null); setReport(null); }}>
             Start over
           </Button>
         )}

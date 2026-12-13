@@ -100,6 +100,11 @@ function EcosystemView() {
         </div>
       ) : (
         <>
+          {data.districtUnmapped && (
+            <p className="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
+              No data mapped to this district.
+            </p>
+          )}
           <TabsContent value="jobs" className="space-y-6 mt-0">
             <JobsTab
               jobs={jobs}

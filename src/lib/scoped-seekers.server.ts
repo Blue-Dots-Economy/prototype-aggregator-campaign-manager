@@ -13,7 +13,7 @@ export async function loadScopedSeekers(instance: string, coordinatorId: string,
   const db = blueDotsClient(instance);
   const { data, error } = await db.rpc("get_bluedot_seekers", {
     p_instance: instance, p_coordinator: coordinatorId,
-    p_from: from ?? null, p_to: to ?? null, p_source: source ?? null, p_limit: CAP,
+    p_from: from ?? null, p_to: to ?? null, p_source: source ?? null, p_limit: CAP + 1,
   });
   if (error) throw new Error("Couldn't load seekers");
   const all = (data ?? []) as Array<{ item_id: string; joined: string | null; profile_signal: ScopedSeekerRow["profileSignal"]; profile_completion: number; status: ScopedSeekerRow["status"]; applied: number; accepted: number; rejected: number; pending: number; services: number; source: ScopedSeekerRow["source"] }>;
@@ -80,7 +80,7 @@ const PROVIDER_CAP = 1000;
 export async function loadScopedProviders(instance: string, coordinatorId: string, from?: string | null, to?: string | null): Promise<ScopedProviders> {
   const db = blueDotsClient(instance);
   const { data, error } = await db.rpc("get_bluedot_providers", {
-    p_instance: instance, p_coordinator: coordinatorId, p_from: from ?? null, p_to: to ?? null, p_limit: PROVIDER_CAP,
+    p_instance: instance, p_coordinator: coordinatorId, p_from: from ?? null, p_to: to ?? null, p_limit: PROVIDER_CAP + 1,
   });
   if (error) throw new Error("Couldn't load providers");
   const all = (data ?? []) as Array<{ item_id: string; joined: string | null; provider_signal: ProviderRow["signal"]; completeness: number; status: ProviderRow["status"]; postings: number; live: number; applications: number; source: ProviderRow["source"] }>;

@@ -299,6 +299,33 @@ export const rayaListBatches = createServerFn({ method: "GET" })
     return res as Record<string, any>;
   });
 
+// Reconcile an ambiguous create response without creating a duplicate batch.
+export const rayaFindBatchByName = createServerFn({ method: "GET" })
+  .inputValidator((data: { agentId: string; batchName: string }) => {
+    if (!data.agentId || !data.batchName) throw new Error("Agent and batch name are required.");
+    return data;
+  })
+  .handler(async ({ data }) => {
+    const { requireWriteAccess } = await import("./write-auth.server");
+    await requireWriteAccess();
+    const matches: Array<{ batchId: string; batchName: string }> = [];
+    for (let page = 1; page <= 100; page++) {
+      const qs = new URLSearchParams({ agent_id: data.agentId, page: String(page), page_size: "100" });
+      const raw = await rayaFetch(`/batch?${qs.toString()}`, { method: "GET" }) as any;
+      const items = raw?.items ?? raw?.data ?? raw?.batches ?? (Array.isArray(raw) ? raw : null);
+      if (!Array.isArray(items)) throw new Error("Could not verify whether Raya created the batch.");
+      for (const item of items) {
+        const name = String(item?.name ?? item?.batch_name ?? "");
+        if (name !== data.batchName) continue;
+        const id = String(item?.id ?? item?.batch_id ?? item?.batchId ?? "");
+        if (id) matches.push({ batchId: id, batchName: name });
+      }
+      if (items.length < 100) return { matches, complete: true };
+      await delay(400);
+    }
+    return { matches, complete: false };
+  });
+
 // ---------- getBatchContacts ----------
 export const rayaGetBatchContacts = createServerFn({ method: "GET" })
   .inputValidator((data: { batchId: string; page?: number; pageSize?: number }) => {
