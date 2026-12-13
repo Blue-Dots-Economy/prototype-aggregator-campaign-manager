@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { KkbDropAnalysisPayload } from "@/lib/snapshot.functions";
+import { Button } from "@/components/ui/button";
 
 const nf = new Intl.NumberFormat();
 
@@ -9,8 +10,12 @@ function cellBg(value: number, maxCell: number): string {
   return `rgba(216, 90, 48, ${opacity.toFixed(3)})`;
 }
 
-export function DropAnalysisHeatmap({ data }: { data?: KkbDropAnalysisPayload }) {
+export function DropAnalysisHeatmap({ data, error = false, onRetry }: { data?: KkbDropAnalysisPayload; error?: boolean; onRetry?: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
+
+  if (error) {
+    return <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border bg-muted/30 p-6 text-sm text-muted-foreground"><span>Drop analysis could not be loaded.</span>{onRetry && <Button size="sm" variant="outline" onClick={onRetry}>Retry</Button>}</div>;
+  }
 
   if (!data || !data.stages.length || !data.buckets.length) {
     return (

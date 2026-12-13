@@ -11,6 +11,7 @@ export type V2Period = "all" | "today" | "yesterday" | "last_15_days" | "this_we
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const istStart = (year: number, month: number, day: number) => Date.UTC(year, month, day) - IST_OFFSET_MS;
+export const istDateKey = (now: number) => new Date(now + IST_OFFSET_MS).toISOString().slice(0, 10);
 
 /** IST calendar windows: inclusive from, exclusive to. Current periods end at the read time. */
 export function v2TimeWindow(key: V2Period, now: number): [number, number] | null {

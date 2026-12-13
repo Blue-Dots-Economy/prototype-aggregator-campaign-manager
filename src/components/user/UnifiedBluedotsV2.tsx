@@ -58,6 +58,7 @@ function ProviderRows({ instance, coordId, from, to }: { instance: string; coord
   const rows = q.data.rows;
   const qrReady = !!qrq.data;
   return <tr className="border-t"><td colSpan={7} className="p-0">
+    {qrq.isError && <div className="border-t px-3 py-2 text-xs text-muted-foreground">Couldn't load coordinator QR codes. <Button variant="link" size="sm" onClick={() => void qrq.refetch()}>Retry</Button></div>}
     <div className="grid border-t divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0">
       <ProviderFieldPanel coordId={coordId} full={!qrReady} />
       {qrq.data && <QrPanel qrs={qrq.data} full />}
@@ -302,6 +303,7 @@ function SeekerRows({ instance, coordId, filters, from, to, source }: { instance
   if (q.isError) return <tr className="border-t bg-muted/20"><td colSpan={7} className="px-3 py-3 text-xs text-muted-foreground">Couldn't load seekers. <Button variant="link" size="sm" onClick={() => void q.refetch()}>Retry</Button></td></tr>;
   const rows = q.data.rows.filter(r => passes(r, filters));
   return <tr className="border-t"><td colSpan={7} className="p-0">
+    {qrq.isError && <div className="border-t px-3 py-2 text-xs text-muted-foreground">Couldn't load coordinator QR codes. <Button variant="link" size="sm" onClick={() => void qrq.refetch()}>Retry</Button></div>}
     {qrq.data && <div className="grid border-t"><QrPanel qrs={qrq.data} full /></div>}
     <SeekerTable rows={rows}>
       {!rows.length && <tr className="border-t"><td colSpan={9} className="px-3 py-3 text-xs text-muted-foreground">No seekers match.</td></tr>}
@@ -314,10 +316,11 @@ function FlatRows({ instance, coords, filters, from, to, source }: { instance: s
   const qs = useQueries({ queries: coords.map(c => ({ queryKey: ["scoped-seekers", instance, c.id, from ?? "", to ?? "", source ?? ""], queryFn: () => fn({ data: { instance, coordinatorId: c.id, from, to, source } }), placeholderData: keepPreviousData, staleTime: 5 * 60_000 })) });
   const rows = qs.flatMap(q => q.data?.rows ?? []).filter(r => passes(r, filters));
   const loading = qs.some(q => q.isPending);
+  const hasError = qs.some(q => q.isError);
   return <SeekerTable rows={rows}>
     {loading && <tr className="border-t"><td colSpan={9} className="px-3 py-3 text-xs text-muted-foreground"><LoaderCircle className="mr-2 inline h-3.5 w-3.5 animate-spin" />Loading seekers…</td></tr>}
-    {qs.some(q => q.isError) && <tr className="border-t"><td colSpan={9} className="px-3 py-3 text-xs text-muted-foreground">Some coordinators couldn't load.</td></tr>}
-    {!loading && !rows.length && <tr className="border-t"><td colSpan={9} className="px-3 py-3 text-xs text-muted-foreground">No seekers match.</td></tr>}
+    {hasError && <tr className="border-t"><td colSpan={9} className="px-3 py-3 text-xs text-muted-foreground">Some coordinators couldn't load. <Button variant="link" size="sm" onClick={() => { for (const q of qs) if (q.isError) void q.refetch(); }}>Retry</Button></td></tr>}
+    {!loading && !hasError && !rows.length && <tr className="border-t"><td colSpan={9} className="px-3 py-3 text-xs text-muted-foreground">No seekers match.</td></tr>}
     {qs.some(q => q.data?.capped) && <tr className="border-t"><td colSpan={9} className="px-3 py-2 text-xs text-muted-foreground">Showing first 1,000 profiles per capped coordinator.</td></tr>}
   </SeekerTable>;
 }
@@ -326,10 +329,11 @@ function ProviderFlatRows({ instance, coords, from, to }: { instance: string; co
   const qs = useQueries({ queries: coords.map(c => ({ queryKey: ["scoped-providers", instance, c.id, from ?? "", to ?? ""], queryFn: () => fn({ data: { instance, coordinatorId: c.id, from, to } }), placeholderData: keepPreviousData, staleTime: 5 * 60_000 })) });
   const rows = qs.flatMap(q => q.data?.rows ?? []);
   const loading = qs.some(q => q.isPending);
+  const hasError = qs.some(q => q.isError);
   return <ProviderTable rows={rows}>
     {loading && <tr className="border-t"><td colSpan={7} className="px-3 py-3 text-xs text-muted-foreground"><LoaderCircle className="mr-2 inline h-3.5 w-3.5 animate-spin" />Loading providers…</td></tr>}
-    {qs.some(q => q.isError) && <tr className="border-t"><td colSpan={7} className="px-3 py-3 text-xs text-muted-foreground">Some coordinators couldn't load.</td></tr>}
-    {!loading && !rows.length && <tr className="border-t"><td colSpan={7} className="px-3 py-3 text-xs text-muted-foreground">No providers found.</td></tr>}
+    {hasError && <tr className="border-t"><td colSpan={7} className="px-3 py-3 text-xs text-muted-foreground">Some coordinators couldn't load. <Button variant="link" size="sm" onClick={() => { for (const q of qs) if (q.isError) void q.refetch(); }}>Retry</Button></td></tr>}
+    {!loading && !hasError && !rows.length && <tr className="border-t"><td colSpan={7} className="px-3 py-3 text-xs text-muted-foreground">No providers found.</td></tr>}
     {qs.some(q => q.data?.capped) && <tr className="border-t"><td colSpan={7} className="px-3 py-2 text-xs text-muted-foreground">Showing first 1,000 providers per capped coordinator.</td></tr>}
   </ProviderTable>;
 }

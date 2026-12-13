@@ -5,11 +5,11 @@ import { cn } from "@/lib/utils";
 
 export function ConcurrencyChip({ explain = false }: { explain?: boolean } = {}) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const { data, isLoading } = useConcurrencyUsage({ enabled: pathname !== "/launch" });
+  const { data, isLoading, isError, error } = useConcurrencyUsage({ enabled: pathname !== "/launch" });
   const cap = data?.cap ?? 20;
   const used = data?.used ?? 0;
   const available = data?.available ?? null;
-  const unknown = isLoading || !data || available === null || data.partial === true || Boolean(data.error);
+  const unknown = isLoading || isError || !data || available === null || data.partial === true || Boolean(data.error);
   const pct = unknown ? 0 : Math.min(100, Math.round((used / cap) * 100));
 
   const tone =
@@ -21,11 +21,13 @@ export function ConcurrencyChip({ explain = false }: { explain?: boolean } = {})
   const barTone =
     unknown || available === 0 ? "bg-red-500" : available !== null && available <= 5 ? "bg-amber-500" : "bg-brand";
 
-  const title = data?.error
-    ? `Concurrency check failed: ${data.error}`
-    : data?.batches.length
-      ? `Active batches:\n${data.batches.map((b) => `· ${b.program.toUpperCase()} ${b.batchName} (${b.concurrency})`).join("\n")}`
-      : "No batches currently consuming concurrency";
+  const title = isError
+    ? `Concurrency check failed: ${error instanceof Error ? error.message : "Unable to load current usage"}`
+    : data?.error
+      ? `Concurrency check failed: ${data.error}`
+      : data?.batches.length
+        ? `Active batches:\n${data.batches.map((b) => `· ${b.program.toUpperCase()} ${b.batchName} (${b.concurrency})`).join("\n")}`
+        : "No batches currently consuming concurrency";
 
   const explanation = explain
     ? `${used} = configured slots allocated to active or waiting batches: the sum of the concurrency setting of every Raya batch that is running, scheduled or queued, across all agents and both programs (KKB + DKB). It does not create or filter Overview call rows.\n${cap} = the account-wide cap, shared by every agent. Default 20, changeable in Settings on this browser.\nRed means used ≥ cap: new batches will wait until slots free up.\n\n${title}`

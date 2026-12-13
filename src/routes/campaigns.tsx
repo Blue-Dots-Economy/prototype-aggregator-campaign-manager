@@ -10,7 +10,7 @@ import { humanizeCampaignType } from "@/lib/campaign-name";
 import { CampaignCalendar } from "@/components/campaigns/CampaignCalendar";
 
 import { Panel } from "@/components/Panel";
-import { LoadingState } from "@/components/EmptyState";
+import { LoadingState, ErrorState } from "@/components/EmptyState";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -82,7 +82,7 @@ function CompletedCampaigns() {
   const isDkb = config.id === "dkb";
   const successLabel = isDkb ? "Active providers" : "Converted";
   const [channel, setChannel] = useState<"all" | "outbound" | "inbound">("all");
-  const { data, isLoading } = useCampaignList(config, { channel });
+  const { data, isLoading, isError, refetch } = useCampaignList(config, { channel });
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [view, setView] = useState<"list" | "calendar">("calendar");
@@ -159,7 +159,9 @@ function CompletedCampaigns() {
           </div>
         </div>
       </div>
-      {isLoading && !data ? <LoadingState /> : view === "calendar" ? (
+      {isLoading && !data ? <LoadingState /> : isError ? (
+        <ErrorState title="Completed campaigns could not be loaded" message="The campaign list is unavailable. Please try again." onRetry={() => void refetch()} />
+      ) : view === "calendar" ? (
         <CampaignCalendar campaigns={all} channel={channel} />
       ) : (
         <>

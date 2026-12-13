@@ -212,7 +212,7 @@ export function KkbOverviewMetrics({
     { key: "engaged", label: "Engaged", description: "3+ real conversation turns", color: "green" },
     { key: "jobs", label: "Jobs shown", description: "Bot presented openings", color: "amber" },
     { key: "intent", label: "High-Intent (≥5)", description: "Intent score ≥ 5", color: "coral" },
-    { key: "apps", label: "Applications", description: `${m.applicationsSubmitted.toLocaleString()} submitted + ${m.applicationsBlocked.toLocaleString()} blocked`, color: "coral" },
+    { key: "apps", label: "Applications", description: `${(m.applicationsSubmitted ?? 0).toLocaleString()} submitted + ${(m.applicationsBlocked ?? 0).toLocaleString()} blocked`, color: "coral" },
   ];
   const stages: VerticalFunnelStage[] = stageDefs.map((s, i) => {
     const value = valOf(s.key);

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { fetchNorthStar, saveNorthStar } from "@/lib/north-star.functions";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/auth/context";
+import { toast } from "sonner";
 
 type Def = { key: string; label: string; num: string; den: string };
 const KKB_DEFS: Def[] = [
@@ -25,24 +26,26 @@ function statusColor(value: number | null, threshold: number | null): string {
 
 export function NorthStarMetrics({ program, m }: { program: string; m: Record<string, number> }) {
   const { session } = useAuth();
-  const readOnly = session?.role === "voicera";
+  const readOnly = session?.role === "voicera" || session?.role === "jfc_readonly";
   const qc = useQueryClient();
   const fetchFn = useServerFn(fetchNorthStar);
   const saveFn = useServerFn(saveNorthStar);
   const [edit, setEdit] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
-  const { data: config } = useQuery({
+  const northStarQuery = useQuery({
     queryKey: ["north-star", program],
     queryFn: () => fetchFn({ data: { program } }),
     staleTime: 5 * 60_000,
   });
+  const config = northStarQuery.data;
   const cfg = new Map((config ?? []).map((r) => [r.key, r]));
 
   const save = useMutation({
     mutationFn: (v: { key: string; threshold: number | null }) =>
       saveFn({ data: { program, key: v.key, threshold: v.threshold, enabled: true } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["north-star", program] }),
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Could not save North Star target."),
   });
 
   const items = KKB_DEFS.map((d) => {
@@ -71,10 +74,11 @@ export function NorthStarMetrics({ program, m }: { program: string; m: Record<st
       <PopoverContent align="end" className="w-[400px] p-0">
         <div className="flex items-center justify-between border-b border-border px-3 py-2">
           <span className="text-sm font-semibold">North Star Metrics</span>
-          {!readOnly && <button type="button" onClick={() => setEdit((e) => !e)} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+          {!readOnly && !northStarQuery.isError && <button type="button" onClick={() => setEdit((e) => !e)} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
             {edit ? <><Check className="h-3.5 w-3.5" /> Done</> : <><Pencil className="h-3 w-3" /> Edit</>}
           </button>}
         </div>
+        {northStarQuery.isError && <div role="alert" className="flex items-center justify-between gap-3 border-b border-border px-3 py-3 text-xs text-destructive"><span>Couldn't load North Star targets.</span><Button size="sm" variant="outline" onClick={() => void northStarQuery.refetch()}>Retry</Button></div>}
         <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-4 gap-y-2 px-3 py-3 text-xs">
           <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Metric</div>
           <div className="text-right text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Target</div>
@@ -83,7 +87,7 @@ export function NorthStarMetrics({ program, m }: { program: string; m: Record<st
             <Fragment key={it.key}>
               <div className="truncate text-foreground">{it.label}</div>
               <div className="text-right tabular-nums text-muted-foreground">
-                {edit && !readOnly ? (
+                {edit && !readOnly && !northStarQuery.isError ? (
                   <input
                     type="number"
                     defaultValue={it.threshold ?? ""}

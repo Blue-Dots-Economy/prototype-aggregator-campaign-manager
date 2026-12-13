@@ -38,6 +38,10 @@ export interface OverviewFilters {
 
 const STALE_AFTER_MS = 4 * 60 * 60_000; // 4 hours — on-load freshness trigger
 
+export function keepPreviousForKey<T>(previous: T | undefined, previousQuery: { queryKey: readonly unknown[] } | undefined, key: string): T | undefined {
+  return previousQuery?.queryKey[1] === key ? previous : undefined;
+}
+
 export function useProgramAggregates(config: ProgramConfig, filters?: OverviewFilters) {
   const { session } = useAuth();
   const fn = useServerFn(fetchProgramAggregates);
@@ -52,7 +56,7 @@ export function useProgramAggregates(config: ProgramConfig, filters?: OverviewFi
     queryFn: () => fn({ data: { program: config.id, state, dateFrom, dateTo, campaignType, campaign, channel } }),
     staleTime: 5 * 60_000,
     gcTime: 30 * 60_000,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, previousQuery) => keepPreviousForKey(previous, previousQuery, config.id),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     refetchOnMount: session?.role === "voicera" ? "always" : false,
@@ -121,7 +125,7 @@ export function useFunnelDurations(config: ProgramConfig, filters?: OverviewFilt
     queryFn: () => fn({ data: { program: config.id, state, dateFrom, dateTo, campaignType, campaign, channel } }),
     staleTime: 5 * 60_000,
     gcTime: 30 * 60_000,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, previousQuery) => keepPreviousForKey(previous, previousQuery, config.id),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     refetchOnMount: false,
@@ -168,7 +172,7 @@ export function useCampaignList(
     queryFn: () => fn({ data: { program: config.id, state, dateFrom, dateTo, channel } }),
     staleTime: 5 * 60_000,
     gcTime: 30 * 60_000,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, previousQuery) => keepPreviousForKey(previous, previousQuery, config.id),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     refetchOnMount: false,
@@ -278,7 +282,7 @@ export function useReviewCalls(dataset: ReviewDataset, opts?: { enabled?: boolea
     enabled: opts?.enabled ?? true,
     staleTime: 60_000,
     gcTime: 5 * 60_000,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, previousQuery) => keepPreviousForKey(previous, previousQuery, dataset),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     refetchOnMount: false,
@@ -340,7 +344,6 @@ export function useExistingReviews(callId?: string | null, jobId?: string | null
     enabled,
     staleTime: 60_000,
     gcTime: 5 * 60_000,
-    placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     refetchOnMount: false,

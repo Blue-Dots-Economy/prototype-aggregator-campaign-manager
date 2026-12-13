@@ -125,6 +125,9 @@ function MetricTile({
 
 function UserLevelAnalysis() {
   const { session } = useAuth();
+  if ((session?.role === "owner" || session?.role === "coordinator") && !session.district?.trim()) {
+    return <div role="status" className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">No district is assigned to your account — contact your admin.</div>;
+  }
   if (session?.role === "owner" && session.district) {
     return <AggregatorBluedots orgName={session.nodeName ?? "Your organisation"} district={session.district} />;
   }
@@ -428,6 +431,12 @@ function LiveBluedots() {
                       e.stopPropagation();
                       setDateRange(undefined);
                     }}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter" && e.key !== " ") return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setDateRange(undefined);
+                    }}
                     className="ml-auto text-xs text-muted-foreground hover:text-foreground"
                   >
                     Clear
@@ -472,6 +481,12 @@ function LiveBluedots() {
                     role="button"
                     tabIndex={0}
                     onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setAppliedRange(undefined);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter" && e.key !== " ") return;
                       e.preventDefault();
                       e.stopPropagation();
                       setAppliedRange(undefined);

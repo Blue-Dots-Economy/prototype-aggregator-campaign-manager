@@ -4,6 +4,7 @@ import { useProgram } from "@/programs/context";
 import { useProgramAggregates, type OverviewFilters } from "@/programs/useProgramAggregates";
 import { useDkbCampaignInsights } from "@/programs/useDkbCampaignInsights";
 import type { DkbMetrics } from "@/components/metrics/program-overviews";
+import { ErrorState } from "@/components/EmptyState";
 
 type Metrics = Partial<DkbMetrics> & Record<string, number | undefined>;
 
@@ -122,6 +123,7 @@ export function CampaignVerdictDkb({ campaign, region, filters }: Props) {
     };
   }, [campaignAgg.data, regionAgg.data, causes.data]);
 
+  if (causes.isError) return <ErrorState title="Campaign insights could not be loaded" message="Drop causes are unavailable, so this verdict is not shown as complete." onRetry={() => void causes.refetch()} />;
   if (!campaignAgg.data || !regionAgg.data) return null;
 
   const worstPhaseGap = (): { label: string; camp: number; reg: number } | null => {

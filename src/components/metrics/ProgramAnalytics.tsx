@@ -29,7 +29,7 @@ import {
 } from "@/components/metrics/program-overviews";
 import { Panel } from "@/components/Panel";
 import { Button } from "@/components/ui/button";
-import { NoDataState, LoadingState } from "@/components/EmptyState";
+import { NoDataState, LoadingState, ErrorState } from "@/components/EmptyState";
 import { DropAnalysisHeatmap } from "@/components/metrics/DropAnalysisHeatmap";
 import { NorthStarMetrics } from "@/components/metrics/NorthStarMetrics";
 import { NorthStarTrend } from "@/components/metrics/NorthStarTrend";
@@ -160,6 +160,7 @@ export function ProgramAnalytics({
       dateFrom: iso(prevFrom),
       dateTo: iso(prevTo),
       campaignType: filters.campaignType,
+      campaign: campaign ?? null,
       channel: filters.channel,
     };
   })();
@@ -170,6 +171,7 @@ export function ProgramAnalytics({
       dateFrom: null,
       dateTo: null,
       campaignType: filters.campaignType,
+      campaign: campaign ?? null,
       channel: filters.channel,
     },
   );
@@ -191,6 +193,7 @@ export function ProgramAnalytics({
     : prevFilters
     ? prevQuery.data?.metrics
     : undefined;
+  const comparisonQuery = comparison ? stateAvgQuery : prevFilters ? prevQuery : null;
 
   const perDay = data?.aggregates?.perDay ?? [];
   const perDayRollup = useMemo(() => {
@@ -210,6 +213,9 @@ export function ProgramAnalytics({
   const { session } = useAuth();
 
   if (query.isLoading && !data) return <LoadingState />;
+  if (query.isError || data?.error) {
+    return <ErrorState title="Call data could not be loaded" message="The campaign data is unavailable. Please try again." onRetry={() => void query.refetch()} />;
+  }
 
   const hasActiveFilters =
     filters.state !== "all" ||
@@ -305,6 +311,7 @@ export function ProgramAnalytics({
 
   return (
     <div className="space-y-6">
+      {comparisonQuery && (comparisonQuery.isError || comparisonQuery.data?.error) && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 px-3 py-2 text-sm text-muted-foreground"><span>The comparison period could not be loaded; current results are still shown.</span><Button size="sm" variant="outline" onClick={() => void comparisonQuery.refetch()}>Retry</Button></div>}
       {campaign && config.id === "kkb" && (
         <div className="flex justify-end">
           <NorthStarMetrics program={config.id} m={metrics as unknown as Record<string, number>} />
@@ -404,7 +411,7 @@ export function ProgramAnalytics({
             title="Drop analysis — where providers drop off and why"
             description="Normalized drop reasons across each conversation phase. Click a row to see the raw reasons inside it."
           >
-            <DropAnalysisHeatmap data={dkbDropAnalysisQuery.data} />
+            <DropAnalysisHeatmap data={dkbDropAnalysisQuery.data} error={dkbDropAnalysisQuery.isError} onRetry={() => void dkbDropAnalysisQuery.refetch()} />
           </Panel>
 
 
@@ -493,7 +500,7 @@ export function ProgramAnalytics({
               title="Drop analysis — where seekers drop off and why"
               description="Normalized drop reasons across each conversation phase. Click a row to see the raw reasons inside it."
             >
-              <DropAnalysisHeatmap data={dropAnalysisQuery.data} />
+              <DropAnalysisHeatmap data={dropAnalysisQuery.data} error={dropAnalysisQuery.isError} onRetry={() => void dropAnalysisQuery.refetch()} />
             </Panel>
           </div>
 

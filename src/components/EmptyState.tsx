@@ -66,6 +66,17 @@ export function NoDataState({ reason = "no_connections", onClearFilters }: NoDat
   );
 }
 
+export function ErrorState({ title, message, onRetry }: { title: string; message: string; onRetry: () => void }) {
+  return (
+    <Panel title={title}>
+      <div role="alert" className="flex flex-col items-center gap-3 py-8 text-center">
+        <p className="text-sm text-muted-foreground">{message}</p>
+        <Button variant="outline" size="sm" onClick={onRetry}>Retry</Button>
+      </div>
+    </Panel>
+  );
+}
+
 export function LoadingState() {
   return (
     <div className="space-y-6">

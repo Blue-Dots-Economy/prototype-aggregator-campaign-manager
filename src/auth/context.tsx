@@ -37,7 +37,7 @@ type AuthContextValue = {
   isAdmin: boolean;
   hydrated: boolean;
   login: (email: string, password: string) => Promise<Role | null>;
-  loginCoordinator: (identity: { email: string; name?: string | null; org_id?: string | null; aggregator_id?: string | null }) => Session;
+  loginCoordinator: (identity: { email: string; name?: string | null; org_id?: string | null; aggregator_id?: string | null; district?: string | null }) => Session;
   logout: () => Promise<void>;
 };
 
@@ -122,8 +122,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return null;
   };
 
-  const loginCoordinator = (identity: { email: string; name?: string | null; org_id?: string | null; aggregator_id?: string | null }) => {
-    const s: Session = { email: identity.email.trim().toLowerCase(), role: "coordinator", name: identity.name ?? null, district: null, program: null, nodeType: "org", nodeName: identity.org_id ?? null };
+  const loginCoordinator = (identity: { email: string; name?: string | null; org_id?: string | null; aggregator_id?: string | null; district?: string | null }) => {
+    const s: Session = { email: identity.email.trim().toLowerCase(), role: "coordinator", name: identity.name ?? null, district: identity.district ?? null, program: null, nodeType: "org", nodeName: identity.org_id ?? null };
     const raw = JSON.stringify(s);
     if (typeof window !== "undefined") {
       try { window.localStorage.setItem(STORAGE_KEY, raw); } catch { /* ignore */ }

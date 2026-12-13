@@ -24,6 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useProgram } from "@/programs/context";
 import { useAuth } from "@/auth/context";
+import { canAccess } from "@/auth/permissions";
 import { cn } from "@/lib/utils";
 
 type NavItem = {
@@ -149,21 +150,29 @@ export function MobileNav() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   const { logout, session } = useAuth();
-  const isEcosystem = session?.role === "ecosystem";
-  const groups = isEcosystem
-    ? [{
-        title: "",
-        items: [
-          GROUPS[0].items[3],
-          GROUPS[0].items[0],
-          { to: "/", label: "Campaign Overview", icon: LayoutDashboard },
-        ] as NavItem[],
-      }]
-    : session?.role === "voicera"
-      ? GROUPS.map(g => ({ ...g, items: g.items.filter(item => item.to === "/" || item.to === "/review") })).filter(g => g.items.length)
-    : session?.role === "jfc_readonly"
-      ? GROUPS.map(g => ({ ...g, items: g.items.filter(item => item.to !== "/launch") }))
-      : GROUPS;
+  const role = session?.role;
+  const sourceGroups = role === "ecosystem"
+    ? [{ title: "", items: [GROUPS[0].items[3], GROUPS[0].items[0], { to: "/", label: "Campaign Overview", icon: LayoutDashboard }] as NavItem[] }]
+    : GROUPS;
+  const groups = sourceGroups.map((g) => ({
+    ...g,
+    items: (role === "voicera"
+      ? g.items.filter((item) => item.to === "/" || item.to === "/review")
+      : g.items
+    )
+      .flatMap((item) => {
+        if (item.to !== "/launch") return [item];
+        if (role === "admin" || role === "jfc") return [item];
+        return [];
+      })
+      .map((item) => ({
+        ...item,
+        children: item.children?.filter((c) => canAccess(role, c.to)),
+      }))
+      .filter(
+        (item) => canAccess(role, item.to) || (item.children && item.children.length > 0),
+      ),
+  })).filter((g) => g.items.length > 0);
 
   const [expanded, setExpanded] = useState<Set<string>>(() => {
     const initial = new Set<string>();
@@ -248,7 +257,7 @@ export function MobileNav() {
           ))}
         </nav>
 
-        {!isEcosystem && session?.role !== "jfc_readonly" && session?.role !== "voicera" && (
+        {canAccess(role, SETTINGS.to) && (
           <div className="border-t px-3 py-2">
             {(() => {
               const item = SETTINGS;

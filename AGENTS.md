@@ -27,7 +27,7 @@
 
 - Scoped seeker drawers use one source get_bluedot_seekers RPC capped at 1,000 rows; preserve previous query results during scope changes to avoid blanking the view.
 
-- My Blue Dots V2 (`UnifiedBluedotsV2`) is an email-gated pilot (`BLUEDOTS_V2_PILOT_EMAILS`); V1 stays untouched and V2 extras come only from the pilot-checked `fetchV2District`. The pilot-only model projects live and live+draft cohorts plus fixed-order profile-denominator field bars server-side; periods use IST calendar boundaries and month windows, and listings/openings share the selected posting window.
+- My Blue Dots V2 (`UnifiedBluedotsV2`) is an email-gated pilot (`BLUEDOTS_V2_PILOT_EMAILS`); V1 and V2 stay separate and V2 extras come only from the pilot-checked `fetchV2District`. Both views may share pure IST period/date helpers without enabling pilot extras. The pilot-only model projects live and live+draft cohorts plus fixed-order profile-denominator field bars server-side; periods use IST calendar boundaries and month windows, and listings/openings share the selected posting window.
 - Coordinator names are only shown masked via `src/lib/mask-name.ts` (source already pre-masks `coordinator_name_masked`); never read or display raw coordinator names.
 - Campaign Overview V2 pilot extras (KKB inbound district scoping by campaign name, cheap header sync label, reason-specific empty states, DKB hiring wording and concurrency explanation) are gated by `isBlueDotsV2Pilot` and only read via existing RPCs or the pilot-checked `fetchV2SyncStatus`; non-pilot render paths stay unchanged.
 

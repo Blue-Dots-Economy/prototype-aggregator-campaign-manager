@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { useLiveRollup, Freshness, LiveState } from "./live-rollup";
 import { fetchScopedSeekers, fetchFieldCompletion, fetchCoordinatorQrs, fetchProviderFieldCompletion, fetchScopedProviders, type ScopedSeekerRow, type FieldCompletion, type QrRow, type ProviderFieldCompletion, type ProviderRow, type ScopedProviders } from "@/lib/scoped-seekers.functions";
 import type { RollupStats } from "@/lib/rollup.functions";
+import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
 
 const INSTANCE: Record<string, string> = { Ghaziabad: "UP", "Hubli-Dharwad": "KA", GZB: "UP", Dharwad: "KA", Karnataka: "KA", UP: "UP", KA: "KA" };
 type Status = ScopedSeekerRow["status"];
@@ -59,6 +60,8 @@ function ProviderRows({ instance, coordId }: { instance: string; coordId: string
   const hasPf = !!pfq.data && pfq.data.total > 0;
   const qrReady = !!qrq.data;
   return <tr className="border-t"><td colSpan={6} className="p-0">
+    {pfq.isError && <div className="border-t px-3 py-2 text-xs text-muted-foreground">Couldn't load provider field completion. <Button variant="link" size="sm" onClick={() => void pfq.refetch()}>Retry</Button></div>}
+    {qrq.isError && <div className="border-t px-3 py-2 text-xs text-muted-foreground">Couldn't load coordinator QR codes. <Button variant="link" size="sm" onClick={() => void qrq.refetch()}>Retry</Button></div>}
     {(hasPf || qrReady) && <div className="grid border-t divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0">
       {hasPf && <ProviderFieldPanel pf={pfq.data!} full={!qrReady} />}
       {qrReady && <QrPanel qrs={qrq.data!} full={!hasPf} />}
@@ -132,31 +135,23 @@ function SeekerTable({ rows, children }: { rows: ScopedSeekerRow[]; children?: R
     </div>
   </div>;
 }
-/** Inclusive-from / exclusive-to window in local time; weeks start Monday, months are calendar months. */
-function timeWindow(key: Filters["time"], now: number): [number, number] | null {
-  if (key === "all") return null;
-  const d = new Date(now);
-  const startOfDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const DAY = 86400000;
-  // Monday = 0 … Sunday = 6
-  const dow = (d.getDay() + 6) % 7;
-  const startOfWeek = startOfDay - dow * DAY;
-  const startOfMonth = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
-  const startOfLastMonth = new Date(d.getFullYear(), d.getMonth() - 1, 1).getTime();
-  switch (key) {
-    case "today":      return [startOfDay, Infinity];
-    case "yesterday":  return [startOfDay - DAY, startOfDay];
-    case "this_week":  return [startOfWeek, Infinity];
-    case "last_week":  return [startOfWeek - 7 * DAY, startOfWeek];
-    case "this_month": return [startOfMonth, Infinity];
-    case "last_month": return [startOfLastMonth, startOfMonth];
-  }
-  return null;
-}
+/** V1 periods use IST calendar boundaries; current periods remain open-ended. */
 function timeRange(key: Filters["time"], now: number): { from: string | null; to: string | null } {
-  const w = timeWindow(key, now);
-  if (!w) return { from: null, to: null };
-  return { from: new Date(w[0]).toISOString(), to: Number.isFinite(w[1]) ? new Date(w[1]).toISOString() : null };
+  const range = v2TimeRange(key, now);
+  return key === "today" || key === "this_week" || key === "this_month" ? { ...range, to: null } : range;
+}
+function useCurrentIstDate() {
+  const [date, setDate] = useState(() => istDateKey(Date.now()));
+  useEffect(() => {
+    const update = () => setDate(istDateKey(Date.now()));
+    const timer = window.setInterval(update, 60_000);
+    window.addEventListener("focus", update);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", update);
+    };
+  }, []);
+  return date;
 }
 function passes(r: ScopedSeekerRow, f: Filters) {
   if (f.signal !== "all" && r.profileSignal !== f.signal) return false;
@@ -338,6 +333,8 @@ function SeekerRows({ instance, coordId, filters, from, to, source }: { instance
   if (q.isError) return <tr className="border-t bg-muted/20"><td colSpan={7} className="px-3 py-3 text-xs text-muted-foreground">Couldn't load seekers. <Button variant="link" size="sm" onClick={() => void q.refetch()}>Retry</Button></td></tr>;
   const rows = q.data.rows.filter(r => passes(r, filters));
   return <tr className="border-t"><td colSpan={7} className="p-0">
+    {fcq.isError && <div className="border-t px-3 py-2 text-xs text-muted-foreground">Couldn't load field completion. <Button variant="link" size="sm" onClick={() => void fcq.refetch()}>Retry</Button></div>}
+    {qrq.isError && <div className="border-t px-3 py-2 text-xs text-muted-foreground">Couldn't load coordinator QR codes. <Button variant="link" size="sm" onClick={() => void qrq.refetch()}>Retry</Button></div>}
     {(() => {
       const hasFc = !!fcq.data && fcq.data.total > 0;
       const qrReady = !!qrq.data;
@@ -358,10 +355,11 @@ function FlatRows({ instance, coords, filters, from, to, source }: { instance: s
   const qs = useQueries({ queries: coords.map(c => ({ queryKey: ["scoped-seekers", instance, c.id, from ?? "", to ?? "", source ?? ""], queryFn: () => fn({ data: { instance, coordinatorId: c.id, from, to, source } }), placeholderData: keepPreviousData, staleTime: 5 * 60_000 })) });
   const rows = qs.flatMap(q => q.data?.rows ?? []).filter(r => passes(r, filters));
   const loading = qs.some(q => q.isPending);
+  const hasError = qs.some(q => q.isError);
   return <SeekerTable rows={rows}>
     {loading && <tr className="border-t"><td colSpan={9} className="px-3 py-3 text-xs text-muted-foreground"><LoaderCircle className="mr-2 inline h-3.5 w-3.5 animate-spin" />Loading seekers…</td></tr>}
-    {qs.some(q => q.isError) && <tr className="border-t"><td colSpan={9} className="px-3 py-3 text-xs text-muted-foreground">Some coordinators couldn't load.</td></tr>}
-    {!loading && !rows.length && <tr className="border-t"><td colSpan={9} className="px-3 py-3 text-xs text-muted-foreground">No seekers match.</td></tr>}
+    {hasError && <tr className="border-t"><td colSpan={9} className="px-3 py-3 text-xs text-muted-foreground">Some coordinators couldn't load. <Button variant="link" size="sm" onClick={() => { for (const q of qs) if (q.isError) void q.refetch(); }}>Retry</Button></td></tr>}
+    {!loading && !hasError && !rows.length && <tr className="border-t"><td colSpan={9} className="px-3 py-3 text-xs text-muted-foreground">No seekers match.</td></tr>}
     {qs.some(q => q.data?.capped) && <tr className="border-t"><td colSpan={9} className="px-3 py-2 text-xs text-muted-foreground">Showing first 1,000 profiles per capped coordinator.</td></tr>}
   </SeekerTable>;
 }
@@ -382,7 +380,8 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const [filters, setFilters] = useState<Filters>({ time: "all", signal: "all", status: "all" });
   const [view, setView] = useState<View>("seeker");
   const [source, setSource] = useState<"all" | "voice" | "qr" | "bulk" | "self">("all");
-  const scope = useMemo(() => ({ ...timeRange(filters.time, Date.now()), source: source === "all" ? null : source }), [filters.time, source]);
+  const currentIstDate = useCurrentIstDate();
+  const scope = useMemo(() => ({ ...timeRange(filters.time, Date.now()), source: source === "all" ? null : source }), [filters.time, source, currentIstDate]);
   const live = useLiveRollup(instance, undefined, undefined, scope);
   const windowed = filters.time !== "all" || source !== "all";
   const toggle = (id: string) => setOpen(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });

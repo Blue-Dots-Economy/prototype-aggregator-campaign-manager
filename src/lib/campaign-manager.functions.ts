@@ -101,6 +101,7 @@ export const exchangeCoordinatorCode = createServerFn({ method: "POST" })
     const email = String(claims.email ?? claims.preferred_username ?? "").toLowerCase();
     const orgId = String(claims.signalstack_org_id ?? "");
     const aggregatorId = String(claims.aggregator_id ?? "");
+    const district = String(claims.district ?? claims.city_campaign ?? "").trim() || null;
     const name = (claims.name as string) ?? (claims.given_name as string) ?? null;
 
     const sessionVal = JSON.stringify({
@@ -114,7 +115,7 @@ export const exchangeCoordinatorCode = createServerFn({ method: "POST" })
       setCookie("cm_tokens", sessionVal, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 8 });
     } catch (e) { console.error("setCookie cm_tokens failed", e); }
 
-    return { ok: true as const, email, org_id: orgId, aggregator_id: aggregatorId, name };
+    return { ok: true as const, email, org_id: orgId, aggregator_id: aggregatorId, district, name };
   });
 
 const UAT_API_BASE = "https://aggregators.bluedotseconomy.org/backend";

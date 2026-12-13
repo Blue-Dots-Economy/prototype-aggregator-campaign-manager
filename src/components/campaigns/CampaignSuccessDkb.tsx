@@ -8,6 +8,7 @@ import {
 } from "@/programs/useProgramAggregates";
 import type { DkbMetrics } from "@/components/metrics/program-overviews";
 import { humanizeCampaignType } from "@/lib/campaign-name";
+import { ErrorState } from "@/components/EmptyState";
 
 interface Props {
   campaign: string;
@@ -99,6 +100,7 @@ export function CampaignSuccessDkb({
   const regionM = regionAgg.data?.metrics as Partial<DkbMetrics> | undefined;
   const prevM = prevEntry ? (prevAgg.data?.metrics as Partial<DkbMetrics> | undefined) : undefined;
 
+  if (list.isError) return <ErrorState title="Campaign comparison could not be loaded" message="The earlier-campaign list is unavailable. Retry before calculating this verdict." onRetry={() => void list.refetch()} />;
   if (!thisM || !thisM.totalCalls) return null;
 
   const thisScore = score(thisM);

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -16,18 +16,25 @@ export interface PickResolved {
   count: number;
 }
 
-export function PickAudience({ program, onResolved }: { program: "kkb" | "dkb"; onResolved: (r: PickResolved) => void }) {
+export function PickAudience({ program, onResolved }: { program: "kkb" | "dkb"; onResolved: (r: PickResolved | null) => void }) {
   const previewFn = useServerFn(previewMasterCohort);
   const [region, setRegion] = useState("");
   const [confidenceMin, setConfidenceMin] = useState<number | null>(null);
   const [maxCampaigns, setMaxCampaigns] = useState<number | null>(null);
   const [cooldownDays, setCooldownDays] = useState<number | null>(null);
   const [lockedCount, setLockedCount] = useState<number | null>(null);
+  const onResolvedRef = useRef(onResolved);
+  onResolvedRef.current = onResolved;
 
   const filters: MasterFilters = useMemo(() => ({
     program, confidenceMin, maxCampaigns, cooldownDays,
     region: region || null, status: null,
   }), [program, confidenceMin, maxCampaigns, cooldownDays, region]);
+
+  useEffect(() => {
+    setLockedCount(null);
+    onResolvedRef.current(null);
+  }, [filters]);
 
   const previewQuery = useQuery({
     queryKey: ["master-cohort-preview", filters],
@@ -35,6 +42,13 @@ export function PickAudience({ program, onResolved }: { program: "kkb" | "dkb"; 
     staleTime: 15_000,
   });
   const preview = previewQuery.data;
+
+  useEffect(() => {
+    if (previewQuery.isError || preview?.available === false) {
+      setLockedCount(null);
+      onResolvedRef.current(null);
+    }
+  }, [previewQuery.isError, preview?.available]);
 
   const numInput = (v: number | null, set: (n: number | null) => void, ph: string) => (
     <Input type="number" min={0} value={v ?? ""} placeholder={ph}
@@ -72,10 +86,13 @@ export function PickAudience({ program, onResolved }: { program: "kkb" | "dkb"; 
         <span className="text-sm font-medium">
           {previewQuery.isLoading
             ? <span className="inline-flex items-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Counting…</span>
-            : <><strong className="text-2xl tabular-nums">{(preview?.total ?? 0).toLocaleString("en-IN")}</strong> people match</>}
+            : previewQuery.isError
+              ? <span role="alert" className="text-sm text-destructive">Couldn't count this audience.</span>
+              : <><strong className="text-2xl tabular-nums">{(preview?.total ?? 0).toLocaleString("en-IN")}</strong> people match</>}
+        {previewQuery.isError && <Button size="sm" variant="outline" onClick={() => void previewQuery.refetch()}>Retry</Button>}
         </span>
         <Button size="sm" className="bg-brand text-brand-foreground hover:bg-brand/90"
-          disabled={!preview || preview.total === 0}
+          disabled={previewQuery.isFetching || previewQuery.isError || !preview || preview.available === false || preview.total === 0}
           onClick={() => {
             const count = preview?.total ?? 0;
             setLockedCount(count);
@@ -87,7 +104,7 @@ export function PickAudience({ program, onResolved }: { program: "kkb" | "dkb"; 
         {lockedCount != null && <span className="text-xs text-brand">Locked in · {lockedCount} contacts</span>}
       </div>
 
-      {(preview?.sample?.length ?? 0) > 0 && (
+      {!previewQuery.isError && (preview?.sample?.length ?? 0) > 0 && (
         <div className="max-h-64 overflow-auto rounded-md border">
           <Table>
             <TableHeader><TableRow>

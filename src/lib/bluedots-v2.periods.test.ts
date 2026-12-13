@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { v2TimeRange } from "./bluedots-v2.model";
+import { istDateKey, v2TimeRange } from "./bluedots-v2.model";
 
 // 2026-12-12 10:00 IST
 const readAt = Date.parse("2026-12-12T04:30:00.000Z");
 
 describe("new V2 periods (IST)", () => {
+  it("changes the IST date key at IST midnight rather than UTC or browser midnight", () => {
+    expect(istDateKey(Date.parse("2026-12-02T18:29:59.999Z"))).toBe("2026-12-02");
+    expect(istDateKey(Date.parse("2026-12-02T18:30:00.000Z"))).toBe("2026-12-03");
+  });
   it("last 15 days = today and the 14 IST days before it, up to the read time", () => {
     expect(v2TimeRange("last_15_days", readAt)).toEqual({ from: "2026-11-27T18:30:00.000Z", to: "2026-12-12T04:30:00.000Z" });
   });

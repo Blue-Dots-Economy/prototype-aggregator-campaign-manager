@@ -11,7 +11,7 @@ import { CampaignSuccess } from "@/components/campaigns/CampaignSuccess";
 import { CampaignVerdictDkb } from "@/components/campaigns/CampaignVerdictDkb";
 import { CampaignSuccessDkb } from "@/components/campaigns/CampaignSuccessDkb";
 import { humanizeCampaignType } from "@/lib/campaign-name";
-import { LoadingState, NoDataState } from "@/components/EmptyState";
+import { LoadingState, NoDataState, ErrorState } from "@/components/EmptyState";
 import {
   Select,
   SelectContent,
@@ -45,7 +45,7 @@ function CampaignReviewDetail() {
   const channelFilter = (channel ?? "all") as ChannelValue;
   const navigate = useNavigate();
   const { config } = useProgram();
-  const { data: campaigns, isLoading } = useCampaignList(config, { channel: channelFilter });
+  const { data: campaigns, isLoading, isError, refetch } = useCampaignList(config, { channel: channelFilter });
 
 
   const sorted = useMemo(
@@ -61,6 +61,7 @@ function CampaignReviewDetail() {
     ) ?? sorted.find((c) => c.campaignType === rawCampaign);
 
   if (isLoading && !campaigns) return <LoadingState />;
+  if (isError) return <ErrorState title="Campaign could not be loaded" message="The campaign list is unavailable. Please try again." onRetry={() => void refetch()} />;
 
   if (!current) {
     return (

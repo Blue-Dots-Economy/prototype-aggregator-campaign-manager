@@ -129,6 +129,7 @@ function LaunchWizard() {
   const [confidenceBand, setConfidenceBand] = useState<ConfidenceBand>("low");
   const [seekers, setSeekers] = useState<Seeker[] | null>(null);
   const [seekersLoading, setSeekersLoading] = useState(false);
+  const [seekersError, setSeekersError] = useState<string | null>(null);
 
   const [schedule, setSchedule] = useState<ScheduleState>(() => makeDefaultSchedule());
   const [concurrency, setConcurrency] = useState(5);
@@ -179,14 +180,14 @@ function LaunchWizard() {
   }, [program, regionInfo.language, region, campaignDay, source, cohortIntent]);
 
   useEffect(() => {
-    if (source === "cohort" && !seekers && !seekersLoading) {
+    if (source === "cohort" && !seekers && !seekersLoading && !seekersError) {
       setSeekersLoading(true);
       loadSeekersAsync()
         .then((r) => setSeekers(r.seekers))
-        .catch(() => setSeekers([]))
+        .catch((error) => setSeekersError(error instanceof Error ? error.message : "My Blue Dots could not be loaded."))
         .finally(() => setSeekersLoading(false));
     }
-  }, [source, seekers, seekersLoading]);
+  }, [source, seekers, seekersLoading, seekersError]);
 
   useEffect(() => {
     if (source === "cohort" && region !== "GZB") setRegion("GZB");
@@ -201,6 +202,7 @@ function LaunchWizard() {
   useEffect(() => {
     setAgentId(defaultAgentId);
     setAgentName("");
+    setPickCount(0);
     setCreateUncertain(false);
   }, [program, defaultAgentId]);
 
@@ -243,7 +245,7 @@ function LaunchWizard() {
     if (step === 0) return !!program;
     if (step === 1) return !!agentId;
     if (step === 2) {
-      if (source === "cohort") return cohortContacts.length > 0;
+      if (source === "cohort") return seekers !== null && !seekersLoading && !seekersError && cohortContacts.length > 0;
       if (source === "pick") return pickCount > 0;
       if (validating || !report) return false;
       if (report.missingCols.length > 0) return false;
@@ -258,7 +260,7 @@ function LaunchWizard() {
       return true;
     }
     return true;
-  }, [step, program, agentId, report, validating, proceedInvalid, schedule, concurrency, maxRetries, retryAfterHrs, available, usageUnknown, source, cohortContacts.length, pickCount]);
+  }, [step, program, agentId, report, validating, proceedInvalid, schedule, concurrency, maxRetries, retryAfterHrs, available, usageUnknown, source, seekers, seekersLoading, seekersError, cohortContacts.length, pickCount]);
 
   const pickFilters = (): MasterFilters => ({
     program,
@@ -673,16 +675,16 @@ function LaunchWizard() {
             <PickDataStep
               program={program}
               confidenceMin={pickConfidenceMin}
-              setConfidenceMin={setPickConfidenceMin}
+              setConfidenceMin={(v) => { setPickConfidenceMin(v); setPickCount(0); }}
               maxCampaigns={pickMaxCampaigns}
-              setMaxCampaigns={setPickMaxCampaigns}
+              setMaxCampaigns={(v) => { setPickMaxCampaigns(v); setPickCount(0); }}
               cooldownDays={pickCooldownDays}
-              setCooldownDays={setPickCooldownDays}
+              setCooldownDays={(v) => { setPickCooldownDays(v); setPickCount(0); }}
               regionFilter={pickRegion}
-              setRegionFilter={setPickRegion}
+              setRegionFilter={(v) => { setPickRegion(v); setPickCount(0); }}
               statusFilter={pickStatus}
-              setStatusFilter={setPickStatus}
-              onResolved={(count: number) => setPickCount(count)}
+              setStatusFilter={(v) => { setPickStatus(v); setPickCount(0); }}
+              onResolved={setPickCount}
             />
           ) : (
             <CohortStep
@@ -693,6 +695,8 @@ function LaunchWizard() {
               confidenceBand={confidenceBand}
               setConfidenceBand={setConfidenceBand}
               loading={seekersLoading}
+              error={seekersError}
+              onRetry={() => { setSeekers(null); setSeekersError(null); }}
               count={cohortContacts.length}
             />
           )}
@@ -1106,7 +1110,7 @@ function dayLabels(days: number[]) {
 }
 
 function CohortStep({
-  intent, setIntent, profileStatuses, setProfileStatuses, confidenceBand, setConfidenceBand, loading, count,
+  intent, setIntent, profileStatuses, setProfileStatuses, confidenceBand, setConfidenceBand, loading, error, onRetry, count,
 }: {
   intent: CohortIntent;
   setIntent: (v: CohortIntent) => void;
@@ -1115,6 +1119,8 @@ function CohortStep({
   confidenceBand: ConfidenceBand;
   setConfidenceBand: (v: ConfidenceBand) => void;
   loading: boolean;
+  error: string | null;
+  onRetry: () => void;
   count: number;
 }) {
   const STATUSES = ["New", "Active", "At Risk", "Inactive"];
@@ -1205,6 +1211,8 @@ function CohortStep({
       <div className="mt-5 flex items-baseline gap-2 border-t border-border pt-4">
         {loading ? (
           <span className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading My Blue Dots…</span>
+        ) : error ? (
+          <div role="alert" className="flex items-center gap-3 text-sm text-destructive"><span>My Blue Dots could not be loaded: {error}</span><Button size="sm" variant="outline" onClick={onRetry}>Retry</Button></div>
         ) : (
           <>
             <span className="text-2xl font-semibold tabular-nums">{count.toLocaleString("en-IN")}</span>
@@ -1244,6 +1252,10 @@ function PickDataStep({
     staleTime: 15_000,
   });
   const preview = previewQuery.data;
+
+  useEffect(() => {
+    if (previewQuery.isError || preview?.available === false) onResolved(0);
+  }, [previewQuery.isError, preview?.available, onResolved]);
 
   if (preview && preview.available === false) {
     return (
@@ -1313,14 +1325,17 @@ function PickDataStep({
         <span className="text-sm font-medium">
           {previewQuery.isLoading ? (
             <span className="inline-flex items-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Counting…</span>
+          ) : previewQuery.isError ? (
+            <span role="alert" className="text-destructive">Couldn't count this audience.</span>
           ) : (
             <><strong>{preview?.total ?? 0}</strong> people match — they'll be called</>
           )}
         </span>
+        {previewQuery.isError && <Button size="sm" variant="outline" onClick={() => void previewQuery.refetch()}>Retry</Button>}
         <Button
           size="sm"
           className="bg-brand text-brand-foreground hover:bg-brand/90"
-          disabled={!preview || preview.total === 0}
+          disabled={previewQuery.isFetching || previewQuery.isError || !preview || preview.total === 0}
           onClick={() => {
             onResolved(preview?.total ?? 0);
             toast.success(`Audience locked in · ${preview?.total ?? 0} people`);
@@ -1331,7 +1346,7 @@ function PickDataStep({
         </Button>
       </div>
 
-      {(preview?.sample?.length ?? 0) > 0 && (
+      {!previewQuery.isError && (preview?.sample?.length ?? 0) > 0 && (
         <div className="mt-4 max-h-72 overflow-auto rounded-md border">
           <Table>
             <TableHeader>

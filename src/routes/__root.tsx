@@ -143,10 +143,11 @@ function AuthGate({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { isAuthenticated, hydrated, session } = useAuth();
   const navigate = useNavigate();
-  const isLogin = pathname === "/login" || pathname === "/auth/callback" || pathname === "/coordinator-login" || pathname === "/donera";
+  const isPublic = pathname === "/donera";
+  const isLogin = pathname === "/login" || pathname === "/auth/callback" || pathname === "/coordinator-login";
   const role = session?.role;
   const isAtlas = pathname === "/atlas" || pathname.startsWith("/atlas/");
-  const allowed = isLogin || (isAtlas ? canAccessAtlas(role, session?.email) : canAccess(role, pathname));
+  const allowed = isPublic || isLogin || (isAtlas ? canAccessAtlas(role, session?.email) : canAccess(role, pathname));
 
   // Blue Dots look (styles.css html[data-ui="bd"]) only for the V2 pilot login.
   const bdUi = isAuthenticated && isBlueDotsV2Pilot(session?.email);
@@ -157,13 +158,13 @@ function AuthGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!hydrated) return;
-    if (!isAuthenticated && !isLogin) navigate({ to: "/login" });
+    if (!isAuthenticated && !isLogin && !isPublic) navigate({ to: "/login" });
     else if (isAuthenticated && isLogin) navigate({ to: landingFor(role) });
     else if (isAuthenticated && !allowed) navigate({ to: landingFor(role) });
-  }, [hydrated, isAuthenticated, isLogin, allowed, role, navigate]);
+  }, [hydrated, isAuthenticated, isPublic, isLogin, allowed, role, navigate]);
 
   if (!hydrated) return null;
-  if (isLogin) return <>{children}</>;
+  if (isPublic || isLogin) return <>{children}</>;
   if (!isAuthenticated) return null;
   if (!allowed) return null;
   return <AppShell>{children}</AppShell>;

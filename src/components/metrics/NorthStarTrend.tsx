@@ -13,6 +13,7 @@ import {
   ReferenceLine,
 } from "recharts";
 import { Panel } from "@/components/Panel";
+import { Button } from "@/components/ui/button";
 import { fetchNorthStar } from "@/lib/north-star.functions";
 
 const tooltipStyle = {
@@ -48,7 +49,21 @@ const WINDOWS = [
   { count: 10, label: "Last 10" },
 ] as const;
 
-const pct = (n: number, d: number) => (d > 0 ? Number(((n / d) * 100).toFixed(1)) : 0);
+export const pct = (n: number, d: number): number | null => (d > 0 ? Number(((n / d) * 100).toFixed(1)) : null);
+
+export function pooledTotals(rows: Pick<NorthStarTrendPoint, "answered" | "high_intent" | "converted">[], key: (typeof SERIES)[number]["key"]) {
+  let num = 0;
+  let den = 0;
+  for (const row of rows) {
+    const n = key === "pickup_to_highintent" ? row.high_intent : row.converted;
+    const d = key === "highintent_to_app" ? row.high_intent : row.answered;
+    if (d > 0) {
+      num += n;
+      den += d;
+    }
+  }
+  return { num, den };
+}
 
 export function NorthStarTrend({
   program,
@@ -58,11 +73,12 @@ export function NorthStarTrend({
   campaigns: NorthStarTrendPoint[];
 }) {
   const fetchFn = useServerFn(fetchNorthStar);
-  const { data: config } = useQuery({
+  const northStarQuery = useQuery({
     queryKey: ["north-star", program],
     queryFn: () => fetchFn({ data: { program } }),
     staleTime: 5 * 60_000,
   });
+  const config = northStarQuery.data;
 
   // One point per campaign run: a campaign is a distinct (date x type x language) run.
   const data = useMemo(() => {
@@ -103,22 +119,9 @@ export function NorthStarTrend({
     rows: typeof data,
     key: (typeof SERIES)[number]["key"],
   ) => {
-    let num = 0;
-    let den = 0;
-    for (const r of rows) {
-      if (key === "pickup_to_app") {
-        num += r.converted;
-        den += r.answered;
-      } else if (key === "highintent_to_app") {
-        num += r.converted;
-        den += r.high_intent;
-      } else {
-        num += r.high_intent;
-        den += r.answered;
-      }
-    }
+    const { num, den } = pooledTotals(rows, key);
     return {
-      rate: den > 0 ? Number(((num / den) * 100).toFixed(1)) : 0,
+      rate: pct(num, den),
       num,
       den,
       runs: rows.length,
@@ -148,6 +151,10 @@ export function NorthStarTrend({
 
   }, [data]);
 
+
+  if (northStarQuery.isError) {
+    return <Panel title="North Star performance over time"><div role="alert" className="flex items-center justify-between gap-3 py-4 text-sm text-muted-foreground"><span>North Star targets could not be loaded.</span><Button size="sm" variant="outline" onClick={() => void northStarQuery.refetch()}>Retry</Button></div></Panel>;
+  }
 
   if (data.length === 0) return null;
 
@@ -197,6 +204,7 @@ export function NorthStarTrend({
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
         {SERIES.map((s) => {
           const t = targets.get(s.key);
+          const rate = averages[s.key].rate;
           return (
             <div key={`avg-${s.key}`} className="rounded-md border border-border px-3 py-2">
               <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -208,7 +216,7 @@ export function NorthStarTrend({
                   className="text-lg font-semibold tabular-nums"
                   title={`${averages[s.key].num} / ${averages[s.key].den}`}
                 >
-                  {averages[s.key].rate.toFixed(1)}%
+                  {rate == null ? "—" : `${rate.toFixed(1)}%`}
                 </span>
                 <span className="text-[11px] text-muted-foreground">
                   pooled {averages[s.key].num}/{averages[s.key].den} · {data.length}{" "}
@@ -222,7 +230,7 @@ export function NorthStarTrend({
                   return (
                     <span key={w.label} title={r.parts.join("\n") || "no runs"}>
                       {w.label}:{" "}
-                      <span className="font-medium text-foreground">{r.rate.toFixed(1)}%</span>
+                      <span className="font-medium text-foreground">{r.rate == null ? "—" : `${r.rate.toFixed(1)}%`}</span>
                       <span className="text-[10px]">
                         {" "}
                         ({r.num}/{r.den})
@@ -238,7 +246,7 @@ export function NorthStarTrend({
       </div>
       <p className="mt-2 text-[11px] text-muted-foreground">
         Rates are pooled across the {data.length} {data.length === 1 ? "campaign" : "campaigns"} in
-        range — total numerator ÷ total denominator — so runs with no calls don't drag the number to
+        range — total numerator ÷ total denominator. Runs with no calls show an em dash instead of
         0%. Last 1/3/5/10 use the most recent campaign runs (or
         fewer if the range is shorter). A campaign is one date × type × language run. Dashed lines
 

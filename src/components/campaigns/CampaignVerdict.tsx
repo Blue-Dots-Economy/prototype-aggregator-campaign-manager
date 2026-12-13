@@ -4,6 +4,7 @@ import { useProgram } from "@/programs/context";
 import { useProgramAggregates, type OverviewFilters } from "@/programs/useProgramAggregates";
 import { useCampaignInsights } from "@/programs/useCampaignInsights";
 import type { ProgramMetricsRaw } from "@/lib/snapshot.functions";
+import { ErrorState } from "@/components/EmptyState";
 
 type Metrics = ProgramMetricsRaw & Record<string, number | undefined>;
 
@@ -143,6 +144,7 @@ export function CampaignVerdict({ campaign, region, filters }: Props) {
   }, [campaignAgg.data, regionAgg.data, causes.data]);
 
   if (!region) return null;
+  if (causes.isError) return <ErrorState title="Campaign insights could not be loaded" message="Drop causes are unavailable, so this verdict is not shown as complete." onRetry={() => void causes.refetch()} />;
   if (!campaignAgg.data || !regionAgg.data) return null;
 
   const worstPhaseGap = (): { label: string; camp: number; reg: number } | null => {
