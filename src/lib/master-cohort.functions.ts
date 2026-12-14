@@ -1,15 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { rayaFetch } from "./raya-api";
-
-// The master journey tables + pick RPCs live in the campaign-manager project
-// (NEW_SUPABASE_*), for ALL users — not sbFor(), which is per-actor/per-program.
-function masterClient(): SupabaseClient | null {
-  const url = process.env.NEW_SUPABASE_URL;
-  const key = process.env.NEW_SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return null;
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-}
 
 export interface MasterFilters {
   program: "kkb" | "dkb";
@@ -42,6 +32,7 @@ export const previewMasterCohort = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requireSessionRead } = await import("./write-auth.server");
     await requireSessionRead();
+    const { masterClient } = await import("./master-cohort.server");
     const client = masterClient();
     if (!client) return { available: false, total: 0, confidenceAvailable: false, sample: [] as PreviewSampleRow[], regions: [] as string[], statuses: [] as string[] };
     const { data: res, error } = await client.rpc("pick_preview", rpcArgs(data));
@@ -62,6 +53,7 @@ export const resolveMasterCohort = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requireSessionRead } = await import("./write-auth.server");
     await requireSessionRead();
+    const { masterClient } = await import("./master-cohort.server");
     const client = masterClient();
     if (!client) return { contacts: [] as Array<Record<string, string>>, enrichedCount: 0, enrichmentSkipped: false };
     const { data: res, error } = await client.rpc("pick_resolve", { ...rpcArgs(data), _lim: data.limit ?? null });
@@ -83,6 +75,7 @@ export const createMasterBatch = createServerFn({ method: "POST" })
     await requireWriteAccess();
     if (!data.agentId) throw new Error("Missing agent id.");
     if (!data.batchName) throw new Error("Missing batch name.");
+    const { masterClient } = await import("./master-cohort.server");
     const client = masterClient();
     if (!client) throw new Error("Master record source isn't configured (NEW_SUPABASE_* missing).");
     const { data: res, error } = await client.rpc("pick_resolve", { ...rpcArgs(data.filters), _lim: data.filters.limit ?? null });

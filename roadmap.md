@@ -1,5 +1,10 @@
 # Roadmap
 
+- [x] Add private Autopilot Phase A settings, draft plans, contact statuses, holdouts, DNC and count-only audit storage.
+- [x] Add tested status/holdout/list-sizing rules, atomic local plan builds, admin edits, Tonight and settings pages, legacy redirects and fail-closed cron jobs.
+- [x] Verify no Raya calls or batch writes, admin-only navigation/pages, local draft build/edit/save/DNC flows, typecheck, production build and browser states.
+- [ ] Activate Autopilot build/refill/expire HTTP schedules — waits for `AUTOPILOT_SECRET`, the matching database URL/secret settings and supported scheduler after acceptance.
+
 - [x] Add private Bot Doctor detectors, scans, issue lifecycle, alerts and bounded campaign/bot reports.
 - [x] Add the role-restricted Bot Doctor page, URL filters, exports and admin scan/status controls.
 - [x] Verify authorization, appendix parity, tests, typecheck, build and browser states without a live scan.

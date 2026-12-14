@@ -62,7 +62,8 @@ export const runRayaSyncNow = createServerFn({ method: "POST" })
     const { requireAdmin } = await import("./write-auth.server");
     await requireAdmin();
     const { performRayaSync } = await import("./raya-sync.server");
-    return performRayaSync({ trigger: "manual" });
+    const { withAutopilotStatusRefresh } = await import("./autopilot/after-raya-sync.server");
+    return withAutopilotStatusRefresh(await performRayaSync({ trigger: "manual" }));
   });
 
 export const runRayaBackfill = createServerFn({ method: "POST" })
@@ -70,5 +71,6 @@ export const runRayaBackfill = createServerFn({ method: "POST" })
     const { requireAdmin } = await import("./write-auth.server");
     await requireAdmin();
     const { performRayaSync } = await import("./raya-sync.server");
-    return performRayaSync({ trigger: "backfill" });
+    const { withAutopilotStatusRefresh } = await import("./autopilot/after-raya-sync.server");
+    return withAutopilotStatusRefresh(await performRayaSync({ trigger: "backfill" }));
   });

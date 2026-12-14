@@ -45,3 +45,4 @@
 - Results keeps source contribution math in results-moved.ts and client-safe projections in results.model.ts; unknown raw flags stay unavailable rather than becoming negative results.
 - Campaign batch reporting is read-only, excludes test calls, uses bounded service-only aggregates, derives registered bot cities through the Results projection, and rechecks VoiceEra launch/city scope for stats, deep dives and peers; never add dial or launch behavior to these reads.
 - Bot Doctor uses service-only masked scans; admin/JFC reads, admin writes; `BOT_DOCTOR_SECRET` fails closed.
+- Autopilot Phase A keeps admin-only local drafts, bounded 50-person reads, local synced capacity and `AUTOPILOT_SECRET`; its build/functions never call Raya or create batches because approval requires a separate owner-approved phase.

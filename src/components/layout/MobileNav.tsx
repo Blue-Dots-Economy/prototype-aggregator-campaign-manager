@@ -16,6 +16,7 @@ import {
   Database,
   BarChart3,
   Stethoscope,
+  CalendarClock,
 } from "lucide-react";
 import {
   Sheet,
@@ -55,6 +56,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
         ],
       },
       { to: "/launch", label: "Launch A Campaign", icon: Rocket },
+      { to: "/tonight", label: "Autopilot", icon: CalendarClock },
       { to: "/ecosystem-view", label: "Ecosystem View", icon: Briefcase, sub: "Coming soon" },
       { to: "/data", label: "Data & sync", icon: Database },
     ],

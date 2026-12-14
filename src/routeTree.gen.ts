@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AtlasRouteImport } from './routes/atlas'
+import { Route as AutopilotRouteImport } from './routes/autopilot'
 import { Route as BotDoctorRouteImport } from './routes/bot-doctor'
 import { Route as CampaignsRouteImport } from './routes/campaigns'
 import { Route as CmTestRouteImport } from './routes/cm-test'
@@ -23,11 +24,16 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResultsRouteImport } from './routes/results'
 import { Route as ReviewRouteImport } from './routes/review'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as TonightRouteImport } from './routes/tonight'
 import { Route as UserLevelAnalysisRouteImport } from './routes/user-level-analysis'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as AutopilotPlanIdRouteImport } from './routes/autopilot_.$planId'
 import { Route as CampaignsCampaignRouteImport } from './routes/campaigns_.$campaign'
 import { Route as ReviewCallIdRouteImport } from './routes/review_.$callId'
+import { Route as SettingsAutopilotRouteImport } from './routes/settings_.autopilot'
+import { Route as TonightCityRouteImport } from './routes/tonight_.$city'
 import { Route as CampaignsBatchBatchIdRouteImport } from './routes/campaigns_.batch.$batchId'
+import { Route as ApiPublicCronAutopilotRouteImport } from './routes/api.public/cron.autopilot'
 import { Route as ApiPublicHooksBotDoctorRouteImport } from './routes/api/public/hooks/bot-doctor'
 import { Route as ApiPublicHooksRayaSyncRouteImport } from './routes/api/public/hooks/raya-sync'
 import { Route as ApiPublicHooksSyncSnapshotsRouteImport } from './routes/api/public/hooks/sync-snapshots'
@@ -41,6 +47,11 @@ const IndexRoute = IndexRouteImport.update({
 const AtlasRoute = AtlasRouteImport.update({
   id: '/atlas',
   path: '/atlas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AutopilotRoute = AutopilotRouteImport.update({
+  id: '/autopilot',
+  path: '/autopilot',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BotDoctorRoute = BotDoctorRouteImport.update({
@@ -103,6 +114,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TonightRoute = TonightRouteImport.update({
+  id: '/tonight',
+  path: '/tonight',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UserLevelAnalysisRoute = UserLevelAnalysisRouteImport.update({
   id: '/user-level-analysis',
   path: '/user-level-analysis',
@@ -111,6 +127,11 @@ const UserLevelAnalysisRoute = UserLevelAnalysisRouteImport.update({
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AutopilotPlanIdRoute = AutopilotPlanIdRouteImport.update({
+  id: '/autopilot_/$planId',
+  path: '/autopilot/$planId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CampaignsCampaignRoute = CampaignsCampaignRouteImport.update({
@@ -123,9 +144,24 @@ const ReviewCallIdRoute = ReviewCallIdRouteImport.update({
   path: '/review/$callId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsAutopilotRoute = SettingsAutopilotRouteImport.update({
+  id: '/settings_/autopilot',
+  path: '/settings/autopilot',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TonightCityRoute = TonightCityRouteImport.update({
+  id: '/tonight_/$city',
+  path: '/tonight/$city',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CampaignsBatchBatchIdRoute = CampaignsBatchBatchIdRouteImport.update({
   id: '/campaigns_/batch/$batchId',
   path: '/campaigns/batch/$batchId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicCronAutopilotRoute = ApiPublicCronAutopilotRouteImport.update({
+  id: '/api/public/cron/autopilot',
+  path: '/api/public/cron/autopilot',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicHooksBotDoctorRoute = ApiPublicHooksBotDoctorRouteImport.update({
@@ -154,6 +190,7 @@ const ApiPublicHooksZeffyWebhookRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/atlas': typeof AtlasRoute
+  '/autopilot': typeof AutopilotRoute
   '/bot-doctor': typeof BotDoctorRoute
   '/campaigns': typeof CampaignsRoute
   '/cm-test': typeof CmTestRoute
@@ -166,11 +203,16 @@ export interface FileRoutesByFullPath {
   '/results': typeof ResultsRoute
   '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
+  '/tonight': typeof TonightRoute
   '/user-level-analysis': typeof UserLevelAnalysisRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/autopilot/$planId': typeof AutopilotPlanIdRoute
   '/campaigns/$campaign': typeof CampaignsCampaignRoute
   '/review/$callId': typeof ReviewCallIdRoute
+  '/settings/autopilot': typeof SettingsAutopilotRoute
+  '/tonight/$city': typeof TonightCityRoute
   '/campaigns/batch/$batchId': typeof CampaignsBatchBatchIdRoute
+  '/api/public/cron/autopilot': typeof ApiPublicCronAutopilotRoute
   '/api/public/hooks/bot-doctor': typeof ApiPublicHooksBotDoctorRoute
   '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
   '/api/public/hooks/sync-snapshots': typeof ApiPublicHooksSyncSnapshotsRoute
@@ -179,6 +221,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/atlas': typeof AtlasRoute
+  '/autopilot': typeof AutopilotRoute
   '/bot-doctor': typeof BotDoctorRoute
   '/campaigns': typeof CampaignsRoute
   '/cm-test': typeof CmTestRoute
@@ -191,11 +234,16 @@ export interface FileRoutesByTo {
   '/results': typeof ResultsRoute
   '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
+  '/tonight': typeof TonightRoute
   '/user-level-analysis': typeof UserLevelAnalysisRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/autopilot/$planId': typeof AutopilotPlanIdRoute
   '/campaigns/$campaign': typeof CampaignsCampaignRoute
   '/review/$callId': typeof ReviewCallIdRoute
+  '/settings/autopilot': typeof SettingsAutopilotRoute
+  '/tonight/$city': typeof TonightCityRoute
   '/campaigns/batch/$batchId': typeof CampaignsBatchBatchIdRoute
+  '/api/public/cron/autopilot': typeof ApiPublicCronAutopilotRoute
   '/api/public/hooks/bot-doctor': typeof ApiPublicHooksBotDoctorRoute
   '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
   '/api/public/hooks/sync-snapshots': typeof ApiPublicHooksSyncSnapshotsRoute
@@ -205,6 +253,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/atlas': typeof AtlasRoute
+  '/autopilot': typeof AutopilotRoute
   '/bot-doctor': typeof BotDoctorRoute
   '/campaigns': typeof CampaignsRoute
   '/cm-test': typeof CmTestRoute
@@ -217,11 +266,16 @@ export interface FileRoutesById {
   '/results': typeof ResultsRoute
   '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
+  '/tonight': typeof TonightRoute
   '/user-level-analysis': typeof UserLevelAnalysisRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/autopilot_/$planId': typeof AutopilotPlanIdRoute
   '/campaigns_/$campaign': typeof CampaignsCampaignRoute
   '/review_/$callId': typeof ReviewCallIdRoute
+  '/settings_/autopilot': typeof SettingsAutopilotRoute
+  '/tonight_/$city': typeof TonightCityRoute
   '/campaigns_/batch/$batchId': typeof CampaignsBatchBatchIdRoute
+  '/api/public/cron/autopilot': typeof ApiPublicCronAutopilotRoute
   '/api/public/hooks/bot-doctor': typeof ApiPublicHooksBotDoctorRoute
   '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
   '/api/public/hooks/sync-snapshots': typeof ApiPublicHooksSyncSnapshotsRoute
@@ -232,6 +286,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/atlas'
+    | '/autopilot'
     | '/bot-doctor'
     | '/campaigns'
     | '/cm-test'
@@ -244,11 +299,16 @@ export interface FileRouteTypes {
     | '/results'
     | '/review'
     | '/settings'
+    | '/tonight'
     | '/user-level-analysis'
     | '/auth/callback'
+    | '/autopilot/$planId'
     | '/campaigns/$campaign'
     | '/review/$callId'
+    | '/settings/autopilot'
+    | '/tonight/$city'
     | '/campaigns/batch/$batchId'
+    | '/api/public/cron/autopilot'
     | '/api/public/hooks/bot-doctor'
     | '/api/public/hooks/raya-sync'
     | '/api/public/hooks/sync-snapshots'
@@ -257,6 +317,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/atlas'
+    | '/autopilot'
     | '/bot-doctor'
     | '/campaigns'
     | '/cm-test'
@@ -269,11 +330,16 @@ export interface FileRouteTypes {
     | '/results'
     | '/review'
     | '/settings'
+    | '/tonight'
     | '/user-level-analysis'
     | '/auth/callback'
+    | '/autopilot/$planId'
     | '/campaigns/$campaign'
     | '/review/$callId'
+    | '/settings/autopilot'
+    | '/tonight/$city'
     | '/campaigns/batch/$batchId'
+    | '/api/public/cron/autopilot'
     | '/api/public/hooks/bot-doctor'
     | '/api/public/hooks/raya-sync'
     | '/api/public/hooks/sync-snapshots'
@@ -282,6 +348,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/atlas'
+    | '/autopilot'
     | '/bot-doctor'
     | '/campaigns'
     | '/cm-test'
@@ -294,11 +361,16 @@ export interface FileRouteTypes {
     | '/results'
     | '/review'
     | '/settings'
+    | '/tonight'
     | '/user-level-analysis'
     | '/auth/callback'
+    | '/autopilot_/$planId'
     | '/campaigns_/$campaign'
     | '/review_/$callId'
+    | '/settings_/autopilot'
+    | '/tonight_/$city'
     | '/campaigns_/batch/$batchId'
+    | '/api/public/cron/autopilot'
     | '/api/public/hooks/bot-doctor'
     | '/api/public/hooks/raya-sync'
     | '/api/public/hooks/sync-snapshots'
@@ -308,6 +380,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AtlasRoute: typeof AtlasRoute
+  AutopilotRoute: typeof AutopilotRoute
   BotDoctorRoute: typeof BotDoctorRoute
   CampaignsRoute: typeof CampaignsRoute
   CmTestRoute: typeof CmTestRoute
@@ -320,11 +393,16 @@ export interface RootRouteChildren {
   ResultsRoute: typeof ResultsRoute
   ReviewRoute: typeof ReviewRoute
   SettingsRoute: typeof SettingsRoute
+  TonightRoute: typeof TonightRoute
   UserLevelAnalysisRoute: typeof UserLevelAnalysisRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  AutopilotPlanIdRoute: typeof AutopilotPlanIdRoute
   CampaignsCampaignRoute: typeof CampaignsCampaignRoute
   ReviewCallIdRoute: typeof ReviewCallIdRoute
+  SettingsAutopilotRoute: typeof SettingsAutopilotRoute
+  TonightCityRoute: typeof TonightCityRoute
   CampaignsBatchBatchIdRoute: typeof CampaignsBatchBatchIdRoute
+  ApiPublicCronAutopilotRoute: typeof ApiPublicCronAutopilotRoute
   ApiPublicHooksBotDoctorRoute: typeof ApiPublicHooksBotDoctorRoute
   ApiPublicHooksRayaSyncRoute: typeof ApiPublicHooksRayaSyncRoute
   ApiPublicHooksSyncSnapshotsRoute: typeof ApiPublicHooksSyncSnapshotsRoute
@@ -345,6 +423,13 @@ declare module '@tanstack/react-router' {
       path: '/atlas'
       fullPath: '/atlas'
       preLoaderRoute: typeof AtlasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/autopilot': {
+      id: '/autopilot'
+      path: '/autopilot'
+      fullPath: '/autopilot'
+      preLoaderRoute: typeof AutopilotRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bot-doctor': {
@@ -431,6 +516,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tonight': {
+      id: '/tonight'
+      path: '/tonight'
+      fullPath: '/tonight'
+      preLoaderRoute: typeof TonightRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/user-level-analysis': {
       id: '/user-level-analysis'
       path: '/user-level-analysis'
@@ -443,6 +535,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/callback'
       fullPath: '/auth/callback'
       preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/autopilot_/$planId': {
+      id: '/autopilot_/$planId'
+      path: '/autopilot/$planId'
+      fullPath: '/autopilot/$planId'
+      preLoaderRoute: typeof AutopilotPlanIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/campaigns_/$campaign': {
@@ -459,11 +558,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReviewCallIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings_/autopilot': {
+      id: '/settings_/autopilot'
+      path: '/settings/autopilot'
+      fullPath: '/settings/autopilot'
+      preLoaderRoute: typeof SettingsAutopilotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tonight_/$city': {
+      id: '/tonight_/$city'
+      path: '/tonight/$city'
+      fullPath: '/tonight/$city'
+      preLoaderRoute: typeof TonightCityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/campaigns_/batch/$batchId': {
       id: '/campaigns_/batch/$batchId'
       path: '/campaigns/batch/$batchId'
       fullPath: '/campaigns/batch/$batchId'
       preLoaderRoute: typeof CampaignsBatchBatchIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cron/autopilot': {
+      id: '/api/public/cron/autopilot'
+      path: '/api/public/cron/autopilot'
+      fullPath: '/api/public/cron/autopilot'
+      preLoaderRoute: typeof ApiPublicCronAutopilotRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/bot-doctor': {
@@ -500,6 +620,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AtlasRoute: AtlasRoute,
+  AutopilotRoute: AutopilotRoute,
   BotDoctorRoute: BotDoctorRoute,
   CampaignsRoute: CampaignsRoute,
   CmTestRoute: CmTestRoute,
@@ -512,11 +633,16 @@ const rootRouteChildren: RootRouteChildren = {
   ResultsRoute: ResultsRoute,
   ReviewRoute: ReviewRoute,
   SettingsRoute: SettingsRoute,
+  TonightRoute: TonightRoute,
   UserLevelAnalysisRoute: UserLevelAnalysisRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  AutopilotPlanIdRoute: AutopilotPlanIdRoute,
   CampaignsCampaignRoute: CampaignsCampaignRoute,
   ReviewCallIdRoute: ReviewCallIdRoute,
+  SettingsAutopilotRoute: SettingsAutopilotRoute,
+  TonightCityRoute: TonightCityRoute,
   CampaignsBatchBatchIdRoute: CampaignsBatchBatchIdRoute,
+  ApiPublicCronAutopilotRoute: ApiPublicCronAutopilotRoute,
   ApiPublicHooksBotDoctorRoute: ApiPublicHooksBotDoctorRoute,
   ApiPublicHooksRayaSyncRoute: ApiPublicHooksRayaSyncRoute,
   ApiPublicHooksSyncSnapshotsRoute: ApiPublicHooksSyncSnapshotsRoute,

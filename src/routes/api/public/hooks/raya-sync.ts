@@ -12,7 +12,8 @@ export const Route = createFileRoute("/api/public/hooks/raya-sync")({
       POST: async ({ request }) => {
         const rejection = rayaSyncSecretRejection(request);
         if (rejection) return rejection;
-        const run = await performRayaSync({ trigger: "cron" });
+        const { withAutopilotStatusRefresh } = await import("@/lib/autopilot/after-raya-sync.server");
+        const run = await withAutopilotStatusRefresh(await performRayaSync({ trigger: "cron" }));
         return Response.json({
           ok: run.status === "ok",
           run: {

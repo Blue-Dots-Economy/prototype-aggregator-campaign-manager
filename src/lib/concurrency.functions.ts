@@ -3,21 +3,11 @@
 
 import { createServerFn } from "@tanstack/react-start";
 import { delay, rayaFetch } from "./raya-api";
+import { ACTIVE_BATCH_STATUSES, pickBatchConcurrency } from "./concurrency.model";
 
 export const CONCURRENCY_CAP_DEFAULT = 20;
 
-const ACTIVE_STATUSES = new Set([
-  "running",
-  "scheduled",
-  "processing",
-  "in_progress",
-  "in progress",
-  "active",
-  "queued",
-  "pending",
-  "started",
-  "live",
-]);
+const ACTIVE_STATUSES = ACTIVE_BATCH_STATUSES;
 
 async function sb() {
   const { sbFor } = await import("@/lib/db.server");
@@ -52,16 +42,7 @@ async function rayaListAgentBatches(agentId: string): Promise<{ items: any[]; tr
 }
 
 function pickConcurrency(item: any): number {
-  const c =
-    item?.concurrency ??
-    item?.max_concurrency ??
-    item?.parallel_calls ??
-    item?.parallelCalls ??
-    item?.schedule?.concurrency ??
-    item?.settings?.concurrency ??
-    0;
-  const n = Number(c);
-  return Number.isFinite(n) && n > 0 ? n : 0;
+  return pickBatchConcurrency(item as Record<string, unknown>);
 }
 
 export const getConcurrencyUsage = createServerFn({ method: "GET" })

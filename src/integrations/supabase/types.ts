@@ -215,6 +215,226 @@ export type Database = {
         }
         Relationships: []
       }
+      autopilot_audit: {
+        Row: {
+          action: string
+          actor: string
+          created_at: string
+          detail: Json
+          id: number
+        }
+        Insert: {
+          action: string
+          actor: string
+          created_at?: string
+          detail?: Json
+          id?: number
+        }
+        Update: {
+          action?: string
+          actor?: string
+          created_at?: string
+          detail?: Json
+          id?: number
+        }
+        Relationships: []
+      }
+      autopilot_contact_status: {
+        Row: {
+          answered_evenings: number | null
+          evenings: number | null
+          last_day: string | null
+          next_due: string | null
+          phone_key: string
+          program: string | null
+          reason: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          answered_evenings?: number | null
+          evenings?: number | null
+          last_day?: string | null
+          next_due?: string | null
+          phone_key: string
+          program?: string | null
+          reason: string
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          answered_evenings?: number | null
+          evenings?: number | null
+          last_day?: string | null
+          next_due?: string | null
+          phone_key?: string
+          program?: string | null
+          reason?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      autopilot_do_not_call: {
+        Row: {
+          added_at: string
+          added_by: string | null
+          phone_key: string
+        }
+        Insert: {
+          added_at?: string
+          added_by?: string | null
+          phone_key: string
+        }
+        Update: {
+          added_at?: string
+          added_by?: string | null
+          phone_key?: string
+        }
+        Relationships: []
+      }
+      autopilot_holdout: {
+        Row: {
+          cycle_start: string
+          phone_key: string
+          plan_id: number | null
+        }
+        Insert: {
+          cycle_start: string
+          phone_key: string
+          plan_id?: number | null
+        }
+        Update: {
+          cycle_start?: string
+          phone_key?: string
+          plan_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "autopilot_holdout_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "autopilot_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      autopilot_plan_items: {
+        Row: {
+          agent_id: string
+          audience: string
+          batch_id: string | null
+          concurrency: number
+          contacts: Json
+          id: number
+          left_out: Json
+          people: number
+          plan_id: number
+          position: number
+          why: Json
+        }
+        Insert: {
+          agent_id: string
+          audience: string
+          batch_id?: string | null
+          concurrency: number
+          contacts: Json
+          id?: number
+          left_out: Json
+          people: number
+          plan_id: number
+          position: number
+          why: Json
+        }
+        Update: {
+          agent_id?: string
+          audience?: string
+          batch_id?: string | null
+          concurrency?: number
+          contacts?: Json
+          id?: number
+          left_out?: Json
+          people?: number
+          plan_id?: number
+          position?: number
+          why?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "autopilot_plan_items_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "autopilot_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      autopilot_plans: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          building_since: string | null
+          built_at: string | null
+          city: string
+          completed_at: string | null
+          day: string
+          id: number
+          lines: number
+          removed_on_approve: number | null
+          status: string
+          warnings: Json
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          building_since?: string | null
+          built_at?: string | null
+          city: string
+          completed_at?: string | null
+          day: string
+          id?: number
+          lines?: number
+          removed_on_approve?: number | null
+          status?: string
+          warnings?: Json
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          building_since?: string | null
+          built_at?: string | null
+          city?: string
+          completed_at?: string | null
+          day?: string
+          id?: number
+          lines?: number
+          removed_on_approve?: number | null
+          status?: string
+          warnings?: Json
+        }
+        Relationships: []
+      }
+      autopilot_settings: {
+        Row: {
+          key: string
+          updated_at: string
+          updated_by: string | null
+          value: Json
+        }
+        Insert: {
+          key: string
+          updated_at?: string
+          updated_by?: string | null
+          value: Json
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: Json
+        }
+        Relationships: []
+      }
       bd_aggregators: {
         Row: {
           coordinator_org_id: string
@@ -1651,6 +1871,40 @@ export type Database = {
           role: string
         }[]
       }
+      autopilot_claim_plan: {
+        Args: { p_city: string; p_day: string }
+        Returns: {
+          building_since: string
+          id: number
+        }[]
+      }
+      autopilot_edit_item: {
+        Args: { p_actor: string; p_change: Json; p_item: number }
+        Returns: number
+      }
+      autopilot_expire: { Args: never; Returns: number }
+      autopilot_finish_plan: {
+        Args: {
+          p_claim: string
+          p_id: number
+          p_lines: number
+          p_warnings: Json
+        }
+        Returns: boolean
+      }
+      autopilot_reject_plan: {
+        Args: { p_actor: string; p_plan: number }
+        Returns: boolean
+      }
+      autopilot_release_plan: {
+        Args: { p_claim: string; p_id: number }
+        Returns: undefined
+      }
+      autopilot_replace_items: {
+        Args: { p_holdout: Json; p_items: Json; p_plan: number }
+        Returns: undefined
+      }
+      autopilot_tonight: { Args: { p_day: string }; Returns: Json }
       bd_arm_catalog: {
         Args: { p_instance: string }
         Returns: {
@@ -1890,6 +2144,7 @@ export type Database = {
           reached: number
         }[]
       }
+      dispatch_autopilot_hook: { Args: { p_job: string }; Returns: number }
       dispatch_bot_doctor_hook: { Args: never; Returns: undefined }
       dispatch_raya_sync_hook: { Args: never; Returns: undefined }
       get_bluedot_members: {

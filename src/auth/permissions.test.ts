@@ -37,6 +37,15 @@ describe("Bot Doctor role access", () => {
   for (const role of ["voicera", "coordinator", "owner", "ecosystem", "user"] as const) it(`${role} cannot open Bot Doctor`, () => expect(canAccess(role, "/bot-doctor")).toBe(false));
 });
 
+describe("Autopilot Phase A is admin-only", () => {
+  for (const path of ["/tonight", "/tonight/gzb", "/settings/autopilot", "/autopilot", "/autopilot/12"]) {
+    it(`admin can open ${path}`, () => expect(canAccess("admin", path)).toBe(true));
+    for (const role of ["voicera", "jfc", "jfc_readonly", "coordinator", "owner", "ecosystem", "user"] as const) {
+      it(`${role} cannot open ${path}`, () => expect(canAccess(role, path)).toBe(false));
+    }
+  }
+});
+
 describe("Results access is additive", () => {
   for (const role of ["admin", "voicera", "jfc", "jfc_readonly", "coordinator", "owner", "ecosystem", "user"] as const) {
     it(`${role} retains Overview and gains Results`, () => { expect(canAccess(role, "/")).toBe(true); expect(canAccess(role, "/results")).toBe(true); expect(canAccess(role, "/unrelated")).toBe(role === "admin"); });
