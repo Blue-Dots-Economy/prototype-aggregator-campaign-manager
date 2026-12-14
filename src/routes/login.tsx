@@ -1,12 +1,12 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
-import { Briefcase } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/auth/context";
 import { landingFor } from "@/auth/permissions";
 import { AuroraFlow } from "@/components/AuroraFlow";
 import { PILOT_SESSION_NOTICE, PILOT_SESSION_NOTICE_KEY } from "@/auth/pilot-session";
+import { BlueDotsMark } from "@/components/layout/BlueDotsMark";
 
 
 export const Route = createFileRoute("/login")({
@@ -60,9 +60,7 @@ function LoginPage() {
       <div className="relative z-10 w-full max-w-sm rounded-2xl border border-border bg-card/90 backdrop-blur-sm p-8 shadow-sm">
 
         <div className="flex flex-col items-center text-center">
-          <div className="h-11 w-11 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
-            <Briefcase className="h-5 w-5" />
-          </div>
+          <BlueDotsMark caption={false} className="mx-auto w-auto max-w-[220px]" />
           <h1 className="mt-4 text-lg font-semibold text-foreground">Operation Rozgar</h1>
           <p className="mt-1 text-sm text-muted-foreground">Sign in to Mission Control</p>
         </div>

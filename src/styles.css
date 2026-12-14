@@ -265,27 +265,6 @@ html[data-ui="bd"] :is(h1, h2, h3) {
   .rozgar-ring, .rozgar-ring-2 { display: none; animation: none; }
 }
 
-.bd-mark{position:relative;height:64px;width:100%;border-radius:12px;background:#ffffff;overflow:hidden}
-.bd-dot{position:absolute;border-radius:50%;will-change:transform;animation-timing-function:ease-in-out;animation-iteration-count:infinite}
-.bd-dot.p1{left:5%;top:10px;width:15px;height:15px;background:#2f6fd0;animation-name:bd-driftA;animation-duration:8s}
-.bd-dot.p2{left:80%;top:14px;width:12px;height:12px;background:#3d8bff;animation-name:bd-driftB;animation-duration:9.5s}
-.bd-dot.p3{left:45%;top:6px;width:8px;height:8px;background:#6aa8ff;animation-name:bd-driftC;animation-duration:7s}
-.bd-dot.p4{left:13%;top:42px;width:10px;height:10px;background:#3d8bff;animation-name:bd-driftD;animation-duration:10.5s}
-.bd-dot.p5{left:85%;top:42px;width:16px;height:16px;background:#2f6fd0;opacity:.85;animation-name:bd-driftC;animation-duration:9s}
-.bd-dot.p6{left:57%;top:46px;width:7px;height:7px;background:#a9cbf5;animation-name:bd-driftA;animation-duration:11s}
-.bd-dot.p7{left:27%;top:28px;width:6px;height:6px;background:#a9cbf5;animation-name:bd-driftB;animation-duration:8.5s}
-.bd-dot.p8{left:70%;top:30px;width:9px;height:9px;background:#6aa8ff;animation-name:bd-driftD;animation-duration:7.5s}
-.bd-dot.sw1{left:0;top:20px;width:6px;height:6px;background:#bcd8ff;animation-name:bd-sweep;animation-duration:12s}
-.bd-dot.sw2{left:0;top:50px;width:5px;height:5px;background:#bcd8ff;animation-name:bd-sweep;animation-duration:15s;animation-delay:4s}
-.bd-word{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:3;pointer-events:none}
-.bd-mask{overflow:hidden;display:flex;line-height:1}
-.bd-t{font-family:'Poppins',system-ui,sans-serif;font-weight:700;font-size:19px;color:#123f6e;letter-spacing:-.2px;transform:translateY(115%);animation:bd-rise .65s cubic-bezier(.22,1,.36,1) .15s forwards}
-.bd-s{font-family:system-ui,sans-serif;font-size:9px;color:#5c7ba6;letter-spacing:.16em;text-transform:uppercase;margin-top:4px;opacity:0;animation:bd-fade .5s ease .5s forwards}
-@keyframes bd-rise{to{transform:translateY(0)}}
-@keyframes bd-fade{to{opacity:1}}
-@keyframes bd-driftA{0%{transform:translate(0,0)}50%{transform:translate(46px,-12px)}100%{transform:translate(0,0)}}
-@keyframes bd-driftB{0%{transform:translate(0,0)}50%{transform:translate(-40px,14px)}100%{transform:translate(0,0)}}
-@keyframes bd-driftC{0%{transform:translate(0,0) scale(1)}50%{transform:translate(24px,18px) scale(1.18)}100%{transform:translate(0,0) scale(1)}}
-@keyframes bd-driftD{0%{transform:translate(0,0)}50%{transform:translate(-56px,-14px)}100%{transform:translate(0,0)}}
-@keyframes bd-sweep{0%{transform:translateX(-30px);opacity:0}12%{opacity:.9}88%{opacity:.9}100%{transform:translateX(230px);opacity:0}}
-@media (prefers-reduced-motion: reduce){.bd-dot,.bd-t,.bd-s{animation:none !important;transform:none !important;opacity:1 !important}.bd-dot.sw1,.bd-dot.sw2{display:none}}
+.bd-logo-plate{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;border-radius:12px;background:#ffffff;padding:10px 12px}
+html.dark .bd-logo-plate{background:#eef3f9;box-shadow:0 0 0 1px rgb(255 255 255 / 12%)}
+.bd-logo-caption{font-family:system-ui,sans-serif;font-size:9px;color:#5c7ba6;letter-spacing:.16em;text-transform:uppercase;line-height:1}

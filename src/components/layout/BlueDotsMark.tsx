@@ -1,13 +1,28 @@
-export function BlueDotsMark() {
+import { cn } from "@/lib/utils";
+
+const LOGO_SRC = "/brand/blue-dots-logo.png";
+
+/**
+ * Official Blue Dots wordmark, served from public/brand (never hotlinked).
+ * The wordmark is dark navy, so it sits on a light plate that stays readable in dark mode.
+ */
+export function BlueDotsMark({
+  className,
+  caption = true,
+}: {
+  className?: string;
+  caption?: boolean;
+}) {
   return (
-    <div className="bd-mark" role="img" aria-label="Blue Dots · Operation Rozgar">
-      <span className="bd-dot p1" /><span className="bd-dot p2" /><span className="bd-dot p3" />
-      <span className="bd-dot p4" /><span className="bd-dot p5" /><span className="bd-dot p6" />
-      <span className="bd-dot p7" /><span className="bd-dot p8" /><span className="bd-dot sw1" /><span className="bd-dot sw2" />
-      <div className="bd-word">
-        <span className="bd-mask"><span className="bd-t">Blue Dots</span></span>
-        <span className="bd-s">Operation Rozgar</span>
-      </div>
+    <div className={cn("bd-logo-plate", className)}>
+      <img
+        src={LOGO_SRC}
+        alt="Blue Dots"
+        width={885}
+        height={284}
+        className="block h-auto w-full"
+      />
+      {caption && <span className="bd-logo-caption">Operation Rozgar</span>}
     </div>
   );
 }
