@@ -1,5 +1,10 @@
 # Roadmap
 
+- [x] Add private Bot Doctor detectors, scans, issue lifecycle, alerts and bounded campaign/bot reports.
+- [x] Add the role-restricted Bot Doctor page, URL filters, exports and admin scan/status controls.
+- [x] Verify authorization, appendix parity, tests, typecheck, build and browser states without a live scan.
+- [ ] Activate the 15-minute Bot Doctor HTTP schedule — waits for the shared-secret/database URL settings and supported scheduler after acceptance.
+
 - [x] Add bounded service-only Campaign batch stats and deep-dive reads with signed session and city scopes.
 - [x] Add live-batch call stats, Needs attention filtering, batch results links and the standalone batch deep dive.
 - [x] Add the campaign-level Raya deep dive and verify pure helpers, authorization, SQL aggregates, typecheck, tests and build.

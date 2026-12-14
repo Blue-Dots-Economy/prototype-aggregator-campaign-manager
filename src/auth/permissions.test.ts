@@ -32,6 +32,11 @@ describe("VoiceEra access", () => {
   it("cannot submit or modify content", () => expect(() => assertWritableRole("voicera")).toThrow("read-only"));
 });
 
+describe("Bot Doctor role access", () => {
+  for (const role of ["admin", "jfc", "jfc_readonly"] as const) it(`${role} can open Bot Doctor`, () => expect(canAccess(role, "/bot-doctor")).toBe(true));
+  for (const role of ["voicera", "coordinator", "owner", "ecosystem", "user"] as const) it(`${role} cannot open Bot Doctor`, () => expect(canAccess(role, "/bot-doctor")).toBe(false));
+});
+
 describe("Results access is additive", () => {
   for (const role of ["admin", "voicera", "jfc", "jfc_readonly", "coordinator", "owner", "ecosystem", "user"] as const) {
     it(`${role} retains Overview and gains Results`, () => { expect(canAccess(role, "/")).toBe(true); expect(canAccess(role, "/results")).toBe(true); expect(canAccess(role, "/unrelated")).toBe(role === "admin"); });

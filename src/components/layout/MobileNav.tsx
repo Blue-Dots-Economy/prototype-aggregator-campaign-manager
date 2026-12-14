@@ -15,6 +15,7 @@ import {
   ChevronRight,
   Database,
   BarChart3,
+  Stethoscope,
 } from "lucide-react";
 import {
   Sheet,
@@ -50,6 +51,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
           { to: "/campaigns", label: "Campaign Level Analysis", icon: Megaphone },
           { to: "/results", label: "Results", icon: BarChart3 },
           { to: "/review", label: "Transcripts & Call Review", icon: Headphones },
+          { to: "/bot-doctor", label: "Bot Doctor", icon: Stethoscope },
         ],
       },
       { to: "/launch", label: "Launch A Campaign", icon: Rocket },

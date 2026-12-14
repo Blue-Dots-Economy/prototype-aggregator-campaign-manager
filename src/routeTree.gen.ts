@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AtlasRouteImport } from './routes/atlas'
+import { Route as BotDoctorRouteImport } from './routes/bot-doctor'
 import { Route as CampaignsRouteImport } from './routes/campaigns'
 import { Route as CmTestRouteImport } from './routes/cm-test'
 import { Route as CoordinatorLoginRouteImport } from './routes/coordinator-login'
@@ -27,6 +28,7 @@ import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as CampaignsCampaignRouteImport } from './routes/campaigns_.$campaign'
 import { Route as ReviewCallIdRouteImport } from './routes/review_.$callId'
 import { Route as CampaignsBatchBatchIdRouteImport } from './routes/campaigns_.batch.$batchId'
+import { Route as ApiPublicHooksBotDoctorRouteImport } from './routes/api/public/hooks/bot-doctor'
 import { Route as ApiPublicHooksRayaSyncRouteImport } from './routes/api/public/hooks/raya-sync'
 import { Route as ApiPublicHooksSyncSnapshotsRouteImport } from './routes/api/public/hooks/sync-snapshots'
 import { Route as ApiPublicHooksZeffyWebhookRouteImport } from './routes/api.public/hooks.zeffy-webhook'
@@ -39,6 +41,11 @@ const IndexRoute = IndexRouteImport.update({
 const AtlasRoute = AtlasRouteImport.update({
   id: '/atlas',
   path: '/atlas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BotDoctorRoute = BotDoctorRouteImport.update({
+  id: '/bot-doctor',
+  path: '/bot-doctor',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CampaignsRoute = CampaignsRouteImport.update({
@@ -121,6 +128,11 @@ const CampaignsBatchBatchIdRoute = CampaignsBatchBatchIdRouteImport.update({
   path: '/campaigns/batch/$batchId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksBotDoctorRoute = ApiPublicHooksBotDoctorRouteImport.update({
+  id: '/api/public/hooks/bot-doctor',
+  path: '/api/public/hooks/bot-doctor',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksRayaSyncRoute = ApiPublicHooksRayaSyncRouteImport.update({
   id: '/api/public/hooks/raya-sync',
   path: '/api/public/hooks/raya-sync',
@@ -142,6 +154,7 @@ const ApiPublicHooksZeffyWebhookRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/atlas': typeof AtlasRoute
+  '/bot-doctor': typeof BotDoctorRoute
   '/campaigns': typeof CampaignsRoute
   '/cm-test': typeof CmTestRoute
   '/coordinator-login': typeof CoordinatorLoginRoute
@@ -158,6 +171,7 @@ export interface FileRoutesByFullPath {
   '/campaigns/$campaign': typeof CampaignsCampaignRoute
   '/review/$callId': typeof ReviewCallIdRoute
   '/campaigns/batch/$batchId': typeof CampaignsBatchBatchIdRoute
+  '/api/public/hooks/bot-doctor': typeof ApiPublicHooksBotDoctorRoute
   '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
   '/api/public/hooks/sync-snapshots': typeof ApiPublicHooksSyncSnapshotsRoute
   '/api/public/hooks/zeffy-webhook': typeof ApiPublicHooksZeffyWebhookRoute
@@ -165,6 +179,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/atlas': typeof AtlasRoute
+  '/bot-doctor': typeof BotDoctorRoute
   '/campaigns': typeof CampaignsRoute
   '/cm-test': typeof CmTestRoute
   '/coordinator-login': typeof CoordinatorLoginRoute
@@ -181,6 +196,7 @@ export interface FileRoutesByTo {
   '/campaigns/$campaign': typeof CampaignsCampaignRoute
   '/review/$callId': typeof ReviewCallIdRoute
   '/campaigns/batch/$batchId': typeof CampaignsBatchBatchIdRoute
+  '/api/public/hooks/bot-doctor': typeof ApiPublicHooksBotDoctorRoute
   '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
   '/api/public/hooks/sync-snapshots': typeof ApiPublicHooksSyncSnapshotsRoute
   '/api/public/hooks/zeffy-webhook': typeof ApiPublicHooksZeffyWebhookRoute
@@ -189,6 +205,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/atlas': typeof AtlasRoute
+  '/bot-doctor': typeof BotDoctorRoute
   '/campaigns': typeof CampaignsRoute
   '/cm-test': typeof CmTestRoute
   '/coordinator-login': typeof CoordinatorLoginRoute
@@ -205,6 +222,7 @@ export interface FileRoutesById {
   '/campaigns_/$campaign': typeof CampaignsCampaignRoute
   '/review_/$callId': typeof ReviewCallIdRoute
   '/campaigns_/batch/$batchId': typeof CampaignsBatchBatchIdRoute
+  '/api/public/hooks/bot-doctor': typeof ApiPublicHooksBotDoctorRoute
   '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
   '/api/public/hooks/sync-snapshots': typeof ApiPublicHooksSyncSnapshotsRoute
   '/api/public/hooks/zeffy-webhook': typeof ApiPublicHooksZeffyWebhookRoute
@@ -214,6 +232,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/atlas'
+    | '/bot-doctor'
     | '/campaigns'
     | '/cm-test'
     | '/coordinator-login'
@@ -230,6 +249,7 @@ export interface FileRouteTypes {
     | '/campaigns/$campaign'
     | '/review/$callId'
     | '/campaigns/batch/$batchId'
+    | '/api/public/hooks/bot-doctor'
     | '/api/public/hooks/raya-sync'
     | '/api/public/hooks/sync-snapshots'
     | '/api/public/hooks/zeffy-webhook'
@@ -237,6 +257,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/atlas'
+    | '/bot-doctor'
     | '/campaigns'
     | '/cm-test'
     | '/coordinator-login'
@@ -253,6 +274,7 @@ export interface FileRouteTypes {
     | '/campaigns/$campaign'
     | '/review/$callId'
     | '/campaigns/batch/$batchId'
+    | '/api/public/hooks/bot-doctor'
     | '/api/public/hooks/raya-sync'
     | '/api/public/hooks/sync-snapshots'
     | '/api/public/hooks/zeffy-webhook'
@@ -260,6 +282,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/atlas'
+    | '/bot-doctor'
     | '/campaigns'
     | '/cm-test'
     | '/coordinator-login'
@@ -276,6 +299,7 @@ export interface FileRouteTypes {
     | '/campaigns_/$campaign'
     | '/review_/$callId'
     | '/campaigns_/batch/$batchId'
+    | '/api/public/hooks/bot-doctor'
     | '/api/public/hooks/raya-sync'
     | '/api/public/hooks/sync-snapshots'
     | '/api/public/hooks/zeffy-webhook'
@@ -284,6 +308,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AtlasRoute: typeof AtlasRoute
+  BotDoctorRoute: typeof BotDoctorRoute
   CampaignsRoute: typeof CampaignsRoute
   CmTestRoute: typeof CmTestRoute
   CoordinatorLoginRoute: typeof CoordinatorLoginRoute
@@ -300,6 +325,7 @@ export interface RootRouteChildren {
   CampaignsCampaignRoute: typeof CampaignsCampaignRoute
   ReviewCallIdRoute: typeof ReviewCallIdRoute
   CampaignsBatchBatchIdRoute: typeof CampaignsBatchBatchIdRoute
+  ApiPublicHooksBotDoctorRoute: typeof ApiPublicHooksBotDoctorRoute
   ApiPublicHooksRayaSyncRoute: typeof ApiPublicHooksRayaSyncRoute
   ApiPublicHooksSyncSnapshotsRoute: typeof ApiPublicHooksSyncSnapshotsRoute
   ApiPublicHooksZeffyWebhookRoute: typeof ApiPublicHooksZeffyWebhookRoute
@@ -319,6 +345,13 @@ declare module '@tanstack/react-router' {
       path: '/atlas'
       fullPath: '/atlas'
       preLoaderRoute: typeof AtlasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bot-doctor': {
+      id: '/bot-doctor'
+      path: '/bot-doctor'
+      fullPath: '/bot-doctor'
+      preLoaderRoute: typeof BotDoctorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/campaigns': {
@@ -433,6 +466,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CampaignsBatchBatchIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/bot-doctor': {
+      id: '/api/public/hooks/bot-doctor'
+      path: '/api/public/hooks/bot-doctor'
+      fullPath: '/api/public/hooks/bot-doctor'
+      preLoaderRoute: typeof ApiPublicHooksBotDoctorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/raya-sync': {
       id: '/api/public/hooks/raya-sync'
       path: '/api/public/hooks/raya-sync'
@@ -460,6 +500,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AtlasRoute: AtlasRoute,
+  BotDoctorRoute: BotDoctorRoute,
   CampaignsRoute: CampaignsRoute,
   CmTestRoute: CmTestRoute,
   CoordinatorLoginRoute: CoordinatorLoginRoute,
@@ -476,6 +517,7 @@ const rootRouteChildren: RootRouteChildren = {
   CampaignsCampaignRoute: CampaignsCampaignRoute,
   ReviewCallIdRoute: ReviewCallIdRoute,
   CampaignsBatchBatchIdRoute: CampaignsBatchBatchIdRoute,
+  ApiPublicHooksBotDoctorRoute: ApiPublicHooksBotDoctorRoute,
   ApiPublicHooksRayaSyncRoute: ApiPublicHooksRayaSyncRoute,
   ApiPublicHooksSyncSnapshotsRoute: ApiPublicHooksSyncSnapshotsRoute,
   ApiPublicHooksZeffyWebhookRoute: ApiPublicHooksZeffyWebhookRoute,

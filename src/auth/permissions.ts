@@ -4,8 +4,8 @@ import type { Role } from "@/auth/context";
 export const ROLE_ROUTES: Record<Role, string[]> = {
   admin: ["*"],
   voicera: ["/", "/results", "/review"],
-  jfc: ["/user-level-analysis", "/", "/results", "/campaigns", "/review", "/launch", "/ecosystem-view", "/cm-test"],
-  jfc_readonly: ["/user-level-analysis", "/", "/results", "/campaigns", "/review", "/ecosystem-view"],
+  jfc: ["/user-level-analysis", "/", "/results", "/campaigns", "/review", "/bot-doctor", "/launch", "/ecosystem-view", "/cm-test"],
+  jfc_readonly: ["/user-level-analysis", "/", "/results", "/campaigns", "/review", "/bot-doctor", "/ecosystem-view"],
   coordinator: ["/user-level-analysis", "/", "/results", "/campaigns", "/review"],
   owner: ["/user-level-analysis", "/", "/results", "/campaigns", "/review"],
   ecosystem: ["/ecosystem-view", "/user-level-analysis", "/", "/results"],

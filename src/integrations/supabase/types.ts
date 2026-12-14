@@ -368,6 +368,183 @@ export type Database = {
         }
         Relationships: []
       }
+      bot_call_findings: {
+        Row: {
+          agent: string
+          batch_id: string | null
+          call_id: string
+          day: string | null
+          detector: string
+          signature: string
+          snippet: string | null
+          turn: number
+          turns: number
+        }
+        Insert: {
+          agent: string
+          batch_id?: string | null
+          call_id: string
+          day?: string | null
+          detector: string
+          signature: string
+          snippet?: string | null
+          turn: number
+          turns: number
+        }
+        Update: {
+          agent?: string
+          batch_id?: string | null
+          call_id?: string
+          day?: string | null
+          detector?: string
+          signature?: string
+          snippet?: string | null
+          turn?: number
+          turns?: number
+        }
+        Relationships: []
+      }
+      bot_call_scans: {
+        Row: {
+          call_id: string
+          detector_version: number
+          scanned_at: string
+        }
+        Insert: {
+          call_id: string
+          detector_version: number
+          scanned_at?: string
+        }
+        Update: {
+          call_id?: string
+          detector_version?: number
+          scanned_at?: string
+        }
+        Relationships: []
+      }
+      bot_call_steps: {
+        Row: {
+          agent: string
+          batch_id: string | null
+          bot_lines: number
+          call_id: string
+          day: string | null
+          last_bot_hash: string | null
+          last_bot_line: string | null
+          last_turn: number
+          line_hashes: string | null
+          max_bot_run: number
+          max_tool_repeat: number
+          tool_count: number
+          tool_seq: string | null
+          turns: number
+        }
+        Insert: {
+          agent: string
+          batch_id?: string | null
+          bot_lines?: number
+          call_id: string
+          day?: string | null
+          last_bot_hash?: string | null
+          last_bot_line?: string | null
+          last_turn?: number
+          line_hashes?: string | null
+          max_bot_run?: number
+          max_tool_repeat?: number
+          tool_count?: number
+          tool_seq?: string | null
+          turns?: number
+        }
+        Update: {
+          agent?: string
+          batch_id?: string | null
+          bot_lines?: number
+          call_id?: string
+          day?: string | null
+          last_bot_hash?: string | null
+          last_bot_line?: string | null
+          last_turn?: number
+          line_hashes?: string | null
+          max_bot_run?: number
+          max_tool_repeat?: number
+          tool_count?: number
+          tool_seq?: string | null
+          turns?: number
+        }
+        Relationships: []
+      }
+      bot_doctor_cache: {
+        Row: {
+          computed_at: string
+          key: string
+          value: Json
+          version: string
+        }
+        Insert: {
+          computed_at?: string
+          key: string
+          value: Json
+          version: string
+        }
+        Update: {
+          computed_at?: string
+          key?: string
+          value?: Json
+          version?: string
+        }
+        Relationships: []
+      }
+      bot_doctor_state: {
+        Row: {
+          key: string
+          updated_at: string
+          value: Json | null
+        }
+        Insert: {
+          key: string
+          updated_at?: string
+          value?: Json | null
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          value?: Json | null
+        }
+        Relationships: []
+      }
+      bot_issue_status: {
+        Row: {
+          agent: string
+          fixed_on: string | null
+          note: string | null
+          ref: string | null
+          signature: string
+          status: string
+          updated_at: string
+          updated_by: string
+        }
+        Insert: {
+          agent: string
+          fixed_on?: string | null
+          note?: string | null
+          ref?: string | null
+          signature: string
+          status: string
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          agent?: string
+          fixed_on?: string | null
+          note?: string | null
+          ref?: string | null
+          signature?: string
+          status?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: []
+      }
       call_rows: {
         Row: {
           applications_count: number | null
@@ -1501,6 +1678,183 @@ export type Database = {
           live_postings: number
         }[]
       }
+      bot_doctor_arg_values: {
+        Args: { p_batch: string; p_from: string; p_to: string }
+        Returns: {
+          agent: string
+          first_day: string
+          last_day: string
+          n: number
+          signature: string
+          value: string
+        }[]
+      }
+      bot_doctor_batch_info: {
+        Args: { p_ids: string[] }
+        Returns: {
+          batch_id: string
+          name: string
+          of: number
+        }[]
+      }
+      bot_doctor_bots: {
+        Args: never
+        Returns: {
+          agent: string
+        }[]
+      }
+      bot_doctor_campaign_summary: { Args: { p_batch: string }; Returns: Json }
+      bot_doctor_campaigns: {
+        Args: { p_limit: number }
+        Returns: {
+          agent: string
+          batch_id: string
+          day: string
+          finished: boolean
+          name: string
+        }[]
+      }
+      bot_doctor_campaigns_in_scope: {
+        Args: { p_batch: string; p_from: string; p_to: string }
+        Returns: {
+          agent: string
+          batch_id: string
+          day: string
+          name: string
+          of: number
+        }[]
+      }
+      bot_doctor_claim_alerts: {
+        Args: { p_day: string; p_expected: Json; p_keys: string[] }
+        Returns: boolean
+      }
+      bot_doctor_daily_series: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          agent: string
+          answered: number
+          app: number
+          app_of: number
+          calls: number
+          day: string
+          eng: number
+          eng_of: number
+          findings: Json
+          out_of: number
+          outcomes: Json
+          scans: number
+        }[]
+      }
+      bot_doctor_first_batch_after_fix: {
+        Args: { p_agent: string; p_fixed_on: string; p_signature: string }
+        Returns: {
+          batch_id: string
+          calls: number
+          of: number
+        }[]
+      }
+      bot_doctor_first_seen: {
+        Args: { p_sigs: string[] }
+        Returns: {
+          agent: string
+          first_day: string
+          signature: string
+        }[]
+      }
+      bot_doctor_goals: { Args: { p_today: string }; Returns: Json }
+      bot_doctor_morning: { Args: { p_day: string }; Returns: Json }
+      bot_doctor_outcomes: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          agent: string
+          answered: number
+          engaged_n: number
+          engaged_of: number
+          examples: string[]
+          known: number
+          n: number
+          outcome: string
+          result_n: number
+          result_of: number
+          share: number
+        }[]
+      }
+      bot_doctor_previous_batch: { Args: { p_batch: string }; Returns: string }
+      bot_doctor_prune: { Args: { p_since: string }; Returns: undefined }
+      bot_doctor_rule_groups: {
+        Args: { p_batch: string; p_from: string; p_to: string }
+        Returns: {
+          agent: string
+          examples: string[]
+          first_day: string
+          last_day: string
+          n: number
+          signature: string
+          snippet: string
+        }[]
+      }
+      bot_doctor_rule_per_batch: {
+        Args: { p_batch: string; p_from: string; p_to: string }
+        Returns: {
+          agent: string
+          batch_id: string
+          n: number
+          signature: string
+        }[]
+      }
+      bot_doctor_save_scan: {
+        Args: {
+          p_findings: Json
+          p_ids: string[]
+          p_steps: Json
+          p_version: number
+        }
+        Returns: undefined
+      }
+      bot_doctor_scan_queue: {
+        Args: {
+          p_agents: string[]
+          p_limit: number
+          p_since: string
+          p_version: number
+        }
+        Returns: {
+          agent: string
+          batch_id: string
+          call_id: string
+          day: string
+        }[]
+      }
+      bot_doctor_scanned: {
+        Args: { p_batch: string; p_from: string; p_to: string }
+        Returns: {
+          agent: string
+          n: number
+        }[]
+      }
+      bot_doctor_step_rows: {
+        Args: { p_batch: string; p_from: string; p_to: string }
+        Returns: {
+          agent: string
+          applied: boolean
+          bot_lines: number
+          call_id: string
+          duration_s: number
+          end_stage: string
+          engaged: boolean
+          last_bot_hash: string
+          last_bot_line: string
+          last_turn: number
+          line_hashes: string
+          max_bot_run: number
+          max_tool_repeat: number
+          started_at: string
+          tool_count: number
+          tool_seq: string
+          turns: number
+        }[]
+      }
+      bot_doctor_version: { Args: never; Returns: string }
       campaign_batch_deep: {
         Args: { p_batch_ids: string[]; p_from?: string; p_program?: string }
         Returns: Json
@@ -1536,6 +1890,7 @@ export type Database = {
           reached: number
         }[]
       }
+      dispatch_bot_doctor_hook: { Args: never; Returns: undefined }
       dispatch_raya_sync_hook: { Args: never; Returns: undefined }
       get_bluedot_members: {
         Args: {

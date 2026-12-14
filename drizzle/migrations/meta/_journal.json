@@ -120,6 +120,20 @@
       "when": 1797226779929,
       "tag": "0016_campaign_batch_results",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797227318974,
+      "tag": "0017_create_bot_doctor",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797227539728,
+      "tag": "0018_lock_down_bot_doctor_functions",
+      "breakpoints": true
     }
   ]
 }
