@@ -2562,6 +2562,8 @@ export type Database = {
         Args: { _limit?: number; _started_before: string }
         Returns: number
       }
+      raya_callback_asked: { Args: { p_value: Json }; Returns: boolean }
+      raya_callback_at: { Args: { p_value: Json }; Returns: string }
       raya_desired_end_stage: {
         Args: {
           p_connected: boolean
