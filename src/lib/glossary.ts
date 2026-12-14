@@ -592,6 +592,63 @@ export const TERMS: readonly Term[] = [
     meaning: "Rows in the program's call sheet copy after the last sheet sync.",
     definition: "KKB: all KKB call rows after the master-sheet sync. DKB: rows read from the connected sheets.",
   },
+  {
+    id: "spoke-with-person", area: "Calls overview", label: "Spoke with a person", source: "raya",
+    meaning: "People who said more than hello on at least one connected call.",
+    definition: "Different people with a connected call whose transcript reached the opening, short talk or talk stage. Voicemail and pick-ups with no words after hello do not count. Calls whose transcript is not read yet do not count either, so this can rise after the next sync.",
+    excludes: "Voicemail, silent pick-ups, unread transcripts, test calls.",
+  },
+  {
+    id: "people-funnel", area: "Calls overview", label: "From call to application", source: "raya",
+    meaning: "Different people at each step, from first dial to applying.",
+    definition: "Each step counts different people (by phone number) who reached it on any call in the dates: called, picked up (any connected call, voicemail included), spoke (said more than hello), stayed 90 s or more, engaged, shown jobs, applied. Engaged, shown jobs and applied come from the bot's output, so bots that do not report them add no one to those steps.",
+    formula: "Step share = people at this step ÷ people called; step-to-step = people at this step ÷ people at the step before",
+  },
+  {
+    id: "people-engaged", area: "Calls overview", label: "Engaged people", source: "raya",
+    meaning: "Different people the bot marked as engaged on any call.",
+    definition: "People with at least one call whose bot output says engaged. The rate uses only people whose calls carry an engaged value, so bots that never report it are left out of the base.",
+    formula: "Engaged people ÷ people with an engaged value",
+  },
+  {
+    id: "people-jobs-shown", area: "Calls overview", label: "Shown jobs", source: "raya",
+    meaning: "Different people the bot read at least one job to.",
+    definition: "People with at least one call whose bot output has jobs_shown = yes.",
+  },
+  {
+    id: "people-applied", area: "Calls overview", label: "Applied people", source: "raya",
+    meaning: "Different people who applied to a job on any call.",
+    definition: "People with at least one call whose bot output says applied. Calls with applications are shown alongside. Bots that do not report applications add no one.",
+    formula: "Applied people ÷ people called",
+  },
+  {
+    id: "tries-to-reach", area: "Calls overview", label: "Tries to reach", source: "raya",
+    meaning: "For people who picked up: on which dial they first picked up.",
+    definition: "Each person's calls are put in time order; the first connected call's position is the try. 4 means the fourth try or later. Only calls inside the selected dates count, so a person first dialled earlier starts again at 1.",
+  },
+  {
+    id: "calls-per-person", area: "Calls overview", label: "Calls per person", source: "raya",
+    meaning: "How many times each person was dialled in the dates, and how many of them ever picked up.",
+    definition: "Calls per different phone number inside the selected dates, grouped 1, 2, 3 and 4 or more.",
+  },
+  {
+    id: "pickup-by-hour", area: "Calls overview", label: "Pick-up by hour", source: "raya",
+    meaning: "Share of calls answered, by the hour the call started (IST).",
+    definition: "Connected calls ÷ calls for each start hour in India time. Inbound calls are included because they share the hour. Hours with few calls swing a lot, so the call count is shown next to the rate.",
+    formula: "Connected calls ÷ calls, per hour",
+  },
+  {
+    id: "pickup-by-weekday", area: "Calls overview", label: "Pick-up by weekday", source: "raya",
+    meaning: "Share of calls answered and share where a person spoke, by day of the week (IST).",
+    definition: "Connected calls ÷ calls, and calls where a person spoke ÷ calls, for each IST weekday in the dates.",
+    formula: "Connected calls ÷ calls; spoke calls ÷ calls",
+  },
+  {
+    id: "bot-pickup", area: "Calls overview", label: "Pick-up and talk by bot", source: "raya",
+    meaning: "For each bot: how many calls connected, hit voicemail, or reached a person who spoke.",
+    definition: "Per bot, all calls in the dates (both directions). Picked up = connected ÷ calls. Voicemail = connected calls whose transcript shows voicemail ÷ connected calls. Spoke = calls where the person said more than hello ÷ calls.",
+    formula: "Connected ÷ calls; voicemail ÷ connected; spoke ÷ calls",
+  },
 ];
 
 const BY_ID = new Map(TERMS.map((t) => [t.id, t]));

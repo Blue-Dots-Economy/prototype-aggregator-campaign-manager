@@ -15,3 +15,8 @@ export interface ResultsCampaign { batch_id: string; name: string | null; agent_
 export interface ResultsInsights { previous: ResultsKpis | null; previousAgents: ResultsAgent[]; previousRange: { from: string; to: string } | null }
 // The source moved helper uses stable bot identities, not mutable display names.
 export interface AgentRow { agent: string; calls: number; appliedReported: number; applied: number; outConnected: number; outbound: number; loc: { any: number; asked: number } }
+/** calls_overview (migration 0022): people funnel, end stages, timing and tries for the Results scope. */
+export interface CallsFunnel { called: number; reached: number; spoke: number; stayed: number; engaged_reported: number; engaged: number; jobs_shown: number; applied_reported: number; applied: number; calls: number; connected_calls: number; spoke_calls: number }
+export interface CallsStages { voicemail: number; no_words: number; opening: number; short_talk: number; talk: number; unread: number }
+export interface CallsBreakdown { funnel: CallsFunnel; stages: CallsStages; hours: { hour: number; calls: number; connected: number; spoke: number }[]; weekdays: { dow: number; calls: number; connected: number; spoke: number }[]; tries: { k: number; people: number }[]; attempts: { k: number; people: number; reached: number }[]; agents: { agent_id: string; calls: number; connected: number; spoke: number; voicemail: number }[] }
+export interface CallsOverview { now: CallsBreakdown; previous: CallsBreakdown | null; previousRange: { from: string; to: string } | null }

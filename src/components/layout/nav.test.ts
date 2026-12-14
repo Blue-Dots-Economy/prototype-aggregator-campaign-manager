@@ -32,7 +32,7 @@ describe("nav links hidden for one person", () => {
     const seen = paths("admin", HIDDEN_EMAIL);
     expect(seen).not.toContain("/ecosystem-view");
     expect(navLinkHidden(HIDDEN_EMAIL, "/atlas")).toBe(true);
-    expect(hiddenNavPaths(HIDDEN_EMAIL)).toEqual(["/ecosystem-view", "/atlas"]);
+    expect(hiddenNavPaths(HIDDEN_EMAIL)).toEqual(["/ecosystem-view", "/atlas", "/"]);
   });
   it("matches the email regardless of case or surrounding spaces", () => {
     const seen = paths("admin", `  ${HIDDEN_EMAIL.toUpperCase()}  `);
@@ -50,5 +50,19 @@ describe("nav links hidden for one person", () => {
   it("nobody without an email has links hidden", () => {
     expect(hiddenNavPaths(undefined)).toEqual([]);
     expect(paths("admin", undefined)).toContain("/ecosystem-view");
+  });
+});
+
+describe("calls overview replaces campaign overview for one person", () => {
+  it("that email sees Calls overview and not Campaign overview", () => {
+    const seen = paths("admin", HIDDEN_EMAIL);
+    expect(seen).toContain("/calls");
+    expect(seen).not.toContain("/");
+  });
+  it("everyone else keeps Campaign overview and gets no Calls overview link", () => {
+    for (const [role, email] of [["admin", OTHER_ADMIN], ["voicera", undefined], ["coordinator", OTHER_ADMIN]] as const) {
+      expect(paths(role, email)).toContain("/");
+      expect(paths(role, email)).not.toContain("/calls");
+    }
   });
 });

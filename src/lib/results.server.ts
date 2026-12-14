@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { agentCity } from "./results-cities";
 import { addDays, emptyOverview, parseResultsFilters, previousRange, todayIst } from "./results.model";
-import type { ResultsAgent, ResultsCampaign, ResultsFilters, ResultsInsights, ResultsOption, ResultsOverview } from "./results.types";
+import type { CallsBreakdown, CallsOverview, ResultsAgent, ResultsCampaign, ResultsFilters, ResultsInsights, ResultsOption, ResultsOverview } from "./results.types";
 function client() {
   const url = process.env.SUPABASE_URL; const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new Error("Results data is unavailable");
@@ -53,4 +53,18 @@ export async function loadResultsCampaigns(input: ResultsFilters): Promise<Resul
   const c = await context(input); const range = bounds(c.filters, c.cutoff); if (!c.ids.length || range.from > range.to) return [];
   const { data, error } = await c.db.rpc("results_recent_campaigns", params(c, range)); if (error) throw new Error(error.message);
   return (data as ResultsCampaign[]).map((a) => ({ ...a, city: c.registry.find((r) => r.agent_id === a.agent_id)?.city ?? null }));
+}
+function emptyCalls(): CallsBreakdown { return { funnel: { called: 0, reached: 0, spoke: 0, stayed: 0, engaged_reported: 0, engaged: 0, jobs_shown: 0, applied_reported: 0, applied: 0, calls: 0, connected_calls: 0, spoke_calls: 0 }, stages: { voicemail: 0, no_words: 0, opening: 0, short_talk: 0, talk: 0, unread: 0 }, hours: [], weekdays: [], tries: [], attempts: [], agents: [] }; }
+async function calls(c: Awaited<ReturnType<typeof context>>, range: { from: string; to: string }): Promise<CallsBreakdown> {
+  if (!c.ids.length || range.from > range.to) return emptyCalls();
+  const { data, error } = await c.db.rpc("calls_overview", params(c, range)); if (error) throw new Error(error.message);
+  return data as CallsBreakdown;
+}
+/** Calls overview: this range plus the same-length range just before it, in one round trip from the page. */
+export async function loadCallsOverview(input: ResultsFilters): Promise<CallsOverview> {
+  const c = await context(input); const range = bounds(c.filters, c.cutoff);
+  const prev = input.from && input.to ? previousRange(input.from, input.to) : null;
+  const usable = prev && !(c.cutoff && prev.to < c.cutoff) ? { ...prev, from: c.cutoff && prev.from < c.cutoff ? c.cutoff : prev.from } : null;
+  const [now, previous] = await Promise.all([calls(c, range), usable ? calls(c, usable) : Promise.resolve(null)]);
+  return { now, previous, previousRange: usable };
 }

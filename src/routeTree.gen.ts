@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AtlasRouteImport } from './routes/atlas'
 import { Route as AutopilotRouteImport } from './routes/autopilot'
 import { Route as BotDoctorRouteImport } from './routes/bot-doctor'
+import { Route as CallsRouteImport } from './routes/calls'
 import { Route as CampaignsRouteImport } from './routes/campaigns'
 import { Route as CmTestRouteImport } from './routes/cm-test'
 import { Route as CoordinatorLoginRouteImport } from './routes/coordinator-login'
@@ -58,6 +59,11 @@ const AutopilotRoute = AutopilotRouteImport.update({
 const BotDoctorRoute = BotDoctorRouteImport.update({
   id: '/bot-doctor',
   path: '/bot-doctor',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CallsRoute = CallsRouteImport.update({
+  id: '/calls',
+  path: '/calls',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CampaignsRoute = CampaignsRouteImport.update({
@@ -198,6 +204,7 @@ export interface FileRoutesByFullPath {
   '/atlas': typeof AtlasRoute
   '/autopilot': typeof AutopilotRoute
   '/bot-doctor': typeof BotDoctorRoute
+  '/calls': typeof CallsRoute
   '/campaigns': typeof CampaignsRoute
   '/cm-test': typeof CmTestRoute
   '/coordinator-login': typeof CoordinatorLoginRoute
@@ -230,6 +237,7 @@ export interface FileRoutesByTo {
   '/atlas': typeof AtlasRoute
   '/autopilot': typeof AutopilotRoute
   '/bot-doctor': typeof BotDoctorRoute
+  '/calls': typeof CallsRoute
   '/campaigns': typeof CampaignsRoute
   '/cm-test': typeof CmTestRoute
   '/coordinator-login': typeof CoordinatorLoginRoute
@@ -263,6 +271,7 @@ export interface FileRoutesById {
   '/atlas': typeof AtlasRoute
   '/autopilot': typeof AutopilotRoute
   '/bot-doctor': typeof BotDoctorRoute
+  '/calls': typeof CallsRoute
   '/campaigns': typeof CampaignsRoute
   '/cm-test': typeof CmTestRoute
   '/coordinator-login': typeof CoordinatorLoginRoute
@@ -297,6 +306,7 @@ export interface FileRouteTypes {
     | '/atlas'
     | '/autopilot'
     | '/bot-doctor'
+    | '/calls'
     | '/campaigns'
     | '/cm-test'
     | '/coordinator-login'
@@ -329,6 +339,7 @@ export interface FileRouteTypes {
     | '/atlas'
     | '/autopilot'
     | '/bot-doctor'
+    | '/calls'
     | '/campaigns'
     | '/cm-test'
     | '/coordinator-login'
@@ -361,6 +372,7 @@ export interface FileRouteTypes {
     | '/atlas'
     | '/autopilot'
     | '/bot-doctor'
+    | '/calls'
     | '/campaigns'
     | '/cm-test'
     | '/coordinator-login'
@@ -394,6 +406,7 @@ export interface RootRouteChildren {
   AtlasRoute: typeof AtlasRoute
   AutopilotRoute: typeof AutopilotRoute
   BotDoctorRoute: typeof BotDoctorRoute
+  CallsRoute: typeof CallsRoute
   CampaignsRoute: typeof CampaignsRoute
   CmTestRoute: typeof CmTestRoute
   CoordinatorLoginRoute: typeof CoordinatorLoginRoute
@@ -450,6 +463,13 @@ declare module '@tanstack/react-router' {
       path: '/bot-doctor'
       fullPath: '/bot-doctor'
       preLoaderRoute: typeof BotDoctorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/calls': {
+      id: '/calls'
+      path: '/calls'
+      fullPath: '/calls'
+      preLoaderRoute: typeof CallsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/campaigns': {
@@ -642,6 +662,7 @@ const rootRouteChildren: RootRouteChildren = {
   AtlasRoute: AtlasRoute,
   AutopilotRoute: AutopilotRoute,
   BotDoctorRoute: BotDoctorRoute,
+  CallsRoute: CallsRoute,
   CampaignsRoute: CampaignsRoute,
   CmTestRoute: CmTestRoute,
   CoordinatorLoginRoute: CoordinatorLoginRoute,

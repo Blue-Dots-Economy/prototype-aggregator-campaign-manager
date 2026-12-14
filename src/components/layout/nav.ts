@@ -8,6 +8,7 @@ import {
   Headphones,
   LayoutDashboard,
   Megaphone,
+  PhoneCall,
   Rocket,
   Settings,
   Stethoscope,
@@ -26,6 +27,7 @@ const SECTIONS: NavSection[] = [
     items: [
       { to: "/user-level-analysis", label: "My Bluedots", icon: Users },
       { to: "/", label: "Campaign overview", icon: LayoutDashboard },
+      { to: "/calls", label: "Calls overview", icon: PhoneCall },
     ],
   },
   {
@@ -65,7 +67,12 @@ const LAUNCH_ROLES = new Set<Role>(["admin", "jfc"]);
 // Nav links hidden for one person, keyed by lower-cased email. This changes only which
 // links render — routes, roles and permissions are untouched.
 export const NAV_HIDDEN_FOR: Record<string, string[]> = {
-  "gaurav.khandelwal@ekstepplus.org": ["/ecosystem-view", "/atlas"],
+  "gaurav.khandelwal@ekstepplus.org": ["/ecosystem-view", "/atlas", "/"],
+};
+
+// Nav links shown only to these emails (lower-cased). Everyone else keeps the links they had.
+export const NAV_ONLY_FOR: Record<string, string[]> = {
+  "/calls": ["gaurav.khandelwal@ekstepplus.org"],
 };
 
 /** Paths whose nav link is hidden for this email (case-insensitive). */
@@ -86,6 +93,8 @@ export function navFor(role: Role | undefined, email?: string | null): NavSectio
     ...s,
     items: s.items.filter((i) => {
       if (hidden.includes(i.to)) return false;
+      const only = NAV_ONLY_FOR[i.to];
+      if (only && !(email && only.includes(email.trim().toLowerCase()))) return false;
       if (role === "voicera" && !VOICERA_ITEMS.has(i.to)) return false;
       if (i.to === "/launch" && !(role && LAUNCH_ROLES.has(role))) return false;
       return canAccess(role, i.to);
