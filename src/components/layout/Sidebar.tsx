@@ -5,6 +5,7 @@ import { canAccessAtlas } from "@/auth/permissions";
 import { cn } from "@/lib/utils";
 import { BlueDotsMark } from "./BlueDotsMark";
 import { NavList } from "./NavList";
+import { navLinkHidden } from "./nav";
 
 export function Sidebar() {
   const { session } = useAuth();
@@ -21,7 +22,7 @@ export function Sidebar() {
         <NavList />
       </nav>
 
-      {canAccessAtlas(role, session?.email) && (
+      {canAccessAtlas(role, session?.email) && !navLinkHidden(session?.email, "/atlas") && (
         <div className="border-t border-sidebar-border px-3 py-2">
           <Link
             to="/atlas"

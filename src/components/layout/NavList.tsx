@@ -31,10 +31,12 @@ function NavRow({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }
 }
 
 export function NavList({ onNavigate }: { onNavigate?: () => void }) {
-  const role = useAuth().session?.role;
+  const { session } = useAuth();
+  const role = session?.role;
+  const email = session?.email;
   return (
     <div className="flex flex-col gap-4">
-      {navFor(role).map((s) => (
+      {navFor(role, email).map((s) => (
         <div key={s.label}>
           <p className="px-3 pb-1 text-xs font-medium text-sidebar-foreground/60">{s.label}</p>
           <div className="space-y-0.5">
