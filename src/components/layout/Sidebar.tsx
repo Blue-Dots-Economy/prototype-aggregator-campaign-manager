@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Radar,
   Database,
+  BarChart3,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -42,6 +43,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
         icon: LayoutDashboard,
         children: [
           { to: "/campaigns", label: "Campaign Level Analysis", icon: Megaphone },
+          { to: "/results", label: "Results", icon: BarChart3 },
           { to: "/review", label: "Transcripts & Call Review", icon: Headphones },
         ],
       },

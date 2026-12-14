@@ -1,0 +1,67 @@
+import { useState } from "react";
+import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Panel } from "@/components/Panel";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { CITY_LABELS } from "@/lib/results-cities";
+import { addDays, delta, emptyMetrics, movedAgent, ratio, sumAgents, todayIst } from "@/lib/results.model";
+import { moves } from "@/lib/results-moved";
+import type { ResultsAgent, ResultsCampaign, ResultsFilters, ResultsInsights, ResultsMetrics, ResultsOverview } from "@/lib/results.types";
+import type { ReactNode } from "react";
+export const number = (n: number) => n.toLocaleString("en-IN");
+export const percent = (n: number, base: number) => { const value = ratio(n, base); return value === null ? "—" : `${(value * 100).toFixed(1)}%`; };
+const time = (value: number | null) => value === null ? "—" : `${Math.round(value)} s`;
+const share = (n: number, base: number) => `${number(n)} · ${percent(n, base)}`;
+const KKB = ["Engaged", "Jobs shown", "Applied", "Ready for interview"];
+const DKB = ["Job checked", "Job still open", "New job mentioned", "New job posted", "Agreed to post"];
+function GridTable({ headings, rows }: { headings: string[]; rows: { id: string; cells: ReactNode[] }[] }) {
+  return <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-xs text-muted-foreground">{headings.map((h) => <th key={h} scope="col" className="px-3 py-3 text-left font-medium whitespace-nowrap">{h}</th>)}</tr></thead><tbody>{rows.map((r) => <tr key={r.id} className="border-b last:border-0">{r.cells.map((cell, i) => <td key={i} className="px-3 py-3 align-top whitespace-nowrap">{cell}</td>)}</tr>)}</tbody></table></div>;
+}
+function Sparkline({ values }: { values: number[] }) {
+  const max = Math.max(1, ...values); const width = 180; const height = 30;
+  const points = values.map((v, i) => `${i * width / Math.max(1, values.length - 1)},${height - v / max * (height - 4)}`).join(" ");
+  return <svg aria-hidden="true" viewBox={`0 0 ${width} ${height}`} className="mt-3 h-8 w-full text-brand"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" /></svg>;
+}
+export function ResultsLoading() {
+  return <div className="space-y-5" aria-label="Loading results"><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{["Calls", "Connect rate", "Engaged rate", "Applied"].map((label) => <Panel key={label} title={label}><Skeleton className="h-20" /></Panel>)}</div>{["Daily results", "What moved", "Recent campaigns", "City split", "Location capture", "Bot results", "Why calls ended"].map((label) => <Panel key={label} title={label}><Skeleton className="h-36" /></Panel>)}</div>;
+}
+function dailyRows(data: ResultsOverview, from: string, to: string) {
+  const rows = []; const existing = new Map(data.daily.map((r) => [r.day, r]));
+  for (let day = from; day <= to && rows.length < 366; day = addDays(day, 1)) rows.push({ ...emptyMetrics(), ...existing.get(day), day, label: day === todayIst() ? "Today so far" : day.slice(5) });
+  return rows;
+}
+export function ResultsReport({ data, insights, campaigns, filters, insightsLoading, campaignsLoading }: { data: ResultsOverview; insights?: ResultsInsights; campaigns?: ResultsCampaign[]; filters: ResultsFilters & { from: string; to: string }; insightsLoading: boolean; campaignsLoading: boolean }) {
+  const [chart, setChart] = useState("volume");
+  const k = data.kpis; const p = insights?.previous; const location = k.loc_asked > 0;
+  const dkbOnly = data.agents.some((a) => a.program === "dkb" && a.connected > 0) && !data.agents.some((a) => a.program === "kkb" && a.connected > 0);
+  const days = dailyRows(data, filters.from, filters.to);
+  const comparison = insights?.previousRange ? `vs ${insights.previousRange.from} – ${insights.previousRange.to}` : null;
+  const cards: { title: string; value: string; note: string; values: number[]; change: string | null }[] = [
+    { title: "Calls", value: number(k.calls), note: `${number(k.people)} unique people`, values: days.map((d) => d.calls), change: p ? delta(k.calls, p.calls, false) : null },
+    { title: "Connect rate", value: percent(k.out_connected, k.out_calls), note: `${number(k.out_connected)} of ${number(k.out_calls)} outbound answered · avg talk time ${time(k.avg_duration_s)}`, values: days.map((d) => ratio(d.out_connected, d.out_calls) ?? 0), change: p ? delta(ratio(k.out_connected, k.out_calls), ratio(p.out_connected, p.out_calls), true) : null },
+  ];
+  if (dkbOnly) {
+    for (const title of ["Job checked", "New job posted"]) cards.push({ title, value: number(k.counts[title] ?? 0), note: k.headline_reported ? `${percent(k.counts[title] ?? 0, k.recorded)} of answered calls with results` : "No results recorded yet", values: days.map((d) => d.counts[title] ?? 0), change: null });
+  } else {
+    cards.push({ title: "Engaged rate", value: percent(k.engaged, k.engaged_reported), note: k.engaged_reported ? `${share(k.engaged, k.engaged_reported)} of reported calls` : "No agent in view reports engagement", values: days.map((d) => ratio(d.engaged, d.engaged_reported) ?? 0), change: p ? delta(ratio(k.engaged, k.engaged_reported), ratio(p.engaged, p.engaged_reported), true) : null });
+    cards.push({ title: "Applied", value: number(k.applied), note: `${percent(k.applied, k.applied_reported)} of reported calls`, values: days.map((d) => d.applied), change: p ? delta(k.applied, p.applied, false) : null });
+  }
+  if (k.people_seekers > 0 && k.applied_reported > 0) cards.push({ title: "Conversion rate", value: percent(k.people_applied, k.people_seekers), note: "Unique people applied / KKB people called", values: [], change: p ? delta(ratio(k.people_applied, k.people_seekers), ratio(p.people_applied, p.people_seekers), true) : null });
+  if (location) cards.push({ title: "Location captured", value: percent(k.loc_any, k.loc_asked), note: `${share(k.loc_any, k.loc_asked)} of answered calls asked`, values: days.map((d) => ratio(d.loc_any, d.loc_asked) ?? 0), change: p ? delta(ratio(k.loc_any, k.loc_asked), ratio(p.loc_any, p.loc_asked), true) : null });
+  const changes = insights?.previous ? moves(data.agents.map(movedAgent), insights.previousAgents.map(movedAgent)) : [];
+  const displayAgent = (id: string) => data.agents.find((a) => a.agent_id === id)?.agent_name ?? insights?.previousAgents.find((a) => a.agent_id === id)?.agent_name ?? id;
+  const cityRows = (["gzb", "hubli"] as const).map((city) => ({ city, totals: sumAgents(data.agents.filter((a) => a.city === city)) })).filter((c) => c.totals.calls > 0);
+  return <div className="space-y-5">
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{cards.map((c) => <Panel key={c.title} title={c.title}><p className="text-3xl font-semibold tracking-tight tabular-nums">{c.value}</p><p className="mt-2 text-xs text-muted-foreground">{c.note}</p>{c.change && comparison && <p className="mt-2 text-xs text-brand">{c.change} <span className="text-muted-foreground">{comparison}</span></p>}<Sparkline values={c.values} /></Panel>)}</div>
+    <Panel title="Daily results" description="IST calendar days · missing days are shown as zero" action={<div className="flex gap-1">{["volume", "outcomes"].map((v) => <Button key={v} size="sm" variant={chart === v ? "default" : "outline"} aria-pressed={chart === v} onClick={() => setChart(v)}>{v === "volume" ? "Volume" : "Outcomes"}</Button>)}</div>}>
+      <div className="h-72 min-w-0" role="img" aria-label={`Daily ${chart} chart`}><ResponsiveContainer width="100%" height="100%"><LineChart data={days.map((d) => ({ ...d, "Job checked": d.counts["Job checked"] ?? 0, "New job posted": d.counts["New job posted"] ?? 0 }))}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" /><XAxis dataKey="label" fontSize={11} minTickGap={24} /><YAxis fontSize={11} allowDecimals={false} /><Tooltip /><Legend />{(chart === "volume" ? ["calls", "connected"] : dkbOnly ? ["Job checked", "New job posted"] : ["engaged", "applied"]).map((key, i) => <Line key={key} name={key.charAt(0).toUpperCase() + key.slice(1)} dataKey={key} type="monotone" stroke={i ? "var(--foreground)" : "var(--brand)"} strokeWidth={2} dot={false} isAnimationActive={false} />)}</LineChart></ResponsiveContainer></div>
+    </Panel>
+    {insightsLoading && <Panel title="What moved"><Skeleton className="h-28" /></Panel>}
+    {!insightsLoading && insights?.previous && changes.length > 0 && <Panel title="What moved" description={comparison ?? undefined}><div className="grid gap-5 sm:grid-cols-2">{changes.filter((m) => location || m.metric !== "Location captured").map((m) => <div key={m.metric} className="rounded-lg border p-4"><h4 className="text-sm font-medium">{m.metric}</h4><p className="mt-1 text-lg font-semibold">{m.change > 0 ? "+" : ""}{m.kind === "rate" ? m.change.toFixed(1) : number(m.change)} {m.kind === "rate" ? "pp" : "calls"}</p><p className="text-xs text-muted-foreground">{m.before.toFixed(m.kind === "rate" ? 1 : 0)} → {m.now.toFixed(m.kind === "rate" ? 1 : 0)} {m.of ? `· of ${m.of}` : ""}</p><ul className="mt-3 space-y-2 text-xs">{m.drivers.map((d) => <li key={d.agent} className="flex justify-between gap-3"><span className="truncate">{displayAgent(d.agent)}</span><span className="tabular-nums">{d.part > 0 ? "+" : ""}{d.part.toFixed(m.kind === "rate" ? 2 : 0)}{m.kind === "rate" ? " pp" : ""}</span></li>)}</ul></div>)}</div></Panel>}
+    {campaignsLoading ? <Panel title="Recent campaigns"><Skeleton className="h-36" /></Panel> : campaigns && <Panel title="Recent campaigns" description="10 most recently called campaigns in view">{campaigns.length === 0 ? <p className="py-6 text-sm text-muted-foreground">No campaigns in view. Every call in view was hand-dialled or inbound.</p> : <GridTable headings={["Campaign", "Bot · city", "People called", "Picked up", "Stayed 90 s+", "Main result", "Conversion", ...(location ? ["Location captured"] : [])]} rows={campaigns.map((c) => ({ id: c.batch_id, cells: [<div><p className="font-medium">{c.name || c.batch_id}</p><p className="mt-1 text-xs text-muted-foreground">{c.first_day} – {c.last_day}</p></div>, <div>{c.agent_name || c.agent_id}<p className="text-xs text-muted-foreground">{c.city ? CITY_LABELS[c.city] : "City not mapped"}</p></div>, number(c.people), share(c.reached, c.people), share(c.stayed, c.people), `${c.program === "kkb" ? "Applied" : "New job posted"}: ${share(c.program === "kkb" ? c.main_applied : c.main_posted, c.recorded)}`, percent(c.people_applied, c.people), ...(location ? [share(c.loc_any, c.loc_asked)] : [])] }))} />}</Panel>}
+    {!filters.city && cityRows.length > 0 && <Panel title="City split"><GridTable headings={["City", "Calls", "Connect rate", "Applied", ...(location ? ["Location captured"] : []), "Avg talk time"]} rows={cityRows.map(({ city, totals: a }) => ({ id: city, cells: [CITY_LABELS[city], number(a.calls), percent(a.out_connected, a.out_calls), share(a.applied, a.applied_reported), ...(location ? [share(a.loc_any, a.loc_asked)] : []), time(a.avg_duration_s)] }))} /></Panel>}
+    {location && <Panel title="Location capture" description="Only whether a location was captured is shown, never the place."><GridTable headings={["Bot", "Answered calls asked", "Pincode", "Area", "Landmark", "Any of these"]} rows={[...data.agents.map((a) => ({ id: a.agent_id, name: a.agent_name || a.agent_id, ...a })), ...(data.agents.length > 1 ? [{ ...sumAgents(data.agents), id: "all", name: "All" }] : [])].map((a) => ({ id: a.id, cells: [a.name, number(a.loc_asked), share(a.loc_pin, a.loc_asked), share(a.loc_area, a.loc_asked), share(a.loc_near, a.loc_asked), share(a.loc_any, a.loc_asked)] }))} /></Panel>}
+    {(["kkb", "dkb"] as const).map((program) => { const agents = data.agents.filter((a) => a.program === program); if (!agents.length) return null; const headlines = program === "kkb" ? KKB : DKB; const rows: { id: string; name: string; metric: ResultsMetrics }[] = agents.map((a: ResultsAgent) => ({ id: a.agent_id, name: a.agent_name || a.agent_id, metric: a })); if (agents.length > 1) rows.push({ id: "all", name: "All", metric: sumAgents(agents) }); return <Panel key={program} title={`${program.toUpperCase()} bot results`} description="Headline shares are of answered calls with recorded outputs"><GridTable headings={["Bot", "Calls", "Connect rate", ...headlines, "Avg talk time"]} rows={rows.map(({ id, name, metric: a }) => ({ id, cells: [name, number(a.calls), percent(a.out_connected, a.out_calls), ...headlines.map((h) => <div>{share(a.counts[h] ?? 0, a.recorded)}{a.headline_reported === 0 && <p className="text-xs text-muted-foreground">No results recorded yet</p>}</div>), time(a.avg_duration_s)] }))} /></Panel>; })}
+    <Panel title="Why calls ended" description="Shares cover all recorded drop reasons, not just these top 10">{!data.dropReasons.length ? <p className="py-6 text-sm text-muted-foreground">Nothing recorded for these calls.</p> : <div className="space-y-4">{data.dropReasons.map((d) => <div key={d.label}><div className="mb-1 flex justify-between gap-4 text-sm"><span>{d.label.charAt(0).toUpperCase() + d.label.slice(1)}</span><span>{share(d.calls, data.dropTotal)}</span></div><div className="h-2 rounded-full bg-muted"><div className="h-2 rounded-full bg-brand" style={{ width: `${(ratio(d.calls, data.dropTotal) ?? 0) * 100}%` }} /></div></div>)}</div>}</Panel>
+  </div>;
+}

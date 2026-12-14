@@ -3,13 +3,13 @@ import type { Role } from "@/auth/context";
 // Route prefixes each role may open. "*" = everything.
 export const ROLE_ROUTES: Record<Role, string[]> = {
   admin: ["*"],
-  voicera: ["/", "/review"],
-  jfc: ["/user-level-analysis", "/", "/campaigns", "/review", "/launch", "/ecosystem-view", "/cm-test"],
-  jfc_readonly: ["/user-level-analysis", "/", "/campaigns", "/review", "/ecosystem-view"],
-  coordinator: ["/user-level-analysis", "/", "/campaigns", "/review"],
-  owner: ["/user-level-analysis", "/", "/campaigns", "/review"],
-  ecosystem: ["/ecosystem-view", "/user-level-analysis", "/"],
-  user: ["/user-level-analysis", "/", "/campaigns", "/review"],
+  voicera: ["/", "/results", "/review"],
+  jfc: ["/user-level-analysis", "/", "/results", "/campaigns", "/review", "/launch", "/ecosystem-view", "/cm-test"],
+  jfc_readonly: ["/user-level-analysis", "/", "/results", "/campaigns", "/review", "/ecosystem-view"],
+  coordinator: ["/user-level-analysis", "/", "/results", "/campaigns", "/review"],
+  owner: ["/user-level-analysis", "/", "/results", "/campaigns", "/review"],
+  ecosystem: ["/ecosystem-view", "/user-level-analysis", "/", "/results"],
+  user: ["/user-level-analysis", "/", "/results", "/campaigns", "/review"],
 };
 
 export const DEFAULT_LANDING: Record<Role, string> = {

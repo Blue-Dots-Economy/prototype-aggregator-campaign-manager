@@ -1848,6 +1848,82 @@ export type Database = {
         Args: { _attempted_at: string; _call_id: string; _error: string }
         Returns: undefined
       }
+      results_filter_options: {
+        Args: {
+          p_agent_ids?: string[]
+          p_direction?: string
+          p_from?: string
+          p_program?: string
+          p_to?: string
+        }
+        Returns: Json
+      }
+      results_flag: { Args: { value: string }; Returns: boolean }
+      results_overview: {
+        Args: {
+          p_agent_ids?: string[]
+          p_direction?: string
+          p_from: string
+          p_program?: string
+          p_to: string
+        }
+        Returns: Json
+      }
+      results_recent_campaigns: {
+        Args: {
+          p_agent_ids?: string[]
+          p_direction?: string
+          p_from: string
+          p_program?: string
+          p_to: string
+        }
+        Returns: Json
+      }
+      results_scope: {
+        Args: {
+          p_agent_ids: string[]
+          p_direction: string
+          p_from: string
+          p_program: string
+          p_to: string
+        }
+        Returns: {
+          agent_id: string
+          agent_name: string
+          applications: number
+          applied: boolean | null
+          batch_id: string | null
+          call_id: string
+          call_uuid: string | null
+          connected: boolean
+          contact_id: string | null
+          day: string | null
+          detail_attempted_at: string | null
+          detail_attempts: number
+          detail_error: string | null
+          direction: string | null
+          drop_reason: string | null
+          duration_s: number | null
+          end_stage: string | null
+          engaged: boolean | null
+          fields: Json
+          hour: number | null
+          is_test: boolean
+          phone: string | null
+          phone_key: string | null
+          program: string
+          recording_url: string | null
+          started_at: string | null
+          status: string | null
+          synced_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "raya_calls"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       upsert_app_user: {
         Args: {
           _active?: boolean

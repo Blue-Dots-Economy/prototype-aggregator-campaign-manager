@@ -14,6 +14,7 @@ import {
   ChevronDown,
   ChevronRight,
   Database,
+  BarChart3,
 } from "lucide-react";
 import {
   Sheet,
@@ -47,6 +48,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
         icon: LayoutDashboard,
         children: [
           { to: "/campaigns", label: "Campaign Level Analysis", icon: Megaphone },
+          { to: "/results", label: "Results", icon: BarChart3 },
           { to: "/review", label: "Transcripts & Call Review", icon: Headphones },
         ],
       },
@@ -154,7 +156,7 @@ export function MobileNav() {
   const { logout, session } = useAuth();
   const role = session?.role;
   const sourceGroups = role === "ecosystem"
-    ? [{ title: "", items: [GROUPS[0].items[3], GROUPS[0].items[0], { to: "/", label: "Campaign Overview", icon: LayoutDashboard }] as NavItem[] }]
+    ? [{ title: "", items: [GROUPS[0].items[3], GROUPS[0].items[0], { to: "/", label: "Campaign Overview", icon: LayoutDashboard, children: [{ to: "/results", label: "Results", icon: BarChart3 }] }] as NavItem[] }]
     : GROUPS;
   const groups = sourceGroups.map((g) => ({
     ...g,

@@ -40,3 +40,6 @@
 - Sheet sync rejects renamed configured tabs before reconciliation and stops only on an empty page; KKB shares the DKB claim, while Raya launches fail closed on unknown concurrency and reconcile ambiguous creates by exact batch name.
 - The typed Raya mirror keeps list rows separate from transcripts/outputs, uses per-agent watermarks plus resume offsets, and exposes only bounded admin dashboard DTOs; individual detail failures are recorded for bounded retries without blocking the pass, and its public cron hook fails closed without `RAYA_SYNC_SECRET`.
 - Raya scheduler credentials live in the `app.settings.raya_sync_secret` and `app.settings.raya_sync_url` database settings; drafts cannot author the HTTP cron with SQL, so use the supported HTTP scheduler after acceptance.
+
+- Results reads only the local Raya mirror through service-only aggregate RPCs after requireSessionRead and campaignReadScope; registered-agent city intersections and date bounds apply to options and comparisons too, preventing metadata or historical scope leaks.
+- Results keeps source contribution math in results-moved.ts and client-safe projections in results.model.ts; unknown raw flags stay unavailable rather than becoming negative results.

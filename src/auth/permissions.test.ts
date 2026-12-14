@@ -31,3 +31,10 @@ describe("VoiceEra access", () => {
   it("lands on Overview", () => expect(landingFor("voicera")).toBe("/"));
   it("cannot submit or modify content", () => expect(() => assertWritableRole("voicera")).toThrow("read-only"));
 });
+
+describe("Results access is additive", () => {
+  for (const role of ["admin", "voicera", "jfc", "jfc_readonly", "coordinator", "owner", "ecosystem", "user"] as const) {
+    it(`${role} retains Overview and gains Results`, () => { expect(canAccess(role, "/")).toBe(true); expect(canAccess(role, "/results")).toBe(true); expect(canAccess(role, "/unrelated")).toBe(role === "admin"); });
+  }
+  it("still denies unsigned visitors both pages", () => { expect(canAccess(undefined, "/")).toBe(false); expect(canAccess(undefined, "/results")).toBe(false); });
+});

@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Add service-only bounded Results aggregates and scoped read functions.
+- [x] Add the standalone Results page, URL filters, reporting sections and navigation.
+- [x] Test Results calculations, authorization and permissions; verify typecheck, full suite, build and browser.
+
 - [x] Add service-only Raya call, detail, batch, agent and sync-run tables with an authenticated scheduler dispatcher.
 - [x] Implement bounded, resumable Raya agent/call/detail/batch sync with IST and phone normalization.
 - [x] Add the admin-only Data & sync page, bounded dashboard reads, manual sync and resumable backfill controls.
