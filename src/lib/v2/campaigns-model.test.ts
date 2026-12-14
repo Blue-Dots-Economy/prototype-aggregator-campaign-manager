@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregateCampaigns, campaignFamily, previousSameType, sameDayOtherCity, sortCampaigns, type SheetRow } from "./campaigns-model";
+import { aggregateCampaigns, campaignFamily, mergeProjectRows, previousSameType, sameDayOtherCity, sortCampaigns, type SheetRow } from "./campaigns-model";
 
 const row = (o: Partial<SheetRow>): SheetRow => ({
   campaign_type: "KKB_Hindi_Day3",
@@ -92,5 +92,17 @@ describe("sortCampaigns", () => {
     ]);
     expect(sortCampaigns(list, "uploaded", "desc").map((c) => c.type)).toEqual(["B_Day1", "A_Day1", "C_Day1"]);
     expect(sortCampaigns(list, "answerRate", "asc").map((c) => c.type)).toEqual(["B_Day1", "A_Day1", "C_Day1"]);
+  });
+});
+
+describe("mergeProjectRows", () => {
+  const gzb = { city_campaign: "Ghaziabad", language: "Hindi" } as SheetRow;
+  const kaOld = { city_campaign: "Hubli-Dharwad", language: "Kannada" } as SheetRow;
+  const kaNew = { city_campaign: "Hubli-Dharwad", language: "Kannada", campaign_type: "new" } as SheetRow;
+  it("takes Hubli-Dharwad rows only from the KA project when it was read", () => {
+    expect(mergeProjectRows([gzb, kaOld], [kaNew])).toEqual([gzb, kaNew]);
+  });
+  it("keeps the main project rows as they are when the KA project was not read", () => {
+    expect(mergeProjectRows([gzb, kaOld], null)).toEqual([gzb, kaOld]);
   });
 });

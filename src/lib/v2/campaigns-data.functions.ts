@@ -22,28 +22,35 @@ export const fetchCampaignTable = createServerFn({ method: "GET" })
     const { requirePilot } = await import("../write-auth.server");
     await requirePilot();
     const { sbForRead } = await import("../db.server");
-    const { aggregateCampaigns, cityOf } = await import("./campaigns-model");
-    // Same project routing as get_campaign_list: KA-scoped KKB reads come from the KA project.
-    const db = sbForRead(data.program, data.city ?? "all");
+    const { aggregateCampaigns, cityOf, mergeProjectRows } = await import("./campaigns-model");
     const readFrom = new Date(Date.parse(`${data.from}T00:00:00Z`) - LOOKBACK_DAYS * 86_400_000).toISOString().slice(0, 10);
     // shortcut: rows with no campaign_date (about 1k old KKB rows) are not read; fine while syncs write ISO dates.
-    const page = (offset: number) =>
-      db.from("call_rows").select(COLS, offset === 0 ? { count: "exact" } : undefined)
-        .eq("program", data.program).gte("campaign_date", readFrom).lte("campaign_date", data.to)
-        .order("id").range(offset, offset + PAGE - 1);
-    const first = await page(0);
-    if (first.error) throw new Error(first.error.message);
-    const total = Math.min(first.count ?? 0, MAX_ROWS);
-    const rows = [...((first.data ?? []) as unknown as SheetRow[])];
-    const offsets: number[] = [];
-    for (let o = PAGE; o < total; o += PAGE) offsets.push(o);
-    for (let i = 0; i < offsets.length; i += 5) {
-      const pages = await Promise.all(offsets.slice(i, i + 5).map(page));
-      for (const p of pages) {
-        if (p.error) throw new Error(p.error.message);
-        rows.push(...((p.data ?? []) as unknown as SheetRow[]));
+    const readAll = async (db: ReturnType<typeof sbForRead>) => {
+      const page = (offset: number) =>
+        db.from("call_rows").select(COLS, offset === 0 ? { count: "exact" } : undefined)
+          .eq("program", data.program).gte("campaign_date", readFrom).lte("campaign_date", data.to)
+          .order("id").range(offset, offset + PAGE - 1);
+      const first = await page(0);
+      if (first.error) throw new Error(first.error.message);
+      const total = Math.min(first.count ?? 0, MAX_ROWS);
+      const rows = [...((first.data ?? []) as unknown as SheetRow[])];
+      const offsets: number[] = [];
+      for (let o = PAGE; o < total; o += PAGE) offsets.push(o);
+      for (let i = 0; i < offsets.length; i += 5) {
+        const pages = await Promise.all(offsets.slice(i, i + 5).map(page));
+        for (const p of pages) {
+          if (p.error) throw new Error(p.error.message);
+          rows.push(...((p.data ?? []) as unknown as SheetRow[]));
+        }
       }
-    }
+      return { rows, truncated: (first.count ?? 0) > MAX_ROWS };
+    };
+    // KKB Hubli-Dharwad rows live in the KA project (same routing as sbForRead); everything else in the main one.
+    const kaProject = data.program === "kkb" && Boolean(process.env.KA_SUPABASE_SERVICE_ROLE_KEY);
+    const main = data.city === "KA" && kaProject ? null : await readAll(sbForRead(data.program));
+    const ka = kaProject && data.city !== "GZB" ? await readAll(sbForRead("kkb", "KA")) : null;
+    const rows = mergeProjectRows(main?.rows ?? [], ka?.rows ?? null);
+    const truncated = Boolean(main?.truncated || ka?.truncated);
     const scoped = data.city ? rows.filter((r) => cityOf(r) === data.city) : rows;
-    return { campaigns: aggregateCampaigns(data.program, scoped), readFrom, truncated: (first.count ?? 0) > MAX_ROWS };
+    return { campaigns: aggregateCampaigns(data.program, scoped), readFrom, truncated };
   });

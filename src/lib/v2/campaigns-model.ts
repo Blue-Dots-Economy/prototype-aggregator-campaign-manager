@@ -149,3 +149,9 @@ export function sortCampaigns(list: CampaignAgg[], key: SortKey, dir: "asc" | "d
     return (x < y ? -1 : x > y ? 1 : 0) * sign;
   });
 }
+
+/** KKB Hubli-Dharwad rows live in the KA project: when it was read, take KA rows only from there. */
+export function mergeProjectRows(main: SheetRow[], ka: SheetRow[] | null): SheetRow[] {
+  if (!ka) return main;
+  return [...main.filter((r) => cityOf(r) !== "KA"), ...ka];
+}

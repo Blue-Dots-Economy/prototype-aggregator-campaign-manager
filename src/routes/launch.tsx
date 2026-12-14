@@ -151,6 +151,8 @@ function LaunchWizard() {
   const [stopped, setStopped] = useState(false);
   const [leaveOutRepeats, setLeaveOutRepeats] = useState(true);
   const [scheduleNote, setScheduleNote] = useState<string | null>(null);
+  const [splitLocked, setSplitLocked] = useState(false);
+  const [splitRunning, setSplitRunning] = useState(false);
   // Pilot only: safety checklist, window presets, retries timeline and batch split.
   const explain = useExplain();
   const [batchSize, setBatchSize] = useState<number | null>(null);
@@ -959,6 +961,7 @@ function LaunchWizard() {
           <div className="space-y-4 max-w-xl">
             {!requested && !batchId && !launching && (
               <div className="space-y-3">
+                {!splitLocked && (
                 <Button
                   onClick={requestCampaign}
                   className="bg-brand text-brand-foreground hover:bg-brand/90 gap-1.5"
@@ -967,6 +970,7 @@ function LaunchWizard() {
                 >
                   {requesting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Rocket className="h-4 w-4" />} Request campaign
                 </Button>
+                )}
                 {canDirectLaunch && batchCount > 1 ? (
                   <SplitLaunch
                     contacts={buildContacts()}
@@ -978,6 +982,8 @@ function LaunchWizard() {
                     disabled={createUncertain || requesting || wrongLanguage || windowEnded || !checksOk}
                     beforeLaunch={() => { const ok = checkPassedStart(); if (!ok) toast.error("The start time had passed. Check the new time and launch again."); return ok; }}
                     onUsageChange={refreshUsage}
+                    onLock={() => setSplitLocked(true)}
+                    onRunningChange={setSplitRunning}
                   />
                 ) : canDirectLaunch && (
                   <div className="space-y-1">
@@ -1072,7 +1078,7 @@ function LaunchWizard() {
       )}
 
       <div className="flex items-center justify-between">
-        <Button variant="outline" onClick={back} disabled={step === 0 || launching}>
+        <Button variant="outline" onClick={back} disabled={step === 0 || launching || splitLocked}>
           <ChevronLeft className="mr-1 h-4 w-4" /> Back
         </Button>
         {step < STEPS.length - 1 ? (
@@ -1080,7 +1086,7 @@ function LaunchWizard() {
             Next <ChevronRight className="ml-1 h-4 w-4" />
           </Button>
         ) : (
-          <Button variant="outline" onClick={() => { fileValidationRef.current++; setStep(0); setBatchId(null); setStartStatus(null); setStartPending(false); setCreateUncertain(false); setValidating(false); setFile(null); setParsed(null); setReport(null); setRequested(false); setLaunchError(null); setSource("upload"); setStopped(false); setLeaveOutRepeats(true); setScheduleNote(null); }}>
+          <Button variant="outline" disabled={splitRunning} onClick={() => { fileValidationRef.current++; setStep(0); setBatchId(null); setStartStatus(null); setStartPending(false); setCreateUncertain(false); setValidating(false); setFile(null); setParsed(null); setReport(null); setRequested(false); setLaunchError(null); setSource("upload"); setStopped(false); setLeaveOutRepeats(true); setScheduleNote(null); setSplitLocked(false); }}>
             Start over
           </Button>
         )}

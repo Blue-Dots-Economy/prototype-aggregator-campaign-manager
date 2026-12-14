@@ -1,5 +1,5 @@
 // Pilot-only additions to the Campaign Launcher wizard. src/routes/launch.tsx renders these only when useExplain() is true.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Loader2, Rocket, X } from "lucide-react";
 import { toast } from "sonner";
@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import type { ScheduleState } from "@/components/ScheduleEditor";
-import { rayaCreateBatch, rayaStartBatch, rayaStopBatch, type RayaContact } from "@/lib/raya.functions";
+import { rayaCreateBatch, rayaFindBatchByName, rayaStartBatch, rayaStopBatch, type RayaContact } from "@/lib/raya.functions";
 import { recordLaunchedBatch } from "@/lib/launched-batches.functions";
 import { BATCH_SIZES, IST_PRESETS, batchNames, formatIst, retryTimeline, splitIntoBatches, type CheckItem } from "@/lib/v2/launch-plan";
 import { cn } from "@/lib/utils";
@@ -82,7 +82,7 @@ export function SafetyChecklist({ items }: { items: CheckItem[] }) {
 type Result = { name: string; batchId: string | null; state: "started" | "created" | "failed" | "stopped"; error?: string };
 
 /** Creates and starts one Raya batch per chunk, in order, with the same schedule. Each start passes the server line check. */
-export function SplitLaunch({ contacts, size, base, agentId, start, record, disabled, beforeLaunch, onUsageChange }: {
+export function SplitLaunch({ contacts, size, base, agentId, start, record, disabled, beforeLaunch, onUsageChange, onLock, onRunningChange }: {
   contacts: RayaContact[];
   size: number;
   base: string;
@@ -93,11 +93,16 @@ export function SplitLaunch({ contacts, size, base, agentId, start, record, disa
   /** Re-checks the start time; false stops the launch. */
   beforeLaunch: () => boolean;
   onUsageChange: () => void;
+  /** Called once the first create is sent: the wizard locks Back and the request path. */
+  onLock: () => void;
+  onRunningChange: (running: boolean) => void;
 }) {
   const createFn = useServerFn(rayaCreateBatch);
   const startFn = useServerFn(rayaStartBatch);
   const stopFn = useServerFn(rayaStopBatch);
   const recordFn = useServerFn(recordLaunchedBatch);
+  const findFn = useServerFn(rayaFindBatchByName);
+  const started = useRef(false);
   const chunks = splitIntoBatches(contacts, size);
   const names = batchNames(base, chunks.length);
   const [results, setResults] = useState<Result[]>([]);
@@ -106,20 +111,40 @@ export function SplitLaunch({ contacts, size, base, agentId, start, record, disa
   const [confirmStop, setConfirmStop] = useState(false);
 
   const run = async () => {
-    if (running || !beforeLaunch()) return;
+    // A ref, not state: a double click must never start a second run.
+    if (started.current || !beforeLaunch()) return;
+    started.current = true;
+    onLock();
     setRunning(true);
+    onRunningChange(true);
     const out: Result[] = [];
     for (let i = 0; i < chunks.length; i++) {
       const r: Result = { name: names[i], batchId: null, state: "failed" };
       out.push(r);
       try {
-        const created = await createFn({ data: { agentId, batchName: names[i], contacts: chunks[i] } }) as { ok: boolean; batchId: string | null; validation?: { message: string } };
+        let created: { ok: boolean; batchId: string | null; validation?: { message: string } };
+        try {
+          created = await createFn({ data: { agentId, batchName: names[i], contacts: chunks[i] } }) as typeof created;
+        } catch (e) {
+          // The create may have reached Raya before the error: look it up so Stop all can reach it.
+          const msg = e instanceof Error ? e.message : "Create failed";
+          const found = await findFn({ data: { agentId, batchName: names[i] } }).catch(() => null);
+          if (found?.complete && found.matches.length === 1) {
+            r.batchId = found.matches[0].batchId;
+            r.state = "created";
+            throw new Error(`${msg}\nRaya did create this batch; it was not started. Stop it below or start it in Raya.`);
+          }
+          throw new Error(`${msg}\nCould not confirm whether Raya created this batch. Check Raya for "${names[i]}" before doing anything else.`);
+        }
         if (!created.ok || !created.batchId) throw new Error(created.validation?.message ?? "Raya did not create the batch.");
         r.batchId = created.batchId;
         r.state = "created";
         try {
           await recordFn({ data: { batchId: created.batchId, agentId, batchName: names[i], inputRows: chunks[i], ...record } });
-        } catch (e) { console.error("recordLaunchedBatch failed", e); }
+        } catch (e) {
+          console.error("recordLaunchedBatch failed", e);
+          toast.warning(`${names[i]}: started without a launch record, so later repeat checks will miss these people.`);
+        }
         await startFn({ data: { batchId: created.batchId, ...start } });
         r.state = "started";
       } catch (e) {
@@ -132,6 +157,7 @@ export function SplitLaunch({ contacts, size, base, agentId, start, record, disa
     }
     onUsageChange();
     setRunning(false);
+    onRunningChange(false);
   };
 
   const stopAll = async () => {
