@@ -10,6 +10,7 @@ import { CampaignVerdict } from "@/components/campaigns/CampaignVerdict";
 import { CampaignSuccess } from "@/components/campaigns/CampaignSuccess";
 import { CampaignVerdictDkb } from "@/components/campaigns/CampaignVerdictDkb";
 import { CampaignSuccessDkb } from "@/components/campaigns/CampaignSuccessDkb";
+import { CampaignDeepPanel } from "@/components/campaigns/BatchDeepDive";
 import { humanizeCampaignType } from "@/lib/campaign-name";
 import { LoadingState, NoDataState, ErrorState } from "@/components/EmptyState";
 import {
@@ -180,6 +181,8 @@ function CampaignReviewDetail() {
         campaign={current.campaignType}
         comparison={{ mode: "state-average", region, label }}
       />
+
+      <CampaignDeepPanel program={config.id} campaignType={current.campaignType} date={current.campaignDate ?? null} />
 
     </div>
   );

@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Add bounded service-only Campaign batch stats and deep-dive reads with signed session and city scopes.
+- [x] Add live-batch call stats, Needs attention filtering, batch results links and the standalone batch deep dive.
+- [x] Add the campaign-level Raya deep dive and verify pure helpers, authorization, SQL aggregates, typecheck, tests and build.
+
 - [x] Add service-only bounded Results aggregates and scoped read functions.
 - [x] Add the standalone Results page, URL filters, reporting sections and navigation.
 - [x] Test Results calculations, authorization and permissions; verify typecheck, full suite, build and browser.

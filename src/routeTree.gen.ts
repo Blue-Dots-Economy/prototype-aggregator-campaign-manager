@@ -26,6 +26,7 @@ import { Route as UserLevelAnalysisRouteImport } from './routes/user-level-analy
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as CampaignsCampaignRouteImport } from './routes/campaigns_.$campaign'
 import { Route as ReviewCallIdRouteImport } from './routes/review_.$callId'
+import { Route as CampaignsBatchBatchIdRouteImport } from './routes/campaigns_.batch.$batchId'
 import { Route as ApiPublicHooksRayaSyncRouteImport } from './routes/api/public/hooks/raya-sync'
 import { Route as ApiPublicHooksSyncSnapshotsRouteImport } from './routes/api/public/hooks/sync-snapshots'
 import { Route as ApiPublicHooksZeffyWebhookRouteImport } from './routes/api.public/hooks.zeffy-webhook'
@@ -115,6 +116,11 @@ const ReviewCallIdRoute = ReviewCallIdRouteImport.update({
   path: '/review/$callId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CampaignsBatchBatchIdRoute = CampaignsBatchBatchIdRouteImport.update({
+  id: '/campaigns_/batch/$batchId',
+  path: '/campaigns/batch/$batchId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksRayaSyncRoute = ApiPublicHooksRayaSyncRouteImport.update({
   id: '/api/public/hooks/raya-sync',
   path: '/api/public/hooks/raya-sync',
@@ -151,6 +157,7 @@ export interface FileRoutesByFullPath {
   '/auth/callback': typeof AuthCallbackRoute
   '/campaigns/$campaign': typeof CampaignsCampaignRoute
   '/review/$callId': typeof ReviewCallIdRoute
+  '/campaigns/batch/$batchId': typeof CampaignsBatchBatchIdRoute
   '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
   '/api/public/hooks/sync-snapshots': typeof ApiPublicHooksSyncSnapshotsRoute
   '/api/public/hooks/zeffy-webhook': typeof ApiPublicHooksZeffyWebhookRoute
@@ -173,6 +180,7 @@ export interface FileRoutesByTo {
   '/auth/callback': typeof AuthCallbackRoute
   '/campaigns/$campaign': typeof CampaignsCampaignRoute
   '/review/$callId': typeof ReviewCallIdRoute
+  '/campaigns/batch/$batchId': typeof CampaignsBatchBatchIdRoute
   '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
   '/api/public/hooks/sync-snapshots': typeof ApiPublicHooksSyncSnapshotsRoute
   '/api/public/hooks/zeffy-webhook': typeof ApiPublicHooksZeffyWebhookRoute
@@ -196,6 +204,7 @@ export interface FileRoutesById {
   '/auth/callback': typeof AuthCallbackRoute
   '/campaigns_/$campaign': typeof CampaignsCampaignRoute
   '/review_/$callId': typeof ReviewCallIdRoute
+  '/campaigns_/batch/$batchId': typeof CampaignsBatchBatchIdRoute
   '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
   '/api/public/hooks/sync-snapshots': typeof ApiPublicHooksSyncSnapshotsRoute
   '/api/public/hooks/zeffy-webhook': typeof ApiPublicHooksZeffyWebhookRoute
@@ -220,6 +229,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/campaigns/$campaign'
     | '/review/$callId'
+    | '/campaigns/batch/$batchId'
     | '/api/public/hooks/raya-sync'
     | '/api/public/hooks/sync-snapshots'
     | '/api/public/hooks/zeffy-webhook'
@@ -242,6 +252,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/campaigns/$campaign'
     | '/review/$callId'
+    | '/campaigns/batch/$batchId'
     | '/api/public/hooks/raya-sync'
     | '/api/public/hooks/sync-snapshots'
     | '/api/public/hooks/zeffy-webhook'
@@ -264,6 +275,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/campaigns_/$campaign'
     | '/review_/$callId'
+    | '/campaigns_/batch/$batchId'
     | '/api/public/hooks/raya-sync'
     | '/api/public/hooks/sync-snapshots'
     | '/api/public/hooks/zeffy-webhook'
@@ -287,6 +299,7 @@ export interface RootRouteChildren {
   AuthCallbackRoute: typeof AuthCallbackRoute
   CampaignsCampaignRoute: typeof CampaignsCampaignRoute
   ReviewCallIdRoute: typeof ReviewCallIdRoute
+  CampaignsBatchBatchIdRoute: typeof CampaignsBatchBatchIdRoute
   ApiPublicHooksRayaSyncRoute: typeof ApiPublicHooksRayaSyncRoute
   ApiPublicHooksSyncSnapshotsRoute: typeof ApiPublicHooksSyncSnapshotsRoute
   ApiPublicHooksZeffyWebhookRoute: typeof ApiPublicHooksZeffyWebhookRoute
@@ -413,6 +426,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReviewCallIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/campaigns_/batch/$batchId': {
+      id: '/campaigns_/batch/$batchId'
+      path: '/campaigns/batch/$batchId'
+      fullPath: '/campaigns/batch/$batchId'
+      preLoaderRoute: typeof CampaignsBatchBatchIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/raya-sync': {
       id: '/api/public/hooks/raya-sync'
       path: '/api/public/hooks/raya-sync'
@@ -455,6 +475,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthCallbackRoute: AuthCallbackRoute,
   CampaignsCampaignRoute: CampaignsCampaignRoute,
   ReviewCallIdRoute: ReviewCallIdRoute,
+  CampaignsBatchBatchIdRoute: CampaignsBatchBatchIdRoute,
   ApiPublicHooksRayaSyncRoute: ApiPublicHooksRayaSyncRoute,
   ApiPublicHooksSyncSnapshotsRoute: ApiPublicHooksSyncSnapshotsRoute,
   ApiPublicHooksZeffyWebhookRoute: ApiPublicHooksZeffyWebhookRoute,

@@ -43,3 +43,4 @@
 
 - Results reads only the local Raya mirror through service-only aggregate RPCs after requireSessionRead and campaignReadScope; registered-agent city intersections and date bounds apply to options and comparisons too, preventing metadata or historical scope leaks.
 - Results keeps source contribution math in results-moved.ts and client-safe projections in results.model.ts; unknown raw flags stay unavailable rather than becoming negative results.
+- Campaign batch reporting is read-only, excludes test calls, uses bounded service-only aggregates, derives registered bot cities through the Results projection, and rechecks VoiceEra launch/city scope for stats, deep dives and peers; never add dial or launch behavior to these reads.

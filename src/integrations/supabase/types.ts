@@ -1501,6 +1501,41 @@ export type Database = {
           live_postings: number
         }[]
       }
+      campaign_batch_deep: {
+        Args: { p_batch_ids: string[]; p_from?: string; p_program?: string }
+        Returns: Json
+      }
+      campaign_batch_peers: {
+        Args: { p_batch_id: string; p_from?: string; p_program?: string }
+        Returns: {
+          answered: number
+          batch_id: string
+          first_day: string
+          name: string
+          no_words: number
+          opening: number
+          people: number
+          reached: number
+          staged: number
+          talk: number
+          voicemail: number
+        }[]
+      }
+      campaign_batch_stats: {
+        Args: { p_batch_ids: string[]; p_from?: string; p_program?: string }
+        Returns: {
+          batch_id: string
+          calls: number
+          connected: number
+          first_day: string
+          last_call: string
+          last_day: string
+          out_calls: number
+          out_connected: number
+          people: number
+          reached: number
+        }[]
+      }
       dispatch_raya_sync_hook: { Args: never; Returns: undefined }
       get_bluedot_members: {
         Args: {
