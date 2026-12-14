@@ -3,9 +3,11 @@ import { Link } from "@tanstack/react-router";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SOURCE_LABEL, type Term } from "@/lib/glossary";
 import { cn } from "@/lib/utils";
+import { useExplain } from "./ExplainContext";
 
 /** (i) button that opens the full definition of a number. */
 export function TermInfo({ term, className }: { term: Term; className?: string }) {
+  if (!useExplain()) return null;
   return (
     <Popover>
       <PopoverTrigger asChild>

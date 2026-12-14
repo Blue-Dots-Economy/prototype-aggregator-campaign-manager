@@ -51,6 +51,7 @@ export interface RayaSyncDashboardDto {
 
 export const fetchRayaSyncDashboard = createServerFn({ method: "GET" })
   .handler(async (): Promise<RayaSyncDashboardDto> => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireAdmin } = await import("./write-auth.server");
     await requireAdmin();
     const { loadRayaSyncDashboard } = await import("./raya-sync.server");
@@ -59,6 +60,7 @@ export const fetchRayaSyncDashboard = createServerFn({ method: "GET" })
 
 export const runRayaSyncNow = createServerFn({ method: "POST" })
   .handler(async (): Promise<RayaSyncResult> => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireAdmin } = await import("./write-auth.server");
     await requireAdmin();
     const { performRayaSync } = await import("./raya-sync.server");
@@ -68,6 +70,7 @@ export const runRayaSyncNow = createServerFn({ method: "POST" })
 
 export const runRayaBackfill = createServerFn({ method: "POST" })
   .handler(async (): Promise<RayaSyncResult> => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireAdmin } = await import("./write-auth.server");
     await requireAdmin();
     const { performRayaSync } = await import("./raya-sync.server");

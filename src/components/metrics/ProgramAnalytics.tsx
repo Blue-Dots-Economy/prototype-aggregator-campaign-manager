@@ -39,6 +39,7 @@ import { fetchAllReviewedCallIds } from "@/lib/review.functions";
 import { useAuth } from "@/auth/context";
 import type { OverviewFilterValue } from "@/components/metrics/OverviewFilters";
 import { TermLabel } from "@/components/explain/TermLabel";
+import { useExplain } from "@/components/explain/ExplainContext";
 
 
 async function copyText(text: string): Promise<boolean> {
@@ -213,6 +214,7 @@ export function ProgramAnalytics({
   const fetchIds = useServerFn(fetchFunnelCallIds);
   const fetchAllReviewed = useServerFn(fetchAllReviewedCallIds);
   const { session } = useAuth();
+  const explain = useExplain();
 
   if (query.isLoading && !data) return <LoadingState />;
   if (query.isError || data?.error) {
@@ -248,7 +250,7 @@ export function ProgramAnalytics({
     : undefined;
 
   // The baseline query has no date limit, so say "all-time", not "avg".
-  const comparisonLabel = comparison ? `vs ${comparison.region ?? "all regions"} all-time` : undefined;
+  const comparisonLabel = comparison ? (explain ? `vs ${comparison.region ?? "all regions"} all-time` : `vs ${comparison.label} avg`) : undefined;
 
   const handleStageClick = async (stage: string, action: "copy" | "review") => {
     if (action === "review" && (session?.email ?? "").toLowerCase() === "admin@bluedots.com") {
@@ -322,9 +324,13 @@ export function ProgramAnalytics({
       )}
       {comparison && (
         <div className="text-xs text-muted-foreground">
-          <TermLabel id="region-baseline">
-            Arrows compare with <span className="font-medium text-foreground">{comparison.region ?? "all regions"}, all dates</span>
-          </TermLabel>
+          {explain ? (
+            <TermLabel id="region-baseline">
+              Arrows compare with <span className="font-medium text-foreground">{comparison.region ?? "all regions"}, all dates</span>
+            </TermLabel>
+          ) : (
+            <>Compared to <span className="font-medium text-foreground">{comparison.label} average</span></>
+          )}
         </div>
       )}
       {hasMetrics ? (
@@ -425,7 +431,7 @@ export function ProgramAnalytics({
 
 
           <div className="grid gap-4 lg:grid-cols-3">
-            <Panel title="Job status" description="Verification outcome per call" term="dkb-job-status">
+            <Panel title="Job status" description={explain ? "Verification outcome per call" : "Verification outcome per posting"} term="dkb-job-status">
               <div className="h-64">
                 <ResponsiveContainer>
                   <PieChart>
@@ -516,7 +522,7 @@ export function ProgramAnalytics({
 
 
           <div className="grid gap-4 lg:grid-cols-3">
-            <Panel className="lg:col-span-2" title="Intent score distribution" description="All calls with a score of 1–10, bucketed" term="intent-distribution">
+            <Panel className="lg:col-span-2" title="Intent score distribution" description={explain ? "All calls with a score of 1–10, bucketed" : "Engaged callers only (score 1–10), bucketed"} term="intent-distribution">
               <div className="h-64">
                 <ResponsiveContainer>
                   <BarChart
@@ -547,7 +553,7 @@ export function ProgramAnalytics({
               </div>
             </Panel>
 
-            <Panel title="Region split" description="By campaign city (KA = Hubli-Dharwad, GZB = Ghaziabad)" term="region-split">
+            <Panel title="Region split" description={explain ? "By campaign city (KA = Hubli-Dharwad, GZB = Ghaziabad)" : "KA vs GZB"} term="region-split">
               <div className="h-64">
                 <ResponsiveContainer>
                   <BarChart data={regions} layout="vertical" margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>

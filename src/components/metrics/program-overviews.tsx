@@ -4,6 +4,7 @@ import { Info } from "lucide-react";
 import { MetricSection, SplitBar } from "@/components/metrics/primitives";
 import { MetricCard } from "@/components/metrics/MetricCard";
 import { TermLabel } from "@/components/explain/TermLabel";
+import { useExplain } from "@/components/explain/ExplainContext";
 import { VerticalFunnel, type VerticalFunnelStage, type FunnelColor } from "@/components/metrics/VerticalFunnel";
 
 export interface DailyPoint {
@@ -168,6 +169,7 @@ export function KkbOverviewMetrics({
   stageDurations?: Record<string, number>;
   callOutcomes?: CallOutcomeCount[];
 }) {
+  const explain = useExplain();
   const appRate = m.answeredSeekers > 0 ? (m.appliedSeekers / m.answeredSeekers) * 100 : 0;
   const productivePct = m.totalCalls > 0 ? (m.productiveCalls / m.totalCalls) * 100 : 0;
   const prevAppRate =
@@ -210,7 +212,7 @@ export function KkbOverviewMetrics({
   const stageDefs: Array<{ key: string; label: string; description: string; color: FunnelColor; extraSub?: string; term?: string }> = [
     { key: "calls", label: "Calls made", description: "All dialled attempts", color: "blue", extraSub: topExtraSub, term: "kkb-calls-made" },
     { key: "picked", label: "Picked up", description: "Seeker answered", color: "green", term: "kkb-picked-up" },
-    { key: "engaged", label: "Engaged", description: "Bot marked the person as taking part", color: "green", term: "kkb-engaged" },
+    { key: "engaged", label: "Engaged", description: explain ? "Bot marked the person as taking part" : "3+ real conversation turns", color: "green", term: "kkb-engaged" },
     { key: "jobs", label: "Jobs shown", description: "Bot presented openings", color: "amber", term: "kkb-jobs-shown" },
     { key: "intent", label: "High-Intent (≥5)", description: "Intent score ≥ 5", color: "coral", term: "kkb-high-intent" },
     { key: "apps", label: "Applications", description: `${(m.applicationsSubmitted ?? 0).toLocaleString()} submitted + ${(m.applicationsBlocked ?? 0).toLocaleString()} blocked`, color: "coral", term: "kkb-applications" },
@@ -263,6 +265,7 @@ export function KkbOverviewMetrics({
               />
               <MetricCard
                 term="kkb-high-intent"
+                legacyLabel="High Intent Seekers"
                 value={m.highIntentCalls}
                 sub={previous ? undefined : "Intent score ≥ 5"}
                 previous={prev(previous, "highIntentCalls")}
@@ -305,6 +308,7 @@ export function DkbOverviewMetrics({
   onFunnelStageClick?: (key: string, action: "copy" | "review") => void;
   stageDurations?: Record<string, number>;
 }) {
+  const explain = useExplain();
   const pickupPct = m.totalCalls > 0 ? (m.answeredCalls / m.totalCalls) * 100 : 0;
   const productiveDenom = m.totalCalls;
   const productivePct = productiveDenom > 0 ? (m.productiveCalls / productiveDenom) * 100 : 0;
@@ -382,6 +386,7 @@ export function DkbOverviewMetrics({
               />
               <MetricCard
                 term="dkb-high-intent"
+                legacyLabel="High intent providers"
                 value={highIntentTotal}
                 sub={previous ? undefined : "Intent score ≥ 5"}
                 previous={prevHighIntent}
@@ -486,7 +491,7 @@ export function DkbOverviewMetrics({
             term="dkb-total-calls"
             label="Total calls"
             value={m.totalCalls}
-            sub={previous ? undefined : "All calls in the sheet"}
+            sub={previous ? undefined : explain ? "All calls in the sheet" : "All dialled attempts"}
             previous={prev(previous, "totalCalls")}
             comparisonLabel={comparisonLabel}
             trend={series(perDay, (p) => p.rows)}

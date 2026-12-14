@@ -9,6 +9,7 @@ import { buildStatusMap, getReviewKey, type ReviewCall } from "@/lib/review-ui";
 import { CallCard } from "@/components/review/CallCard";
 import { PageHeader } from "@/components/explain/PageHeader";
 import { TermLabel } from "@/components/explain/TermLabel";
+import { useExplain } from "@/components/explain/ExplainContext";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -81,6 +82,7 @@ function StatCard({ label, value, tone }: { label: React.ReactNode; value: numbe
 }
 
 function ReviewHub() {
+  const explain = useExplain();
   const { programId } = useProgram();
   const { session } = useAuth();
   const voicera = session?.role === "voicera";
@@ -295,12 +297,22 @@ function ReviewHub() {
             {email ? <>Reviewing as <span className="font-medium text-foreground">{email}</span></> : "Not signed in"}
             {" · "}<span className="uppercase">{dataset}</span>
           </p>
+      } legacy={
+        <div className="flex items-end justify-between gap-3 flex-wrap">
+          <div>
+            <h1 className="text-2xl font-semibold">Review hub</h1>
+            <p className="text-xs text-muted-foreground mt-1">
+              {email ? <>Reviewing as <span className="font-medium text-foreground">{email}</span></> : "Not signed in"}
+              {" · "}<span className="uppercase">{dataset}</span>
+            </p>
+          </div>
+        </div>
       } />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <StatCard label={<TermLabel id="review-total" />} value={stats.total} />
-        <StatCard label={<TermLabel id="review-pending" />} value={stats.pending} tone="text-amber-600" />
-        <StatCard label={<TermLabel id="review-reviewed" />} value={stats.reviewed} tone="text-emerald-600" />
+        <StatCard label={explain ? <TermLabel id="review-total" /> : "Total Call Recordings"} value={stats.total} />
+        <StatCard label={explain ? <TermLabel id="review-pending" /> : "Pending"} value={stats.pending} tone="text-amber-600" />
+        <StatCard label={explain ? <TermLabel id="review-reviewed" /> : "Reviewed"} value={stats.reviewed} tone="text-emerald-600" />
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-4">

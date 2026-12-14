@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ admin: vi.fn(), session: vi.fn(), raya: vi.fn() }));
+const mocks = vi.hoisted(() => ({ admin: vi.fn(), session: vi.fn(), raya: vi.fn(), pilot: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
   let validate = (value: unknown) => value;
   const builder = {
@@ -11,7 +11,7 @@ vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
   };
   return builder;
 } }));
-vi.mock("./write-auth.server", () => ({ requireAdmin: mocks.admin, requireSessionRead: mocks.session }));
+vi.mock("./write-auth.server", () => ({ requireAdmin: mocks.admin, requireSessionRead: mocks.session, requirePilot: mocks.pilot }));
 vi.mock("./raya-api", () => ({ rayaFetch: mocks.raya }));
 
 import {
@@ -23,6 +23,7 @@ import { buildAutopilotPlans } from "./autopilot/plan.server";
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.admin.mockRejectedValue(new Error("Unauthorized"));
+  mocks.pilot.mockResolvedValue("gaurav.khandelwal@ekstepplus.org");
   mocks.raya.mockImplementation(() => { throw new Error("Phase A must not call Raya"); });
 });
 
@@ -38,6 +39,13 @@ describe("Autopilot admin function authorization and Raya isolation", () => {
   ] as const) it(`${name} rejects a non-admin before any data or Raya work`, async () => {
     await expect(fn({ data } as never)).rejects.toThrow("Unauthorized");
     expect(mocks.raya).not.toHaveBeenCalled();
+  });
+
+  it("refuses every Autopilot call from a login other than the pilot", async () => {
+    mocks.pilot.mockRejectedValue(new Error("Unauthorized"));
+    mocks.admin.mockResolvedValue("other.admin@example.invalid");
+    await expect(buildNowFn({ data: {} } as never)).rejects.toThrow("Unauthorized");
+    expect(mocks.admin).not.toHaveBeenCalled();
   });
 
   it("keeps Raya calls and batch endpoints out of every Phase A source file", () => {

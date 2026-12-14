@@ -19,7 +19,7 @@ describe("navFor", () => {
   });
   it("hides pages a role cannot open", () => {
     expect(paths("coordinator")).not.toContain("/settings");
-    expect(paths("ecosystem")).toEqual(["/user-level-analysis", "/", "/results", "/ecosystem-view"]);
+    expect(paths("ecosystem")).toEqual(["/user-level-analysis", "/", "/ecosystem-view"]);
   });
   it("titles nested pages from their section", () => {
     expect(titleFor("/campaigns/batch/1")).toBe("Campaigns");

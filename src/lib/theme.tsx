@@ -3,13 +3,17 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 export type Theme = "light" | "dark" | "system";
 const KEY = "rozgar-theme";
 
+// Default is the system setting, as before; the pilot login is switched to light by AppShell.
 export function getStoredTheme(): Theme {
-  if (typeof window === "undefined") return "light";
+  if (typeof window === "undefined") return "system";
   try {
     const t = window.localStorage.getItem(KEY);
     if (t === "light" || t === "dark" || t === "system") return t;
   } catch { /* ignore */ }
-  return "light";
+  return "system";
+}
+export function hasStoredTheme(): boolean {
+  try { return typeof window !== "undefined" && !!window.localStorage.getItem(KEY); } catch { return false; }
 }
 function systemPrefersDark(): boolean {
   return typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;

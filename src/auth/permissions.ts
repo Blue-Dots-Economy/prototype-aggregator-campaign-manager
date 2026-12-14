@@ -27,9 +27,17 @@ export function landingFor(role: Role | undefined): string {
   return role ? DEFAULT_LANDING[role] ?? "/user-level-analysis" : "/login";
 }
 
+// Pages added for Gaurav's pilot. Only his login opens them, whatever the role.
+export const PILOT_ONLY_ROUTES = ["/results", "/calls", "/bot-doctor", "/tonight", "/autopilot", "/settings/autopilot", "/data", "/glossary", "/campaigns/batch"];
+export function isPilotOnlyRoute(pathname: string): boolean {
+  return PILOT_ONLY_ROUTES.some((r) => pathname === r || pathname.startsWith(r + "/"));
+}
+
 // "/" must match exactly (it's Campaign Overview), everything else is a prefix match.
-export function canAccess(role: Role | undefined, pathname: string): boolean {
+// Pass the login email: without the pilot email, pilot-only pages are refused.
+export function canAccess(role: Role | undefined, pathname: string, email?: string | null): boolean {
   if (!role) return false;
+  if (isPilotOnlyRoute(pathname) && !isBlueDotsV2Pilot(email)) return false;
   const allowed = ROLE_ROUTES[role] ?? [];
   if (allowed.includes("*")) return true;
   return allowed.some((r) =>

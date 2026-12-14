@@ -19,7 +19,7 @@ import { campaignIssuesFn, campaignReportFn, doctorFn, issuesFn, runIssuesBackfi
 const secret = "bot-doctor-test-only-signing-secret";
 async function signed(role = "admin") {
   mocks.actor.mockResolvedValue({ data: { role, active: true }, error: null });
-  const token = await new SignJWT({ email: "doctor@example.invalid" }).setProtectedHeader({ alg: "HS256" }).setExpirationTime("1h").sign(new TextEncoder().encode(secret));
+  const token = await new SignJWT({ email: "gaurav.khandelwal@ekstepplus.org" }).setProtectedHeader({ alg: "HS256" }).setExpirationTime("1h").sign(new TextEncoder().encode(secret));
   mocks.cookie.mockImplementation((name: string) => name === "bd_session" ? token : undefined);
 }
 beforeEach(async () => {

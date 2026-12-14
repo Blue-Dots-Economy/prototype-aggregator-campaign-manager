@@ -12,6 +12,7 @@ import { needsAttention } from "@/lib/campaign-deep";
 import { CampaignCalendar } from "@/components/campaigns/CampaignCalendar";
 import { PageHeader } from "@/components/explain/PageHeader";
 import { TermLabel } from "@/components/explain/TermLabel";
+import { useExplain } from "@/components/explain/ExplainContext";
 
 import { Panel } from "@/components/Panel";
 import { LoadingState, ErrorState } from "@/components/EmptyState";
@@ -23,6 +24,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { listProgramLiveBatches, getBatchLiveDetail, type LiveBatch } from "@/lib/raya-live.functions";
 import { useAuth } from "@/auth/context";
+import { isBlueDotsV2Pilot } from "@/auth/permissions";
 import { rayaStopBatch } from "@/lib/raya.functions";
 import { exportBatchToStaging } from "@/lib/raya-export.functions";
 import { cn } from "@/lib/utils";
@@ -68,7 +70,12 @@ function CampaignsPage() {
   const [openLiveBatch, setOpenLiveBatch] = useState<LiveBatch | null>(null);
   return (
     <div className="space-y-8">
-      <PageHeader title="Campaigns" purpose="Live Raya batches right now, and how each finished campaign day did." sources={["raya", "snapshot"]} />
+      <PageHeader title="Campaigns" purpose="Live Raya batches right now, and how each finished campaign day did." sources={["raya", "snapshot"]} legacy={
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Campaigns</h1>
+          <p className="text-sm text-muted-foreground mt-1">Live calling batches stream from Raya in real time. Completed campaigns come from the synced sheet — open any one to review its performance.</p>
+        </div>
+      } />
       <LiveBatchesSection program={config.id} onOpen={setOpenLiveBatch} />
       <CompletedCampaigns />
       <LiveBatchDetailDialog batch={openLiveBatch} program={config.id} onClose={() => setOpenLiveBatch(null)} />
@@ -79,6 +86,7 @@ function CampaignsPage() {
 interface CampaignLike { campaignType: string; campaignDate: string | null; region: string | null; totalCalls: number; answered: number; engaged: number; converted: number; }
 
 function CompletedCampaigns() {
+  const explain = useExplain();
   const { config } = useProgram();
   const isDkb = config.id === "dkb";
   const successLabel = isDkb ? "Active providers" : "Converted";
@@ -115,7 +123,7 @@ function CompletedCampaigns() {
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Completed campaigns</h2>
           <p className="text-xs text-muted-foreground mt-1">Drill into one campaign and compare it to its region's average.</p>
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 text-[11px] text-muted-foreground"><TermLabel id="completed-calls" /><TermLabel id="completed-answered" /><TermLabel id="completed-engaged" /><TermLabel id="completed-converted">{successLabel}</TermLabel></p>
+          {explain && <p className="mt-1 flex flex-wrap items-center gap-x-3 text-[11px] text-muted-foreground"><TermLabel id="completed-calls" /><TermLabel id="completed-answered" /><TermLabel id="completed-engaged" /><TermLabel id="completed-converted">{successLabel}</TermLabel></p>}
         </div>
         <div className="flex items-center gap-2">
           <div className="inline-flex rounded-md border border-border bg-card p-0.5 text-xs">
@@ -241,6 +249,9 @@ function Metric({ label, value, align }: { label: string; value: string; align?:
 function LiveBatchesSection({ program, onOpen }: { program: "kkb" | "dkb"; onOpen: (b: LiveBatch) => void }) {
   const listFn = useServerFn(listProgramLiveBatches);
   const statsFn = useServerFn(getBatchCallStats);
+  // Raya call stats on batch cards are a pilot feature; other logins see the cards as before.
+  const { session } = useAuth();
+  const pilot = isBlueDotsV2Pilot(session?.email);
   const visible = useTabVisible();
   const query = useQuery({ queryKey: ["live-batches", program], queryFn: () => listFn({ data: { program } }), staleTime: 20_000, refetchInterval: visible ? 30_000 : false, refetchOnWindowFocus: false });
   const batches = query.data?.ok ? query.data.batches : [];
@@ -262,7 +273,7 @@ function LiveBatchesSection({ program, onOpen }: { program: "kkb" | "dkb"; onOpe
       }
       return stats;
     },
-    enabled: statIds.length > 0,
+    enabled: pilot && statIds.length > 0,
     staleTime: 30_000,
   });
   const statsById = useMemo(() => new Map((statsQuery.data ?? []).map((stat) => [stat.batch_id, stat])), [statsQuery.data]);
@@ -294,7 +305,7 @@ function LiveBatchesSection({ program, onOpen }: { program: "kkb" | "dkb"; onOpe
                 {runningCount} live
               </Badge>
             )}
-            <Button type="button" size="sm" variant={attentionOnly ? "default" : "outline"} aria-pressed={attentionOnly} onClick={() => setAttentionOnly((value) => !value)}>Needs attention · {attentionCount}</Button>
+            {pilot && <Button type="button" size="sm" variant={attentionOnly ? "default" : "outline"} aria-pressed={attentionOnly} onClick={() => setAttentionOnly((value) => !value)}>Needs attention · {attentionCount}</Button>}
             <div className="relative w-56">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search batches" className="pl-8 h-8 text-xs" />
@@ -315,7 +326,7 @@ function LiveBatchesSection({ program, onOpen }: { program: "kkb" | "dkb"; onOpe
           {active.length > 0 ? (
             <div className="space-y-2">
               <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Active · {active.length}</h3>
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{active.map((b) => <LiveBatchCard key={b.batchId} batch={b} stats={statsById.get(b.batchId)} statsLoading={statsQuery.isLoading} onOpen={() => onOpen(b)} />)}</div>
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{active.map((b) => <LiveBatchCard key={b.batchId} pilot={pilot} batch={b} stats={statsById.get(b.batchId)} statsLoading={statsQuery.isLoading} onOpen={() => onOpen(b)} />)}</div>
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">No active or scheduled batches right now.</p>
@@ -326,7 +337,7 @@ function LiveBatchesSection({ program, onOpen }: { program: "kkb" | "dkb"; onOpe
                 <span>Inactive / completed · {inactive.length}</span>
                 <ChevronDown className={cn("h-4 w-4 transition-transform", showInactive && "rotate-180")} />
               </button>
-              {showInactive && <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{inactive.map((b) => <LiveBatchCard key={b.batchId} batch={b} stats={statsById.get(b.batchId)} statsLoading={statsQuery.isLoading} onOpen={() => onOpen(b)} compact />)}</div>}
+              {showInactive && <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{inactive.map((b) => <LiveBatchCard key={b.batchId} pilot={pilot} batch={b} stats={statsById.get(b.batchId)} statsLoading={statsQuery.isLoading} onOpen={() => onOpen(b)} compact />)}</div>}
             </div>
           )}
           {active.length === 0 && inactive.length === 0 && (search || attentionOnly) && (
@@ -337,7 +348,7 @@ function LiveBatchesSection({ program, onOpen }: { program: "kkb" | "dkb"; onOpe
     </Panel>
   );
 }
-function LiveBatchCard({ batch, stats, statsLoading, onOpen, compact }: { batch: LiveBatch; stats?: CampaignBatchStat; statsLoading: boolean; onOpen: () => void; compact?: boolean }) {
+function LiveBatchCard({ batch, pilot, stats, statsLoading, onOpen, compact }: { batch: LiveBatch; pilot: boolean; stats?: CampaignBatchStat; statsLoading: boolean; onOpen: () => void; compact?: boolean }) {
   const isRunning = RUNNING_STATUSES.has(batch.status);
   const p = batch.total > 0 ? Math.round((batch.dialed / batch.total) * 100) : 0;
   return (
@@ -349,10 +360,10 @@ function LiveBatchCard({ batch, stats, statsLoading, onOpen, compact }: { batch:
         </div>
         <div className={cn(compact ? "mt-2" : "mt-3", "space-y-1")}><Progress value={p} className="h-1.5" /><p className="text-[11px] text-muted-foreground tabular-nums">{batch.estimated && batch.dialed === 0 ? "No counts from Raya yet" : `${batch.estimated ? "≈" : ""}${batch.dialed} / ${batch.total || "?"} dialed · ${batch.pickedUp} picked up`}</p></div>
       </button>
-      <div className="flex items-center justify-between gap-2 border-t bg-muted/20 px-3 py-2 text-[11px]">
+      {pilot && <div className="flex items-center justify-between gap-2 border-t bg-muted/20 px-3 py-2 text-[11px]">
         <p className="text-muted-foreground tabular-nums">{stats ? <><TermLabel id="connect-rate">Connect {pct(stats.out_connected, stats.out_calls)}</TermLabel> · <TermLabel id="people-reached">{stats.reached.toLocaleString("en-IN")} of {stats.people.toLocaleString("en-IN")} people reached</TermLabel></> : statsLoading ? "Loading synced calls…" : "No synced calls yet"}</p>
         <Link to="/campaigns/batch/$batchId" params={{ batchId: batch.batchId }} className="shrink-0 font-medium text-brand">Results →</Link>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -394,7 +405,7 @@ function LiveBatchDetailDialog({ batch, program, onClose }: { batch: LiveBatch |
         {!batch ? null : (
           <div className="space-y-5">
             <div><div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground tabular-nums"><span>{estimated && dialed === 0 ? "No counts from Raya yet" : `${estimated ? "≈" : ""}${dialed} / ${total || "?"} dialed`}</span><span>{estimated ? "≈" : ""}{p}%</span></div><Progress value={p} className="h-2" /></div>
-            <div><h4 className="mb-2 text-sm font-semibold"><TermLabel id="live-status">Live status</TermLabel></h4><div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6"><StatusTile label="Pending" value={d?.pending ?? 0} accent="muted" /><StatusTile label="Calling" value={d?.inProgress ?? 0} accent="amber" /><StatusTile label="Picked up" value={d?.pickedUp ?? 0} accent="brand" /><StatusTile label="Completed" value={d?.completed ?? 0} accent="brand" /><StatusTile label="Unanswered" value={d?.unanswered ?? 0} accent="muted" /><StatusTile label="Failed" value={d?.failed ?? 0} accent="rose" /></div></div>
+            <div>{isBlueDotsV2Pilot(session?.email) && <h4 className="mb-2 text-sm font-semibold"><TermLabel id="live-status">Live status</TermLabel></h4>}<div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6"><StatusTile label="Pending" value={d?.pending ?? 0} accent="muted" /><StatusTile label="Calling" value={d?.inProgress ?? 0} accent="amber" /><StatusTile label="Picked up" value={d?.pickedUp ?? 0} accent="brand" /><StatusTile label="Completed" value={d?.completed ?? 0} accent="brand" /><StatusTile label="Unanswered" value={d?.unanswered ?? 0} accent="muted" /><StatusTile label="Failed" value={d?.failed ?? 0} accent="rose" /></div></div>
             <div className="grid gap-2 rounded-lg border bg-muted/20 p-3 text-xs sm:grid-cols-2"><Meta label="Agent" value={d?.agentName || batch.agentName} /><Meta label="Schedule" value={formatSchedule(d?.schedule ?? batch.schedule)} /><Meta label={<TermLabel id="batch-settings">Concurrency</TermLabel>} value={String(d?.concurrency ?? batch.concurrency ?? "—")} /><Meta label={<TermLabel id="batch-settings">Max retries</TermLabel>} value={String(d?.maxRetries ?? batch.maxRetries ?? "—")} /><Meta label="Batch ID" value={batch.batchId} mono /><Meta label="Created" value={d?.createdAt ? new Date(d.createdAt).toLocaleString() : batch.createdAt ? new Date(batch.createdAt).toLocaleString() : "—"} /></div>
             <div><h4 className="mb-2 text-sm font-semibold">Recent calls</h4>{!d || d.recent.length === 0 ? <p className="text-xs text-muted-foreground">No recent calls yet.</p> : (<div className="overflow-hidden rounded-md border"><Table><TableHeader><TableRow><TableHead>Phone</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Duration</TableHead></TableRow></TableHeader><TableBody>{d.recent.map((c, i) => <TableRow key={`${c.phone}-${i}`}><TableCell className="font-mono text-xs">{maskPhone(c.phone)}</TableCell><TableCell className="text-xs">{c.status}</TableCell><TableCell className="text-right tabular-nums text-xs">{c.duration > 0 ? `${c.duration}s` : "—"}</TableCell></TableRow>)}</TableBody></Table></div>)}</div>
           </div>
@@ -406,7 +417,7 @@ function LiveBatchDetailDialog({ batch, program, onClose }: { batch: LiveBatch |
           </div>
         )}
         <DialogFooter className="mt-4 flex items-center justify-between gap-2 sm:justify-between">
-          <div className="flex items-center gap-3"><p className="text-[11px] text-muted-foreground">Auto-refresh every 12s while tab is visible.</p>{batch && <Link to="/campaigns/batch/$batchId" params={{ batchId: batch.batchId }} className="text-xs font-medium text-brand">Results →</Link>}</div>
+          <div className="flex items-center gap-3"><p className="text-[11px] text-muted-foreground">Auto-refresh every 12s while tab is visible.</p>{batch && isBlueDotsV2Pilot(session?.email) && <Link to="/campaigns/batch/$batchId" params={{ batchId: batch.batchId }} className="text-xs font-medium text-brand">Results →</Link>}</div>
           {isRunning && !readOnly && (confirmStop ? (<div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">Stop this campaign?</span><Button size="sm" variant="ghost" onClick={() => setConfirmStop(false)}>Cancel</Button><Button size="sm" variant="destructive" disabled={stopMut.isPending} onClick={() => stopMut.mutate()}>{stopMut.isPending ? "Stopping…" : "Confirm stop"}</Button></div>) : <Button size="sm" variant="destructive" onClick={() => setConfirmStop(true)}>Stop campaign</Button>)}
         </DialogFooter>
       </DialogContent>

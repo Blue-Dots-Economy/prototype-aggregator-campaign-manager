@@ -4,7 +4,8 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/h
 import type { Application, JobPost } from "./mockData";
 import { GapTable } from "./GapTable";
 import { ApplicationsDrilldown } from "./ApplicationsDrilldown";
-import { APP_AGE_LABEL, appAgeBucket } from "./ecosystemHelpers";
+import { APP_AGE_LABEL, appAgeBucket, legacyCardExtras } from "./ecosystemHelpers";
+import { useExplain } from "@/components/explain/ExplainContext";
 
 export function JobsTab({
   jobs,
@@ -29,6 +30,7 @@ export function JobsTab({
   }, [applications]);
 
   const [drillOpen, setDrillOpen] = useState(false);
+  const explain = useExplain();
 
   return (
     <div className="space-y-6">
@@ -37,10 +39,13 @@ export function JobsTab({
           term="eco-providers"
           label="Total Job Providers"
           value={providers}
+          {...legacyCardExtras(explain, providers, 0.88, "unique companies posting")}
         />
         <MetricCard
           term="eco-openings"
+          legacyLabel="Job Openings"
           value={openings}
+          {...legacyCardExtras(explain, openings, 0.82, "open positions across roles")}
         />
 
         <HoverCard openDelay={150} closeDelay={100}>
@@ -53,7 +58,9 @@ export function JobsTab({
             >
               <MetricCard
                 term="eco-applications"
+                legacyLabel="Total Applications"
                 value={applicationsCount}
+                {...legacyCardExtras(explain, applicationsCount, 0.91, "applications received")}
               />
             </button>
           </HoverCardTrigger>
@@ -75,6 +82,7 @@ export function JobsTab({
           term="eco-seekers"
           label="Job Seekers"
           value={totalSeekers}
+          {...legacyCardExtras(explain, totalSeekers, 0.85, "registered seekers in region")}
         />
       </div>
       <GapTable jobs={jobs} />

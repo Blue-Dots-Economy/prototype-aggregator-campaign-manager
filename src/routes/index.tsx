@@ -45,20 +45,23 @@ function Overview() {
     : pf ? pf.filters : filters;
   const query = useProgramAggregates(config, effectiveFilters);
 
+  const filterRow = (
+    <div className="flex items-center justify-between gap-3 flex-wrap">
+      {voicera ? <span className="text-xs text-muted-foreground">Karnataka · from 2 Dec 2026 · Read-only</span> : <OverviewFilters value={filters} onChange={setFilters} showCampaignType={!isDkb} showChannel />}
+      {query.isFetching && (
+        <span className="text-xs text-muted-foreground">Updating…</span>
+      )}
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Campaign overview"
         purpose="How the selected program's calls turned into answers, engaged conversations and applications."
         sources={["snapshot"]}
-        toolbar={
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            {voicera ? <span className="text-xs text-muted-foreground">Karnataka · from 2 Dec 2026 · Read-only</span> : <OverviewFilters value={filters} onChange={setFilters} showCampaignType={!isDkb} showChannel />}
-            {query.isFetching && (
-              <span className="text-xs text-muted-foreground">Updating…</span>
-            )}
-          </div>
-        }
+        toolbar={filterRow}
+        legacy={filterRow}
       />
       {pf?.note && <p className="-mt-3 text-xs text-muted-foreground">{pf.note}</p>}
       {pilot && isDkb && filters.channel === "inbound" && (

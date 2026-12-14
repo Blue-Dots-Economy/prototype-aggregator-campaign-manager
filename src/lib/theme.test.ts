@@ -21,15 +21,15 @@ afterEach(() => {
 });
 
 describe("stored theme default", () => {
-  it("defaults to light when nothing is stored", () => {
+  it("defaults to the system setting when nothing is stored", () => {
     stubWindow(null);
-    expect(getStoredTheme()).toBe("light");
+    expect(getStoredTheme()).toBe("system");
     expect(resolveDark(getStoredTheme())).toBe(false);
   });
 
-  it("defaults to light when the stored value is not a theme", () => {
+  it("defaults to system when the stored value is not a theme", () => {
     stubWindow("neon");
-    expect(getStoredTheme()).toBe("light");
+    expect(getStoredTheme()).toBe("system");
   });
 
   it("keeps an explicit dark choice", () => {
@@ -43,8 +43,8 @@ describe("stored theme default", () => {
     expect(getStoredTheme()).toBe("system");
   });
 
-  it("defaults to light on the server, where there is no window", () => {
+  it("defaults to system on the server, where there is no window", () => {
     globalThis.window = undefined as unknown as Window & typeof globalThis;
-    expect(getStoredTheme()).toBe("light");
+    expect(getStoredTheme()).toBe("system");
   });
 });

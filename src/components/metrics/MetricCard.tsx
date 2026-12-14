@@ -1,6 +1,7 @@
 import * as React from "react";
 import { SOURCE_LABEL, termOf } from "@/lib/glossary";
 import { TermInfo } from "@/components/explain/TermInfo";
+import { useExplain } from "@/components/explain/ExplainContext";
 
 export interface MetricCardProps {
   /** Glossary id (src/lib/glossary.ts): adds the meaning line, the source and the (i) definition. */
@@ -9,6 +10,8 @@ export interface MetricCardProps {
   asOf?: string | null;
   /** Defaults to the glossary label when `term` is set. */
   label?: string;
+  /** Label shown to non-pilot logins (pre-redesign wording) when it differs from the pilot label. */
+  legacyLabel?: string;
   /** Numeric value or pre-formatted string. For trend math, prefer passing `value` as number and `previous` as number. */
   value: number | string;
   sub?: string;
@@ -41,6 +44,7 @@ export function MetricCard({
   term: termId,
   asOf,
   label: labelProp,
+  legacyLabel,
   value,
   sub,
   previous,
@@ -52,7 +56,8 @@ export function MetricCard({
   className,
 }: MetricCardProps) {
   const term = termId ? termOf(termId) : undefined;
-  const label = labelProp ?? term?.label ?? "";
+  const explain = useExplain();
+  const label = (!explain && legacyLabel) || (labelProp ?? term?.label ?? "");
   const numericValue = typeof value === "number" ? value : null;
   const hasTrend =
     numericValue !== null &&
@@ -98,7 +103,7 @@ export function MetricCard({
           {subLine ? (
             <p className="mt-2 text-[13px] text-muted-foreground">{subLine}</p>
           ) : null}
-          {term ? (
+          {term && explain ? (
             <>
               <p className="mt-2 text-xs leading-snug text-muted-foreground">{term.meaning}</p>
               <p className="mt-0.5 text-[11px] text-muted-foreground/80">

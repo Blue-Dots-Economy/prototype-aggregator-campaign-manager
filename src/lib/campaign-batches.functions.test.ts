@@ -27,7 +27,7 @@ const secret = "campaign-batch-test-signing-secret";
 const header = { batch_id: "batch-1", name: "Batch one", agent_id: "ka", agent_name: "KKB Kannada", status: "completed", total_contacts: 3, created_at: "2026-12-10", synced_at: "2026-12-11", schedule: null };
 async function signed(role = "admin") {
   mocks.actor.mockResolvedValue({ data: { role, active: true }, error: null });
-  const token = await new SignJWT({ email: "campaigns@example.invalid" }).setProtectedHeader({ alg: "HS256" }).setExpirationTime("1h").sign(new TextEncoder().encode(secret));
+  const token = await new SignJWT({ email: "gaurav.khandelwal@ekstepplus.org" }).setProtectedHeader({ alg: "HS256" }).setExpirationTime("1h").sign(new TextEncoder().encode(secret));
   mocks.cookie.mockImplementation((name: string) => name === "bd_session" ? token : undefined);
 }
 

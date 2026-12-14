@@ -11,6 +11,8 @@ import { SeekersTab } from "@/components/ecosystem/SeekersTab";
 import { REGION_TREE } from "@/lib/ecosystem-config";
 import { fetchEcosystemData } from "@/lib/ecosystem.functions";
 import { PageHeader } from "@/components/explain/PageHeader";
+import { Badge } from "@/components/ui/badge";
+import { relativeAge } from "@/components/ecosystem/ecosystemHelpers";
 
 export const Route = createFileRoute("/ecosystem-view")({
   component: EcosystemView,
@@ -48,6 +50,32 @@ function EcosystemView() {
   const seekerCounts = data?.seekerCounts ?? { profiles: 0, accounts: 0, orgs: 0 };
   const totalApplications = data?.applications.total ?? applications.length;
 
+  const syncButton = (
+    <Button
+      size="sm"
+      variant="outline"
+      className="h-8 gap-1.5 text-xs"
+      disabled={query.isFetching}
+      onClick={() => qc.invalidateQueries({ queryKey })}
+    >
+      {query.isFetching ? (
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+      ) : (
+        <RefreshCw className="h-3.5 w-3.5" />
+      )}
+      Sync Now
+    </Button>
+  );
+  const regionTabs = (
+    <div className="flex flex-wrap items-center gap-2">
+      <RegionSelector value={region} onChange={setRegion} />
+      <TabsList>
+        <TabsTrigger value="jobs" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Jobs</TabsTrigger>
+        <TabsTrigger value="seekers" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Seekers</TabsTrigger>
+      </TabsList>
+    </div>
+  );
+
   return (
     <Tabs defaultValue="jobs" className="space-y-6">
       <PageHeader
@@ -55,29 +83,21 @@ function EcosystemView() {
         purpose="Compare job openings with seeker applications by role and area to find supply gaps."
         sources={["mastersheet"]}
         asOf="Read live from the sheets when the page loads"
-        actions={
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-8 gap-1.5 text-xs"
-            disabled={query.isFetching}
-            onClick={() => qc.invalidateQueries({ queryKey })}
-          >
-            {query.isFetching ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <RefreshCw className="h-3.5 w-3.5" />
-            )}
-            Sync Now
-          </Button>
-        }
-        toolbar={
-          <div className="flex flex-wrap items-center gap-2">
-            <RegionSelector value={region} onChange={setRegion} />
-            <TabsList>
-              <TabsTrigger value="jobs" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Jobs</TabsTrigger>
-              <TabsTrigger value="seekers" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Seekers</TabsTrigger>
-            </TabsList>
+        actions={syncButton}
+        toolbar={regionTabs}
+        legacy={
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            {regionTabs}
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
+                {query.isFetching
+                  ? "Syncing…"
+                  : data?.lastSyncedAt
+                    ? `Synced ${relativeAge(data.lastSyncedAt)}`
+                    : "Not synced"}
+              </Badge>
+              {syncButton}
+            </div>
           </div>
         }
       />

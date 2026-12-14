@@ -97,7 +97,7 @@ export function navFor(role: Role | undefined, email?: string | null): NavSectio
       if (only && !(email && only.includes(email.trim().toLowerCase()))) return false;
       if (role === "voicera" && !VOICERA_ITEMS.has(i.to)) return false;
       if (i.to === "/launch" && !(role && LAUNCH_ROLES.has(role))) return false;
-      return canAccess(role, i.to);
+      return canAccess(role, i.to, email);
     }),
   })).filter((s) => s.items.length > 0);
 }

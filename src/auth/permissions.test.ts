@@ -32,23 +32,23 @@ describe("VoiceEra access", () => {
   it("cannot submit or modify content", () => expect(() => assertWritableRole("voicera")).toThrow("read-only"));
 });
 
-describe("Bot Doctor role access", () => {
-  for (const role of ["admin", "jfc", "jfc_readonly"] as const) it(`${role} can open Bot Doctor`, () => expect(canAccess(role, "/bot-doctor")).toBe(true));
-  for (const role of ["voicera", "coordinator", "owner", "ecosystem", "user"] as const) it(`${role} cannot open Bot Doctor`, () => expect(canAccess(role, "/bot-doctor")).toBe(false));
-});
+const PILOT = "gaurav.khandelwal@ekstepplus.org";
+const OTHER = "other.admin@example.invalid";
+const PILOT_PAGES = ["/results", "/calls", "/bot-doctor", "/tonight", "/tonight/gzb", "/autopilot", "/autopilot/12", "/settings/autopilot", "/data", "/glossary", "/campaigns/batch/b1"];
 
-describe("Autopilot Phase A is admin-only", () => {
-  for (const path of ["/tonight", "/tonight/gzb", "/settings/autopilot", "/autopilot", "/autopilot/12"]) {
-    it(`admin can open ${path}`, () => expect(canAccess("admin", path)).toBe(true));
-    for (const role of ["voicera", "jfc", "jfc_readonly", "coordinator", "owner", "ecosystem", "user"] as const) {
-      it(`${role} cannot open ${path}`, () => expect(canAccess(role, path)).toBe(false));
+describe("Pilot-only pages", () => {
+  for (const path of PILOT_PAGES) {
+    it(`the pilot admin can open ${path}`, () => expect(canAccess("admin", path, PILOT)).toBe(true));
+    for (const role of ["admin", "voicera", "jfc", "jfc_readonly", "coordinator", "owner", "ecosystem", "user"] as const) {
+      it(`${role} without the pilot email cannot open ${path}`, () => { expect(canAccess(role, path, OTHER)).toBe(false); expect(canAccess(role, path)).toBe(false); });
     }
   }
-});
-
-describe("Results access is additive", () => {
-  for (const role of ["admin", "voicera", "jfc", "jfc_readonly", "coordinator", "owner", "ecosystem", "user"] as const) {
-    it(`${role} retains Overview and gains Results`, () => { expect(canAccess(role, "/")).toBe(true); expect(canAccess(role, "/results")).toBe(true); expect(canAccess(role, "/unrelated")).toBe(role === "admin"); });
-  }
-  it("still denies unsigned visitors both pages", () => { expect(canAccess(undefined, "/")).toBe(false); expect(canAccess(undefined, "/results")).toBe(false); });
+  it("matches the pilot email regardless of case", () => expect(canAccess("admin", "/results", `  ${PILOT.toUpperCase()} `)).toBe(true));
+  it("other admins keep every page that existed before", () => {
+    for (const path of ["/", "/user-level-analysis", "/campaigns", "/campaigns/x", "/review", "/launch", "/settings", "/ecosystem-view", "/cm-test"]) expect(canAccess("admin", path, OTHER)).toBe(true);
+  });
+  it("role rules still apply to the pilot email", () => {
+    expect(canAccess("voicera", "/tonight", PILOT)).toBe(false);
+    expect(canAccess("coordinator", "/bot-doctor", PILOT)).toBe(false);
+  });
 });

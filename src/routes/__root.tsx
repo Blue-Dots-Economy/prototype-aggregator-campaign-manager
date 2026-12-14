@@ -121,7 +121,7 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
         <script
           dangerouslySetInnerHTML={{
-            __html: "try{var t=localStorage.getItem('rozgar-theme')||'light';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}",
+            __html: "try{var t=localStorage.getItem('rozgar-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}",
           }}
         />
       </head>
@@ -149,7 +149,7 @@ function AuthGate({ children }: { children: ReactNode }) {
   const isLogin = pathname === "/login" || pathname === "/auth/callback" || pathname === "/coordinator-login";
   const role = session?.role;
   const isAtlas = pathname === "/atlas" || pathname.startsWith("/atlas/");
-  const allowed = isPublic || isLogin || (isAtlas ? canAccessAtlas(role, session?.email) : canAccess(role, pathname));
+  const allowed = isPublic || isLogin || (isAtlas ? canAccessAtlas(role, session?.email) : canAccess(role, pathname, session?.email));
 
   // Blue Dots look (styles.css html[data-ui="bd"]) only for the V2 pilot login.
   const bdUi = isAuthenticated && isBlueDotsV2Pilot(session?.email);

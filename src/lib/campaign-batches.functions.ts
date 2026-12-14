@@ -31,18 +31,21 @@ function campaignInput(data: { program: Program; campaignType: string; date: str
 export const getBatchCallStats = createServerFn({ method: "GET" })
   .inputValidator(statsInput)
   .handler(async ({ data }): Promise<CampaignBatchStat[]> => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { loadBatchCallStats } = await import("./campaign-batches.server");
     return loadBatchCallStats(data);
   });
 export const getBatchDeep = createServerFn({ method: "GET" })
   .inputValidator(deepInput)
   .handler(async ({ data }): Promise<BatchDeepResult | null> => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { loadBatchDeep } = await import("./campaign-batches.server");
     return loadBatchDeep(data);
   });
 export const getCampaignDeep = createServerFn({ method: "GET" })
   .inputValidator(campaignInput)
   .handler(async ({ data }): Promise<CampaignDeepResult> => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { loadCampaignDeep } = await import("./campaign-batches.server");
     return loadCampaignDeep(data);
   });

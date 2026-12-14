@@ -10,6 +10,7 @@ import type { DkbMetrics } from "@/components/metrics/program-overviews";
 import { humanizeCampaignType } from "@/lib/campaign-name";
 import { ErrorState } from "@/components/EmptyState";
 import { TermLabel } from "@/components/explain/TermLabel";
+import { useExplain } from "@/components/explain/ExplainContext";
 
 interface Props {
   campaign: string;
@@ -51,6 +52,7 @@ export function CampaignSuccessDkb({
   campaignDate,
   filters,
 }: Props) {
+  const explain = useExplain();
   const { config } = useProgram();
   const dateFrom = filters?.dateFrom ?? null;
   const dateTo = filters?.dateTo ?? null;
@@ -139,8 +141,8 @@ export function CampaignSuccessDkb({
       : `Below the previous campaign (${humanizeCampaignType(prevEntry!.campaignType)})`;
   const c2Detail = c2Pass ? `Above the ${regionLabel} average` : `Below the ${regionLabel} average`;
   const c3Detail = c3Pass
-    ? `Significant outcome (${newJobs.toLocaleString()} new jobs + ${active.toLocaleString()} still hiring)`
-    : `Weak outcome (${newJobs.toLocaleString()} new jobs + ${active.toLocaleString()} still hiring)`;
+    ? `Significant outcome (${newJobs.toLocaleString()} new jobs + ${active.toLocaleString()} ${explain ? "still hiring" : "refreshed"})`
+    : `Weak outcome (${newJobs.toLocaleString()} new jobs + ${active.toLocaleString()} ${explain ? "still hiring" : "refreshed"})`;
 
   return (
     <div className={`rounded-lg border ${tone} p-5`}>

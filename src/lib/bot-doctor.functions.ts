@@ -27,6 +27,7 @@ const statusInput = z.object({
 export const doctorFn = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ days }).strict().parse(input ?? {}))
   .handler(async ({ data }) => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireBotDoctorRead } = await import("./bot-doctor/access.server");
     await requireBotDoctorRead();
     const [{ sbFor }, { doctorPage }, { todayIst }] = await Promise.all([
@@ -38,6 +39,7 @@ export const doctorFn = createServerFn({ method: "GET" })
 export const issuesFn = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ days }).strict().parse(input ?? {}))
   .handler(async ({ data }) => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireBotDoctorRead } = await import("./bot-doctor/access.server");
     await requireBotDoctorRead();
     const [{ sbFor }, { issuesPage }, { todayIst }] = await Promise.all([
@@ -49,6 +51,7 @@ export const issuesFn = createServerFn({ method: "GET" })
 export const campaignReportFn = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ batchId: batchId.optional() }).strict().parse(input ?? {}))
   .handler(async ({ data }) => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireBotDoctorRead } = await import("./bot-doctor/access.server");
     await requireBotDoctorRead();
     const [{ sbFor }, { campaignReport }] = await Promise.all([
@@ -60,6 +63,7 @@ export const campaignReportFn = createServerFn({ method: "GET" })
 export const campaignIssuesFn = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ batchId }).strict().parse(input))
   .handler(async ({ data }) => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireBotDoctorRead } = await import("./bot-doctor/access.server");
     await requireBotDoctorRead();
     const [{ sbFor }, { campaignIssues }] = await Promise.all([
@@ -71,6 +75,7 @@ export const campaignIssuesFn = createServerFn({ method: "GET" })
 export const setIssueStatusFn = createServerFn({ method: "POST" })
   .inputValidator((input) => statusInput.parse(input))
   .handler(async ({ data }) => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireAdmin } = await import("./write-auth.server");
     const email = await requireAdmin();
     const { sbFor } = await import("./db.server");
@@ -87,6 +92,7 @@ export const setIssueStatusFn = createServerFn({ method: "POST" })
 
 export const runIssuesBackfillFn = createServerFn({ method: "POST" })
   .handler(async () => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireAdmin } = await import("./write-auth.server");
     await requireAdmin();
     const { sbFor } = await import("./db.server");

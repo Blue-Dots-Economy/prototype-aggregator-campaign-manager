@@ -16,6 +16,7 @@ import { humanizeCampaignType } from "@/lib/campaign-name";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { TermLabel } from "@/components/explain/TermLabel";
+import { useExplain } from "@/components/explain/ExplainContext";
 
 export interface CalendarCampaign {
   campaignType: string;
@@ -78,6 +79,7 @@ export function CampaignCalendar({
   campaigns: CalendarCampaign[];
   channel: Channel;
 }) {
+  const explain = useExplain();
   const { dated, undated, latest } = useMemo(() => {
     const dated: { date: Date; c: CalendarCampaign }[] = [];
     const undated: CalendarCampaign[] = [];
@@ -290,8 +292,8 @@ export function CampaignCalendar({
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-amber-500" /> New — run in the last 7 days
           </span>
-          <TermLabel id="completed-calls">calls</TermLabel>
-          <TermLabel id="completed-converted">conv</TermLabel>
+          {explain && <TermLabel id="completed-calls">calls</TermLabel>}
+          {explain && <TermLabel id="completed-converted">conv</TermLabel>}
         </div>
       </div>
 

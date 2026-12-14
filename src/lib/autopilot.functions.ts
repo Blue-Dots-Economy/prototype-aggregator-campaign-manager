@@ -12,6 +12,7 @@ async function day(value?: string): Promise<string> {
 
 export const listPlansFn = createServerFn({ method: "GET" }).inputValidator((input) => dayInput.parse(input ?? {}))
   .handler(async ({ data }) => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireAutopilotRead } = await import("./autopilot/access.server");
     await requireAutopilotRead();
     const { sbFor } = await import("./db.server");
@@ -21,6 +22,7 @@ export const listPlansFn = createServerFn({ method: "GET" }).inputValidator((inp
 
 export const tonightFn = createServerFn({ method: "GET" }).inputValidator((input) => dayInput.parse(input ?? {}))
   .handler(async ({ data }) => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireAutopilotRead } = await import("./autopilot/access.server");
     await requireAutopilotRead();
     const { sbFor } = await import("./db.server");
@@ -30,6 +32,7 @@ export const tonightFn = createServerFn({ method: "GET" }).inputValidator((input
 
 export const getPlanFn = createServerFn({ method: "GET" }).inputValidator((input) => planInput.parse(input))
   .handler(async ({ data }) => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireAutopilotRead } = await import("./autopilot/access.server");
     const actor = await requireAutopilotRead();
     const { sbFor } = await import("./db.server");
@@ -39,6 +42,7 @@ export const getPlanFn = createServerFn({ method: "GET" }).inputValidator((input
 
 export const getAutopilotSettingsFn = createServerFn({ method: "GET" })
   .handler(async () => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireAutopilotRead } = await import("./autopilot/access.server");
     await requireAutopilotRead();
     const { sbFor } = await import("./db.server");
@@ -48,6 +52,7 @@ export const getAutopilotSettingsFn = createServerFn({ method: "GET" })
 
 export const contactLookupFn = createServerFn({ method: "GET" }).inputValidator((input) => phoneInput.parse(input))
   .handler(async ({ data }) => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireAutopilotRead } = await import("./autopilot/access.server");
     await requireAutopilotRead();
     const { sbFor } = await import("./db.server");
@@ -57,6 +62,7 @@ export const contactLookupFn = createServerFn({ method: "GET" }).inputValidator(
 
 export const buildNowFn = createServerFn({ method: "POST" })
   .handler(async () => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireAdmin } = await import("./write-auth.server");
     const actor = await requireAdmin();
     const { sbFor } = await import("./db.server");
@@ -75,6 +81,7 @@ export const buildNowFn = createServerFn({ method: "POST" })
 
 export const editItemFn = createServerFn({ method: "POST" }).inputValidator((input) => editItemInput.parse(input))
   .handler(async ({ data }) => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireAdmin } = await import("./write-auth.server");
     const actor = await requireAdmin();
     const { sbFor } = await import("./db.server");
@@ -84,6 +91,7 @@ export const editItemFn = createServerFn({ method: "POST" }).inputValidator((inp
 
 export const rejectPlanFn = createServerFn({ method: "POST" }).inputValidator((input) => z.object({ planId: z.number().int().positive() }).strict().parse(input))
   .handler(async ({ data }) => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireAdmin } = await import("./write-auth.server");
     const actor = await requireAdmin();
     const { sbFor } = await import("./db.server");
@@ -93,6 +101,7 @@ export const rejectPlanFn = createServerFn({ method: "POST" }).inputValidator((i
 
 export const setAutopilotSettingsFn = createServerFn({ method: "POST" }).inputValidator((input) => campaignRulesInput.parse(input))
   .handler(async ({ data }) => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireAdmin } = await import("./write-auth.server");
     const actor = await requireAdmin();
     const { sbFor } = await import("./db.server");
@@ -102,6 +111,7 @@ export const setAutopilotSettingsFn = createServerFn({ method: "POST" }).inputVa
 
 export const listDoNotCallFn = createServerFn({ method: "GET" })
   .handler(async () => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireAdmin } = await import("./write-auth.server");
     await requireAdmin();
     const { sbFor } = await import("./db.server");
@@ -111,6 +121,7 @@ export const listDoNotCallFn = createServerFn({ method: "GET" })
 
 export const addDoNotCallFn = createServerFn({ method: "POST" }).inputValidator((input) => phoneInput.parse(input))
   .handler(async ({ data }) => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireAdmin } = await import("./write-auth.server");
     const actor = await requireAdmin();
     const { sbFor } = await import("./db.server");
@@ -120,6 +131,7 @@ export const addDoNotCallFn = createServerFn({ method: "POST" }).inputValidator(
 
 export const removeDoNotCallFn = createServerFn({ method: "POST" }).inputValidator((input) => phoneInput.parse(input))
   .handler(async ({ data }) => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireAdmin } = await import("./write-auth.server");
     const actor = await requireAdmin();
     const { sbFor } = await import("./db.server");
@@ -129,6 +141,7 @@ export const removeDoNotCallFn = createServerFn({ method: "POST" }).inputValidat
 
 export const legacyPlanCityFn = createServerFn({ method: "GET" }).inputValidator((input) => z.object({ planId: z.number().int().positive() }).strict().parse(input))
   .handler(async ({ data }) => {
+    const { requirePilot } = await import("./write-auth.server"); await requirePilot();
     const { requireAutopilotRead } = await import("./autopilot/access.server");
     await requireAutopilotRead();
     const { sbFor } = await import("./db.server");

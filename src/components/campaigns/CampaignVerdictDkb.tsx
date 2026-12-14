@@ -6,6 +6,7 @@ import { useDkbCampaignInsights } from "@/programs/useDkbCampaignInsights";
 import type { DkbMetrics } from "@/components/metrics/program-overviews";
 import { ErrorState } from "@/components/EmptyState";
 import { TermLabel } from "@/components/explain/TermLabel";
+import { useExplain } from "@/components/explain/ExplainContext";
 
 type Metrics = Partial<DkbMetrics> & Record<string, number | undefined>;
 
@@ -69,6 +70,7 @@ interface Props {
 }
 
 export function CampaignVerdictDkb({ campaign, region, filters }: Props) {
+  const explain = useExplain();
   const { config } = useProgram();
   const dateFrom = filters?.dateFrom ?? null;
   const dateTo = filters?.dateTo ?? null;
@@ -174,9 +176,13 @@ export function CampaignVerdictDkb({ campaign, region, filters }: Props) {
         />
       </div>
       <p className="text-[11px] text-muted-foreground">
-        <TermLabel id="campaign-verdict">
-          Based on {sampleCalls.toLocaleString()} calls · compared to {regionLabel} on the same date. ± is the relative difference, not percentage points.
-        </TermLabel>
+        {explain ? (
+          <TermLabel id="campaign-verdict">
+            Based on {sampleCalls.toLocaleString()} calls · compared to {regionLabel} on the same date. ± is the relative difference, not percentage points.
+          </TermLabel>
+        ) : (
+          <>Based on {sampleCalls.toLocaleString()} calls · compared to {regionLabel} average.</>
+        )}
       </p>
     </div>
   );
@@ -193,6 +199,7 @@ function VerdictCard({
   findings: Finding[];
   whyFor: (f: Finding) => string | null;
 }) {
+  const explain = useExplain();
   const isGood = side === "worked";
   const tone = isGood
     ? "border-emerald-500/30 bg-emerald-500/5"
@@ -227,7 +234,7 @@ function VerdictCard({
                     </div>
                   </div>
                   <span
-                    title="Relative difference, not percentage points"
+                    title={explain ? "Relative difference, not percentage points" : undefined}
                     className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${chipTone}`}
                   >
                     {fmtDelta(f.deltaPct)}
