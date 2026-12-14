@@ -2,6 +2,10 @@ import { Gauge } from "lucide-react";
 import { useRouterState } from "@tanstack/react-router";
 import { useConcurrencyUsage } from "@/hooks/useConcurrencyUsage";
 import { cn } from "@/lib/utils";
+import { termOf } from "@/lib/glossary";
+import { TermInfo } from "@/components/explain/TermInfo";
+
+const TERM = termOf("concurrency");
 
 export function ConcurrencyChip({ explain = false }: { explain?: boolean } = {}) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -30,24 +34,27 @@ export function ConcurrencyChip({ explain = false }: { explain?: boolean } = {})
         : "No batches currently consuming concurrency";
 
   const explanation = explain
-    ? `${used} = configured slots allocated to active or waiting batches: the sum of the concurrency setting of every Raya batch that is running, scheduled or queued, across all agents and both programs (KKB + DKB). It does not create or filter Overview call rows.\n${cap} = the account-wide cap, shared by every agent. Default 20, changeable in Settings on this browser.\nRed means used ≥ cap: new batches will wait until slots free up.\n\n${title}`
+    ? `${used} = configured slots allocated to active or waiting batches: the sum of the concurrency setting of every Raya batch whose status is running, scheduled, queued, pending, processing, started or live, across all agents and both programs (KKB + DKB). Scheduled batches count before they dial. It does not create or filter Overview call rows.\n${cap} = the account-wide cap, shared by every agent. Default 20, changeable in Settings on this browser.\nRed means used ≥ cap: new batches will wait until slots free up. Red also means the check failed or was partial; the chip then shows "? / ${cap}".\n\n${title}`
     : title;
 
   return (
-    <div
-      title={explanation}
-      className={cn(
-        "inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium",
-        tone,
-      )}
-    >
-      <Gauge className="h-3.5 w-3.5" />
-      <span className="whitespace-nowrap">
-        Concurrency {isLoading ? "…" : unknown ? `? / ${cap}` : `${used} / ${cap}`}
-      </span>
-      <span className="hidden sm:block h-1.5 w-14 rounded-full bg-foreground/10 overflow-hidden">
-        <span className={cn("block h-full transition-all", barTone)} style={{ width: `${pct}%` }} />
-      </span>
+    <div className="inline-flex items-center gap-1">
+      <div
+        title={explanation}
+        className={cn(
+          "inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium",
+          tone,
+        )}
+      >
+        <Gauge className="h-3.5 w-3.5" />
+        <span className="whitespace-nowrap">
+          Concurrency {isLoading ? "…" : unknown ? `? / ${cap}` : `${used} / ${cap}`}
+        </span>
+        <span className="hidden sm:block h-1.5 w-14 rounded-full bg-foreground/10 overflow-hidden">
+          <span className={cn("block h-full transition-all", barTone)} style={{ width: `${pct}%` }} />
+        </span>
+      </div>
+      {TERM && <TermInfo term={TERM} />}
     </div>
   );
 }

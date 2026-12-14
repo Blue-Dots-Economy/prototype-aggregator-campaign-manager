@@ -15,6 +15,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { humanizeCampaignType } from "@/lib/campaign-name";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { TermLabel } from "@/components/explain/TermLabel";
 
 export interface CalendarCampaign {
   campaignType: string;
@@ -289,6 +290,8 @@ export function CampaignCalendar({
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-amber-500" /> New — run in the last 7 days
           </span>
+          <TermLabel id="completed-calls">calls</TermLabel>
+          <TermLabel id="completed-converted">conv</TermLabel>
         </div>
       </div>
 

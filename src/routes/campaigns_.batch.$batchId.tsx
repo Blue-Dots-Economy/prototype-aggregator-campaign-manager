@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { BatchDeepDive, DeepDiveLoading } from "@/components/campaigns/BatchDeepDive";
 import { ErrorState } from "@/components/EmptyState";
 import { Panel } from "@/components/Panel";
+import { PageHeader } from "@/components/explain/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { getBatchDeep } from "@/lib/campaign-batches.functions";
 import { stageOfRaya } from "@/lib/campaign-deep";
@@ -43,8 +44,14 @@ function BatchResultsPage() {
   return <div className="space-y-6">
     <header className="space-y-4">
       <Link to="/campaigns" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft className="h-3.5 w-3.5" /> All campaigns</Link>
-      <div className="flex flex-wrap items-start justify-between gap-4"><div><div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-semibold tracking-tight">{batch.name || batch.batch_id}</h1><Badge variant={stage === "failed" ? "destructive" : "outline"}>{stageLabels[stage]}</Badge></div><p className="mt-1 text-sm text-muted-foreground">{batch.agent_name} · {batch.batch_id}</p></div><div className="text-right text-xs text-muted-foreground"><p>{batch.total_contacts ?? 0} contacts</p><p className="mt-1">Synced {new Date(batch.synced_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</p></div></div>
-      <p className="text-xs text-muted-foreground">Calling window: {scheduleText(batch.schedule)}</p>
+      <PageHeader
+        title={batch.name || batch.batch_id}
+        purpose="Everything Raya recorded for this batch: who was reached, how far calls got and why they ended."
+        sources={["raya"]}
+        asOf={`Synced ${new Date(batch.synced_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST`}
+        actions={<Badge variant={stage === "failed" ? "destructive" : "outline"}>{stageLabels[stage]}</Badge>}
+      />
+      <p className="text-xs text-muted-foreground">{batch.agent_name} · {batch.batch_id} · {batch.total_contacts ?? 0} contacts · Calling window: {scheduleText(batch.schedule)}</p>
     </header>
     {deep.kpis.calls === 0 ? <Panel><p className="py-10 text-center text-sm text-muted-foreground">No calls yet: calls appear after the next sync</p></Panel> : <BatchDeepDive deep={deep} peers={peers} currentBatchId={batchId} />}
   </div>;

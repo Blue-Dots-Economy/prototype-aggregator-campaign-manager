@@ -1,7 +1,14 @@
 import * as React from "react";
+import { SOURCE_LABEL, termOf } from "@/lib/glossary";
+import { TermInfo } from "@/components/explain/TermInfo";
 
 export interface MetricCardProps {
-  label: string;
+  /** Glossary id (src/lib/glossary.ts): adds the meaning line, the source and the (i) definition. */
+  term?: string;
+  /** Freshness shown after the source, e.g. "updated 14m ago". */
+  asOf?: string | null;
+  /** Defaults to the glossary label when `term` is set. */
+  label?: string;
   /** Numeric value or pre-formatted string. For trend math, prefer passing `value` as number and `previous` as number. */
   value: number | string;
   sub?: string;
@@ -31,7 +38,9 @@ function formatValue(v: number | string, format: MetricCardProps["format"], unit
 }
 
 export function MetricCard({
-  label,
+  term: termId,
+  asOf,
+  label: labelProp,
   value,
   sub,
   previous,
@@ -42,6 +51,8 @@ export function MetricCard({
   comparisonLabel,
   className,
 }: MetricCardProps) {
+  const term = termId ? termOf(termId) : undefined;
+  const label = labelProp ?? term?.label ?? "";
   const numericValue = typeof value === "number" ? value : null;
   const hasTrend =
     numericValue !== null &&
@@ -73,7 +84,10 @@ export function MetricCard({
     <div className={`relative overflow-hidden rounded-xl border bg-card p-5 ${className ?? ""}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-foreground">{label}</p>
+          <div className="flex items-center gap-1">
+            <p className="text-sm font-medium text-foreground">{label}</p>
+            {term && <TermInfo term={term} />}
+          </div>
           <div className="mt-2 flex items-center gap-2 flex-wrap">
             <p className="text-3xl font-semibold tracking-tight text-foreground tabular-nums">
               {display}
@@ -83,6 +97,15 @@ export function MetricCard({
           </div>
           {subLine ? (
             <p className="mt-2 text-[13px] text-muted-foreground">{subLine}</p>
+          ) : null}
+          {term ? (
+            <>
+              <p className="mt-2 text-xs leading-snug text-muted-foreground">{term.meaning}</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground/80">
+                {SOURCE_LABEL[term.source]}
+                {asOf ? ` · ${asOf}` : null}
+              </p>
+            </>
           ) : null}
         </div>
         {showSpark ? (

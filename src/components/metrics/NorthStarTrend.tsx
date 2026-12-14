@@ -13,6 +13,8 @@ import {
   ReferenceLine,
 } from "recharts";
 import { Panel } from "@/components/Panel";
+import { TermInfo } from "@/components/explain/TermInfo";
+import { termOf } from "@/lib/glossary";
 import { Button } from "@/components/ui/button";
 import { fetchNorthStar } from "@/lib/north-star.functions";
 
@@ -24,6 +26,8 @@ const tooltipStyle = {
     fontSize: 12,
   },
 } as const;
+
+const TREND_TERM = termOf("north-star-trend");
 
 export interface NorthStarTrendPoint {
   label?: string;
@@ -161,7 +165,8 @@ export function NorthStarTrend({
   return (
     <Panel
       title="North Star performance over time"
-      description="Per-campaign conversion rates against shared targets"
+      description="Conversion rates per call date against shared targets"
+      action={TREND_TERM && <TermInfo term={TREND_TERM} />}
     >
       <div className="h-72">
         <ResponsiveContainer>
@@ -245,10 +250,11 @@ export function NorthStarTrend({
         })}
       </div>
       <p className="mt-2 text-[11px] text-muted-foreground">
-        Rates are pooled across the {data.length} {data.length === 1 ? "campaign" : "campaigns"} in
-        range — total numerator ÷ total denominator. Runs with no calls show an em dash instead of
-        0%. Last 1/3/5/10 use the most recent campaign runs (or
-        fewer if the range is shorter). A campaign is one date × type × language run. Dashed lines
+        Rates are pooled across the {data.length} {data.length === 1 ? "call date" : "call dates"} in
+        range — total numerator ÷ total denominator. Dates with no calls show an em dash instead of
+        0%. Last 1/3/5/10 use the most recent call dates (or
+        fewer if the range is shorter). Each point is one call date, with all campaign types and
+        languages on that day together. Dashed lines
 
         show the shared target for each metric (set them in North Star Metrics).
       </p>

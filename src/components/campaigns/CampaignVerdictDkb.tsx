@@ -5,6 +5,7 @@ import { useProgramAggregates, type OverviewFilters } from "@/programs/useProgra
 import { useDkbCampaignInsights } from "@/programs/useDkbCampaignInsights";
 import type { DkbMetrics } from "@/components/metrics/program-overviews";
 import { ErrorState } from "@/components/EmptyState";
+import { TermLabel } from "@/components/explain/TermLabel";
 
 type Metrics = Partial<DkbMetrics> & Record<string, number | undefined>;
 
@@ -173,7 +174,9 @@ export function CampaignVerdictDkb({ campaign, region, filters }: Props) {
         />
       </div>
       <p className="text-[11px] text-muted-foreground">
-        Based on {sampleCalls.toLocaleString()} calls · compared to {regionLabel} average.
+        <TermLabel id="campaign-verdict">
+          Based on {sampleCalls.toLocaleString()} calls · compared to {regionLabel} on the same date. ± is the relative difference, not percentage points.
+        </TermLabel>
       </p>
     </div>
   );
@@ -224,6 +227,7 @@ function VerdictCard({
                     </div>
                   </div>
                   <span
+                    title="Relative difference, not percentage points"
                     className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${chipTone}`}
                   >
                     {fmtDelta(f.deltaPct)}

@@ -9,6 +9,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TermLabel } from "@/components/explain/TermLabel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { JobPost } from "./mockData";
 import { GAP_LEVEL_CLASSES, ROLE_CATEGORIES, fmtInt, gapLevel, roleCategory, type GapLevel } from "./ecosystemHelpers";
@@ -153,11 +154,11 @@ export function GapTable({ jobs }: { jobs: JobPost[] }) {
             <TableHeader className="sticky top-0 bg-card z-10">
               <TableRow>
                 <TableHead>{mode === "role" ? "Role" : "Area"}</TableHead>
-                <TableHead className="text-right">Openings</TableHead>
+                <TableHead className="text-right"><TermLabel id="eco-openings">Openings</TermLabel></TableHead>
                 <TableHead className="text-right">Applications</TableHead>
-                <TableHead className="text-right">Gap</TableHead>
+                <TableHead className="text-right"><TermLabel id="eco-gap">Gap</TermLabel></TableHead>
                 <TableHead>Gap Level</TableHead>
-                <TableHead className="text-right">Partial Fit</TableHead>
+                <TableHead className="text-right"><TermLabel id="eco-fit">Partial Fit</TermLabel></TableHead>
                 <TableHead className="text-right">Right Fit</TableHead>
               </TableRow>
             </TableHeader>

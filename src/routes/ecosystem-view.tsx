@@ -4,14 +4,13 @@ import { RefreshCw, Loader2, AlertCircle } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { RegionSelector, type RegionValue } from "@/components/ecosystem/RegionSelector";
 import { JobsTab } from "@/components/ecosystem/JobsTab";
 import { SeekersTab } from "@/components/ecosystem/SeekersTab";
 import { REGION_TREE } from "@/lib/ecosystem-config";
 import { fetchEcosystemData } from "@/lib/ecosystem.functions";
-import { relativeAge } from "@/components/ecosystem/ecosystemHelpers";
+import { PageHeader } from "@/components/explain/PageHeader";
 
 export const Route = createFileRoute("/ecosystem-view")({
   component: EcosystemView,
@@ -51,22 +50,12 @@ function EcosystemView() {
 
   return (
     <Tabs defaultValue="jobs" className="space-y-6">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex flex-wrap items-center gap-2">
-          <RegionSelector value={region} onChange={setRegion} />
-          <TabsList>
-            <TabsTrigger value="jobs" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Jobs</TabsTrigger>
-            <TabsTrigger value="seekers" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Seekers</TabsTrigger>
-          </TabsList>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
-            {query.isFetching
-              ? "Syncing…"
-              : data?.lastSyncedAt
-                ? `Synced ${relativeAge(data.lastSyncedAt)}`
-                : "Not synced"}
-          </Badge>
+      <PageHeader
+        title="Ecosystem view"
+        purpose="Compare job openings with seeker applications by role and area to find supply gaps."
+        sources={["mastersheet"]}
+        asOf="Read live from the sheets when the page loads"
+        actions={
           <Button
             size="sm"
             variant="outline"
@@ -81,8 +70,17 @@ function EcosystemView() {
             )}
             Sync Now
           </Button>
-        </div>
-      </div>
+        }
+        toolbar={
+          <div className="flex flex-wrap items-center gap-2">
+            <RegionSelector value={region} onChange={setRegion} />
+            <TabsList>
+              <TabsTrigger value="jobs" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Jobs</TabsTrigger>
+              <TabsTrigger value="seekers" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Seekers</TabsTrigger>
+            </TabsList>
+          </div>
+        }
+      />
 
       {query.isError ? (
         <div className="rounded-xl border bg-card p-6 flex flex-col items-center gap-3">

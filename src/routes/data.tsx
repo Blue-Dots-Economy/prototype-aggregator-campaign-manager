@@ -20,6 +20,9 @@ import { toast } from "sonner";
 import { useAuth } from "@/auth/context";
 import { ErrorState } from "@/components/EmptyState";
 import { Panel } from "@/components/Panel";
+import { PageHeader } from "@/components/explain/PageHeader";
+import { TermLabel } from "@/components/explain/TermLabel";
+import { termOf } from "@/lib/glossary";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -80,20 +83,23 @@ function StatusBadge({ status }: { status: string }) {
   return <Badge variant="outline" className={cn("capitalize", statusClass(status))}>{status}</Badge>;
 }
 
-function MetricCard({ icon: Icon, label, value, detail }: {
+function MetricCard({ icon: Icon, label, value, detail, term }: {
   icon: LucideIcon;
   label: string;
   value: string;
   detail: string;
+  /** Glossary id: adds the (i) definition and the meaning line. */
+  term?: string;
 }) {
   return (
     <div className="rounded-xl border bg-card p-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-medium text-muted-foreground">{label}</p>
+        <p className="text-xs font-medium text-muted-foreground">{term ? <TermLabel id={term}>{label}</TermLabel> : label}</p>
         <Icon className="h-4 w-4 shrink-0 text-brand" />
       </div>
       <p className="mt-3 text-2xl font-semibold tracking-tight text-foreground">{value}</p>
       <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
+      {term && <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{termOf(term)?.meaning}</p>}
     </div>
   );
 }
@@ -163,12 +169,7 @@ function DataSyncPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Data & sync</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Raya call coverage, sync health and Sheets freshness in one place.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <PageHeader title="Data & sync" purpose="Whether the Raya copy and the sheet sync are complete and current." sources={["raya", "snapshot"]} actions={<>
           <Button variant="outline" onClick={() => {
             if (window.confirm("Backfill all Raya history? You can repeat it until every agent catches up.")) backfill.mutate();
           }} disabled={busy}>
@@ -179,8 +180,7 @@ function DataSyncPage() {
             <RefreshCw className={cn("h-4 w-4", syncNow.isPending && "animate-spin")} />
             {syncNow.isPending ? "Syncing…" : "Sync now"}
           </Button>
-        </div>
-      </header>
+      </>} />
 
       {latest?.error && (
         <div className="flex items-start gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm" role="alert">
@@ -190,20 +190,20 @@ function DataSyncPage() {
       )}
 
       <section aria-label="Raya sync summary" className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-7">
-        <MetricCard icon={CheckCircle2} label="Last successful sync" value={relativeTime(data.lastSuccess)} detail={data.lastSuccess ? formatIst(data.lastSuccess) : "No successful sync yet"} />
+        <MetricCard icon={CheckCircle2} label="Last successful sync" value={relativeTime(data.lastSuccess)} detail={data.lastSuccess ? `Run started ${formatIst(data.lastSuccess)}` : "No successful sync yet"} term="data-last-sync" />
         <MetricCard icon={Clock3} label="Latest run" value={latest?.status ?? "None"} detail={latest ? `${latest.trigger} · ${formatIst(latest.started_at)}` : "No runs recorded"} />
-        <MetricCard icon={PhoneCall} label="Calls stored" value={data.callsTotal.toLocaleString("en-IN")} detail="Typed Raya call rows" />
-        <MetricCard icon={RotateCcw} label="Calls · last 24 h" value={data.calls24h.toLocaleString("en-IN")} detail="By call start time, IST" />
-        <MetricCard icon={AlertCircle} label="Missing call details" value={data.callsMissingDetails.toLocaleString("en-IN")} detail="Connected calls awaiting details" />
-        <MetricCard icon={Layers3} label="Batches stored" value={data.batchesTotal.toLocaleString("en-IN")} detail="Raya calling batches" />
-        <MetricCard icon={Bot} label="Agents tracked" value={data.agentsTracked.toLocaleString("en-IN")} detail="KKB and DKB registry" />
+        <MetricCard icon={PhoneCall} label="Calls stored" value={data.callsTotal.toLocaleString("en-IN")} detail="Typed Raya call rows" term="data-calls-stored" />
+        <MetricCard icon={RotateCcw} label="Calls · last 24 h" value={data.calls24h.toLocaleString("en-IN")} detail="Rolling 24 hours by call start" term="data-calls-24h" />
+        <MetricCard icon={AlertCircle} label="Missing call details" value={data.callsMissingDetails.toLocaleString("en-IN")} detail="Connected calls awaiting details" term="data-missing-details" />
+        <MetricCard icon={Layers3} label="Batches stored" value={data.batchesTotal.toLocaleString("en-IN")} detail="Raya calling batches" term="data-batches" />
+        <MetricCard icon={Bot} label="Agents tracked" value={data.agentsTracked.toLocaleString("en-IN")} detail="All registered bots, retired included" term="data-agents" />
       </section>
 
       <Panel title="Agent coverage" description="Raya totals compared with typed calls stored locally. Watermarks advance only after complete passes.">
         <Table>
           <TableHeader><TableRow>
-            <TableHead>Agent</TableHead><TableHead>Program</TableHead><TableHead className="text-right">Raya total</TableHead>
-            <TableHead className="text-right">Stored</TableHead><TableHead className="text-right">Gap</TableHead>
+            <TableHead>Agent</TableHead><TableHead>Program</TableHead><TableHead className="text-right"><TermLabel id="data-raya-total" /></TableHead>
+            <TableHead className="text-right">Stored</TableHead><TableHead className="text-right"><TermLabel id="data-gap" /></TableHead>
             <TableHead>Last call at</TableHead><TableHead>Last synced</TableHead><TableHead className="text-right">Resume offset</TableHead>
           </TableRow></TableHeader>
           <TableBody>
@@ -228,7 +228,7 @@ function DataSyncPage() {
       <div className="grid gap-6 xl:grid-cols-2">
         <Panel title="Sync history" description="The latest 20 cron, manual and backfill runs.">
           <Table>
-            <TableHeader><TableRow><TableHead>Started</TableHead><TableHead>Trigger</TableHead><TableHead>Duration</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Calls</TableHead><TableHead>Error</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Started</TableHead><TableHead>Trigger</TableHead><TableHead>Duration</TableHead><TableHead>Status</TableHead><TableHead className="text-right" title="A call re-written by a later run counts again"><TermLabel id="data-calls-written" /></TableHead><TableHead>Error</TableHead></TableRow></TableHeader>
             <TableBody>
               {!data.runs.length ? <EmptyRow colSpan={6}>No Raya sync runs yet. Use Sync now to start one.</EmptyRow> : data.runs.map((run) => <TableRow key={run.id}>
                 <TableCell className="whitespace-nowrap text-xs">{formatIst(run.started_at)}</TableCell>
@@ -245,7 +245,7 @@ function DataSyncPage() {
         <Panel title="Sheets sync" description="Existing mastersheet freshness; this pipeline is unchanged by Raya sync.">
           <div className="mb-4 flex items-center gap-2 text-xs text-muted-foreground"><Sheet className="h-4 w-4 text-brand" /> Mastersheet rows remain separate from typed Raya calls.</div>
           <Table>
-            <TableHeader><TableRow><TableHead>Program</TableHead><TableHead>Last synced</TableHead><TableHead className="text-right">Rows</TableHead><TableHead>Status</TableHead><TableHead>Error</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Program</TableHead><TableHead>Last synced</TableHead><TableHead className="text-right"><TermLabel id="data-sheet-rows">Rows</TermLabel></TableHead><TableHead>Status</TableHead><TableHead>Error</TableHead></TableRow></TableHeader>
             <TableBody>
               {!data.sheets.length ? <EmptyRow colSpan={5}>No Sheets sync state has been recorded.</EmptyRow> : data.sheets.map((sheet) => <TableRow key={sheet.program}>
                 <TableCell className="font-medium uppercase">{sheet.program}</TableCell>

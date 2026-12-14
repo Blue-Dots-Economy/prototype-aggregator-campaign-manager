@@ -8,7 +8,7 @@ function ReviewerChip({ status }: { status?: JobReviewStatus }) {
   const n = status?.unique_reviewers ?? 0;
   const reviewed = !!status?.is_reviewed;
   const cls = reviewed ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : n > 0 ? "bg-amber-500/15 text-amber-700 dark:text-amber-400" : "bg-muted text-muted-foreground";
-  return <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium", cls)}>{reviewed && <CheckCircle2 className="h-3 w-3" />}{n}/{REVIEW_THRESHOLD} reviewers</span>;
+  return <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium", cls)}>{reviewed && <CheckCircle2 className="h-3 w-3" />}{n >= 1 ? `Reviewed by ${n}` : `${n}/${REVIEW_THRESHOLD} reviewers`}</span>;
 }
 
 export function CallCard({ call, reviewStatus }: { call: ReviewCall; reviewStatus?: JobReviewStatus }) {

@@ -10,6 +10,7 @@ import {
   IconSparkles,
   IconBriefcase,
 } from "@tabler/icons-react";
+import { TermLabel } from "@/components/explain/TermLabel";
 
 export type Accent = "green" | "amber" | "red" | "blue";
 
@@ -231,7 +232,7 @@ export function SplitBar({
             <span className="text-4xl font-semibold tracking-tight text-emerald-600 dark:text-emerald-400">
               {fmtPct(pickup)}
             </span>
-            <p className="mt-0.5 text-xs text-muted-foreground">pickup rate</p>
+            <p className="mt-0.5 text-xs text-muted-foreground"><TermLabel id="pickup-rate">pickup rate</TermLabel></p>
           </div>
           <div className="space-y-2">
             <div className="flex items-center justify-between rounded-md bg-emerald-500/10 px-3 py-2 text-xs">
@@ -354,7 +355,7 @@ export function MetricSection({
   children,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (

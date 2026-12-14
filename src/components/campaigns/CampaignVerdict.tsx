@@ -5,6 +5,7 @@ import { useProgramAggregates, type OverviewFilters } from "@/programs/useProgra
 import { useCampaignInsights } from "@/programs/useCampaignInsights";
 import type { ProgramMetricsRaw } from "@/lib/snapshot.functions";
 import { ErrorState } from "@/components/EmptyState";
+import { TermLabel } from "@/components/explain/TermLabel";
 
 type Metrics = ProgramMetricsRaw & Record<string, number | undefined>;
 
@@ -169,7 +170,7 @@ export function CampaignVerdict({ campaign, region, filters }: Props) {
   const whyFor = (f: Finding, side: "worked" | "didnt"): string | null => {
     if (side === "didnt" && f.spec.useHighIntentCause && hiTop.length > 0) {
       const t = hiTop[0];
-      return `${Math.round(t.pct)}% of high-intent seekers dropped at ${t.phase} on '${t.reason}'.`;
+      return `${Math.round(t.pct)}% of high-intent calls dropped at ${t.phase} on '${t.reason}'.`;
     }
     if (side === "didnt") {
       const p = worstPhaseGap();
@@ -198,7 +199,9 @@ export function CampaignVerdict({ campaign, region, filters }: Props) {
         />
       </div>
       <p className="text-[11px] text-muted-foreground">
-        Based on {sampleCalls.toLocaleString()} calls · compared to {region} average.
+        <TermLabel id="campaign-verdict">
+          Based on {sampleCalls.toLocaleString()} calls · compared to {region} on the same date. ± is the relative difference, not percentage points.
+        </TermLabel>
       </p>
     </div>
   );
@@ -249,6 +252,7 @@ function VerdictCard({
                     </div>
                   </div>
                   <span
+                    title="Relative difference vs region"
                     className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${chipTone}`}
                   >
                     {fmtDelta(f.deltaPct)}

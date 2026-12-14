@@ -4,7 +4,7 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/h
 import type { Application, JobPost } from "./mockData";
 import { GapTable } from "./GapTable";
 import { ApplicationsDrilldown } from "./ApplicationsDrilldown";
-import { APP_AGE_LABEL, appAgeBucket, mockPrevious, mockTrend } from "./ecosystemHelpers";
+import { APP_AGE_LABEL, appAgeBucket } from "./ecosystemHelpers";
 
 export function JobsTab({
   jobs,
@@ -30,28 +30,17 @@ export function JobsTab({
 
   const [drillOpen, setDrillOpen] = useState(false);
 
-  // TODO(ecosystem): mock previous/trend — replace with real period-over-period data in Phase 3
-  const providersPrev = mockPrevious(providers, 0.88);
-  const openingsPrev = mockPrevious(openings, 0.82);
-  const applicationsPrev = mockPrevious(applicationsCount, 0.91);
-  const seekersPrev = mockPrevious(totalSeekers, 0.85);
-
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <MetricCard
+          term="eco-providers"
           label="Total Job Providers"
           value={providers}
-          sub="unique companies posting"
-          previous={providersPrev}
-          trend={mockTrend(providers, providersPrev)}
         />
         <MetricCard
-          label="Job Openings"
+          term="eco-openings"
           value={openings}
-          sub="open positions across roles"
-          previous={openingsPrev}
-          trend={mockTrend(openings, openingsPrev)}
         />
 
         <HoverCard openDelay={150} closeDelay={100}>
@@ -63,11 +52,8 @@ export function JobsTab({
               aria-label="Open applications breakdown"
             >
               <MetricCard
-                label="Total Applications"
+                term="eco-applications"
                 value={applicationsCount}
-                sub="applications received"
-                previous={applicationsPrev}
-                trend={mockTrend(applicationsCount, applicationsPrev)}
               />
             </button>
           </HoverCardTrigger>
@@ -86,11 +72,9 @@ export function JobsTab({
         </HoverCard>
 
         <MetricCard
+          term="eco-seekers"
           label="Job Seekers"
           value={totalSeekers}
-          sub="registered seekers in region"
-          previous={seekersPrev}
-          trend={mockTrend(totalSeekers, seekersPrev)}
         />
       </div>
       <GapTable jobs={jobs} />

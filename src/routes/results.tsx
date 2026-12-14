@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/auth/context";
 import { Panel } from "@/components/Panel";
+import { PageHeader } from "@/components/explain/PageHeader";
 import { ErrorState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
 import { ResultsLoading, ResultsReport } from "@/components/results/ResultsReport";
@@ -39,7 +40,7 @@ function ResultsPage() {
   const control = (active: boolean) => cn("h-9 w-full rounded-md border bg-background px-3 text-sm", active && "border-brand bg-brand-soft text-brand");
   const updating = !!overview.data && (overview.isFetching || insights.isFetching || campaigns.isFetching);
   return <div className="space-y-6">
-    <header><div className="flex items-center gap-3"><h1 className="text-2xl font-semibold tracking-tight">Results</h1>{updating && <span className="text-xs text-muted-foreground" role="status">Updating…</span>}</div><p className="mt-1 text-sm text-muted-foreground">Call outcomes from stored Raya calls · test calls excluded · IST dates</p></header>
+    <PageHeader title="Results" purpose="What the bots achieved in the selected dates: connects, engagement, applications and location capture." sources={["raya"]} asOf="Call outcomes from stored Raya calls · test calls excluded · IST dates" actions={updating ? <span className="text-xs text-muted-foreground" role="status">Updating…</span> : undefined} />
     <Panel title="Filters" description="Date presets end at the latest stored call day. All stored is limited to the latest 366 days.">
       <div className="mb-4 flex flex-wrap gap-2">{[1, 7, 30, 90].map((days) => <Button key={days} size="sm" variant={effective?.from === addDays(lastDay, 1 - days) && effective?.to === lastDay ? "default" : "outline"} onClick={() => navigate({ to: "/results", search: (prev) => ({ ...prev, from: addDays(lastDay, 1 - days), to: lastDay }) })}>{days} {days === 1 ? "day" : "days"}</Button>)}<Button size="sm" variant="outline" onClick={() => navigate({ to: "/results", search: (prev) => ({ ...prev, from: firstDay < addDays(lastDay, -365) ? addDays(lastDay, -365) : firstDay, to: lastDay }) })}>All stored</Button><Button size="sm" variant="ghost" onClick={clear}>Clear filters</Button></div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">

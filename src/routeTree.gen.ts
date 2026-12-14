@@ -19,6 +19,7 @@ import { Route as CoordinatorLoginRouteImport } from './routes/coordinator-login
 import { Route as DataRouteImport } from './routes/data'
 import { Route as DoneraRouteImport } from './routes/donera'
 import { Route as EcosystemViewRouteImport } from './routes/ecosystem-view'
+import { Route as GlossaryRouteImport } from './routes/glossary'
 import { Route as LaunchRouteImport } from './routes/launch'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResultsRouteImport } from './routes/results'
@@ -87,6 +88,11 @@ const DoneraRoute = DoneraRouteImport.update({
 const EcosystemViewRoute = EcosystemViewRouteImport.update({
   id: '/ecosystem-view',
   path: '/ecosystem-view',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GlossaryRoute = GlossaryRouteImport.update({
+  id: '/glossary',
+  path: '/glossary',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LaunchRoute = LaunchRouteImport.update({
@@ -198,6 +204,7 @@ export interface FileRoutesByFullPath {
   '/data': typeof DataRoute
   '/donera': typeof DoneraRoute
   '/ecosystem-view': typeof EcosystemViewRoute
+  '/glossary': typeof GlossaryRoute
   '/launch': typeof LaunchRoute
   '/login': typeof LoginRoute
   '/results': typeof ResultsRoute
@@ -229,6 +236,7 @@ export interface FileRoutesByTo {
   '/data': typeof DataRoute
   '/donera': typeof DoneraRoute
   '/ecosystem-view': typeof EcosystemViewRoute
+  '/glossary': typeof GlossaryRoute
   '/launch': typeof LaunchRoute
   '/login': typeof LoginRoute
   '/results': typeof ResultsRoute
@@ -261,6 +269,7 @@ export interface FileRoutesById {
   '/data': typeof DataRoute
   '/donera': typeof DoneraRoute
   '/ecosystem-view': typeof EcosystemViewRoute
+  '/glossary': typeof GlossaryRoute
   '/launch': typeof LaunchRoute
   '/login': typeof LoginRoute
   '/results': typeof ResultsRoute
@@ -294,6 +303,7 @@ export interface FileRouteTypes {
     | '/data'
     | '/donera'
     | '/ecosystem-view'
+    | '/glossary'
     | '/launch'
     | '/login'
     | '/results'
@@ -325,6 +335,7 @@ export interface FileRouteTypes {
     | '/data'
     | '/donera'
     | '/ecosystem-view'
+    | '/glossary'
     | '/launch'
     | '/login'
     | '/results'
@@ -356,6 +367,7 @@ export interface FileRouteTypes {
     | '/data'
     | '/donera'
     | '/ecosystem-view'
+    | '/glossary'
     | '/launch'
     | '/login'
     | '/results'
@@ -388,6 +400,7 @@ export interface RootRouteChildren {
   DataRoute: typeof DataRoute
   DoneraRoute: typeof DoneraRoute
   EcosystemViewRoute: typeof EcosystemViewRoute
+  GlossaryRoute: typeof GlossaryRoute
   LaunchRoute: typeof LaunchRoute
   LoginRoute: typeof LoginRoute
   ResultsRoute: typeof ResultsRoute
@@ -479,6 +492,13 @@ declare module '@tanstack/react-router' {
       path: '/ecosystem-view'
       fullPath: '/ecosystem-view'
       preLoaderRoute: typeof EcosystemViewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/glossary': {
+      id: '/glossary'
+      path: '/glossary'
+      fullPath: '/glossary'
+      preLoaderRoute: typeof GlossaryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/launch': {
@@ -628,6 +648,7 @@ const rootRouteChildren: RootRouteChildren = {
   DataRoute: DataRoute,
   DoneraRoute: DoneraRoute,
   EcosystemViewRoute: EcosystemViewRoute,
+  GlossaryRoute: GlossaryRoute,
   LaunchRoute: LaunchRoute,
   LoginRoute: LoginRoute,
   ResultsRoute: ResultsRoute,

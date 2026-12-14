@@ -38,6 +38,8 @@ import { fetchV2SyncStatus } from "@/lib/campaign-v2.functions";
 import { fetchAllReviewedCallIds } from "@/lib/review.functions";
 import { useAuth } from "@/auth/context";
 import type { OverviewFilterValue } from "@/components/metrics/OverviewFilters";
+import { TermLabel } from "@/components/explain/TermLabel";
+
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -245,7 +247,8 @@ export function ProgramAnalytics({
     ? prevQuery.data?.aggregates?.kpis
     : undefined;
 
-  const comparisonLabel = comparison ? `vs ${comparison.label} avg` : undefined;
+  // The baseline query has no date limit, so say "all-time", not "avg".
+  const comparisonLabel = comparison ? `vs ${comparison.region ?? "all regions"} all-time` : undefined;
 
   const handleStageClick = async (stage: string, action: "copy" | "review") => {
     if (action === "review" && (session?.email ?? "").toLowerCase() === "admin@bluedots.com") {
@@ -319,7 +322,9 @@ export function ProgramAnalytics({
       )}
       {comparison && (
         <div className="text-xs text-muted-foreground">
-          Compared to <span className="font-medium text-foreground">{comparison.label} average</span>
+          <TermLabel id="region-baseline">
+            Arrows compare with <span className="font-medium text-foreground">{comparison.region ?? "all regions"}, all dates</span>
+          </TermLabel>
         </div>
       )}
       {hasMetrics ? (
@@ -368,6 +373,7 @@ export function ProgramAnalytics({
             <Panel
               className="lg:col-span-2"
               title="Performance by day"
+              term="daily-performance"
               description="Calls, answered and new jobs posted per campaign day"
             >
               <div className="h-72">
@@ -387,7 +393,7 @@ export function ProgramAnalytics({
               </div>
             </Panel>
 
-            <Panel title="Phases reached" description="How deep the conversation got">
+            <Panel title="Phases reached" description="How deep the conversation got" term="dkb-phases">
               <div className="h-72">
                 {phases.some((p) => p.count > 0) ? (
                   <ResponsiveContainer>
@@ -410,6 +416,7 @@ export function ProgramAnalytics({
 
           <Panel
             title="Drop analysis — where providers drop off and why"
+            term="drop-analysis"
             description="Normalized drop reasons across each conversation phase. Click a row to see the raw reasons inside it."
           >
             <DropAnalysisHeatmap data={dkbDropAnalysisQuery.data} error={dkbDropAnalysisQuery.isError} onRetry={() => void dkbDropAnalysisQuery.refetch()} />
@@ -418,7 +425,7 @@ export function ProgramAnalytics({
 
 
           <div className="grid gap-4 lg:grid-cols-3">
-            <Panel title="Job status" description="Verification outcome per posting">
+            <Panel title="Job status" description="Verification outcome per call" term="dkb-job-status">
               <div className="h-64">
                 <ResponsiveContainer>
                   <PieChart>
@@ -434,7 +441,7 @@ export function ProgramAnalytics({
               </div>
             </Panel>
 
-            <Panel title="Call outcome" description="How calls ended">
+            <Panel title="Call outcome" description="How calls ended" term="call-outcomes">
               <div className="h-64">
                 <ResponsiveContainer>
                   <BarChart data={outcomes} margin={{ top: 10, right: 16, left: -10, bottom: 0 }}>
@@ -448,7 +455,7 @@ export function ProgramAnalytics({
               </div>
             </Panel>
 
-            <Panel title="Intent distribution" description="0–10 score from voice agent">
+            <Panel title="Intent distribution" description="0–10 score from voice agent" term="intent-distribution">
               <div className="h-64">
                 <ResponsiveContainer>
                   <BarChart data={dkbIntents} margin={{ top: 10, right: 16, left: -10, bottom: 0 }}>
@@ -468,6 +475,7 @@ export function ProgramAnalytics({
           <div className="grid gap-4">
             <Panel
               title="Campaign performance"
+              term="daily-performance"
               description="Answered, engaged and converted by campaign day (% of total calls)"
             >
               <div className="h-72">
@@ -499,6 +507,7 @@ export function ProgramAnalytics({
 
             <Panel
               title="Drop analysis — where seekers drop off and why"
+              term="drop-analysis"
               description="Normalized drop reasons across each conversation phase. Click a row to see the raw reasons inside it."
             >
               <DropAnalysisHeatmap data={dropAnalysisQuery.data} error={dropAnalysisQuery.isError} onRetry={() => void dropAnalysisQuery.refetch()} />
@@ -507,7 +516,7 @@ export function ProgramAnalytics({
 
 
           <div className="grid gap-4 lg:grid-cols-3">
-            <Panel className="lg:col-span-2" title="Intent score distribution" description="Engaged callers only (score 1–10), bucketed">
+            <Panel className="lg:col-span-2" title="Intent score distribution" description="All calls with a score of 1–10, bucketed" term="intent-distribution">
               <div className="h-64">
                 <ResponsiveContainer>
                   <BarChart
@@ -538,7 +547,7 @@ export function ProgramAnalytics({
               </div>
             </Panel>
 
-            <Panel title="Region split" description="KA vs GZB">
+            <Panel title="Region split" description="By campaign city (KA = Hubli-Dharwad, GZB = Ghaziabad)" term="region-split">
               <div className="h-64">
                 <ResponsiveContainer>
                   <BarChart data={regions} layout="vertical" margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>

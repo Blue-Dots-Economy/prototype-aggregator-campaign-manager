@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { addDoNotCallFn, buildNowFn, contactLookupFn, getAutopilotSettingsFn, listDoNotCallFn, removeDoNotCallFn, setAutopilotSettingsFn } from "@/lib/autopilot.functions";
 import { cityLabel, type AutopilotCampaignRule } from "@/lib/autopilot/model";
 import { Panel } from "@/components/Panel";
+import { PageHeader } from "@/components/explain/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,11 +46,10 @@ export function AutopilotSettingsPage() {
     setRules((current) => [...current, { city: "gzb", agentId: agent.agentId, agentName: agent.name, program: agent.program === "dkb" ? "dkb" : "kkb", audience: agent.program === "dkb" ? "employers" : "seekers", region: "gzb", weekdays: agent.program === "dkb" ? [1] : [1, 2, 3, 4, 5, 6] }]);
   };
   return <div className="space-y-6">
-    <header>
+    <div>
       <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2"><Link to="/tonight" search={{}}><ArrowLeft className="h-4 w-4" />Tonight</Link></Button>
-      <h1 className="text-2xl font-semibold tracking-tight">Autopilot settings</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Source defaults are editable here. Admin only; Phase A remains read-only with Raya.</p>
-    </header>
+      <PageHeader title="Autopilot settings" purpose="Choose which bots build each city's draft calling lists, and manage calling rules and do-not-call numbers. Admin only; nothing is sent to Raya in this phase." sources={["app"]} />
+    </div>
     {settings.isPending ? <Panel><p className="text-sm text-muted-foreground">Loading source rules…</p></Panel> : settings.isError ? <Panel><div className="flex items-center gap-3 text-sm text-destructive"><AlertCircle className="h-4 w-4" />Could not load settings.<Button size="sm" variant="outline" onClick={() => settings.refetch()}><RefreshCw className="h-4 w-4" />Retry</Button></div></Panel> : <>
       <Panel title="Campaign sources" description="Bots come from the registered program agents; no agent ID is hard-coded.">
         <div className="space-y-4">

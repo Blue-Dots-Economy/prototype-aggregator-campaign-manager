@@ -9,6 +9,7 @@ import {
 import type { KkbMetrics } from "@/components/metrics/program-overviews";
 import { humanizeCampaignType } from "@/lib/campaign-name";
 import { ErrorState } from "@/components/EmptyState";
+import { TermLabel } from "@/components/explain/TermLabel";
 
 interface Props {
   campaign: string;
@@ -145,7 +146,7 @@ export function CampaignSuccess({
   return (
     <div className={`rounded-lg border ${tone} p-5`}>
       <div className="text-xs uppercase tracking-wide text-muted-foreground">
-        Is this campaign successful?
+        <TermLabel id="campaign-success" />
       </div>
       <div className="mt-1 flex items-baseline gap-2">
         <span className={`text-3xl font-semibold ${verdictColor}`}>

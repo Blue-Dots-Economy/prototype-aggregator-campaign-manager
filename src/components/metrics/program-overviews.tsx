@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import { Info } from "lucide-react";
 import { MetricSection, SplitBar } from "@/components/metrics/primitives";
 import { MetricCard } from "@/components/metrics/MetricCard";
+import { TermLabel } from "@/components/explain/TermLabel";
 import { VerticalFunnel, type VerticalFunnelStage, type FunnelColor } from "@/components/metrics/VerticalFunnel";
 
 export interface DailyPoint {
@@ -123,7 +124,7 @@ function CallOutcomeBreakdown({ outcomes }: { outcomes: CallOutcomeCount[] }) {
   return (
     <div className="mt-6 space-y-4">
       <div>
-        <h3 className="text-sm font-semibold text-foreground">Call outcomes</h3>
+        <h3 className="text-sm font-semibold text-foreground"><TermLabel id="call-outcomes" /></h3>
         <p className="text-[11px] text-muted-foreground">
           {nfIN.format(total)} rows in the batch · grouped by outcome
         </p>
@@ -206,13 +207,13 @@ export function KkbOverviewMetrics({
       ? `of ${uploaded.toLocaleString("en-IN")} uploaded · ${notDialled.toLocaleString("en-IN")} not dialled`
       : undefined;
 
-  const stageDefs: Array<{ key: string; label: string; description: string; color: FunnelColor; extraSub?: string }> = [
-    { key: "calls", label: "Calls made", description: "All dialled attempts", color: "blue", extraSub: topExtraSub },
-    { key: "picked", label: "Picked up", description: "Seeker answered", color: "green" },
-    { key: "engaged", label: "Engaged", description: "3+ real conversation turns", color: "green" },
-    { key: "jobs", label: "Jobs shown", description: "Bot presented openings", color: "amber" },
-    { key: "intent", label: "High-Intent (≥5)", description: "Intent score ≥ 5", color: "coral" },
-    { key: "apps", label: "Applications", description: `${(m.applicationsSubmitted ?? 0).toLocaleString()} submitted + ${(m.applicationsBlocked ?? 0).toLocaleString()} blocked`, color: "coral" },
+  const stageDefs: Array<{ key: string; label: string; description: string; color: FunnelColor; extraSub?: string; term?: string }> = [
+    { key: "calls", label: "Calls made", description: "All dialled attempts", color: "blue", extraSub: topExtraSub, term: "kkb-calls-made" },
+    { key: "picked", label: "Picked up", description: "Seeker answered", color: "green", term: "kkb-picked-up" },
+    { key: "engaged", label: "Engaged", description: "Bot marked the person as taking part", color: "green", term: "kkb-engaged" },
+    { key: "jobs", label: "Jobs shown", description: "Bot presented openings", color: "amber", term: "kkb-jobs-shown" },
+    { key: "intent", label: "High-Intent (≥5)", description: "Intent score ≥ 5", color: "coral", term: "kkb-high-intent" },
+    { key: "apps", label: "Applications", description: `${(m.applicationsSubmitted ?? 0).toLocaleString()} submitted + ${(m.applicationsBlocked ?? 0).toLocaleString()} blocked`, color: "coral", term: "kkb-applications" },
   ];
   const stages: VerticalFunnelStage[] = stageDefs.map((s, i) => {
     const value = valOf(s.key);
@@ -223,7 +224,7 @@ export function KkbOverviewMetrics({
         ? `-${Math.max(0, (1 - nextVal / value) * 100).toFixed(1)}% ${dropLabels[s.key] ?? "drop"}`
         : undefined;
     return {
-      key: s.key, label: s.label, description: s.description, value, color: s.color,
+      key: s.key, label: s.label, description: s.description, value, color: s.color, term: s.term,
       unit: dimOf(s.key) === "seekers" ? "seekers" : undefined,
       nextAnnotation: dropAnn,
       avgDurationSec: stageDurations?.[s.key],
@@ -233,7 +234,7 @@ export function KkbOverviewMetrics({
 
   return (
     <div className="space-y-8">
-      <MetricSection title="Outcome metrics" subtitle="Funnel from calls made to applications">
+      <MetricSection title="Outcome metrics" subtitle={<TermLabel id="funnel-steps">Funnel from calls made to applications</TermLabel>}>
         <div className="mb-4 inline-flex rounded-md border border-border bg-card p-0.5 text-xs">
           {([["hybrid", "Calls → Seekers"], ["calls", "Total calls"], ["seekers", "Unique seekers"]] as const).map(([v, label]) => (
             <button key={v} type="button" onClick={() => setView(v)}
@@ -252,7 +253,7 @@ export function KkbOverviewMetrics({
             <SplitBar answered={m.answeredCalls} unanswered={m.unansweredCalls} />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
               <MetricCard
-                label="Productive conversations"
+                term="productive-conversations"
                 value={productivePct}
                 format="percent"
                 sub={previous ? undefined : `${m.productiveCalls.toLocaleString()} calls — answered + > 30s`}
@@ -261,7 +262,7 @@ export function KkbOverviewMetrics({
                 trend={series(perDay, (p) => safeDiv(p.engaged, p.rows) * 100)}
               />
               <MetricCard
-                label="High Intent Seekers"
+                term="kkb-high-intent"
                 value={m.highIntentCalls}
                 sub={previous ? undefined : "Intent score ≥ 5"}
                 previous={prev(previous, "highIntentCalls")}
@@ -269,7 +270,7 @@ export function KkbOverviewMetrics({
                 trend={series(perDay, (p) => p.high_intent)}
               />
               <MetricCard
-                label="Application rate"
+                term="kkb-application-rate"
                 value={appRate}
                 format="percent"
                 sub={previous ? undefined : "Applied / answered seekers"}
@@ -322,13 +323,19 @@ export function DkbOverviewMetrics({
   const secondaryOf = (s: DkbProviderFunnelStage) => dview === "providers" ? s.openings : s.providers;
   const unitLabel = dview === "openings" ? "openings" : dview === "calls" ? "calls" : "providers";
   const secondaryLabel = dview === "providers" ? "openings" : "providers";
+  // Glossary terms per provider-funnel stage key, for the view where the number matches the term.
+  const dkbStageTerm: Record<typeof dview, Record<string, string>> = {
+    providers: { called: "dkb-providers-called", active: "dkb-active-hiring", new_jobs: "dkb-new-jobs" },
+    openings: { active: "dkb-active-openings", new_jobs: "dkb-new-openings" },
+    calls: { called: "dkb-total-calls", picked: "dkb-answered" },
+  };
   const funnelStages: VerticalFunnelStage[] = funnelData.map((s, i) => {
     const prevStage = i > 0 ? funnelData[i - 1] : undefined;
     const base = primaryOf(funnelData[0]);
     const ofBase = base > 0 ? (primaryOf(s) / base) * 100 : 0;
     const step = i === 0 || !prevStage ? 0 : Math.max(0, (1 - primaryOf(s) / (primaryOf(prevStage) || 1)) * 100);
     return {
-      key: s.key, label: s.label, value: primaryOf(s), unit: unitLabel,
+      key: s.key, label: s.label, value: primaryOf(s), unit: unitLabel, term: dkbStageTerm[dview][s.key],
       secondaryValue: secondaryOf(s), secondaryLabel,
       color: colors[i] ?? "blue",
       sub: i === 0 ? `100% of called` : `${ofBase.toFixed(1)}% of called  ·  −${step.toFixed(1)}% step`,
@@ -365,7 +372,7 @@ export function DkbOverviewMetrics({
             <SplitBar answered={m.answeredCalls} unanswered={m.unansweredCalls} />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
               <MetricCard
-                label="Productive conversations"
+                term="productive-conversations"
                 value={productivePct}
                 format="percent"
                 sub={previous ? undefined : `${m.productiveCalls.toLocaleString()} calls — answered + > 30s`}
@@ -374,7 +381,7 @@ export function DkbOverviewMetrics({
                 trend={series(perDay, (p) => safeDiv(p.engaged, p.rows) * 100)}
               />
               <MetricCard
-                label="High intent providers"
+                term="dkb-high-intent"
                 value={highIntentTotal}
                 sub={previous ? undefined : "Intent score ≥ 5"}
                 previous={prevHighIntent}
@@ -398,6 +405,7 @@ export function DkbOverviewMetrics({
           </p>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <MetricCard
+              term="dkb-active-openings"
               label="Active openings"
               value={m.activeOpenings}
               sub="Sum of reported vacancies on calls marked active; repeat calls may count the same vacancies more than once"
@@ -405,6 +413,7 @@ export function DkbOverviewMetrics({
               comparisonLabel={comparisonLabel}
             />
             <MetricCard
+              term="dkb-active-hiring"
               label="Companies actively hiring"
               value={m.jobsActive}
               sub="Distinct providers that confirmed an active job · from campaign calls"
@@ -412,6 +421,7 @@ export function DkbOverviewMetrics({
               comparisonLabel={comparisonLabel}
             />
             <MetricCard
+              term="dkb-new-jobs"
               label="Companies that posted new listings"
               value={m.newJobsPosted}
               sub="Distinct providers that posted a new listing during the call · counts companies, not listings"
@@ -419,6 +429,7 @@ export function DkbOverviewMetrics({
               comparisonLabel={comparisonLabel}
             />
             <MetricCard
+              term="dkb-new-openings"
               label="New openings"
               value={m.newOpenings}
               sub="Openings (sum of vacancies) on those new listings · from campaign calls"
@@ -434,6 +445,7 @@ export function DkbOverviewMetrics({
         >
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <MetricCard
+              term="dkb-active-openings"
               label="Active Openings"
               value={m.activeOpenings}
               sub="Vacancies currently hiring (post-campaign)"
@@ -441,6 +453,7 @@ export function DkbOverviewMetrics({
               comparisonLabel={comparisonLabel}
             />
             <MetricCard
+              term="dkb-active-hiring"
               label="Active Providers"
               value={m.jobsActive}
               sub="Companies actively hiring"
@@ -448,13 +461,14 @@ export function DkbOverviewMetrics({
               comparisonLabel={comparisonLabel}
             />
             <MetricCard
-              label="New jobs posted"
+              term="dkb-new-jobs"
               value={m.newJobsPosted}
               sub="Companies that posted new roles"
               previous={prev(previous, "newJobsPosted")}
               comparisonLabel={comparisonLabel}
             />
             <MetricCard
+              term="dkb-new-openings"
               label="New job openings"
               value={m.newOpenings}
               sub="New vacancies posted during calls"
@@ -469,14 +483,16 @@ export function DkbOverviewMetrics({
       <MetricSection title="Call metrics" subtitle="Per call (raw rows)">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <MetricCard
+            term="dkb-total-calls"
             label="Total calls"
             value={m.totalCalls}
-            sub={previous ? undefined : "All dialled attempts"}
+            sub={previous ? undefined : "All calls in the sheet"}
             previous={prev(previous, "totalCalls")}
             comparisonLabel={comparisonLabel}
             trend={series(perDay, (p) => p.rows)}
           />
           <MetricCard
+            term="dkb-answered"
             label="Answered"
             value={m.answeredCalls}
             sub={previous ? `${pickupPct.toFixed(1)}% pickup` : `${pickupPct.toFixed(1)}% pickup rate`}
@@ -492,7 +508,7 @@ export function DkbOverviewMetrics({
             comparisonLabel={comparisonLabel}
           />
           <MetricCard
-            label="Productive conversations"
+            term="productive-conversations"
             value={productivePct}
             format="percent"
             sub={previous ? undefined : `${m.productiveCalls.toLocaleString()} calls — answered + > 30s`}
@@ -501,7 +517,7 @@ export function DkbOverviewMetrics({
             trend={series(perDay, (p) => safeDiv(p.engaged, p.rows) * 100)}
           />
           <MetricCard
-            label="Avg call duration"
+            term="avg-call-duration"
             value={`${m.avgDuration.toFixed(1)} sec`}
             sub={previous ? undefined : "Answered calls only"}
             previous={prev(previous, "avgDuration")}

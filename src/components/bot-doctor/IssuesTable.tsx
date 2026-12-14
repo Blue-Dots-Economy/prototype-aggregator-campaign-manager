@@ -1,3 +1,4 @@
+import { TermLabel } from "@/components/explain/TermLabel";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fmtPct } from "@/lib/bot-doctor/format";
@@ -17,7 +18,7 @@ export function IssuesTable({ rows, mode = "period", selected, onSelect }: {
       <Table>
         <TableHeader><TableRow>
           <TableHead>Priority</TableHead><TableHead>ID</TableHead><TableHead>Issue</TableHead><TableHead>Bot</TableHead>
-          <TableHead>Calls</TableHead><TableHead>Change</TableHead>
+          <TableHead><TermLabel id="bd-issue-calls">Calls</TermLabel></TableHead><TableHead><TermLabel id="bd-change">Change</TermLabel></TableHead>
           {mode === "campaign" && <TableHead>Verdict</TableHead>}<TableHead>Status</TableHead>
         </TableRow></TableHeader>
         <TableBody>{rows.map((issue) => {

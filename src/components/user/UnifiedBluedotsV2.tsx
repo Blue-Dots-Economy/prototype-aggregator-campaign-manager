@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRad
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { TermLabel } from "@/components/explain/TermLabel";
 import { useLiveRollup, Freshness, LiveState } from "./live-rollup";
 import { fetchScopedSeekers, fetchCoordinatorQrs, fetchScopedProviders, type ScopedSeekerRow, type QrRow, type ProviderRow } from "@/lib/scoped-seekers.functions";
 import type { RollupStats } from "@/lib/rollup.functions";
@@ -134,7 +135,7 @@ function FieldBars({ caption, items, full, note }: { caption: string; items: { l
   const bar = (p: number) => p < 40 ? "bg-rose-500" : p < 75 ? "bg-amber-500" : "bg-emerald-500";
   const txt = (p: number) => p < 40 ? "text-rose-600 dark:text-rose-400" : p < 75 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400";
   return <div className={cn("px-4 py-3", full && "md:col-span-2")}>
-    <div className="mb-2 flex items-center gap-2"><span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Field completion</span><span className="text-[11px] text-muted-foreground/70">{caption}</span></div>
+    <div className="mb-2 flex items-center gap-2"><span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><TermLabel id="mb-field-completion">Field completion</TermLabel></span><span className="text-[11px] text-muted-foreground/70">{caption}</span></div>
     <div className="space-y-1.5">
       {ordered.map(f => <div key={f.label} className="flex items-center gap-2.5">
         <span className="w-20 shrink-0 text-[11px] text-muted-foreground">{f.label}</span>
@@ -246,7 +247,7 @@ function QrDetailDialog({ qr, onClose }: { qr: QrRow | null; onClose: () => void
               </div>
             </div>
             {pilotError ? <div className="rounded-xl border bg-muted/20 px-3 py-3 text-center text-xs text-muted-foreground">—</div> : ex && <div className="grid grid-cols-3 gap-2 text-center">
-              {([["Live", ex.live, "text-emerald-600 dark:text-emerald-400"], ["Draft", ex.draft, "text-amber-600 dark:text-amber-400"], ["Applied", qr.applied, "text-blue-600 dark:text-blue-400"]] as const).map(([l, n, c]) => <div key={l} className="rounded-xl border bg-muted/20 px-2 py-2"><div className={cn("text-base font-bold tabular-nums", c)}>{fmt(n)}</div><div className="text-[10px] text-muted-foreground">{l} {l === "Applied" ? "seekers" : "seekers (by profile), all time"}</div></div>)}
+              {([["Live", ex.live, "text-emerald-600 dark:text-emerald-400"], ["Draft", ex.draft, "text-amber-600 dark:text-amber-400"], ["Applied", qr.applied, "text-blue-600 dark:text-blue-400"]] as const).map(([l, n, c]) => <div key={l} className="rounded-xl border bg-muted/20 px-2 py-2"><div className={cn("text-base font-bold tabular-nums", c)}>{fmt(n)}</div><div className="text-[10px] text-muted-foreground">{l === "Draft" ? l : <TermLabel id={l === "Live" ? "mb-live" : "mb-applied"}>{l}</TermLabel>} {l === "Applied" ? "seekers" : "seekers (by profile), all time"}</div></div>)}
             </div>}
             {qf && <div className="rounded-xl border bg-muted/20"><FieldBars caption={`over ${fmt(qf.total)} ${liveOnly ? "live" : "live + draft"} profiles from this QR`} items={FIELDS.map(f => ({ label: f.label, n: qf[f.key], pct: qf.total ? Math.round(qf[f.key] / qf.total * 100) : 0 }))} /></div>}
             <div className="rounded-xl border bg-muted/20 px-3 py-2.5">
@@ -378,7 +379,7 @@ function QrFlatTable({ orgOf }: { orgOf: Map<string, { org: string; coord: strin
     </div>
     <div className="overflow-x-auto">
       <table className="w-full text-sm" aria-label="All QR codes">
-        <thead className="border-t bg-muted/50 text-xs text-muted-foreground"><tr>{heads.map((h, i) => <th key={i} scope="col" className={cn("px-3 py-2 font-medium whitespace-nowrap", i >= 6 && i <= 11 ? "text-right" : "text-left")}>{h}{h === "Field completion" && <span className="ml-1 font-normal">({liveOnly ? "live" : "live + draft"} · all time)</span>}</th>)}</tr></thead>
+        <thead className="border-t bg-muted/50 text-xs text-muted-foreground"><tr>{heads.map((h, i) => <th key={i} scope="col" className={cn("px-3 py-2 font-medium whitespace-nowrap", i >= 6 && i <= 11 ? "text-right" : "text-left")}>{h === "Brought" ? <TermLabel id="mb-brought">{h}</TermLabel> : h === "Live (all time)" ? <TermLabel id="mb-live">{h}</TermLabel> : h === "Applied" ? <TermLabel id="mb-applied">{h}</TermLabel> : h}{h === "Field completion" && <span className="ml-1 font-normal">({liveOnly ? "live" : "live + draft"} · all time)</span>}</th>)}</tr></thead>
         <tbody>
           {qrs.map(q => { const o = orgOf.get(q.coordinatorId); const fields = liveOnly ? q.extra.fieldsLive : q.extra.fieldsAll; return <tr key={`${q.coordinatorId}-${q.linkId}`} className="border-t hover:bg-muted/30">
             <td className="px-3 py-2.5"><button type="button" className="text-left text-xs font-medium hover:underline" onClick={() => setSelected(q)}>{q.title}</button></td>
@@ -466,8 +467,8 @@ export function UnifiedBluedotsV2({ district, readOnly: _readOnly = false }: { d
       ]);
     } finally { setRefreshing(false); }
   };
-  const card = (label: string, value: ReactNode, sub: ReactNode, Icon: typeof Users, c: string, tip?: ReactNode) => <div className="bg-card p-4 sm:p-5">
-    <div className="flex items-center gap-2 text-muted-foreground"><Icon className={cn("h-4 w-4", c)} /><span className="text-sm font-medium">{label}</span>{tip && <Tip label={`About ${label}`}>{tip}</Tip>}</div>
+  const card = (term: string, value: ReactNode, sub: ReactNode, Icon: typeof Users, c: string) => <div className="bg-card p-4 sm:p-5">
+    <div className="flex items-center gap-2 text-muted-foreground"><Icon className={cn("h-4 w-4", c)} /><span className="text-sm font-medium"><TermLabel id={term} /></span></div>
     <div className="mt-2 font-display text-2xl font-bold tabular-nums text-brand-navy sm:text-3xl">{value}</div>
     <div className="mt-1 text-xs text-muted-foreground">{sub}</div>
   </div>;
@@ -494,13 +495,13 @@ export function UnifiedBluedotsV2({ district, readOnly: _readOnly = false }: { d
 
     {view === "provider" ? (
       <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3">
-        {card("Unique MSMEs", fmt(providerTotals.dots), "Providers in this scope and period", Building2, "text-primary")}
-        {card("Unique job listings", v2.isError ? "—" : d ? fmt(providerTotals.lp) : "…", "Live job postings in this period", FileText, "text-amber-600 dark:text-amber-400")}
-        {card("Total vacancies", v2.isError ? "—" : d ? fmt(providerTotals.op) : "…", "Sum of positions on those postings", Briefcase, "text-emerald-600 dark:text-emerald-400", "Sum of the “positions” on every live posting by these providers in the selected Period. One listing can have many vacancies.")}
+        {card("mb-msmes", fmt(providerTotals.dots), "Providers in this scope and period", Building2, "text-primary")}
+        {card("mb-listings", v2.isError ? "—" : d ? fmt(providerTotals.lp) : "…", "Live job postings in this period", FileText, "text-amber-600 dark:text-amber-400")}
+        {card("mb-vacancies", v2.isError ? "—" : d ? fmt(providerTotals.op) : "…", "Sum of positions on those postings", Briefcase, "text-emerald-600 dark:text-emerald-400")}
       </div>
     ) : (
       <div className="grid grid-cols-1 overflow-hidden rounded-xl border sm:max-w-sm">
-        {card("Total seekers", fmt(totals.dots), "Seekers who joined in this scope and period", Users, "text-emerald-600 dark:text-emerald-400")}
+        {card("mb-seekers", fmt(totals.dots), "Seekers who joined in this scope and period", Users, "text-emerald-600 dark:text-emerald-400")}
       </div>
     )}
 
@@ -524,7 +525,7 @@ export function UnifiedBluedotsV2({ district, readOnly: _readOnly = false }: { d
     <div className={cn("overflow-auto rounded-xl border bg-card", (live.fetching || v2.isFetching) && "opacity-60 transition-opacity")}>
       {level === "qr" ? <QrFlatTable orgOf={orgOf} /> : !live.loading && !orgs.length ? <p className="px-3 py-6 text-center text-xs text-muted-foreground">No Blue Dots match this period/source.</p> : level === "flat" ? (view === "provider" ? <ProviderFlatRows instance={instance} coords={coords.filter(c => c.s.dots > 0)} from={scope.from} to={scope.to} /> : <FlatRows instance={instance} coords={coords.filter(c => c.s.dots > 0)} filters={filters} from={scope.from} to={scope.to} source={scope.source} />) : <table className="w-full text-sm">
         <thead className="bg-muted/50 text-xs text-muted-foreground">
-          {view === "provider" ? <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th>{["Providers", "New", "Active", "Inactive"].map(h => <th key={h} scope="col" className={cn(th, "tabular-nums")}>{h}</th>)}<th scope="col" className={cn(th, "tabular-nums")} title="Live job postings in the selected Period (count)">Listings</th><th scope="col" className={cn(th, "tabular-nums")} title="Sum of positions on live postings in the selected Period">Openings</th></tr> : <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th><th scope="col" className={cn(th, "tabular-nums")} title="All seekers in scope (all); not affected by Count">Seekers</th><th scope="col" className={cn(th, "tabular-nums")} title="Live = seekers with ≥1 published profile. Seekers − Live = draft-only + Other (paused, retired or no eligible profile).">Live</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with only draft profiles">Draft</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with ≥1 application (all); not affected by Count">Applied</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with ≥1 application ÷ all seekers (all); not affected by Count">Apply rate</th></tr>}
+          {view === "provider" ? <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th>{["Providers", "New", "Active", "Inactive"].map(h => <th key={h} scope="col" className={cn(th, "tabular-nums")}>{h === "Inactive" ? <TermLabel id="mb-provider-status">{h}</TermLabel> : h}</th>)}<th scope="col" className={cn(th, "tabular-nums")} title="Live job postings in the selected Period (count)"><TermLabel id="mb-listings">Listings</TermLabel></th><th scope="col" className={cn(th, "tabular-nums")} title="Sum of positions on live postings in the selected Period"><TermLabel id="mb-vacancies">Openings</TermLabel></th></tr> : <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th><th scope="col" className={cn(th, "tabular-nums")} title="All seekers in scope (all); not affected by Count">Seekers</th><th scope="col" className={cn(th, "tabular-nums")} title="Live = seekers with ≥1 published profile. Seekers − Live = draft-only + Other (paused, retired or no eligible profile)."><TermLabel id="mb-live">Live</TermLabel></th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with only draft profiles">Draft</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with ≥1 application (all); not affected by Count"><TermLabel id="mb-applied">Applied</TermLabel></th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with ≥1 application ÷ all seekers (all); not affected by Count"><TermLabel id="mb-apply-rate">Apply rate</TermLabel></th></tr>}
         </thead>
         <tbody>
           {level === "org" && orgs.map(o => <Fragment key={o.id}>

@@ -1,5 +1,6 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { TermLabel } from "@/components/explain/TermLabel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { JobPost } from "./mockData";
 import {
@@ -56,9 +57,9 @@ export function GapDrilldownDialog({
                 <TableHead>Sector</TableHead>
                 <TableHead className="text-right">Openings</TableHead>
                 <TableHead className="text-right">Apps</TableHead>
-                <TableHead className="text-right">Gap</TableHead>
+                <TableHead className="text-right"><TermLabel id="eco-gap">Gap</TermLabel></TableHead>
                 <TableHead>Gap Level</TableHead>
-                <TableHead className="text-right">Partial Fit</TableHead>
+                <TableHead className="text-right"><TermLabel id="eco-fit">Partial Fit</TermLabel></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

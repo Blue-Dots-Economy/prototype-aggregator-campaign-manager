@@ -12,6 +12,7 @@ import { CampaignVerdictDkb } from "@/components/campaigns/CampaignVerdictDkb";
 import { CampaignSuccessDkb } from "@/components/campaigns/CampaignSuccessDkb";
 import { CampaignDeepPanel } from "@/components/campaigns/BatchDeepDive";
 import { humanizeCampaignType } from "@/lib/campaign-name";
+import { PageHeader } from "@/components/explain/PageHeader";
 import { LoadingState, NoDataState, ErrorState } from "@/components/EmptyState";
 import {
   Select,
@@ -90,54 +91,53 @@ function CampaignReviewDetail() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <Link
-            to="/campaigns"
-            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> All campaigns
-          </Link>
-          <h1 className="text-2xl font-semibold tracking-tight mt-1 truncate">
-            {humanizeCampaignType(current.campaignType)}
-          </h1>
-          <div className="text-sm text-muted-foreground mt-0.5">
-            {dateLabel}
-            {region ? ` · ${region}` : ""}
-          </div>
-        </div>
-        <div className="w-72 max-w-full">
-          <Select
-            value={currentComposite}
-            onValueChange={(v) => {
-              const idx = v.indexOf(" ");
-              const type = idx === -1 ? v : v.slice(0, idx);
-              const d = idx === -1 ? "" : v.slice(idx + 1);
-              navigate({
-                to: "/campaigns/$campaign",
-                params: { campaign: type },
-                search: { date: d || undefined, channel: channel ?? undefined },
-              });
+      <div className="space-y-1">
+        <Link
+          to="/campaigns"
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> All campaigns
+        </Link>
+        <PageHeader
+          title={humanizeCampaignType(current.campaignType)}
+          purpose="How this campaign did, and how it compares with the previous campaign and the region."
+          sources={["snapshot", "raya"]}
+          asOf={`Campaign date ${dateLabel}${region ? ` · ${region}` : ""}`}
+          actions={
+            <div className="w-72 max-w-full">
+              <Select
+                value={currentComposite}
+                onValueChange={(v) => {
+                  const idx = v.indexOf(" ");
+                  const type = idx === -1 ? v : v.slice(0, idx);
+                  const d = idx === -1 ? "" : v.slice(idx + 1);
+                  navigate({
+                    to: "/campaigns/$campaign",
+                    params: { campaign: type },
+                    search: { date: d || undefined, channel: channel ?? undefined },
+                  });
 
-            }}
-          >
-            <SelectTrigger className="h-9">
-              <SelectValue placeholder="Switch campaign" />
-              <ChevronDown className="h-4 w-4 opacity-50" />
-            </SelectTrigger>
-            <SelectContent className="max-h-80">
-              {sorted.map((c) => (
-                <SelectItem
-                  key={`${c.campaignType}__${c.campaignDate ?? "nodate"}`}
-                  value={`${c.campaignType} ${c.campaignDate ?? ""}`}
-                >
-                  {humanizeCampaignType(c.campaignType)}
-                  {c.campaignDate ? ` · ${c.campaignDate}` : ""}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+                }}
+              >
+                <SelectTrigger className="h-9">
+                  <SelectValue placeholder="Switch campaign" />
+                  <ChevronDown className="h-4 w-4 opacity-50" />
+                </SelectTrigger>
+                <SelectContent className="max-h-80">
+                  {sorted.map((c) => (
+                    <SelectItem
+                      key={`${c.campaignType}__${c.campaignDate ?? "nodate"}`}
+                      value={`${c.campaignType} ${c.campaignDate ?? ""}`}
+                    >
+                      {humanizeCampaignType(c.campaignType)}
+                      {c.campaignDate ? ` · ${c.campaignDate}` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          }
+        />
       </div>
 
       {config.id === "kkb" && (

@@ -9,6 +9,7 @@ import {
 import type { DkbMetrics } from "@/components/metrics/program-overviews";
 import { humanizeCampaignType } from "@/lib/campaign-name";
 import { ErrorState } from "@/components/EmptyState";
+import { TermLabel } from "@/components/explain/TermLabel";
 
 interface Props {
   campaign: string;
@@ -138,13 +139,13 @@ export function CampaignSuccessDkb({
       : `Below the previous campaign (${humanizeCampaignType(prevEntry!.campaignType)})`;
   const c2Detail = c2Pass ? `Above the ${regionLabel} average` : `Below the ${regionLabel} average`;
   const c3Detail = c3Pass
-    ? `Significant outcome (${newJobs.toLocaleString()} new jobs + ${active.toLocaleString()} refreshed)`
-    : `Weak outcome (${newJobs.toLocaleString()} new jobs + ${active.toLocaleString()} refreshed)`;
+    ? `Significant outcome (${newJobs.toLocaleString()} new jobs + ${active.toLocaleString()} still hiring)`
+    : `Weak outcome (${newJobs.toLocaleString()} new jobs + ${active.toLocaleString()} still hiring)`;
 
   return (
     <div className={`rounded-lg border ${tone} p-5`}>
       <div className="text-xs uppercase tracking-wide text-muted-foreground">
-        Is this campaign successful?
+        <TermLabel id="campaign-success" />
       </div>
       <div className="mt-1 flex items-baseline gap-2">
         <span className={`text-3xl font-semibold ${verdictColor}`}>

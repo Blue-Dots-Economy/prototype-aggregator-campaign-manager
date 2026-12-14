@@ -11,6 +11,7 @@ import { useAuth } from "@/auth/context";
 import { isBlueDotsV2Pilot } from "@/auth/permissions";
 import { pilotFilters } from "@/lib/campaign-v2-filters";
 import { registry } from "@/programs/registry";
+import { PageHeader } from "@/components/explain/PageHeader";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -46,12 +47,19 @@ function Overview() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        {voicera ? <span className="text-xs text-muted-foreground">Karnataka · from 2 Dec 2026 · Read-only</span> : <OverviewFilters value={filters} onChange={setFilters} showCampaignType={!isDkb} showChannel />}
-        {query.isFetching && (
-          <span className="text-xs text-muted-foreground">Updating…</span>
-        )}
-      </div>
+      <PageHeader
+        title="Campaign overview"
+        purpose="How the selected program's calls turned into answers, engaged conversations and applications."
+        sources={["snapshot"]}
+        toolbar={
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            {voicera ? <span className="text-xs text-muted-foreground">Karnataka · from 2 Dec 2026 · Read-only</span> : <OverviewFilters value={filters} onChange={setFilters} showCampaignType={!isDkb} showChannel />}
+            {query.isFetching && (
+              <span className="text-xs text-muted-foreground">Updating…</span>
+            )}
+          </div>
+        }
+      />
       {pf?.note && <p className="-mt-3 text-xs text-muted-foreground">{pf.note}</p>}
       {pilot && isDkb && filters.channel === "inbound" && (
         <p className="-mt-3 text-xs text-muted-foreground">Inbound shows provider call records from the DKB inbound line, using available city or language tags. These are not QR-registration totals.</p>

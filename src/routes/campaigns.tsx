@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { format } from "date-fns";
@@ -10,6 +10,8 @@ import { humanizeCampaignType } from "@/lib/campaign-name";
 import { getBatchCallStats, type CampaignBatchStat } from "@/lib/campaign-batches.functions";
 import { needsAttention } from "@/lib/campaign-deep";
 import { CampaignCalendar } from "@/components/campaigns/CampaignCalendar";
+import { PageHeader } from "@/components/explain/PageHeader";
+import { TermLabel } from "@/components/explain/TermLabel";
 
 import { Panel } from "@/components/Panel";
 import { LoadingState, ErrorState } from "@/components/EmptyState";
@@ -66,10 +68,7 @@ function CampaignsPage() {
   const [openLiveBatch, setOpenLiveBatch] = useState<LiveBatch | null>(null);
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Campaigns</h1>
-        <p className="text-sm text-muted-foreground mt-1">Live calling batches stream from Raya in real time. Completed campaigns come from the synced sheet — open any one to review its performance.</p>
-      </div>
+      <PageHeader title="Campaigns" purpose="Live Raya batches right now, and how each finished campaign day did." sources={["raya", "snapshot"]} />
       <LiveBatchesSection program={config.id} onOpen={setOpenLiveBatch} />
       <CompletedCampaigns />
       <LiveBatchDetailDialog batch={openLiveBatch} program={config.id} onClose={() => setOpenLiveBatch(null)} />
@@ -116,6 +115,7 @@ function CompletedCampaigns() {
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Completed campaigns</h2>
           <p className="text-xs text-muted-foreground mt-1">Drill into one campaign and compare it to its region's average.</p>
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 text-[11px] text-muted-foreground"><TermLabel id="completed-calls" /><TermLabel id="completed-answered" /><TermLabel id="completed-engaged" /><TermLabel id="completed-converted">{successLabel}</TermLabel></p>
         </div>
         <div className="flex items-center gap-2">
           <div className="inline-flex rounded-md border border-border bg-card p-0.5 text-xs">
@@ -347,10 +347,10 @@ function LiveBatchCard({ batch, stats, statsLoading, onOpen, compact }: { batch:
           <div className="min-w-0"><div className="flex items-center gap-2">{isRunning && <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" /></span>}<p className="truncate text-sm font-semibold text-foreground">{batch.batchName}</p></div><p className="mt-0.5 truncate text-xs text-muted-foreground">{batch.agentName}</p></div>
           <Badge variant="outline" className={cn("shrink-0", statusBadgeClass(batch.status))}>{isRunning ? "● Live" : batch.status || "—"}</Badge>
         </div>
-        <div className={cn(compact ? "mt-2" : "mt-3", "space-y-1")}><Progress value={p} className="h-1.5" /><p className="text-[11px] text-muted-foreground tabular-nums">{batch.estimated ? "≈" : ""}{batch.dialed} / {batch.total || "?"} dialed · {batch.pickedUp} picked up</p></div>
+        <div className={cn(compact ? "mt-2" : "mt-3", "space-y-1")}><Progress value={p} className="h-1.5" /><p className="text-[11px] text-muted-foreground tabular-nums">{batch.estimated && batch.dialed === 0 ? "No counts from Raya yet" : `${batch.estimated ? "≈" : ""}${batch.dialed} / ${batch.total || "?"} dialed · ${batch.pickedUp} picked up`}</p></div>
       </button>
       <div className="flex items-center justify-between gap-2 border-t bg-muted/20 px-3 py-2 text-[11px]">
-        <p className="text-muted-foreground tabular-nums">{stats ? `Connect ${pct(stats.out_connected, stats.out_calls)} · ${stats.reached.toLocaleString("en-IN")} of ${stats.people.toLocaleString("en-IN")} people reached` : statsLoading ? "Loading synced calls…" : "No synced calls yet"}</p>
+        <p className="text-muted-foreground tabular-nums">{stats ? <><TermLabel id="connect-rate">Connect {pct(stats.out_connected, stats.out_calls)}</TermLabel> · <TermLabel id="people-reached">{stats.reached.toLocaleString("en-IN")} of {stats.people.toLocaleString("en-IN")} people reached</TermLabel></> : statsLoading ? "Loading synced calls…" : "No synced calls yet"}</p>
         <Link to="/campaigns/batch/$batchId" params={{ batchId: batch.batchId }} className="shrink-0 font-medium text-brand">Results →</Link>
       </div>
     </div>
@@ -360,7 +360,7 @@ function StatusTile({ label, value, accent }: { label: string; value: number; ac
   const cls = accent === "brand" ? "text-brand" : accent === "amber" ? "text-amber-600 dark:text-amber-400" : accent === "rose" ? "text-rose-600 dark:text-rose-400" : "text-foreground";
   return (<div className="rounded-lg border bg-card p-3"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p><p className={`mt-1 text-xl font-semibold tabular-nums ${cls}`}>{value}</p></div>);
 }
-function Meta({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+function Meta({ label, value, mono }: { label: ReactNode; value: string; mono?: boolean }) {
   return (<div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">{label}</span><span className={`truncate text-foreground ${mono ? "font-mono text-[11px]" : ""}`}>{value}</span></div>);
 }
 function LiveBatchDetailDialog({ batch, program, onClose }: { batch: LiveBatch | null; program: "kkb"|"dkb"; onClose: () => void }) {
@@ -393,9 +393,9 @@ function LiveBatchDetailDialog({ batch, program, onClose }: { batch: LiveBatch |
         <DialogHeader><DialogTitle className="flex items-center gap-3"><span>{batch?.batchName || "Batch"}</span>{batch && <Badge variant="outline" className={statusBadgeClass(d?.status || batch.status)}>{isRunning ? "● Live" : d?.status || batch.status || "—"}</Badge>}<span className="ml-auto text-[11px] font-normal text-muted-foreground">{query.isFetching ? "Refreshing…" : `Updated ${agoSec}s ago`}</span></DialogTitle></DialogHeader>
         {!batch ? null : (
           <div className="space-y-5">
-            <div><div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground tabular-nums"><span>{estimated ? "≈" : ""}{dialed} / {total || "?"} dialed</span><span>{estimated ? "≈" : ""}{p}%</span></div><Progress value={p} className="h-2" /></div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6"><StatusTile label="Pending" value={d?.pending ?? 0} accent="muted" /><StatusTile label="Calling" value={d?.inProgress ?? 0} accent="amber" /><StatusTile label="Picked up" value={d?.pickedUp ?? 0} accent="brand" /><StatusTile label="Completed" value={d?.completed ?? 0} accent="brand" /><StatusTile label="Unanswered" value={d?.unanswered ?? 0} accent="muted" /><StatusTile label="Failed" value={d?.failed ?? 0} accent="rose" /></div>
-            <div className="grid gap-2 rounded-lg border bg-muted/20 p-3 text-xs sm:grid-cols-2"><Meta label="Agent" value={d?.agentName || batch.agentName} /><Meta label="Schedule" value={formatSchedule(d?.schedule ?? batch.schedule)} /><Meta label="Concurrency" value={String(d?.concurrency ?? batch.concurrency ?? "—")} /><Meta label="Max retries" value={String(d?.maxRetries ?? batch.maxRetries ?? "—")} /><Meta label="Batch ID" value={batch.batchId} mono /><Meta label="Created" value={d?.createdAt ? new Date(d.createdAt).toLocaleString() : batch.createdAt ? new Date(batch.createdAt).toLocaleString() : "—"} /></div>
+            <div><div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground tabular-nums"><span>{estimated && dialed === 0 ? "No counts from Raya yet" : `${estimated ? "≈" : ""}${dialed} / ${total || "?"} dialed`}</span><span>{estimated ? "≈" : ""}{p}%</span></div><Progress value={p} className="h-2" /></div>
+            <div><h4 className="mb-2 text-sm font-semibold"><TermLabel id="live-status">Live status</TermLabel></h4><div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6"><StatusTile label="Pending" value={d?.pending ?? 0} accent="muted" /><StatusTile label="Calling" value={d?.inProgress ?? 0} accent="amber" /><StatusTile label="Picked up" value={d?.pickedUp ?? 0} accent="brand" /><StatusTile label="Completed" value={d?.completed ?? 0} accent="brand" /><StatusTile label="Unanswered" value={d?.unanswered ?? 0} accent="muted" /><StatusTile label="Failed" value={d?.failed ?? 0} accent="rose" /></div></div>
+            <div className="grid gap-2 rounded-lg border bg-muted/20 p-3 text-xs sm:grid-cols-2"><Meta label="Agent" value={d?.agentName || batch.agentName} /><Meta label="Schedule" value={formatSchedule(d?.schedule ?? batch.schedule)} /><Meta label={<TermLabel id="batch-settings">Concurrency</TermLabel>} value={String(d?.concurrency ?? batch.concurrency ?? "—")} /><Meta label={<TermLabel id="batch-settings">Max retries</TermLabel>} value={String(d?.maxRetries ?? batch.maxRetries ?? "—")} /><Meta label="Batch ID" value={batch.batchId} mono /><Meta label="Created" value={d?.createdAt ? new Date(d.createdAt).toLocaleString() : batch.createdAt ? new Date(batch.createdAt).toLocaleString() : "—"} /></div>
             <div><h4 className="mb-2 text-sm font-semibold">Recent calls</h4>{!d || d.recent.length === 0 ? <p className="text-xs text-muted-foreground">No recent calls yet.</p> : (<div className="overflow-hidden rounded-md border"><Table><TableHeader><TableRow><TableHead>Phone</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Duration</TableHead></TableRow></TableHeader><TableBody>{d.recent.map((c, i) => <TableRow key={`${c.phone}-${i}`}><TableCell className="font-mono text-xs">{maskPhone(c.phone)}</TableCell><TableCell className="text-xs">{c.status}</TableCell><TableCell className="text-right tabular-nums text-xs">{c.duration > 0 ? `${c.duration}s` : "—"}</TableCell></TableRow>)}</TableBody></Table></div>)}</div>
           </div>
         )}

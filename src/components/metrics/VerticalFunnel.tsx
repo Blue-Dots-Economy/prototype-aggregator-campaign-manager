@@ -1,3 +1,5 @@
+import { termOf } from "@/lib/glossary";
+import { TermInfo } from "@/components/explain/TermInfo";
 import * as React from "react";
 import { IconArrowNarrowDown } from "@tabler/icons-react";
 import { Copy, Phone, Headphones } from "lucide-react";
@@ -21,6 +23,8 @@ const TEXT: Record<Accent | "coral" | "purple", string> = {
 export type FunnelColor = Accent | "coral" | "purple";
 
 export interface VerticalFunnelStage {
+  /** Glossary id: adds the (i) definition next to the stage label. */
+  term?: string;
   key: string;
   label: string;
   description?: string;
@@ -81,7 +85,10 @@ export function VerticalFunnel({
                 <div className="min-w-0 flex flex-col gap-2">
                   <div>
                     <div className="flex items-center gap-1.5">
-                      <p className="text-sm font-semibold text-foreground leading-tight">{s.label}</p>
+                      <p className="flex items-center gap-1 text-sm font-semibold text-foreground leading-tight">{s.label}{s.term && termOf(s.term) && (
+                        // Keep the (i) from also opening the stage's copy/review menu.
+                        <span onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><TermInfo term={termOf(s.term)!} /></span>
+                      )}</p>
                       {interactive ? (
                         <Copy className="h-3 w-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
                       ) : null}

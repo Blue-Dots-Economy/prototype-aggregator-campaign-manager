@@ -7,6 +7,8 @@ import { useAuth } from "@/auth/context";
 import { useReviewCalls, useReviewCallsByIds, useReviewMap } from "@/programs/useProgramAggregates";
 import { buildStatusMap, getReviewKey, type ReviewCall } from "@/lib/review-ui";
 import { CallCard } from "@/components/review/CallCard";
+import { PageHeader } from "@/components/explain/PageHeader";
+import { TermLabel } from "@/components/explain/TermLabel";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -69,7 +71,7 @@ function durationBucket(sec: number, bucket: string): boolean {
   return true;
 }
 
-function StatCard({ label, value, tone }: { label: string; value: number; tone?: string }) {
+function StatCard({ label, value, tone }: { label: React.ReactNode; value: number; tone?: string }) {
   return (
     <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
       <div className="text-xs font-medium text-muted-foreground">{label}</div>
@@ -288,20 +290,17 @@ function ReviewHub() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-end justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-semibold">Review hub</h1>
-          <p className="text-xs text-muted-foreground mt-1">
+      <PageHeader title="Review hub" purpose="Listen to bot calls and log quality issues." sources={["snapshot", "app"]} toolbar={
+          <p className="text-xs text-muted-foreground">
             {email ? <>Reviewing as <span className="font-medium text-foreground">{email}</span></> : "Not signed in"}
             {" · "}<span className="uppercase">{dataset}</span>
           </p>
-        </div>
-      </div>
+      } />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <StatCard label="Total Call Recordings" value={stats.total} />
-        <StatCard label="Pending" value={stats.pending} tone="text-amber-600" />
-        <StatCard label="Reviewed" value={stats.reviewed} tone="text-emerald-600" />
+        <StatCard label={<TermLabel id="review-total" />} value={stats.total} />
+        <StatCard label={<TermLabel id="review-pending" />} value={stats.pending} tone="text-amber-600" />
+        <StatCard label={<TermLabel id="review-reviewed" />} value={stats.reviewed} tone="text-emerald-600" />
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-4">

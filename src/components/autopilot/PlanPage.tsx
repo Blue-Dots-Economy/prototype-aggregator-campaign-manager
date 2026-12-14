@@ -8,6 +8,8 @@ import { editItemFn, getPlanFn, rejectPlanFn, tonightFn } from "@/lib/autopilot.
 import { cityLabel } from "@/lib/autopilot/model";
 import type { PlanItemDto } from "@/lib/autopilot/types";
 import { Panel } from "@/components/Panel";
+import { PageHeader } from "@/components/explain/PageHeader";
+import { TermLabel } from "@/components/explain/TermLabel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -76,11 +78,11 @@ export function PlanPage({ city, day, page, onPage }: { city: "gzb" | "hubli"; d
   const rejection = useMutation({ mutationFn: reject, onSuccess: async () => { await client.invalidateQueries({ queryKey: ["autopilot"] }); toast.success("Draft plan rejected"); }, onError: (error) => toast.error(error.message) });
   const retry = () => { tonight.refetch(); plan.refetch(); };
   return <div className="space-y-5">
-    <header>
+    <div>
       <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2"><Link to="/tonight" search={{ day }}><ArrowLeft className="h-4 w-4" />Both cities</Link></Button>
-      <h1 className="text-2xl font-semibold tracking-tight">{cityLabel(city)} · {day}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{plan.data ? `${plan.data.items.length} draft lists, ${plan.data.items.reduce((sum, item) => sum + item.people, 0)} people, ${plan.data.lines} lines. Review every person before Phase B is considered.` : "One city’s draft calling plan."}</p>
-    </header>
+      <PageHeader title={`${cityLabel(city)} · ${day}`} purpose="Check who is on each of this city's draft calling lists for the night, and trim them if needed. Nothing is dialled in this phase." sources={["app", "raya"]}
+        toolbar={plan.data ? <p className="text-sm text-muted-foreground">{plan.data.items.length} draft lists, <TermLabel id="ap-people">{plan.data.items.reduce((sum, item) => sum + item.people, 0)} people</TermLabel>, <TermLabel id="ap-lines">{plan.data.lines} lines</TermLabel>. Review every person before Phase B is considered.</p> : null} />
+    </div>
     {tonight.isPending || (planId !== undefined && plan.isPending) ? <Panel><p className="text-sm text-muted-foreground">Loading draft lists…</p></Panel> : tonight.isError || plan.isError ? <Panel><div className="flex items-center gap-3 text-sm text-destructive"><AlertCircle className="h-4 w-4" />Could not load this plan.<Button size="sm" variant="outline" onClick={retry}>Retry</Button></div></Panel> : !planId || !plan.data ? <Panel><p className="text-sm text-muted-foreground">No plan exists for this city and day. Build drafts from Autopilot settings.</p><Button asChild className="mt-3" size="sm"><Link to="/settings/autopilot">Open settings</Link></Button></Panel> : <>
       <div className="flex flex-wrap items-center gap-2 rounded-md border p-3">
         <Badge>{plan.data.status}</Badge>

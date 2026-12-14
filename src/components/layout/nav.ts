@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   BarChart3,
+  BookOpen,
   Briefcase,
   CalendarClock,
   Database,
@@ -51,6 +52,7 @@ const SECTIONS: NavSection[] = [
     label: "Admin",
     items: [
       { to: "/data", label: "Data & sync", icon: Database },
+      { to: "/glossary", label: "Definitions", icon: BookOpen },
       { to: "/settings", label: "Settings", icon: Settings },
     ],
   },

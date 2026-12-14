@@ -8,6 +8,7 @@ import { fetchNorthStar, saveNorthStar } from "@/lib/north-star.functions";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/auth/context";
 import { toast } from "sonner";
+import { TermLabel } from "@/components/explain/TermLabel";
 
 type Def = { key: string; label: string; num: string; den: string };
 const KKB_DEFS: Def[] = [
@@ -73,7 +74,7 @@ export function NorthStarMetrics({ program, m }: { program: string; m: Record<st
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[400px] p-0">
         <div className="flex items-center justify-between border-b border-border px-3 py-2">
-          <span className="text-sm font-semibold">North Star Metrics</span>
+          <span className="text-sm font-semibold"><TermLabel id="north-star">North Star Metrics</TermLabel></span>
           {!readOnly && !northStarQuery.isError && <button type="button" onClick={() => setEdit((e) => !e)} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
             {edit ? <><Check className="h-3.5 w-3.5" /> Done</> : <><Pencil className="h-3 w-3" /> Edit</>}
           </button>}
