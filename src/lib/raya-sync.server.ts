@@ -265,7 +265,7 @@ function listPayload(value: unknown): { items: unknown[]; total: number | null }
   if (Array.isArray(value)) return { items: value, total: null };
   const payload = object(value);
   if (!payload) throw new Error("Raya returned a malformed list payload");
-  const candidates = [payload.calls, payload.items, payload.data, payload.results];
+  const candidates = [payload.calls, payload.items, payload.data, payload.results, payload.batches];
   const items = candidates.find(Array.isArray) as unknown[] | undefined;
   if (!items) throw new Error("Raya returned a list payload without an array");
   const pagination = object(payload.pagination);
@@ -564,11 +564,10 @@ export async function syncRayaAgent(
     const batchResult = await syncBatches(db, agent, options.deadline, now, fetcher);
     batches = batchResult.count;
     if (!batchResult.complete) {
-      complete = false;
-      failure = failure ?? batchResult.error;
+      failure = failure ?? batchResult.error ?? "Batch refresh incomplete";
     }
   }
-  return { calls, batches, complete, error: complete ? null : failure ?? "Agent sync incomplete" };
+  return { calls, batches, complete, error: failure ?? (complete ? null : "Agent sync incomplete") };
 }
 
 /** Clean interrupted runs and claim the single sync run slot. */
@@ -672,7 +671,7 @@ export async function performRayaSync(options: RayaSyncOptions = {}): Promise<Ra
       });
       calls += result.calls;
       batches += result.batches;
-      if (!result.complete) errors.push(`${agent.name}: ${result.error ?? "incomplete"}`.slice(0, 300));
+      if (result.error || !result.complete) errors.push(`${agent.name}: ${result.error ?? "incomplete"}`.slice(0, 300));
     }
     status = errors.length ? "partial" : "ok";
     failure = errors.length ? errors.join(" | ").slice(0, 1_000) : null;

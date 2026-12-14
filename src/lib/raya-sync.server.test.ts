@@ -16,6 +16,7 @@ import {
   phoneKey,
   rayaSyncSecretRejection,
   RETIRED_AGENT_NAMES,
+  performRayaSync,
   syncRayaAgent,
   type RayaAgent,
   type RayaAgentState,
@@ -159,6 +160,80 @@ describe("Raya field normalization", () => {
       call_output: { callback_requested: "No" },
     }, agent, "2026-12-14T21:00:00.000Z");
     expect(no).toMatchObject({ callback_at: null, callback_asked: false });
+  });
+});
+
+describe("Raya list payloads and batch failures", () => {
+  it("parses batch rows under batches", async () => {
+    const { db, writes } = agentDb();
+    mocks.fetch.mockImplementation(async (path: string) => {
+      if (path.startsWith("/call?")) return { calls: [], total: 0, offset: 0, limit: 100 };
+      if (path.startsWith("/batch?")) {
+        const page = new URLSearchParams(path.split("?")[1]).get("page");
+        return { batches: page === "1" ? [{ id: "batch-1", status: "completed" }] : [] };
+      }
+      throw new Error(`Unexpected fetch: ${path}`);
+    });
+    const result = await syncRayaAgent(db, agent, undefined, { full: false, deadline: Date.now() + 10_000 });
+    expect(result).toMatchObject({ calls: 0, batches: 1, complete: true, error: null });
+    expect(writes.find((write) => write.table === "raya_batches")?.value).toEqual([
+      expect.objectContaining({ batch_id: "batch-1", agent_id: agent.agent_id }),
+    ]);
+  });
+
+  it("treats an empty calls array with pagination metadata as complete", async () => {
+    const { db, writes } = agentDb();
+    mocks.fetch.mockImplementation(async (path: string) => {
+      if (path.startsWith("/call?")) return { calls: [], total: 0, offset: 0, limit: 100 };
+      if (path.startsWith("/batch?")) return { batches: [] };
+      throw new Error(`Unexpected fetch: ${path}`);
+    });
+    const result = await syncRayaAgent(db, agent, undefined, { full: false, deadline: Date.now() + 10_000 });
+    expect(result).toMatchObject({ calls: 0, complete: true, error: null });
+    expect(writes.find((write) => write.table === "raya_agents")?.value).toMatchObject({
+      resume_offset: 0, raya_total: 0, synced_at: expect.any(String),
+    });
+    expect(mocks.fetch.mock.calls.filter(([path]) => String(path).startsWith("/call?"))).toHaveLength(1);
+  });
+
+  it("keeps calls synced and records a batch failure in the run error", async () => {
+    const { db: baseDb, writes } = agentDb();
+    const runUpdates: unknown[] = [];
+    const db = {
+      ...baseDb,
+      from(table: string) {
+        if (table === "program_agents") return { select: () => ({ order: () => ({ limit: async () => ({ data: [agent], error: null }) }) }) };
+        if (table === "raya_sync_runs") return {
+          insert: () => ({ select: () => ({ single: async () => ({ data: { id: 1 }, error: null }) }) }),
+          update: (value: unknown) => ({ eq: () => {
+            runUpdates.push(value);
+            return Object.assign(Promise.resolve({ error: null }), { lt: async () => ({ error: null }) });
+          } }),
+        };
+        return baseDb.from(table);
+      },
+    } as unknown as SupabaseClient;
+    mocks.fetch.mockImplementation(async (path: string) => {
+      if (path.startsWith("/batch?")) throw new Error("Batch refresh failed");
+      if (path.startsWith("/call?")) {
+        const offset = new URLSearchParams(path.split("?")[1]).get("offset");
+        return { calls: offset === "0" ? [call(1, "2026-12-14T11:00:00Z")] : [], total: 1 };
+      }
+      throw new Error(`Unexpected fetch: ${path}`);
+    });
+    const agentResult = await syncRayaAgent(db, agent, undefined, { full: false, deadline: Date.now() + 10_000 });
+    expect(agentResult).toMatchObject({ complete: true, calls: 1, error: "Batch refresh failed" });
+    const result = await performRayaSync({ client: db, budgetMs: 10_000 });
+    expect(result).toMatchObject({ status: "partial", calls: 1, batches: 0, error: "KKB agent: Batch refresh failed" });
+    expect(writes.find((write) => write.table === "raya_calls")?.value).toEqual([
+      expect.objectContaining({ call_id: "1" }),
+    ]);
+    expect(writes.find((write) => write.table === "raya_agents")?.value).toMatchObject({
+      last_call_at: "2026-12-14T11:00:00.000Z", resume_offset: 0, synced_at: expect.any(String),
+    });
+    expect(runUpdates).toContainEqual(expect.objectContaining({
+      status: "partial", calls: 1, error: "KKB agent: Batch refresh failed",
+    }));
   });
 });
 
