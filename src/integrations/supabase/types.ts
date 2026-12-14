@@ -1101,6 +1101,9 @@ export type Database = {
           connected: boolean
           contact_id: string | null
           day: string | null
+          detail_attempted_at: string | null
+          detail_attempts: number
+          detail_error: string | null
           direction: string | null
           drop_reason: string | null
           duration_s: number | null
@@ -1128,6 +1131,9 @@ export type Database = {
           connected?: boolean
           contact_id?: string | null
           day?: string | null
+          detail_attempted_at?: string | null
+          detail_attempts?: number
+          detail_error?: string | null
           direction?: string | null
           drop_reason?: string | null
           duration_s?: number | null
@@ -1155,6 +1161,9 @@ export type Database = {
           connected?: boolean
           contact_id?: string | null
           day?: string | null
+          detail_attempted_at?: string | null
+          detail_attempts?: number
+          detail_error?: string | null
           direction?: string | null
           drop_reason?: string | null
           duration_s?: number | null
@@ -1795,7 +1804,50 @@ export type Database = {
         }
         Returns: Json
       }
+      get_raya_call_detail_retries: {
+        Args: { _limit?: number; _older_than: string }
+        Returns: {
+          agent_id: string
+          agent_name: string
+          applications: number
+          applied: boolean | null
+          batch_id: string | null
+          call_id: string
+          call_uuid: string | null
+          connected: boolean
+          contact_id: string | null
+          day: string | null
+          detail_attempted_at: string | null
+          detail_attempts: number
+          detail_error: string | null
+          direction: string | null
+          drop_reason: string | null
+          duration_s: number | null
+          end_stage: string | null
+          engaged: boolean | null
+          fields: Json
+          hour: number | null
+          is_test: boolean
+          phone: string | null
+          phone_key: string | null
+          program: string
+          recording_url: string | null
+          started_at: string | null
+          status: string | null
+          synced_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "raya_calls"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       get_raya_sync_dashboard: { Args: never; Returns: Json }
+      record_raya_call_detail_failure: {
+        Args: { _attempted_at: string; _call_id: string; _error: string }
+        Returns: undefined
+      }
       upsert_app_user: {
         Args: {
           _active?: boolean

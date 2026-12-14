@@ -40,6 +40,7 @@ export interface RayaSyncDashboardDto {
   runActive: boolean;
   callsTotal: number;
   calls24h: number;
+  callsMissingDetails: number;
   batchesTotal: number;
   agentsTracked: number;
   agents: RayaAgentHealthDto[];

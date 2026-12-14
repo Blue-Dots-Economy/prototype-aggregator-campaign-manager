@@ -1,10 +1,12 @@
 // Server-only Raya call mirror. List rows and heavy call details are stored separately.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { rayaFetch } from "./raya-api";
+import { RayaApiError, rayaFetch } from "./raya-api";
 
 const OPTS = { auth: { persistSession: false, autoRefreshToken: false } } as const;
 const CALL_PAGE_SIZE = 100;
 const DETAIL_CONCURRENCY = 3;
+const DETAIL_RETRY_LIMIT = 30;
+const DETAIL_RETRY_AFTER_MS = 6 * 60 * 60_000;
 const RUN_STALE_MS = 15 * 60_000;
 const DEFAULT_BUDGET_MS = 25_000;
 
@@ -130,6 +132,18 @@ function errorText(error: unknown): string {
   return (error instanceof Error ? error.message : String(error)).slice(0, 500);
 }
 
+class RayaDetailStoreError extends Error {}
+
+function detailPassError(error: unknown, deadline: number, now: () => number): string | null {
+  if (error instanceof RayaDetailStoreError) return errorText(error);
+  if (error instanceof RayaApiError
+    && (error.status === 401 || error.status === 429 || error.status >= 500)) {
+    return errorText(error);
+  }
+  if (now() >= deadline) return "Time budget reached while fetching call details";
+  return null;
+}
+
 function fetchWithinBudget(fetcher: Fetcher, path: string, deadline: number, now: () => number) {
   const timeoutMs = Math.max(1, Math.min(5_000, deadline - now()));
   return fetcher(path, {
@@ -240,9 +254,12 @@ function listPayload(value: unknown): { items: unknown[]; total: number | null }
   };
 }
 
-function detailObject(value: unknown): JsonObject {
-  const payload = object(value) ?? {};
-  return object(payload.call) ?? object(payload.data) ?? payload;
+function detailObject(value: unknown): JsonObject | null {
+  const payload = object(value);
+  if (!payload) return null;
+  if ("call" in payload) return object(payload.call);
+  if ("data" in payload) return object(payload.data);
+  return payload;
 }
 
 function mapRayaBatch(value: unknown, agent: RayaAgent, syncedAt: string): JsonObject | null {
@@ -288,15 +305,19 @@ async function enrichConnectedCalls(
   deadline: number,
   now: () => number,
   fetcher: Fetcher,
+  knownMissing = false,
 ): Promise<{ complete: boolean; error: string | null }> {
   const connected = rows.filter((row) => row.connected);
   if (!connected.length) return { complete: true, error: null };
-  const { data: existing, error: existingError } = await db.from("raya_call_details")
-    .select("call_id")
-    .in("call_id", connected.map((row) => row.call_id));
-  if (existingError) return { complete: false, error: existingError.message };
-  const present = new Set((existing ?? []).map((row) => String((row as JsonObject).call_id ?? "")));
-  const missing = connected.filter((row) => !present.has(row.call_id));
+  let missing = connected;
+  if (!knownMissing) {
+    const { data: existing, error: existingError } = await db.from("raya_call_details")
+      .select("call_id")
+      .in("call_id", connected.map((row) => row.call_id));
+    if (existingError) return { complete: false, error: existingError.message };
+    const present = new Set((existing ?? []).map((row) => String((row as JsonObject).call_id ?? "")));
+    missing = connected.filter((row) => !present.has(row.call_id));
+  }
   let cursor = 0;
   let stopped: string | null = null;
 
@@ -313,28 +334,61 @@ async function enrichConnectedCalls(
         const uuid = row.call_uuid ?? row.call_id;
         const raw = await fetchWithinBudget(fetcher, `/call/${encodeURIComponent(uuid)}`, deadline, now);
         const detail = detailObject(raw);
+        if (!detail) throw new Error("Raya returned a malformed call detail payload");
         const outputs = object(detail.call_output) ?? row.fields;
         const recording = text(detail.call_recording_url ?? detail.enhanced_recording_url ?? detail.recording_url)
           ?? row.recording_url;
+        const attemptedAt = new Date(now()).toISOString();
         const { error: callError } = await db.from("raya_calls").update({
           recording_url: recording,
           fields: outputs,
-          synced_at: new Date(now()).toISOString(),
+          synced_at: attemptedAt,
+          detail_error: null,
+          detail_attempts: 0,
+          detail_attempted_at: attemptedAt,
         }).eq("call_id", row.call_id);
-        if (callError) throw new Error(callError.message);
+        if (callError) throw new RayaDetailStoreError(callError.message);
         const { error: detailError } = await db.from("raya_call_details").upsert({
           call_id: row.call_id,
           transcript: detail.call_transcript ?? detail.transcript ?? null,
           outputs,
         }, { onConflict: "call_id" });
-        if (detailError) throw new Error(detailError.message);
+        if (detailError) throw new RayaDetailStoreError(detailError.message);
       } catch (error) {
-        stopped = errorText(error);
+        const passError = detailPassError(error, deadline, now);
+        if (passError) {
+          stopped = passError;
+          break;
+        }
+        const { error: recordError } = await db.rpc("record_raya_call_detail_failure", {
+          _call_id: row.call_id,
+          _error: errorText(error),
+          _attempted_at: new Date(now()).toISOString(),
+        });
+        if (recordError) {
+          stopped = recordError.message;
+          break;
+        }
       }
     }
   });
   await Promise.all(workers);
   return { complete: stopped === null, error: stopped };
+}
+
+async function retryPendingCallDetails(
+  db: SupabaseClient,
+  deadline: number,
+  now: () => number,
+  fetcher: Fetcher,
+): Promise<{ complete: boolean; error: string | null }> {
+  const { data, error } = await db.rpc("get_raya_call_detail_retries", {
+    _older_than: new Date(now() - DETAIL_RETRY_AFTER_MS).toISOString(),
+    _limit: DETAIL_RETRY_LIMIT,
+  });
+  if (error) return { complete: false, error: error.message };
+  const rows = (data ?? []) as unknown as RayaCallRow[];
+  return enrichConnectedCalls(db, rows, deadline, now, fetcher, true);
 }
 
 async function syncBatches(
@@ -527,6 +581,11 @@ export async function performRayaSync(options: RayaSyncOptions = {}): Promise<Ra
     }
 
     const deadline = now() + budgetMs;
+    const errors: string[] = [];
+    const retryResult = await retryPendingCallDetails(db, deadline, now, rayaFetch);
+    if (!retryResult.complete) {
+      errors.push(`Call detail retries: ${retryResult.error ?? "interrupted"}`.slice(0, 300));
+    }
     const { data: registry, error: registryError } = await db.from("program_agents")
       .select("agent_id,name,program")
       .order("created_at", { ascending: true })
@@ -546,7 +605,6 @@ export async function performRayaSync(options: RayaSyncOptions = {}): Promise<Ra
       const bSync = stateById.get(b.agent_id)?.synced_at ?? "";
       return aSync.localeCompare(bSync) || a.name.localeCompare(b.name) || a.agent_id.localeCompare(b.agent_id);
     });
-    const errors: string[] = [];
     for (const agent of ordered) {
       if (now() >= deadline) {
         errors.push("Time budget reached; remaining agents will continue next run");

@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { RayaApiError } from "./raya-api";
 
 const mocks = vi.hoisted(() => ({ fetch: vi.fn() }));
-vi.mock("./raya-api", () => ({ rayaFetch: mocks.fetch }));
+vi.mock("./raya-api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./raya-api")>();
+  return { ...actual, rayaFetch: mocks.fetch };
+});
 
 import {
   claimRayaRun,
@@ -51,6 +55,10 @@ function agentDb() {
           } };
         },
       };
+    },
+    rpc(name: string, value: unknown) {
+      writes.push({ table: `rpc:${name}`, value });
+      return Promise.resolve({ data: [], error: null });
     },
   };
   return { db: db as unknown as SupabaseClient, writes };
@@ -150,6 +158,55 @@ describe("watermark and resume", () => {
       last_call_at: "2026-12-14T11:00:00.000Z",
       resume_offset: 0,
       raya_total: 2,
+    });
+  });
+
+  it("records a detail 404, stores the rest of the page, and completes the watermark pass", async () => {
+    const { db, writes } = agentDb();
+    const offsets: string[] = [];
+    const firstPage = Array.from({ length: 100 }, (_, index) => call(
+      index + 1,
+      `2026-12-14T${index === 0 ? "11" : "10"}:00:00Z`,
+      index < 3 ? "Completed" : "Unanswered",
+    ));
+    mocks.fetch.mockImplementation(async (path: string) => {
+      if (path.startsWith("/call?")) {
+        const offset = new URLSearchParams(path.split("?")[1]).get("offset") ?? "";
+        offsets.push(offset);
+        if (offset === "0") return { calls: firstPage, total: 101 };
+        if (offset === "100") return { calls: [call(101, "2026-12-14T09:00:00Z")], total: 101 };
+      }
+      if (path === "/call/uuid-2") {
+        throw new RayaApiError(404, { message: "Not found" }, "Raya API 404: Not found");
+      }
+      if (path.startsWith("/call/uuid-")) {
+        return { call_transcript: [{ role: "agent", text: "Hello" }], call_output: { call_engaged: true } };
+      }
+      if (path.startsWith("/batch?")) return { items: [] };
+      throw new Error(`Unexpected fetch: ${path}`);
+    });
+
+    const result = await syncRayaAgent(db, agent, undefined, {
+      full: false,
+      deadline: Date.now() + 10_000,
+    });
+
+    expect(result).toMatchObject({ complete: true, calls: 101, error: null });
+    expect(offsets).toEqual(["0", "100"]);
+    const pageWrites = writes.filter((write) => write.table === "raya_calls");
+    expect(pageWrites[0]?.value).toHaveLength(100);
+    expect(pageWrites[1]?.value).toHaveLength(1);
+    const storedDetails = writes.filter((write) => write.table === "raya_call_details")
+      .map((write) => (write.value as { call_id: string }).call_id);
+    expect(storedDetails).toHaveLength(2);
+    expect(storedDetails).toEqual(expect.arrayContaining(["1", "3"]));
+    expect(storedDetails).not.toContain("2");
+    expect(writes.find((write) => write.table === "rpc:record_raya_call_detail_failure")?.value)
+      .toMatchObject({ _call_id: "2", _error: "Raya API 404: Not found" });
+    expect(writes.find((write) => write.table === "raya_agents")?.value).toMatchObject({
+      last_call_at: "2026-12-14T11:00:00.000Z",
+      resume_offset: 0,
+      raya_total: 101,
     });
   });
 

@@ -101,8 +101,8 @@ function MetricCard({ icon: Icon, label, value, detail }: {
 function DataSyncLoading() {
   return (
     <div className="space-y-6" aria-label="Loading data and sync health">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
-        {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-32" />)}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-7">
+        {Array.from({ length: 7 }, (_, index) => <Skeleton key={index} className="h-32" />)}
       </div>
       <Skeleton className="h-72" />
       <div className="grid gap-6 xl:grid-cols-2"><Skeleton className="h-72" /><Skeleton className="h-72" /></div>
@@ -189,11 +189,12 @@ function DataSyncPage() {
         </div>
       )}
 
-      <section aria-label="Raya sync summary" className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
+      <section aria-label="Raya sync summary" className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-7">
         <MetricCard icon={CheckCircle2} label="Last successful sync" value={relativeTime(data.lastSuccess)} detail={data.lastSuccess ? formatIst(data.lastSuccess) : "No successful sync yet"} />
         <MetricCard icon={Clock3} label="Latest run" value={latest?.status ?? "None"} detail={latest ? `${latest.trigger} · ${formatIst(latest.started_at)}` : "No runs recorded"} />
         <MetricCard icon={PhoneCall} label="Calls stored" value={data.callsTotal.toLocaleString("en-IN")} detail="Typed Raya call rows" />
         <MetricCard icon={RotateCcw} label="Calls · last 24 h" value={data.calls24h.toLocaleString("en-IN")} detail="By call start time, IST" />
+        <MetricCard icon={AlertCircle} label="Missing call details" value={data.callsMissingDetails.toLocaleString("en-IN")} detail="Connected calls awaiting details" />
         <MetricCard icon={Layers3} label="Batches stored" value={data.batchesTotal.toLocaleString("en-IN")} detail="Raya calling batches" />
         <MetricCard icon={Bot} label="Agents tracked" value={data.agentsTracked.toLocaleString("en-IN")} detail="KKB and DKB registry" />
       </section>
