@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.5"
-  }
   public: {
     Tables: {
       app_users: {
@@ -29,7 +24,6 @@ export type Database = {
           role: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -84,7 +78,6 @@ export type Database = {
           urgency: number | null
           urgency_reason: string | null
         }
-        ComputedFields: never
         Insert: {
           category?: string | null
           cohort_id?: string | null
@@ -161,7 +154,6 @@ export type Database = {
           status: string
           total_count: number | null
         }
-        ComputedFields: never
         Insert: {
           budget?: number | null
           confidence_min?: number | null
@@ -209,7 +201,6 @@ export type Database = {
           killed: boolean
           updated_at: string | null
         }
-        ComputedFields: never
         Insert: {
           dispatch_enabled?: boolean
           id?: boolean
@@ -235,7 +226,6 @@ export type Database = {
           org_name: string | null
           test_flag: boolean | null
         }
-        ComputedFields: never
         Insert: {
           coordinator_org_id: string
           coordinator_org_name?: string | null
@@ -266,7 +256,6 @@ export type Database = {
           loaded_at: string
           source_item_owner: string | null
         }
-        ComputedFields: never
         Insert: {
           action_id: string
           created_at?: string | null
@@ -290,7 +279,6 @@ export type Database = {
           item_id: string
           loaded_at: string
         }
-        ComputedFields: never
         Insert: {
           created_by?: string | null
           instance: string
@@ -307,20 +295,19 @@ export type Database = {
       }
       bd_sync_stage: {
         Row: {
-          payload: NonNullable<Json>
+          payload: Json
           row_key: string
           run_id: string
           table_name: string
         }
-        ComputedFields: never
         Insert: {
-          payload: NonNullable<Json>
+          payload: Json
           row_key: string
           run_id: string
           table_name: string
         }
         Update: {
-          payload?: NonNullable<Json>
+          payload?: Json
           row_key?: string
           run_id?: string
           table_name?: string
@@ -336,7 +323,6 @@ export type Database = {
           sync_token: string | null
           updated_at: string | null
         }
-        ComputedFields: never
         Insert: {
           id?: boolean
           last_error?: string | null
@@ -364,7 +350,6 @@ export type Database = {
           loaded_at: string
           onboarded_by_org_id: string | null
         }
-        ComputedFields: never
         Insert: {
           created_at?: string | null
           domains?: string[] | null
@@ -399,7 +384,7 @@ export type Database = {
           channel: string
           city_campaign: string | null
           connection_id: string | null
-          data: NonNullable<Json>
+          data: Json
           drop_reason: string | null
           id: string
           intent_score: number | null
@@ -414,7 +399,6 @@ export type Database = {
           talent_insights_shown: string | null
           tried_to_apply: boolean | null
         }
-        ComputedFields: never
         Insert: {
           applications_count?: number | null
           applied_to_job?: boolean | null
@@ -430,7 +414,7 @@ export type Database = {
           channel?: string
           city_campaign?: string | null
           connection_id?: string | null
-          data: NonNullable<Json>
+          data: Json
           drop_reason?: string | null
           id?: string
           intent_score?: number | null
@@ -460,7 +444,7 @@ export type Database = {
           channel?: string
           city_campaign?: string | null
           connection_id?: string | null
-          data?: NonNullable<Json>
+          data?: Json
           drop_reason?: string | null
           id?: string
           intent_score?: number | null
@@ -493,7 +477,7 @@ export type Database = {
           channel: string
           city_campaign: string | null
           connection_id: string | null
-          data: NonNullable<Json>
+          data: Json
           drop_reason: string | null
           id: string
           intent_score: number | null
@@ -508,7 +492,6 @@ export type Database = {
           talent_insights_shown: string | null
           tried_to_apply: boolean | null
         }
-        ComputedFields: never
         Insert: {
           applications_count?: number | null
           applied_to_job?: boolean | null
@@ -524,7 +507,7 @@ export type Database = {
           channel?: string
           city_campaign?: string | null
           connection_id?: string | null
-          data: NonNullable<Json>
+          data: Json
           drop_reason?: string | null
           id?: string
           intent_score?: number | null
@@ -554,7 +537,7 @@ export type Database = {
           channel?: string
           city_campaign?: string | null
           connection_id?: string | null
-          data?: NonNullable<Json>
+          data?: Json
           drop_reason?: string | null
           id?: string
           intent_score?: number | null
@@ -586,7 +569,7 @@ export type Database = {
           cohort_intent: string | null
           concurrency: number | null
           contact_count: number
-          contacts: NonNullable<Json>
+          contacts: Json
           created_at: string
           decline_reason: string | null
           id: string
@@ -604,7 +587,6 @@ export type Database = {
           status: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           agent_id: string
           agent_name?: string | null
@@ -619,7 +601,7 @@ export type Database = {
           cohort_intent?: string | null
           concurrency?: number | null
           contact_count?: number
-          contacts?: NonNullable<Json>
+          contacts?: Json
           created_at?: string
           decline_reason?: string | null
           id?: string
@@ -651,7 +633,7 @@ export type Database = {
           cohort_intent?: string | null
           concurrency?: number | null
           contact_count?: number
-          contacts?: NonNullable<Json>
+          contacts?: Json
           created_at?: string
           decline_reason?: string | null
           id?: string
@@ -679,7 +661,6 @@ export type Database = {
           submission_id: string | null
           type: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           detail?: Json | null
@@ -730,7 +711,6 @@ export type Database = {
           zeffy_payment_id: string | null
           zeffy_tags: Json | null
         }
-        ComputedFields: never
         Insert: {
           amount_sek?: number | null
           city?: string | null
@@ -790,7 +770,6 @@ export type Database = {
           source: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           done?: boolean
           last_id?: string
@@ -813,12 +792,11 @@ export type Database = {
           id: string
           normalized_phone: string
           program: string
-          raw: NonNullable<Json>
+          raw: Json
           recommendations: string | null
           updated_at: string
           user_intent: string | null
         }
-        ComputedFields: never
         Insert: {
           batch_id: string
           contact_name?: string | null
@@ -826,7 +804,7 @@ export type Database = {
           id?: string
           normalized_phone: string
           program: string
-          raw?: NonNullable<Json>
+          raw?: Json
           recommendations?: string | null
           updated_at?: string
           user_intent?: string | null
@@ -838,7 +816,7 @@ export type Database = {
           id?: string
           normalized_phone?: string
           program?: string
-          raw?: NonNullable<Json>
+          raw?: Json
           recommendations?: string | null
           updated_at?: string
           user_intent?: string | null
@@ -861,7 +839,6 @@ export type Database = {
           region: string | null
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           agent_id?: string | null
           agent_name?: string | null
@@ -903,7 +880,6 @@ export type Database = {
           threshold: number | null
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           enabled?: boolean
           key: string
@@ -932,7 +908,6 @@ export type Database = {
           program: string
           status: string
         }
-        ComputedFields: never
         Insert: {
           agent_id: string
           created_at?: string
@@ -966,7 +941,6 @@ export type Database = {
           tab_name: string | null
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           enabled?: boolean
@@ -1002,7 +976,6 @@ export type Database = {
           status: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           last_error?: string | null
           last_synced_at?: string | null
@@ -1021,12 +994,223 @@ export type Database = {
         }
         Relationships: []
       }
+      raya_agents: {
+        Row: {
+          agent_id: string
+          last_call_at: string | null
+          name: string
+          program: string
+          raya_total: number | null
+          resume_offset: number
+          synced_at: string | null
+          total_at: string | null
+        }
+        Insert: {
+          agent_id: string
+          last_call_at?: string | null
+          name?: string
+          program: string
+          raya_total?: number | null
+          resume_offset?: number
+          synced_at?: string | null
+          total_at?: string | null
+        }
+        Update: {
+          agent_id?: string
+          last_call_at?: string | null
+          name?: string
+          program?: string
+          raya_total?: number | null
+          resume_offset?: number
+          synced_at?: string | null
+          total_at?: string | null
+        }
+        Relationships: []
+      }
+      raya_batches: {
+        Row: {
+          agent_id: string
+          agent_name: string
+          batch_id: string
+          created_at: string | null
+          name: string | null
+          raw: Json
+          status: string | null
+          synced_at: string
+          total_contacts: number | null
+        }
+        Insert: {
+          agent_id: string
+          agent_name?: string
+          batch_id: string
+          created_at?: string | null
+          name?: string | null
+          raw?: Json
+          status?: string | null
+          synced_at?: string
+          total_contacts?: number | null
+        }
+        Update: {
+          agent_id?: string
+          agent_name?: string
+          batch_id?: string
+          created_at?: string | null
+          name?: string | null
+          raw?: Json
+          status?: string | null
+          synced_at?: string
+          total_contacts?: number | null
+        }
+        Relationships: []
+      }
+      raya_call_details: {
+        Row: {
+          call_id: string
+          outputs: Json
+          transcript: Json | null
+        }
+        Insert: {
+          call_id: string
+          outputs?: Json
+          transcript?: Json | null
+        }
+        Update: {
+          call_id?: string
+          outputs?: Json
+          transcript?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "raya_call_details_call_id_fkey"
+            columns: ["call_id"]
+            isOneToOne: true
+            referencedRelation: "raya_calls"
+            referencedColumns: ["call_id"]
+          },
+        ]
+      }
+      raya_calls: {
+        Row: {
+          agent_id: string
+          agent_name: string
+          applications: number
+          applied: boolean | null
+          batch_id: string | null
+          call_id: string
+          call_uuid: string | null
+          connected: boolean
+          contact_id: string | null
+          day: string | null
+          direction: string | null
+          drop_reason: string | null
+          duration_s: number | null
+          end_stage: string | null
+          engaged: boolean | null
+          fields: Json
+          hour: number | null
+          is_test: boolean
+          phone: string | null
+          phone_key: string | null
+          program: string
+          recording_url: string | null
+          started_at: string | null
+          status: string | null
+          synced_at: string
+        }
+        Insert: {
+          agent_id: string
+          agent_name?: string
+          applications?: number
+          applied?: boolean | null
+          batch_id?: string | null
+          call_id: string
+          call_uuid?: string | null
+          connected?: boolean
+          contact_id?: string | null
+          day?: string | null
+          direction?: string | null
+          drop_reason?: string | null
+          duration_s?: number | null
+          end_stage?: string | null
+          engaged?: boolean | null
+          fields?: Json
+          hour?: number | null
+          is_test?: boolean
+          phone?: string | null
+          phone_key?: string | null
+          program: string
+          recording_url?: string | null
+          started_at?: string | null
+          status?: string | null
+          synced_at?: string
+        }
+        Update: {
+          agent_id?: string
+          agent_name?: string
+          applications?: number
+          applied?: boolean | null
+          batch_id?: string | null
+          call_id?: string
+          call_uuid?: string | null
+          connected?: boolean
+          contact_id?: string | null
+          day?: string | null
+          direction?: string | null
+          drop_reason?: string | null
+          duration_s?: number | null
+          end_stage?: string | null
+          engaged?: boolean | null
+          fields?: Json
+          hour?: number | null
+          is_test?: boolean
+          phone?: string | null
+          phone_key?: string | null
+          program?: string
+          recording_url?: string | null
+          started_at?: string | null
+          status?: string | null
+          synced_at?: string
+        }
+        Relationships: []
+      }
+      raya_sync_runs: {
+        Row: {
+          batches: number
+          calls: number
+          error: string | null
+          finished_at: string | null
+          id: number
+          started_at: string
+          status: string
+          trigger: string
+        }
+        Insert: {
+          batches?: number
+          calls?: number
+          error?: string | null
+          finished_at?: string | null
+          id?: number
+          started_at?: string
+          status: string
+          trigger: string
+        }
+        Update: {
+          batches?: number
+          calls?: number
+          error?: string | null
+          finished_at?: string | null
+          id?: number
+          started_at?: string
+          status?: string
+          trigger?: string
+        }
+        Relationships: []
+      }
       reviewers: {
         Row: {
           added_at: string
           email: string
         }
-        ComputedFields: never
         Insert: {
           added_at?: string
           email: string
@@ -1052,7 +1236,6 @@ export type Database = {
           status: string
           tab_name: string | null
         }
-        ComputedFields: never
         Insert: {
           channel?: string
           created_at?: string
@@ -1109,7 +1292,6 @@ export type Database = {
           summary_match: string | null
           turn_flags: string | null
         }
-        ComputedFields: never
         Insert: {
           call_id?: string | null
           call_outcome?: string | null
@@ -1196,7 +1378,6 @@ export type Database = {
           tried_to_apply: string | null
           user_intent: string | null
         }
-        ComputedFields: never
         Insert: {
           applications_count?: number | null
           applied_to_job?: never
@@ -1302,6 +1483,7 @@ export type Database = {
           live_postings: number
         }[]
       }
+      dispatch_raya_sync_hook: { Args: never; Returns: undefined }
       get_bluedot_members: {
         Args: {
           p_coordinator_id?: string
@@ -1613,6 +1795,7 @@ export type Database = {
         }
         Returns: Json
       }
+      get_raya_sync_dashboard: { Args: never; Returns: Json }
       upsert_app_user: {
         Args: {
           _active?: boolean
@@ -1759,3 +1942,4 @@ export const Constants = {
     Enums: {},
   },
 } as const
+

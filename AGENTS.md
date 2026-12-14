@@ -38,3 +38,5 @@
 - Unit tests use the dedicated Vitest config without the app's RPC transformer so handler authorization is actually executed.
 - Combined Blue Dots coordinator scopes are verified through `get_bluedot_rollup` in `rollup.server.ts`; never authorize against `bluedot_aggregators`, and keep coordinator-name masking idempotent.
 - Sheet sync rejects renamed configured tabs before reconciliation and stops only on an empty page; KKB shares the DKB claim, while Raya launches fail closed on unknown concurrency and reconcile ambiguous creates by exact batch name.
+- The typed Raya mirror keeps list rows separate from transcripts/outputs, uses per-agent watermarks plus resume offsets, and exposes only bounded admin dashboard DTOs; its public cron hook fails closed without `RAYA_SYNC_SECRET`.
+- Raya scheduler credentials live in the `app.settings.raya_sync_secret` and `app.settings.raya_sync_url` database settings; drafts cannot author the HTTP cron with SQL, so use the supported HTTP scheduler after acceptance.

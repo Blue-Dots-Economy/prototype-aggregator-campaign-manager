@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronRight,
   Radar,
+  Database,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -46,6 +47,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
       },
       { to: "/launch", label: "Launch A Campaign", icon: Rocket },
       { to: "/ecosystem-view", label: "Ecosystem View", icon: Briefcase, sub: "Coming soon" },
+      { to: "/data", label: "Data & sync", icon: Database },
     ],
   },
 ];

@@ -13,6 +13,7 @@ import {
   LogOut,
   ChevronDown,
   ChevronRight,
+  Database,
 } from "lucide-react";
 import {
   Sheet,
@@ -51,6 +52,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
       },
       { to: "/launch", label: "Launch A Campaign", icon: Rocket },
       { to: "/ecosystem-view", label: "Ecosystem View", icon: Briefcase, sub: "Coming soon" },
+      { to: "/data", label: "Data & sync", icon: Database },
     ],
   },
 ];

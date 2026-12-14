@@ -14,6 +14,7 @@ import { Route as AtlasRouteImport } from './routes/atlas'
 import { Route as CampaignsRouteImport } from './routes/campaigns'
 import { Route as CmTestRouteImport } from './routes/cm-test'
 import { Route as CoordinatorLoginRouteImport } from './routes/coordinator-login'
+import { Route as DataRouteImport } from './routes/data'
 import { Route as DoneraRouteImport } from './routes/donera'
 import { Route as EcosystemViewRouteImport } from './routes/ecosystem-view'
 import { Route as LaunchRouteImport } from './routes/launch'
@@ -24,6 +25,7 @@ import { Route as UserLevelAnalysisRouteImport } from './routes/user-level-analy
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as CampaignsCampaignRouteImport } from './routes/campaigns_.$campaign'
 import { Route as ReviewCallIdRouteImport } from './routes/review_.$callId'
+import { Route as ApiPublicHooksRayaSyncRouteImport } from './routes/api/public/hooks/raya-sync'
 import { Route as ApiPublicHooksSyncSnapshotsRouteImport } from './routes/api/public/hooks/sync-snapshots'
 import { Route as ApiPublicHooksZeffyWebhookRouteImport } from './routes/api.public/hooks.zeffy-webhook'
 
@@ -50,6 +52,11 @@ const CmTestRoute = CmTestRouteImport.update({
 const CoordinatorLoginRoute = CoordinatorLoginRouteImport.update({
   id: '/coordinator-login',
   path: '/coordinator-login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DataRoute = DataRouteImport.update({
+  id: '/data',
+  path: '/data',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DoneraRoute = DoneraRouteImport.update({
@@ -102,6 +109,11 @@ const ReviewCallIdRoute = ReviewCallIdRouteImport.update({
   path: '/review/$callId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksRayaSyncRoute = ApiPublicHooksRayaSyncRouteImport.update({
+  id: '/api/public/hooks/raya-sync',
+  path: '/api/public/hooks/raya-sync',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksSyncSnapshotsRoute =
   ApiPublicHooksSyncSnapshotsRouteImport.update({
     id: '/api/public/hooks/sync-snapshots',
@@ -121,6 +133,7 @@ export interface FileRoutesByFullPath {
   '/campaigns': typeof CampaignsRoute
   '/cm-test': typeof CmTestRoute
   '/coordinator-login': typeof CoordinatorLoginRoute
+  '/data': typeof DataRoute
   '/donera': typeof DoneraRoute
   '/ecosystem-view': typeof EcosystemViewRoute
   '/launch': typeof LaunchRoute
@@ -131,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/auth/callback': typeof AuthCallbackRoute
   '/campaigns/$campaign': typeof CampaignsCampaignRoute
   '/review/$callId': typeof ReviewCallIdRoute
+  '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
   '/api/public/hooks/sync-snapshots': typeof ApiPublicHooksSyncSnapshotsRoute
   '/api/public/hooks/zeffy-webhook': typeof ApiPublicHooksZeffyWebhookRoute
 }
@@ -140,6 +154,7 @@ export interface FileRoutesByTo {
   '/campaigns': typeof CampaignsRoute
   '/cm-test': typeof CmTestRoute
   '/coordinator-login': typeof CoordinatorLoginRoute
+  '/data': typeof DataRoute
   '/donera': typeof DoneraRoute
   '/ecosystem-view': typeof EcosystemViewRoute
   '/launch': typeof LaunchRoute
@@ -150,6 +165,7 @@ export interface FileRoutesByTo {
   '/auth/callback': typeof AuthCallbackRoute
   '/campaigns/$campaign': typeof CampaignsCampaignRoute
   '/review/$callId': typeof ReviewCallIdRoute
+  '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
   '/api/public/hooks/sync-snapshots': typeof ApiPublicHooksSyncSnapshotsRoute
   '/api/public/hooks/zeffy-webhook': typeof ApiPublicHooksZeffyWebhookRoute
 }
@@ -160,6 +176,7 @@ export interface FileRoutesById {
   '/campaigns': typeof CampaignsRoute
   '/cm-test': typeof CmTestRoute
   '/coordinator-login': typeof CoordinatorLoginRoute
+  '/data': typeof DataRoute
   '/donera': typeof DoneraRoute
   '/ecosystem-view': typeof EcosystemViewRoute
   '/launch': typeof LaunchRoute
@@ -170,6 +187,7 @@ export interface FileRoutesById {
   '/auth/callback': typeof AuthCallbackRoute
   '/campaigns_/$campaign': typeof CampaignsCampaignRoute
   '/review_/$callId': typeof ReviewCallIdRoute
+  '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
   '/api/public/hooks/sync-snapshots': typeof ApiPublicHooksSyncSnapshotsRoute
   '/api/public/hooks/zeffy-webhook': typeof ApiPublicHooksZeffyWebhookRoute
 }
@@ -181,6 +199,7 @@ export interface FileRouteTypes {
     | '/campaigns'
     | '/cm-test'
     | '/coordinator-login'
+    | '/data'
     | '/donera'
     | '/ecosystem-view'
     | '/launch'
@@ -191,6 +210,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/campaigns/$campaign'
     | '/review/$callId'
+    | '/api/public/hooks/raya-sync'
     | '/api/public/hooks/sync-snapshots'
     | '/api/public/hooks/zeffy-webhook'
   fileRoutesByTo: FileRoutesByTo
@@ -200,6 +220,7 @@ export interface FileRouteTypes {
     | '/campaigns'
     | '/cm-test'
     | '/coordinator-login'
+    | '/data'
     | '/donera'
     | '/ecosystem-view'
     | '/launch'
@@ -210,6 +231,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/campaigns/$campaign'
     | '/review/$callId'
+    | '/api/public/hooks/raya-sync'
     | '/api/public/hooks/sync-snapshots'
     | '/api/public/hooks/zeffy-webhook'
   id:
@@ -219,6 +241,7 @@ export interface FileRouteTypes {
     | '/campaigns'
     | '/cm-test'
     | '/coordinator-login'
+    | '/data'
     | '/donera'
     | '/ecosystem-view'
     | '/launch'
@@ -229,6 +252,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/campaigns_/$campaign'
     | '/review_/$callId'
+    | '/api/public/hooks/raya-sync'
     | '/api/public/hooks/sync-snapshots'
     | '/api/public/hooks/zeffy-webhook'
   fileRoutesById: FileRoutesById
@@ -239,6 +263,7 @@ export interface RootRouteChildren {
   CampaignsRoute: typeof CampaignsRoute
   CmTestRoute: typeof CmTestRoute
   CoordinatorLoginRoute: typeof CoordinatorLoginRoute
+  DataRoute: typeof DataRoute
   DoneraRoute: typeof DoneraRoute
   EcosystemViewRoute: typeof EcosystemViewRoute
   LaunchRoute: typeof LaunchRoute
@@ -249,6 +274,7 @@ export interface RootRouteChildren {
   AuthCallbackRoute: typeof AuthCallbackRoute
   CampaignsCampaignRoute: typeof CampaignsCampaignRoute
   ReviewCallIdRoute: typeof ReviewCallIdRoute
+  ApiPublicHooksRayaSyncRoute: typeof ApiPublicHooksRayaSyncRoute
   ApiPublicHooksSyncSnapshotsRoute: typeof ApiPublicHooksSyncSnapshotsRoute
   ApiPublicHooksZeffyWebhookRoute: typeof ApiPublicHooksZeffyWebhookRoute
 }
@@ -288,6 +314,13 @@ declare module '@tanstack/react-router' {
       path: '/coordinator-login'
       fullPath: '/coordinator-login'
       preLoaderRoute: typeof CoordinatorLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/data': {
+      id: '/data'
+      path: '/data'
+      fullPath: '/data'
+      preLoaderRoute: typeof DataRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/donera': {
@@ -360,6 +393,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReviewCallIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/raya-sync': {
+      id: '/api/public/hooks/raya-sync'
+      path: '/api/public/hooks/raya-sync'
+      fullPath: '/api/public/hooks/raya-sync'
+      preLoaderRoute: typeof ApiPublicHooksRayaSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/sync-snapshots': {
       id: '/api/public/hooks/sync-snapshots'
       path: '/api/public/hooks/sync-snapshots'
@@ -383,6 +423,7 @@ const rootRouteChildren: RootRouteChildren = {
   CampaignsRoute: CampaignsRoute,
   CmTestRoute: CmTestRoute,
   CoordinatorLoginRoute: CoordinatorLoginRoute,
+  DataRoute: DataRoute,
   DoneraRoute: DoneraRoute,
   EcosystemViewRoute: EcosystemViewRoute,
   LaunchRoute: LaunchRoute,
@@ -393,6 +434,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthCallbackRoute: AuthCallbackRoute,
   CampaignsCampaignRoute: CampaignsCampaignRoute,
   ReviewCallIdRoute: ReviewCallIdRoute,
+  ApiPublicHooksRayaSyncRoute: ApiPublicHooksRayaSyncRoute,
   ApiPublicHooksSyncSnapshotsRoute: ApiPublicHooksSyncSnapshotsRoute,
   ApiPublicHooksZeffyWebhookRoute: ApiPublicHooksZeffyWebhookRoute,
 }
