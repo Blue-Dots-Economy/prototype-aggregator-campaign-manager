@@ -357,6 +357,7 @@ export function ProgramAnalytics({
         </div>
       )}
 
+      {!isDkb && callOutcomes.isError && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 px-3 py-2 text-sm text-muted-foreground"><span>Call outcomes could not be loaded.</span><Button size="sm" variant="outline" onClick={() => void callOutcomes.refetch()}>Retry</Button></div>}
       {!isDkb && <NorthStarTrend program={config.id} campaigns={perDay} />}
 
 

@@ -48,31 +48,13 @@ export const previewMasterCohort = createServerFn({ method: "POST" })
     };
   });
 
-export const resolveMasterCohort = createServerFn({ method: "POST" })
-  .inputValidator((d: MasterFilters) => d)
-  .handler(async ({ data }) => {
-    const { requireSessionRead } = await import("./write-auth.server");
-    await requireSessionRead();
-    const { masterClient } = await import("./master-cohort.server");
-    const client = masterClient();
-    if (!client) return { contacts: [] as Array<Record<string, string>>, enrichedCount: 0, enrichmentSkipped: false };
-    const { data: res, error } = await client.rpc("pick_resolve", { ...rpcArgs(data), _lim: data.limit ?? null });
-    if (error) throw new Error(error.message);
-    const p = (res ?? {}) as { contacts?: Array<Record<string, string>>; enrichedCount?: number };
-    return {
-      contacts: Array.isArray(p.contacts) ? p.contacts : [],
-      enrichedCount: Number(p.enrichedCount ?? 0),
-      enrichmentSkipped: false,
-    };
-  });
-
 // Server-side create: resolve+enrich via RPC, then create the Raya batch — the
 // contact list never travels to the browser (avoids the large-payload 502).
 export const createMasterBatch = createServerFn({ method: "POST" })
   .inputValidator((d: { filters: MasterFilters; agentId: string; batchName: string }) => d)
   .handler(async ({ data }) => {
-    const { requireWriteAccess } = await import("./write-auth.server");
-    await requireWriteAccess();
+    const { requireLaunch } = await import("./write-auth.server");
+    await requireLaunch();
     if (!data.agentId) throw new Error("Missing agent id.");
     if (!data.batchName) throw new Error("Missing batch name.");
     const { masterClient } = await import("./master-cohort.server");

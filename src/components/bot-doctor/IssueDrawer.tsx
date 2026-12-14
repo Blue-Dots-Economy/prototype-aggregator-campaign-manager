@@ -49,7 +49,7 @@ export function IssueDrawer({ issue, admin, onClose, onSaved }: {
         {admin && <form className="space-y-4 rounded-xl border p-4" onSubmit={(e) => { e.preventDefault(); mutation.mutate({ data: { signature: issue.signature, agent: issue.agent, status, fixedOn: status === "fix_shipped" ? fixedOn : null, ref, note } }); }}>
           <h4 className="text-sm font-semibold">Fix cycle</h4>
           <div><Label htmlFor="issue-status">Status</Label><Select value={status} onValueChange={(v) => setStatus(v as SetStatus)}><SelectTrigger id="issue-status"><SelectValue /></SelectTrigger><SelectContent>{SET_STATUSES.map((s) => <SelectItem key={s} value={s}>{statusLabels[s]}</SelectItem>)}</SelectContent></Select></div>
-          {status === "fix_shipped" && <div><Label htmlFor="fix-day">Fix day</Label><Input id="fix-day" type="date" required max={new Date().toISOString().slice(0, 10)} value={fixedOn} onChange={(e) => setFixedOn(e.target.value)} /></div>}
+          {status === "fix_shipped" && <div><Label htmlFor="fix-day">Fix day</Label><Input id="fix-day" type="date" required max={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())} value={fixedOn} onChange={(e) => setFixedOn(e.target.value)} /></div>}
           <div><Label htmlFor="issue-ref">Tracker reference</Label><Input id="issue-ref" maxLength={20} value={ref} onChange={(e) => setRef(e.target.value)} placeholder="e.g. I02" /></div>
           <div><Label htmlFor="issue-note">Note</Label><Textarea id="issue-note" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /></div>
           <Button type="submit" disabled={mutation.isPending}>{mutation.isPending ? "Saving…" : "Save status"}</Button>

@@ -1,3 +1,4 @@
+import { matchesCronSecret } from "@/lib/cron-secret.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sbFor } from "@/lib/db.server";
 import { scanCallIssues, pruneIssueRows } from "./scan.server";
@@ -9,7 +10,7 @@ import { FUNNEL, describe, shiftDay } from "./issues";
 export function botDoctorSecretRejection(request: Request): Response | null {
   const secret = process.env.BOT_DOCTOR_SECRET;
   if (!secret) return Response.json({ ok: false, error: "Bot Doctor scheduler is not configured" }, { status: 503 });
-  if (request.headers.get("x-cron-secret") !== secret) {
+  if (!matchesCronSecret(request.headers.get("x-cron-secret"), secret)) {
     return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
   return null;
@@ -55,6 +56,7 @@ export async function morningSummary(client: SupabaseClient, today: string): Pro
     throw new Error(error.message);
   }
   if (!data?.length) return false;
+  try {
   const yesterday = shiftDay(today, -1);
   const { data: summary, error: summaryError } = await client.rpc("bot_doctor_morning", { p_day: yesterday });
   if (summaryError) throw new Error(summaryError.message);
@@ -69,6 +71,11 @@ export async function morningSummary(client: SupabaseClient, today: string): Pro
   } catch { text += " New High issues: issues unavailable."; }
   await notify(text);
   return true;
+  } catch (error) {
+    const { error: releaseError } = await client.from("bot_doctor_state").delete().eq("key", `morning:${today}`);
+    if (releaseError) throw new Error(`${String(error)}; claim release failed: ${releaseError.message}`);
+    throw error;
+  }
 }
 
 export async function performBotDoctorRun(client = sbFor(), now = Date.now()) {

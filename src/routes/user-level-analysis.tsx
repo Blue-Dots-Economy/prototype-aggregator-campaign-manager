@@ -125,7 +125,8 @@ function MetricTile({
 
 function UserLevelAnalysis() {
   const { session } = useAuth();
-  if ((session?.role === "owner" || session?.role === "coordinator") && !session.district?.trim()) {
+  if (session?.role === "admin") return <AdminDistrictBluedots email={session.email} district={session.district} />;
+  if ((session?.role === "owner" || session?.role === "coordinator" || session?.role === "jfc" || session?.role === "jfc_readonly") && !session.district?.trim()) {
     return <div role="status" className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">No district is assigned to your account — contact your admin.</div>;
   }
   if (session?.role === "owner" && session.district) {
@@ -141,6 +142,17 @@ function UserLevelAnalysis() {
   // The V2 pilot email keeps the district V2 page in any role (e.g. admin); LiveBluedots returns the whole instance in one response and fails.
   if (session?.district && isBlueDotsV2Pilot(session.email)) return <UnifiedBluedotsV2 district={session.district} readOnly={session.role === "jfc_readonly"} />;
   return <LiveBluedots />;
+}
+
+function AdminDistrictBluedots({ email, district }: { email: string; district?: string | null }) {
+  const [selected, setSelected] = useState(() => /hubli|dharwad|karnataka|^ka$/i.test(district ?? "") ? "Hubli-Dharwad" : "Ghaziabad");
+  return <div className="space-y-4">
+    <div className="max-w-xs"><Select value={selected} onValueChange={setSelected}>
+      <SelectTrigger aria-label="District"><SelectValue /></SelectTrigger>
+      <SelectContent><SelectItem value="Ghaziabad">Ghaziabad</SelectItem><SelectItem value="Hubli-Dharwad">Hubli-Dharwad</SelectItem></SelectContent>
+    </Select></div>
+    {isBlueDotsV2Pilot(email) ? <UnifiedBluedotsV2 district={selected} /> : <UnifiedBluedots district={selected} />}
+  </div>;
 }
 
 function LiveBluedots() {

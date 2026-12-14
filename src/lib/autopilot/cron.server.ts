@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { matchesCronSecret } from "@/lib/cron-secret.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildAutopilotPlans } from "./plan.server";
 import { istDay } from "./model";
@@ -7,9 +7,7 @@ import { loadTonight } from "./read.server";
 export function autopilotSecretRejection(request: Request): Response | null {
   const secret = process.env["AUTOPILOT_SECRET"];
   if (!secret) return Response.json({ ok: false, error: "Autopilot is not configured" }, { status: 503 });
-  const actual = Buffer.from(request.headers.get("authorization") ?? "");
-  const expected = Buffer.from(`Bearer ${secret}`);
-  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+  if (!matchesCronSecret(request.headers.get("authorization"), `Bearer ${secret}`)) {
     return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
   return null;

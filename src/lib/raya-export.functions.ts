@@ -69,8 +69,8 @@ export const setExportTarget = createServerFn({ method: "POST" })
     },
   )
   .handler(async ({ data }) => {
-    const { requireWriteAccess } = await import("./write-auth.server");
-    await requireWriteAccess();
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const sheetId = parseSheetId(data.sheetUrlOrId);
     if (!sheetId) throw new Error("Provide a valid Google Sheet URL or ID.");
 

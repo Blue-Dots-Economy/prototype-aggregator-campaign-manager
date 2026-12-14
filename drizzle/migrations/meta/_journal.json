@@ -141,6 +141,20 @@
       "when": 1797228141818,
       "tag": "0019_create_autopilot_phase_a",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797251835037,
+      "tag": "0020_raya_sync_privacy_callbacks_single_slot",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797252262278,
+      "tag": "0021_preserve_raya_location_flags",
+      "breakpoints": true
     }
   ]
 }

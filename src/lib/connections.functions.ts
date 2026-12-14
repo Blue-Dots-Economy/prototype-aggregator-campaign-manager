@@ -1,3 +1,5 @@
+import type { Json } from "@/integrations/supabase/types";
+import { withinSheetScope, type SheetReadScope } from "./campaign-sheet-scope";
 import { createServerFn } from "@tanstack/react-start";
 import type { CallRow } from "@/programs/data";
 import { type ProgramId } from "@/programs/registry";
@@ -196,13 +198,13 @@ function asNum(v: string | undefined): number {
   const n = Number(String(v).replace(/[,%]/g, ""));
   return Number.isFinite(n) ? n : 0;
 }
-function asJsonArr(v: string | undefined): string[] {
+function asJsonArr(v: string | undefined): unknown[] {
   if (!v) return [];
   const s = String(v).trim();
   if (s.startsWith("[")) {
     try {
       const parsed = JSON.parse(s);
-      if (Array.isArray(parsed)) return parsed.map((x) => String(x));
+      if (Array.isArray(parsed)) return parsed;
     } catch {
       /* fall through */
     }
@@ -278,6 +280,9 @@ export const getCallDetailFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requireSessionRead } = await import("./write-auth.server");
     await requireSessionRead();
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    const scope = await campaignReadScope(data) as typeof data & SheetReadScope;
+    data = scope;
     const sb = await getServerSupabase();
     const { data: conns } = await sb
       .from("sheet_connections")
@@ -288,9 +293,14 @@ export const getCallDetailFn = createServerFn({ method: "POST" })
     if (!process.env.GOOGLE_SERVICE_ACCOUNT_JSON || list.length === 0) {
       return { ok: false as const, error: "No connection" };
     }
-    const { getCallDetail } = await import("./sheets.server");
+    const { getCallDetail, readSheet } = await import("./sheets.server");
     for (const c of list) {
       try {
+        if (scope.cityCampaign || scope.state || scope.dateFrom || scope.dateTo || scope.campaign || scope.campaignType) {
+          const sheet = await readSheet(c.sheet_id, c.tab_name ?? undefined);
+          const row = sheet.rows.map((values) => mapRow(sheet.headers, values)).find((row) => row.call_id === data.call_id);
+          if (!row || !withinSheetScope(row, scope)) continue;
+        }
         const d = await getCallDetail(c.sheet_id, c.tab_name ?? undefined, data.call_id);
         if (d) return { ok: true as const, detail: d };
       } catch {
@@ -305,6 +315,9 @@ export const fetchProgramRows = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { requireSessionRead } = await import("./write-auth.server");
     await requireSessionRead();
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    const scope = await campaignReadScope(data) as typeof data & SheetReadScope;
+    data = scope;
     const sb = await getServerSupabase();
     const { data: conns, error } = await sb
       .from("sheet_connections")
@@ -318,7 +331,7 @@ export const fetchProgramRows = createServerFn({ method: "GET" })
       return {
         source: "empty" as const,
         connectionCount: list.length,
-        rows: [] as CallRow[],
+        rows: [] as Array<Omit<CallRow, "jobs_recommended" | "jobs_applied" | "jobs_failed_to_apply"> & { jobs_recommended: Json[]; jobs_applied: Json[]; jobs_failed_to_apply: Json[] }>,
         errors: [] as { id: string; name: string; message: string }[],
       };
     }
@@ -332,6 +345,7 @@ export const fetchProgramRows = createServerFn({ method: "GET" })
         const { headers, rows, effectiveTab } = await readSheet(c.sheet_id, c.tab_name ?? undefined);
         for (const r of rows) {
           const mapped = mapRow(headers, r);
+          if (!withinSheetScope(mapped, scope)) continue;
           const key = mapped.call_id || `${c.id}:${out.length}`;
           if (seen.has(key)) continue;
           seen.add(key);
@@ -361,9 +375,9 @@ export const fetchProgramRows = createServerFn({ method: "GET" })
       return {
         source: "empty" as const,
         connectionCount: list.length,
-        rows: [] as CallRow[],
+        rows: [] as Array<Omit<CallRow, "jobs_recommended" | "jobs_applied" | "jobs_failed_to_apply"> & { jobs_recommended: Json[]; jobs_applied: Json[]; jobs_failed_to_apply: Json[] }>,
         errors,
       };
     }
-    return { source: "sheets" as const, connectionCount: list.length, rows: out, errors };
+    return { source: "sheets" as const, connectionCount: list.length, rows: out.map((row) => ({ ...row, jobs_recommended: row.jobs_recommended as Json[], jobs_applied: row.jobs_applied as Json[], jobs_failed_to_apply: row.jobs_failed_to_apply as Json[] })), errors };
   });

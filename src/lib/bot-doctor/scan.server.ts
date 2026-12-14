@@ -127,8 +127,14 @@ export async function pruneIssueRows(client: SupabaseClient, today: string): Pro
     throw new Error(claim.error.message);
   }
   if (!claim.data?.length) return false;
+  try {
   const since = new Date(Date.parse(`${today}T00:00:00Z`) - 90 * 86_400_000).toISOString().slice(0, 10);
   const { error } = await client.rpc("bot_doctor_prune", { p_since: since });
   if (error) throw new Error(error.message);
   return true;
+  } catch (error) {
+    const { error: releaseError } = await client.from("bot_doctor_state").delete().eq("key", key);
+    if (releaseError) throw new Error(`${String(error)}; claim release failed: ${releaseError.message}`);
+    throw error;
+  }
 }

@@ -1,3 +1,4 @@
+import { matchesCronSecret } from "@/lib/cron-secret.server";
 // Server-only Raya call mirror. List rows and heavy call details are stored separately.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { RayaApiError, rayaFetch } from "./raya-api";
@@ -15,7 +16,6 @@ const CALL_PAGE_SIZE = 100;
 const DETAIL_CONCURRENCY = 3;
 const DETAIL_RETRY_LIMIT = 30;
 const DETAIL_RETRY_AFTER_MS = 6 * 60 * 60_000;
-const RUN_STALE_MS = 15 * 60_000;
 const DEFAULT_BUDGET_MS = 25_000;
 
 type JsonObject = Record<string, unknown>;
@@ -159,7 +159,7 @@ function fetchWithinBudget(fetcher: Fetcher, path: string, deadline: number, now
   return fetcher(path, {
     method: "GET",
     signal: AbortSignal.timeout(timeoutMs),
-  }, { maxAttempts: 2, baseDelayMs: 250 });
+  }, { maxAttempts: 2, baseDelayMs: 250, deadline });
 }
 
 /** Raya's naive call timestamps are IST; explicit offsets and UTC timestamps are honoured. */
@@ -182,11 +182,11 @@ export function parseRayaTimestamp(value: unknown): string | null {
 }
 
 export function callbackAsked(value: unknown): boolean | null {
-  if (value === null || value === undefined) return null;
-  const normalized = String(value).trim();
-  if (!normalized || /^(NA|N\/A|null)$/i.test(normalized)) return null;
-  if (normalized.toLowerCase() === "no") return false;
-  return true;
+  const flag = nullableBoolean(value);
+  if (flag !== null) return flag;
+  const normalized = String(value ?? "").trim().toLowerCase();
+  if (["no.", "not requested", "none"].includes(normalized)) return false;
+  return parseRayaTimestamp(value) ? true : null;
 }
 
 const IST_PARTS = new Intl.DateTimeFormat("en-CA", {
@@ -264,12 +264,13 @@ export function mapRayaCall(value: unknown, agent: RayaAgent, syncedAt: string):
 function listPayload(value: unknown): { items: unknown[]; total: number | null } {
   if (Array.isArray(value)) return { items: value, total: null };
   const payload = object(value);
-  if (!payload) return { items: [], total: null };
+  if (!payload) throw new Error("Raya returned a malformed list payload");
   const candidates = [payload.calls, payload.items, payload.data, payload.results];
   const items = candidates.find(Array.isArray) as unknown[] | undefined;
+  if (!items) throw new Error("Raya returned a list payload without an array");
   const pagination = object(payload.pagination);
   return {
-    items: items ?? [],
+    items,
     total: integer(payload.total ?? payload.total_count ?? pagination?.total),
   };
 }
@@ -364,6 +365,10 @@ async function enrichConnectedCalls(
         const { error: callError } = await db.from("raya_calls").update({
           recording_url: recording,
           fields: fieldsOf(outputs) ?? {},
+          engaged: nullableBoolean(outputs.call_engaged),
+          applied: nullableBoolean(outputs.applied_to_job),
+          applications: integer(outputs.applications_count) ?? 0,
+          drop_reason: text(outputs.drop_reason),
           end_stage: resolveEndStage(transcript, row.duration_s, row.started_at, now(), row.end_stage),
           callback_at: parseRayaTimestamp(outputs.callback_requested),
           callback_asked: callbackAsked(outputs.callback_requested),
@@ -437,7 +442,7 @@ async function syncBatches(
         if (error) throw new Error(error.message);
         count += rows.length;
       }
-      if (items.length < 100) return { count, complete: true, error: null };
+      if (items.length === 0) return { count, complete: true, error: null };
     } catch (error) {
       return { count, complete: false, error: errorText(error) };
     }
@@ -460,7 +465,7 @@ export async function syncRayaAgent(
   let reachedWatermark = false;
   let complete = false;
   let failure: string | null = null;
-  const watermarkMs = state?.last_call_at ? Date.parse(state.last_call_at) : null;
+  const watermarkMs = state?.last_call_at ? Date.parse(state.last_call_at) - 3 * 60 * 60_000 : null;
 
   while (now() < options.deadline && !complete && !failure) {
     try {
@@ -488,10 +493,26 @@ export async function syncRayaAgent(
         // List payloads do not carry a reliable stage; never erase a stage derived from details.
         const listRows = rows.map((row) => {
           const { end_stage: _endStage, ...listRow } = row;
+          const item = payload.items.find((value) => {
+            const call = object(value);
+            return text(call?.id ?? call?.uuid) === row.call_id;
+          });
+          const outputs = object(object(item)?.call_output);
+          if (!outputs || !Object.keys(outputs).length) {
+            const { fields: _fields, callback_at: _callbackAt, callback_asked: _callbackAsked,
+              recording_url: _recording, engaged: _engaged, applied: _applied,
+              applications: _applications, drop_reason: _drop, ...lean } = listRow;
+            return lean;
+          }
           return listRow;
         });
-        const { error } = await db.from("raya_calls").upsert(listRows, { onConflict: "call_id" });
-        if (error) throw new Error(error.message);
+        // PostgREST bulk writes use a shared column set. Keep rich and lean rows separate,
+        // otherwise missing keys in a mixed batch can be filled with null/defaults.
+        for (const group of [listRows.filter((row) => "fields" in row), listRows.filter((row) => !("fields" in row))]) {
+          if (!group.length) continue;
+          const { error } = await db.from("raya_calls").upsert(group, { onConflict: "call_id" });
+          if (error) throw new Error(error.message);
+        }
         calls += rows.length;
       }
       const details = await enrichConnectedCalls(db, rows, options.deadline, now, fetcher);
@@ -500,9 +521,7 @@ export async function syncRayaAgent(
         break;
       }
       offset += payload.items.length;
-      complete = reachedWatermark || payload.items.length < CALL_PAGE_SIZE
-        || (total !== null && offset >= total);
-      if (!payload.items.length) complete = true;
+      complete = reachedWatermark || payload.items.length === 0;
     } catch (error) {
       failure = errorText(error);
     }
@@ -552,14 +571,15 @@ export async function syncRayaAgent(
   return { calls, batches, complete, error: complete ? null : failure ?? "Agent sync incomplete" };
 }
 
-/** Clean interrupted runs and claim the single non-backfill run slot. */
+/** Clean interrupted runs and claim the single sync run slot. */
 export async function claimRayaRun(
   db: SupabaseClient,
   trigger: RayaSyncTrigger,
   startedAt: string,
   nowMs = Date.now(),
+  budgetMs = integer(process.env["RAYA_SYNC_BUDGET_MS"]) ?? DEFAULT_BUDGET_MS,
 ): Promise<number | null> {
-  const staleBefore = new Date(nowMs - RUN_STALE_MS).toISOString();
+  const staleBefore = new Date(nowMs - Math.max(1_000, budgetMs) - 2 * 60_000).toISOString();
   const { error: staleError } = await db.from("raya_sync_runs").update({
     finished_at: startedAt,
     status: "failed",
@@ -594,7 +614,7 @@ export async function performRayaSync(options: RayaSyncOptions = {}): Promise<Ra
   let failure: string | null = null;
 
   try {
-    id = await claimRayaRun(db, trigger, startedAt, now());
+    id = await claimRayaRun(db, trigger, startedAt, now(), budgetMs);
     if (id === null) {
       const finishedAt = new Date(now()).toISOString();
       const message = "Another Raya sync is already running";
@@ -682,7 +702,7 @@ export async function performRayaSync(options: RayaSyncOptions = {}): Promise<Ra
 export function rayaSyncSecretRejection(request: Request): Response | null {
   const secret = process.env.RAYA_SYNC_SECRET;
   if (!secret) return Response.json({ ok: false, error: "Raya sync is not configured" }, { status: 503 });
-  if (request.headers.get("x-sync-secret") !== secret) {
+  if (!matchesCronSecret(request.headers.get("x-sync-secret"), secret)) {
     return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
   return null;

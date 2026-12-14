@@ -85,3 +85,12 @@ export async function requireWriteAccess(): Promise<string> {
   if (!reviewer && !LEGACY_EMAILS.includes(email)) throw new Error("Unauthorized");
   return email;
 }
+
+/** Launch and unmasked batch contacts are restricted to active registry admins/JFCs. */
+export async function requireLaunch(): Promise<string> {
+  let email: string;
+  try { email = await verifySessionEmail(); } catch { throw new Error("Unauthorized"); }
+  const { data: actor, error } = await findActor(email);
+  if (error || !actor || actor.active !== true || !["admin", "jfc"].includes(actor.role)) throw new Error("Unauthorized");
+  return email;
+}

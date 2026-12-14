@@ -17,7 +17,7 @@ describe("campaign deep helpers", () => {
   it("leaves engaged null when unreported and measures applied against its own base", () => {
     const steps = peopleFunnel({ contacts: 5, people: [person(true, 1, 5, { applied_reported: 2, applied: 1 })] });
     expect(steps[3]).toMatchObject({ value: null, reported: 0, lost: null });
-    expect(steps[4]).toMatchObject({ value: 1, reported: 2, before: 5, lost: 4 });
+    expect(steps[4]).toMatchObject({ value: 1, reported: 2, before: 2, lost: 1 });
   });
 
   it("combines retries into 4+ and separates first-connection attempts", () => {
@@ -69,4 +69,10 @@ describe("campaign deep helpers", () => {
     expect(needsAttention({ status: "stopped", last_call: "2026-12-10T00:00:00Z", created_at: "2026-12-01T00:00:00Z" }, now)).toBe(true);
     expect(needsAttention({ status: "failed", created_at: "2025-01-01T00:00:00Z" }, now)).toBe(true);
   });
+});
+
+it("never counts unreported engagement or applications as people lost", () => {
+  const steps = peopleFunnel({ contacts: 100, people: [person(true, 1, 100, { engaged_reported: 20, engaged: 15, applied_reported: 10, applied: 4 })] });
+  expect(steps[3]).toMatchObject({ before: 20, value: 15, lost: 5, lostShare: 0.25 });
+  expect(steps[4]).toMatchObject({ before: 10, value: 4, lost: 6, lostShare: 0.6 });
 });

@@ -52,3 +52,11 @@ describe("fieldsOf", () => {
       .toEqual({ jobs_shown: "No", loc_pin: "Yes", loc_area: "Yes" });
   });
 });
+
+it.each(["pincode", "pin", "mobile", "number", "whatsapp", "email"])("never retains private %s", (key) => {
+  expect(fieldsOf({ jobs_shown: true, [key]: "560001" })).toEqual({ jobs_shown: "Yes", ...(key === "pincode" ? { loc_pin: "Yes" } : {}) });
+});
+
+it("keeps privacy-safe location flags while rejecting raw pin", () => {
+  expect(fieldsOf({ jobs_shown: true, loc_pin: "Yes", pin: "560001" })).toEqual({ jobs_shown: "Yes", loc_pin: "Yes" });
+});

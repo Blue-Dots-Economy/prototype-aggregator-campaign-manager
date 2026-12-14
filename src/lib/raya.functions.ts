@@ -30,8 +30,8 @@ export const rayaCreateBatch = createServerFn({ method: "POST" })
     },
   )
   .handler(async ({ data }) => {
-    const { requireWriteAccess } = await import("./write-auth.server");
-    await requireWriteAccess();
+    const { requireLaunch } = await import("./write-auth.server");
+    await requireLaunch();
     const body = {
       agent_id: data.agentId,
       batch_name: data.batchName,
@@ -123,8 +123,8 @@ export const rayaStartBatch = createServerFn({ method: "POST" })
     },
   )
   .handler(async ({ data }) => {
-    const { requireWriteAccess } = await import("./write-auth.server");
-    await requireWriteAccess();
+    const { requireLaunch } = await import("./write-auth.server");
+    await requireLaunch();
     await delay(1_500);
     const body: Record<string, any> = {};
     if (data.schedule) body.schedule = data.schedule;
@@ -255,8 +255,8 @@ export const rayaUpdateBatch = createServerFn({ method: "POST" })
     },
   )
   .handler(async ({ data }) => {
-    const { requireWriteAccess } = await import("./write-auth.server");
-    await requireWriteAccess();
+    const { requireLaunch } = await import("./write-auth.server");
+    await requireLaunch();
     const body: Record<string, any> = {};
     if (data.name) body.name = data.name;
     if (data.schedule) body.schedule = data.schedule;
@@ -276,8 +276,8 @@ export const rayaStopBatch = createServerFn({ method: "POST" })
     return data;
   })
   .handler(async ({ data }) => {
-    const { requireWriteAccess } = await import("./write-auth.server");
-    await requireWriteAccess();
+    const { requireLaunch } = await import("./write-auth.server");
+    await requireLaunch();
     return (await rayaFetch(`/batch/${encodeURIComponent(data.batchId)}/stop`, {
       method: "POST",
       json: {},
@@ -333,8 +333,8 @@ export const rayaGetBatchContacts = createServerFn({ method: "GET" })
     return data;
   })
   .handler(async ({ data }) => {
-    const { requireSessionRead } = await import("./write-auth.server");
-    await requireSessionRead();
+    const { requireLaunch } = await import("./write-auth.server");
+    await requireLaunch();
     const qs = new URLSearchParams();
     if (data.page) qs.set("page", String(data.page));
     if (data.pageSize) qs.set("page_size", String(data.pageSize));
@@ -360,8 +360,8 @@ export const rayaInitiateCall = createServerFn({ method: "POST" })
     },
   )
   .handler(async ({ data }) => {
-    const { requireWriteAccess } = await import("./write-auth.server");
-    await requireWriteAccess();
+    const { requireLaunch } = await import("./write-auth.server");
+    await requireLaunch();
     const body = {
       agent_id: data.agentId,
       to_number: data.toNumber,

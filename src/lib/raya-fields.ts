@@ -1,4 +1,4 @@
-const PRIVATE = /name|phone|contact|company|summary|transcript|url|datetime|call_id|job_id|landmark|pin_code|home_area|village|^area$|address|evidence|questions|detail|reasoning|callback_requested|family|disabilit|sensitive|safety|favourite/i;
+const PRIVATE = /name|phone|contact|company|summary|transcript|url|datetime|call_id|job_id|landmark|pin_code|pincode|^pin$|mobile|number|whatsapp|email|home_area|village|^area$|address|evidence|questions|detail|reasoning|callback_requested|family|disabilit|sensitive|safety|favourite/i;
 export function fieldsOf(out: Record<string, unknown>): Record<string, string> | null {
   const f: Record<string, string> = {};
   for (const [raw, v] of Object.entries(out)) {

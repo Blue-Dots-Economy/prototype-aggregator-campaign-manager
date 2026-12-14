@@ -46,3 +46,8 @@
 - Campaign batch reporting is read-only, excludes test calls, uses bounded service-only aggregates, derives registered bot cities through the Results projection, and rechecks VoiceEra launch/city scope for stats, deep dives and peers; never add dial or launch behavior to these reads.
 - Bot Doctor uses service-only masked scans; admin/JFC reads, admin writes; `BOT_DOCTOR_SECRET` fails closed.
 - Autopilot Phase A keeps admin-only local drafts, bounded 50-person reads, local synced capacity and `AUTOPILOT_SECRET`; its build/functions never call Raya or create batches because approval requires a separate owner-approved phase.
+
+- Launch writes and unmasked batch-contact reads use the shared requireLaunch guard (active registry admin/JFC only); other content-write guards remain separate because their role policies differ.
+- Cron hooks share a length-checked timingSafeEqual secret comparison and reject unset secrets; this prevents unauthenticated scheduler execution.
+- Raya list upserts separate rows with and without outputs, preserve detail-derived columns, and revisit the previous three hours; one running slot covers every trigger and expires at the run budget plus two minutes to avoid races and stale final statuses.
+- Sheet job arrays retain structured JSON elements; only the server-function response boundary narrows them to serializable JSON because unknown[] is not an RPC-safe type.

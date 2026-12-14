@@ -54,7 +54,7 @@ function errorMessage(status: number, parsed: unknown): string {
 export async function rayaFetch(
   path: string,
   init: RequestInit & { json?: unknown } = {},
-  options: { maxAttempts?: number; baseDelayMs?: number } = {},
+  options: { maxAttempts?: number; baseDelayMs?: number; deadline?: number } = {},
 ): Promise<unknown> {
   const apiKey = process.env.RAYA_API_KEY;
   if (!apiKey) {
@@ -74,18 +74,30 @@ export async function rayaFetch(
 
   const maxAttempts = options.maxAttempts ?? 4;
   const baseDelayMs = options.baseDelayMs ?? 2_000;
-  let res!: Response;
+  let res: Response | undefined;
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    if (options.deadline !== undefined && Date.now() >= options.deadline) throw new Error("Raya run deadline reached");
+    init.signal?.throwIfAborted();
     res = await fetch(`${BASE_URL}${path}`, { ...init, headers, body });
     if (res.status !== 429 || attempt === maxAttempts - 1) break;
 
-    const waitMs = retryAfterMs(res.headers.get("retry-after"))
+    const requestedWaitMs = retryAfterMs(res.headers.get("retry-after"))
       ?? Math.min(12_000, baseDelayMs * 2 ** attempt) + Math.floor(Math.random() * 250);
+    const remaining = options.deadline === undefined ? Infinity : Math.max(0, options.deadline - Date.now());
+    const waitMs = Math.min(requestedWaitMs, 12_000, remaining);
+    if (remaining <= requestedWaitMs) break;
     console.warn(`[raya] 429 on ${path}, retrying in ${waitMs}ms (attempt ${attempt + 1}/${maxAttempts})`);
-    await delay(waitMs);
+    await new Promise<void>((resolve, reject) => {
+      const signal = init.signal;
+      const abort = () => { clearTimeout(timer); reject(signal?.reason ?? new Error("Raya request aborted")); };
+      const timer = setTimeout(() => { signal?.removeEventListener("abort", abort); resolve(); }, waitMs);
+      signal?.addEventListener("abort", abort, { once: true });
+      if (signal?.aborted) abort();
+    });
   }
 
+  if (!res) throw new Error("Raya request was not attempted");
   const parsed = parseBody(await res.text());
   if (!res.ok) {
     console.error("[raya] non-OK response", { path, status: res.status, body: parsed });

@@ -7,13 +7,9 @@ export const Route = createFileRoute("/api/public/hooks/sync-snapshots")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const secret = process.env.SYNC_CRON_SECRET;
-        if (secret && request.headers.get("x-sync-secret") !== secret) {
-          return new Response(JSON.stringify({ ok: false, error: "Unauthorized" }), {
-            status: 401,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
+        const { snapshotSecretRejection } = await import("@/lib/cron-secret.server");
+        const rejection = snapshotSecretRejection(request);
+        if (rejection) return rejection;
         const results = await Promise.allSettled([
           performSync("kkb"),
           performSync("dkb"),

@@ -74,3 +74,11 @@
 
 - [x] Add scoped read-only VoiceEra Overview/Review access, KA transcript fallback, and role migration; test without provisioning accounts.
 - [ ] Verify VoiceEra's complete signed-in flow — waits for the user-provisioned VoiceEra login; no account was seeded.
+
+## Main audit fixes (14 December)
+- [x] A1–8: launch/read/admin authorization, scoped campaign reads, cron checks and DNC consistency.
+- [x] B9–18: Raya sync lookback, enrichment preservation, privacy, callbacks, run lock and deadlines; additive migration.
+- [x] C19–23: funnel denominators, visible batch statistics, IST dates, retry errors and retryable scan claims.
+- [x] D24–30: structured jobs, district picker, launch source/date, mobile link, nullable intent and outcome retry.
+- [x] Run regression tests, inspect compilation/build signals and verify affected UI. Item 27 already uses shared permission-filtered navigation, with no positional lookup. Live KA district data remains unavailable from its source; no out-of-scope source-routing change made.
+- [x] Commit the requested audit changes.

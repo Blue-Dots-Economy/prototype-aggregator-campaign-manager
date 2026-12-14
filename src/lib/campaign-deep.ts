@@ -95,8 +95,8 @@ export function peopleFunnel(deep: Pick<CampaignDeepData, "contacts" | "people">
     { id: "list", label: "In the list", value: contacts, reported: contacts, before: null },
     { id: "dialled", label: "Dialled", value: dialled, reported: dialled, before: contacts },
     { id: "reached", label: "Reached", value: reached, reported: reached, before: dialled },
-    { id: "engaged", label: "Engaged", value: engaged, reported: engagedReported, before: reached },
-    { id: "applied", label: "Applied", value: applied, reported: appliedReported, before: engaged ?? reached },
+    { id: "engaged", label: "Engaged", value: engaged, reported: engagedReported, before: engagedReported },
+    { id: "applied", label: "Applied", value: applied, reported: appliedReported, before: appliedReported },
   ];
   const largestLoss = Math.max(0, ...definitions.map((step) => step.before === null || step.value === null ? 0 : Math.max(0, step.before - step.value)));
   return definitions.map((step) => {

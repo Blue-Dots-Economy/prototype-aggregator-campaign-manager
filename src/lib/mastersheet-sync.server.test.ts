@@ -86,6 +86,21 @@ describe("KKB master-sheet sync", () => {
     expect(rowDeleteIn).toHaveBeenCalledWith("call_id", ["GZB:7"]);
   });
 
+  it("preserves structured job arrays and nullable intent scores", async () => {
+    const job = { job_id: "j1", role: "Mechanic" };
+    limit.mockResolvedValue({ data: [
+      { id: 1, jobs_recommended: [job], jobs_applied: JSON.stringify([job]), intent_score: null },
+      { id: 2, jobs_failed_to_apply: [job], intent_score: " " },
+      { id: 3, intent_score: 0 },
+    ], error: null });
+    await performMastersheetSync({ source: "KA" });
+    expect(rowUpsert.mock.calls[0]?.[0]).toEqual([
+      expect.objectContaining({ intent_score: null, data: expect.objectContaining({ jobs_recommended: [job], jobs_applied: [job] }) }),
+      expect.objectContaining({ intent_score: null, data: expect.objectContaining({ jobs_failed_to_apply: [job] }) }),
+      expect.objectContaining({ intent_score: 0 }),
+    ]);
+  });
+
   it("pulls the explicit lean columns and leaves transcript fields empty", async () => {
     limit.mockResolvedValue({ data: [{ id: 1 }], error: null });
     await performMastersheetSync({ source: "GZB" });

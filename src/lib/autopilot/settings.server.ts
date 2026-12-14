@@ -71,10 +71,11 @@ export async function addDoNotCall(db: SupabaseClient, phone: string, actor: str
   if (!key) throw new Error("Enter a valid 10-digit Indian mobile number.");
   const { error } = await db.from("autopilot_do_not_call").upsert({ phone_key: key, added_by: actor }, { onConflict: "phone_key" });
   if (error) throw new Error(error.message);
-  await db.from("autopilot_contact_status").upsert({
+  const { error: statusError } = await db.from("autopilot_contact_status").upsert({
     phone_key: key, status: "do_not_call", reason: "On the do-not-call list", next_due: null,
     program: null, evenings: 0, answered_evenings: 0, last_day: null, updated_at: new Date().toISOString(),
   }, { onConflict: "phone_key" });
+  if (statusError) throw new Error(statusError.message);
   await db.from("autopilot_audit").insert({ action: "add_dnc", actor, detail: {} });
   return { phoneKey: key };
 }
@@ -84,6 +85,8 @@ export async function removeDoNotCall(db: SupabaseClient, phone: string, actor: 
   if (!key) throw new Error("Invalid number");
   const { error } = await db.from("autopilot_do_not_call").delete().eq("phone_key", key);
   if (error) throw new Error(error.message);
+  const { error: statusError } = await db.from("autopilot_contact_status").delete().eq("phone_key", key).eq("status", "do_not_call");
+  if (statusError) throw new Error(statusError.message);
   await db.from("autopilot_audit").insert({ action: "remove_dnc", actor, detail: {} });
   return { ok: true };
 }

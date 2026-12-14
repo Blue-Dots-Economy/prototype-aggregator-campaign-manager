@@ -26,9 +26,9 @@ export interface CallRow {
   city_campaign: string;
   seeker_name: string;
   user_intent: string;
-  jobs_recommended: string[];
-  jobs_applied: string[];
-  jobs_failed_to_apply: string[];
+  jobs_recommended: unknown[];
+  jobs_applied: unknown[];
+  jobs_failed_to_apply: unknown[];
   "Intent Score": number;
   "Intent Score Reasoning": string;
   // DKB-only fields (optional; coexist for simplicity)

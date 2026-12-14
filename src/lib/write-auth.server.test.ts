@@ -21,7 +21,7 @@ vi.mock("./db.server", () => ({
   }),
 }));
 
-import { requireAdmin, requireSessionRead, requireWriteAccess } from "./write-auth.server";
+import { requireLaunch, requireAdmin, requireSessionRead, requireWriteAccess } from "./write-auth.server";
 
 function credential(email = "person@example.com", coordinator = false) {
   mocks.cookie.mockImplementation((name: string) => {
@@ -135,5 +135,28 @@ describe("coordinator SSO reads without a registry row", () => {
     await expect(requireSessionRead()).rejects.toThrow("Please sign in again");
     mocks.cookie.mockReturnValue(undefined);
     await expect(requireSessionRead()).rejects.toThrow("Please sign in again");
+  });
+});
+
+describe("requireLaunch", () => {
+  it.each(["admin", "jfc"])("allows active registry %s", async (role) => {
+    mocks.actor.mockResolvedValue({ data: { role, active: true }, error: null });
+    await expect(requireLaunch()).resolves.toBe("person@example.com");
+  });
+  it.each(["coordinator", "owner", "ecosystem", "user", "jfc_readonly", "voicera"])("denies %s", async (role) => {
+    mocks.actor.mockResolvedValue({ data: { role, active: true }, error: null });
+    await expect(requireLaunch()).rejects.toThrow("Unauthorized");
+  });
+  it("rejects reviewer/legacy-only identities, inactive actors and invalid credentials", async () => {
+    credential("admin@bluedots.com");
+    mocks.actor.mockResolvedValue({ data: null, error: null });
+    mocks.reviewer.mockResolvedValue({ data: { email: "admin@bluedots.com" }, error: null });
+    await expect(requireLaunch()).rejects.toThrow("Unauthorized");
+    mocks.actor.mockResolvedValue({ data: { role: "jfc", active: false }, error: null });
+    await expect(requireLaunch()).rejects.toThrow("Unauthorized");
+    mocks.actor.mockResolvedValue({ data: null, error: { message: "offline" } });
+    await expect(requireLaunch()).rejects.toThrow("Unauthorized");
+    mocks.cookie.mockReturnValue(undefined);
+    await expect(requireLaunch()).rejects.toThrow("Unauthorized");
   });
 });

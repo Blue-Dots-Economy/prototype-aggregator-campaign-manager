@@ -1,0 +1,24 @@
+CREATE OR REPLACE FUNCTION public.raya_fields_of(p_out jsonb)
+RETURNS jsonb LANGUAGE plpgsql IMMUTABLE SET search_path = public, pg_catalog AS $$
+DECLARE result jsonb := '{}'::jsonb; raw text; value jsonb; key text; s text;
+BEGIN
+  IF p_out IS NULL OR jsonb_typeof(p_out) <> 'object' THEN RETURN NULL; END IF;
+  FOR raw, value IN SELECT e.key, e.value FROM jsonb_each(p_out) e LOOP
+    key := lower(regexp_replace(btrim(split_part(raw, '(', 1)), '[^a-zA-Z0-9_]+', '_', 'g'));
+    IF key = '' OR char_length(key) > 40 OR key ~* 'name|phone|contact|company|summary|transcript|url|datetime|call_id|job_id|landmark|pin_code|pincode|^pin$|mobile|number|whatsapp|email|home_area|village|^area$|address|evidence|questions|detail|reasoning|callback_requested|family|disabilit|sensitive|safety|favourite' THEN CONTINUE; END IF;
+    s := CASE jsonb_typeof(value) WHEN 'string' THEN btrim(value #>> '{}') WHEN 'boolean' THEN CASE WHEN value::text = 'true' THEN 'Yes' ELSE 'No' END WHEN 'number' THEN value::text ELSE '' END;
+    IF s = '' OR char_length(s) > 40 OR s ~* '^(NA|N/A|null)$' OR s ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN CONTINUE; END IF;
+    result := result || jsonb_build_object(key, s);
+  END LOOP;
+  IF result = '{}'::jsonb THEN RETURN NULL; END IF;
+  RETURN result || public.raya_location_flags(p_out);
+END; $$;
+DO $$ DECLARE affected integer; BEGIN LOOP
+WITH batch AS (
+ SELECT c.call_id, c.fields || public.raya_location_flags(d.outputs) AS fields
+ FROM public.raya_calls c JOIN public.raya_call_details d USING(call_id)
+ WHERE c.fields IS DISTINCT FROM c.fields || public.raya_location_flags(d.outputs)
+ ORDER BY c.call_id LIMIT 500 FOR UPDATE OF c
+) UPDATE public.raya_calls c SET fields=b.fields FROM batch b WHERE c.call_id=b.call_id;
+GET DIAGNOSTICS affected = ROW_COUNT; EXIT WHEN affected=0;
+END LOOP; END $$;

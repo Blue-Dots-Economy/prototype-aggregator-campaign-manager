@@ -20,13 +20,13 @@ function asNum(v: string | undefined): number {
   const n = Number(String(v).replace(/[,%]/g, ""));
   return Number.isFinite(n) ? n : 0;
 }
-function asJsonArr(v: string | undefined): string[] {
+function asJsonArr(v: string | undefined): unknown[] {
   if (!v) return [];
   const s = String(v).trim();
   if (s.startsWith("[")) {
     try {
       const parsed = JSON.parse(s);
-      if (Array.isArray(parsed)) return parsed.map((x) => String(x));
+      if (Array.isArray(parsed)) return parsed;
     } catch {
       /* ignore */
     }

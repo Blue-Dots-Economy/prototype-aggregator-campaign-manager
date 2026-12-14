@@ -249,8 +249,8 @@ export const getBatchLiveDetail = createServerFn({ method: "GET" })
     return d;
   })
   .handler(async ({ data }) => {
-    const { requireSessionRead } = await import("./write-auth.server");
-    await requireSessionRead();
+    const { requireLaunch } = await import("./write-auth.server");
+    await requireLaunch();
     if (!process.env.RAYA_API_KEY) {
       throw new Error("RAYA_API_KEY not set");
     }

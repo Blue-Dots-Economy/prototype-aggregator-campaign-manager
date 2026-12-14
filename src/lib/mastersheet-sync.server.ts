@@ -46,11 +46,11 @@ function asNum(v: unknown): number {
   const n = Number(String(v).replace(/[,%]/g, ""));
   return Number.isFinite(n) ? n : 0;
 }
-function asArr(v: unknown): string[] {
-  if (Array.isArray(v)) return v.map((x) => String(x));
+function asArr(v: unknown): unknown[] {
+  if (Array.isArray(v)) return v;
   if (v == null) return [];
   const s = String(v).trim();
-  if (s.startsWith("[")) { try { const p = JSON.parse(s); if (Array.isArray(p)) return p.map((x) => String(x)); } catch { /* ignore */ } }
+  if (s.startsWith("[")) { try { const p = JSON.parse(s); if (Array.isArray(p)) return p; } catch { /* ignore */ } }
   return s.split(/[|,;]/).map((x) => x.trim()).filter(Boolean);
 }
 function normDate(v: unknown): string {
@@ -126,7 +126,7 @@ function mapMaster(m: Record<string, unknown>, src: Source, nowIso: string) {
     channel: String(m.channel ?? src.channelDefault ?? "outbound"),
     call_id: callId,
     campaign_day: String(m.campaign_day ?? ""),
-    intent_score: Number.isFinite(asNum(m.intent_score)) ? asNum(m.intent_score) : null,
+    intent_score: m.intent_score == null || String(m.intent_score).trim() === "" ? null : (Number.isFinite(Number(m.intent_score)) ? asNum(m.intent_score) : null),
     call_answered: asBool(m.call_answered),
     call_engaged: asBool(m.call_engaged),
     applied_to_job: applied,

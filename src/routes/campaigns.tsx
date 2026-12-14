@@ -252,10 +252,16 @@ function LiveBatchesSection({ program, onOpen }: { program: "kkb" | "dkb"; onOpe
     const q = search.trim().toLowerCase();
     return q ? batches.filter((b) => b.batchName.toLowerCase().includes(q) || b.agentName.toLowerCase().includes(q)) : batches;
   }, [batches, search]);
-  const statIds = useMemo(() => searchedBatches.slice(0, 100).map((batch) => batch.batchId), [searchedBatches]);
+  const statIds = useMemo(() => searchedBatches.filter((batch) => showInactive || attentionOnly || RUNNING_STATUSES.has(batch.status) || ["scheduled", "queued", "pending", "stopping", "paused", "not started", "not_started"].includes(batch.status)).map((batch) => batch.batchId), [searchedBatches, showInactive, attentionOnly]);
   const statsQuery = useQuery({
     queryKey: ["raya-batch-stats", program, statIds],
-    queryFn: () => statsFn({ data: { program, batchIds: statIds } }),
+    queryFn: async () => {
+      const stats: CampaignBatchStat[] = [];
+      for (let offset = 0; offset < statIds.length; offset += 100) {
+        stats.push(...await statsFn({ data: { program, batchIds: statIds.slice(offset, offset + 100) } }));
+      }
+      return stats;
+    },
     enabled: statIds.length > 0,
     staleTime: 30_000,
   });

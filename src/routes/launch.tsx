@@ -1,3 +1,4 @@
+import { istDateKey } from "@/lib/bluedots-v2.model";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -60,6 +61,7 @@ import { buildCohort, type CohortIntent, type ConfidenceBand } from "@/lib/cohor
 import { previewMasterCohort, createMasterBatch, type MasterFilters } from "@/lib/master-cohort.functions";
 
 export const Route = createFileRoute("/launch")({
+  head: () => ({ meta: [{ title: "Launch | Blue Dots Dashboard" }, { name: "description", content: "Create and schedule Blue Dots campaigns." }, { property: "og:title", content: "Launch | Blue Dots Dashboard" }, { property: "og:description", content: "Create and schedule Blue Dots campaigns." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: LaunchWizard,
 });
 
@@ -140,7 +142,7 @@ function LaunchWizard() {
 
   const [batchName, setBatchName] = useState("");
   const [campaignDay, setCampaignDay] = useState<string>("Day 1");
-  const [campaignDate, setCampaignDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [campaignDate, setCampaignDate] = useState<string>(() => istDateKey(Date.now()));
   const [launching, setLaunching] = useState(false);
   const [batchId, setBatchId] = useState<string | null>(null);
   const [startStatus, setStartStatus] = useState<string | null>(null);
@@ -640,7 +642,6 @@ function LaunchWizard() {
           <div className="grid gap-3 sm:grid-cols-3 max-w-3xl">
             {([
               { id: "upload", icon: Upload, title: "Bulk upload", desc: "Dial a CSV of contacts you provide." },
-              { id: "cohort", icon: Gauge, title: "Create cohort", desc: "Build an audience from My Blue Dots." },
               { id: "pick", icon: Layers, title: "Pick from master", desc: "Auto-build from the campaign-manager master record." },
             ] as const).map((o) => (
               <button
