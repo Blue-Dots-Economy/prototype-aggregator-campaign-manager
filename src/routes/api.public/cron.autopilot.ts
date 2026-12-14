@@ -5,7 +5,7 @@ const input = z.object({ job: z.enum(["build", "refill", "expire"]), force: z.en
 
 async function handler(request: Request): Promise<Response> {
   const { autopilotSecretRejection, runAutopilotCron } = await import("@/lib/autopilot/cron.server");
-  const rejected = autopilotSecretRejection(request);
+  const rejected = await autopilotSecretRejection(request);
   if (rejected) return rejected;
   const parsed = input.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!parsed.success) return Response.json({ ok: false, error: "Use job=build, refill or expire" }, { status: 400 });

@@ -8,7 +8,7 @@ export const Route = createFileRoute("/api/public/hooks/sync-snapshots")({
     handlers: {
       POST: async ({ request }) => {
         const { snapshotSecretRejection } = await import("@/lib/cron-secret.server");
-        const rejection = snapshotSecretRejection(request);
+        const rejection = await snapshotSecretRejection(request);
         if (rejection) return rejection;
         const results = await Promise.allSettled([
           performSync("kkb"),

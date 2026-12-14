@@ -54,10 +54,11 @@ describe("Bot Doctor scan", () => {
 });
 
 describe("Bot Doctor scheduler secret", () => {
-  it("refuses an unset secret and a wrong x-cron-secret", () => {
-    expect(botDoctorSecretRejection(new Request("https://example.com", { method: "POST" }))?.status).toBe(503);
+  it("refuses an unset secret and a wrong x-cron-secret", async () => {
+    const none = async () => null;
+    expect((await botDoctorSecretRejection(new Request("https://example.com", { method: "POST" }), none))?.status).toBe(503);
     vi.stubEnv("BOT_DOCTOR_SECRET", "expected-secret");
-    expect(botDoctorSecretRejection(new Request("https://example.com", { method: "POST", headers: { "x-cron-secret": "wrong" } }))?.status).toBe(401);
-    expect(botDoctorSecretRejection(new Request("https://example.com", { method: "POST", headers: { "x-cron-secret": "expected-secret" } }))).toBeNull();
+    expect((await botDoctorSecretRejection(new Request("https://example.com", { method: "POST", headers: { "x-cron-secret": "wrong" } }), none))?.status).toBe(401);
+    expect(await botDoctorSecretRejection(new Request("https://example.com", { method: "POST", headers: { "x-cron-secret": "expected-secret" } }), none)).toBeNull();
   });
 });

@@ -3,12 +3,12 @@
 - [x] Add private Autopilot Phase A settings, draft plans, contact statuses, holdouts, DNC and count-only audit storage.
 - [x] Add tested status/holdout/list-sizing rules, atomic local plan builds, admin edits, Tonight and settings pages, legacy redirects and fail-closed cron jobs.
 - [x] Verify no Raya calls or batch writes, admin-only navigation/pages, local draft build/edit/save/DNC flows, typecheck, production build and browser states.
-- [ ] Activate Autopilot build/refill/expire HTTP schedules — waits for `AUTOPILOT_SECRET`, the matching database URL/secret settings and supported scheduler after acceptance.
+- [ ] Activate Autopilot build/refill/expire HTTP schedules — keys and senders ready; schedules run on main after acceptance and a publish.
 
 - [x] Add private Bot Doctor detectors, scans, issue lifecycle, alerts and bounded campaign/bot reports.
 - [x] Add the role-restricted Bot Doctor page, URL filters, exports and admin scan/status controls.
 - [x] Verify authorization, appendix parity, tests, typecheck, build and browser states without a live scan.
-- [ ] Activate the 15-minute Bot Doctor HTTP schedule — waits for the shared-secret/database URL settings and supported scheduler after acceptance.
+- [ ] Activate the Bot Doctor HTTP schedule — keys and senders ready; schedule runs on main after acceptance and a publish.
 
 - [x] Add bounded service-only Campaign batch stats and deep-dive reads with signed session and city scopes.
 - [x] Add live-batch call stats, Needs attention filtering, batch results links and the standalone batch deep dive.
@@ -24,7 +24,7 @@
 - [x] Test mapping, watermark/resume, run locking and hook authorization; verify the page without a real sync or backfill.
 - [x] Record isolated call-detail failures for bounded retries without stalling offsets or watermarks; show missing-detail coverage.
 - [x] Store privacy-safe derived fields, transcript-based end stages, IST callbacks and retired-agent status; backfill stored details in bounded batches.
-- [ ] Activate the 15-minute Raya HTTP schedule — waits for the supported scheduler after draft acceptance and the shared-secret/database URL settings.
+- [ ] Activate the 15-minute Raya HTTP schedule — keys and senders ready; schedule runs on main after acceptance and a publish.
 
 - [x] Apply batch 1 server authorization, scoped-read, sign-out, webhook and CSV safety fixes.
 - [x] Add focused auth regression tests; run the full suite and typecheck, then verify preserved login paths.

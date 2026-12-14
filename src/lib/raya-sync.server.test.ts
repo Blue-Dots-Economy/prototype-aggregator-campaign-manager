@@ -342,12 +342,13 @@ describe("run lock and hook secret", () => {
 
   it("refuses an unset secret, rejects a wrong header, and accepts the exact secret", async () => {
     vi.stubEnv("RAYA_SYNC_SECRET", "");
-    const unset = rayaSyncSecretRejection(new Request("https://example.com", { method: "POST" }));
+    const none = async () => null;
+    const unset = await rayaSyncSecretRejection(new Request("https://example.com", { method: "POST" }), none);
     expect(unset?.status).toBe(503);
     vi.stubEnv("RAYA_SYNC_SECRET", "expected-secret");
-    const wrong = rayaSyncSecretRejection(new Request("https://example.com", { method: "POST", headers: { "x-sync-secret": "wrong" } }));
+    const wrong = await rayaSyncSecretRejection(new Request("https://example.com", { method: "POST", headers: { "x-sync-secret": "wrong" } }), none);
     expect(wrong?.status).toBe(401);
-    expect(rayaSyncSecretRejection(new Request("https://example.com", { method: "POST", headers: { "x-sync-secret": "expected-secret" } }))).toBeNull();
+    expect(await rayaSyncSecretRejection(new Request("https://example.com", { method: "POST", headers: { "x-sync-secret": "expected-secret" } }), none)).toBeNull();
   });
 });
 

@@ -169,6 +169,13 @@
       "when": 1797255731521,
       "tag": "0023_apply_calls_overview",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797259818588,
+      "tag": "0024_service_only_scheduler_secrets",
+      "breakpoints": true
     }
   ]
 }

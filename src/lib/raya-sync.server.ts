@@ -1,4 +1,4 @@
-import { matchesCronSecret } from "@/lib/cron-secret.server";
+import { cronRequestRejection, type CronKeyLoader } from "@/lib/cron-secret.server";
 // Server-only Raya call mirror. List rows and heavy call details are stored separately.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { RayaApiError, rayaFetch } from "./raya-api";
@@ -699,13 +699,8 @@ export async function performRayaSync(options: RayaSyncOptions = {}): Promise<Ra
 }
 
 /** Shared by the public cron route and its tests; no credential is ever returned. */
-export function rayaSyncSecretRejection(request: Request): Response | null {
-  const secret = process.env.RAYA_SYNC_SECRET;
-  if (!secret) return Response.json({ ok: false, error: "Raya sync is not configured" }, { status: 503 });
-  if (!matchesCronSecret(request.headers.get("x-sync-secret"), secret)) {
-    return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
-  }
-  return null;
+export function rayaSyncSecretRejection(request: Request, load?: CronKeyLoader): Promise<Response | null> {
+  return cronRequestRejection(request, "raya_sync", load);
 }
 
 export async function loadRayaSyncDashboard(): Promise<unknown> {

@@ -1,4 +1,4 @@
-import { matchesCronSecret } from "@/lib/cron-secret.server";
+import { cronRequestRejection, type CronKeyLoader } from "@/lib/cron-secret.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sbFor } from "@/lib/db.server";
 import { scanCallIssues, pruneIssueRows } from "./scan.server";
@@ -7,13 +7,8 @@ import { doctorPage } from "./doctor.server";
 import { OUTCOME_TEXT, type Outcome } from "./outcome";
 import { FUNNEL, describe, shiftDay } from "./issues";
 
-export function botDoctorSecretRejection(request: Request): Response | null {
-  const secret = process.env.BOT_DOCTOR_SECRET;
-  if (!secret) return Response.json({ ok: false, error: "Bot Doctor scheduler is not configured" }, { status: 503 });
-  if (!matchesCronSecret(request.headers.get("x-cron-secret"), secret)) {
-    return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
-  }
-  return null;
+export function botDoctorSecretRejection(request: Request, load?: CronKeyLoader): Promise<Response | null> {
+  return cronRequestRejection(request, "bot_doctor", load);
 }
 
 export const todayIst = () => new Intl.DateTimeFormat("en-CA", {

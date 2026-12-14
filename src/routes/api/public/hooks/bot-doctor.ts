@@ -8,7 +8,7 @@ export const Route = createFileRoute("/api/public/hooks/bot-doctor")({
         status: 405, headers: { Allow: "POST" },
       }),
       POST: async ({ request }) => {
-        const rejection = botDoctorSecretRejection(request);
+        const rejection = await botDoctorSecretRejection(request);
         if (rejection) return rejection;
         const counts = await performBotDoctorRun();
         return Response.json({ ok: true, ...counts });
