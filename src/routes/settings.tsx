@@ -186,7 +186,7 @@ function AppearancePanel() {
     { value: "system", label: "System", icon: Monitor },
   ];
   return (
-    <Panel title="Appearance" description="Choose a light or dark theme, or follow your system setting.">
+    <Panel title="Appearance" description="Choose a light or dark theme, or follow your system setting. Light is the default.">
       <div className="inline-flex rounded-lg border border-border bg-card p-1">
         {opts.map((o) => {
           const Icon = o.icon;

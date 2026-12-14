@@ -4,12 +4,12 @@ export type Theme = "light" | "dark" | "system";
 const KEY = "rozgar-theme";
 
 export function getStoredTheme(): Theme {
-  if (typeof window === "undefined") return "system";
+  if (typeof window === "undefined") return "light";
   try {
     const t = window.localStorage.getItem(KEY);
     if (t === "light" || t === "dark" || t === "system") return t;
   } catch { /* ignore */ }
-  return "system";
+  return "light";
 }
 function systemPrefersDark(): boolean {
   return typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
