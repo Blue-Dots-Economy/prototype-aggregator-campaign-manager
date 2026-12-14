@@ -10,7 +10,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Sidebar />
       <div className="flex-1 flex flex-col min-w-0">
         <TopBar />
-        <main id="main-content" className="flex-1 px-6 py-6">{children}</main>
+        <main id="main-content" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-4 sm:px-5 lg:px-6">{children}</main>
       </div>
       <Toaster position="top-right" />
     </div>

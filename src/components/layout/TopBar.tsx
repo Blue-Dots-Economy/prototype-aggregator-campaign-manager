@@ -1,10 +1,8 @@
-import { Upload, Rocket, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
+import { useRouterState } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { useProgram } from "@/programs/context";
 import { useAuth } from "@/auth/context";
-import { Link, useRouterState } from "@tanstack/react-router";
-import { MobileNav } from "./MobileNav";
-import { AccountMenu } from "./AccountMenu";
 import {
   useSyncProgram,
   useProgramAggregates,
@@ -13,15 +11,74 @@ import {
 import { ConcurrencyChip } from "@/components/ConcurrencyChip";
 import { isBlueDotsV2Pilot } from "@/auth/permissions";
 import { PilotSyncLabel } from "@/components/layout/PilotSyncLabel";
+import { cn } from "@/lib/utils";
+import { MobileNav } from "./MobileNav";
+import { AccountMenu } from "./AccountMenu";
+import { titleFor } from "./nav";
+
+// Sync status and Refresh only where the program snapshot is on screen, so other pages
+// don't load the aggregates (or start a background sync) just for the header.
+const SNAPSHOT_PAGE = (p: string) => p === "/" || p === "/campaigns" || p.startsWith("/campaigns/");
+const CONCURRENCY_PAGE = (p: string) => SNAPSHOT_PAGE(p) || p === "/launch";
 
 export function TopBar() {
-  const { config } = useProgram();
-  const { session } = useAuth();
-  const canDirectLaunch = session?.role === "admin" || session?.role === "jfc";
-  const readOnly = session?.role === "jfc_readonly" || session?.role === "voicera";
-  const pilot = isBlueDotsV2Pilot(session?.email);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const isUserOverview = pathname === "/user-level-analysis";
+  const { session } = useAuth();
+  const role = session?.role;
+  const pilot = isBlueDotsV2Pilot(session?.email);
+
+  return (
+    <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70 sm:px-5 lg:px-6">
+      <MobileNav />
+      {/* Phones show where they are next to the menu; wide screens have the sidebar for that. */}
+      <p className="min-w-0 flex-1 truncate text-sm font-medium md:sr-only">{titleFor(pathname)}</p>
+      <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+        {CONCURRENCY_PAGE(pathname) && (
+          <span className="hidden sm:contents">
+            <ConcurrencyChip explain={pilot} />
+          </span>
+        )}
+        {SNAPSHOT_PAGE(pathname) && <SyncStatus pilot={pilot} canRefresh={role !== "voicera"} />}
+        {role !== "voicera" && <ProgramSwitch locked={pathname === "/user-level-analysis"} />}
+        <AccountMenu />
+      </div>
+    </header>
+  );
+}
+
+function ProgramSwitch({ locked }: { locked: boolean }) {
+  const { programId, setProgramId } = useProgram();
+  return (
+    <div
+      role="group"
+      aria-label="Select program"
+      title={locked ? "Program filter doesn't apply on My Bluedots" : undefined}
+      className="inline-flex rounded-md bg-muted p-0.5"
+    >
+      {(["kkb", "dkb"] as const).map((id) => (
+        <button
+          key={id}
+          onClick={() => setProgramId(id)}
+          disabled={locked}
+          aria-pressed={programId === id}
+          aria-label={`Show ${id.toUpperCase()} program`}
+          className={cn(
+            "rounded px-2.5 py-1 text-xs font-medium uppercase tracking-wide transition-colors",
+            programId === id
+              ? "bg-background text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground",
+            locked && "pointer-events-none cursor-not-allowed opacity-40",
+          )}
+        >
+          {id}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function SyncStatus({ pilot, canRefresh }: { pilot: boolean; canRefresh: boolean }) {
+  const { config } = useProgram();
   const sync = useSyncProgram(config.id);
   const query = useProgramAggregates(config);
   const lastSynced = query.data?.lastSyncedAt ?? null;
@@ -35,65 +92,35 @@ export function TopBar() {
   const ago = lastSynced ? timeAgo(lastSynced) : "never";
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3 px-6 py-5 border-b bg-background">
-      <MobileNav />
-      {!isUserOverview && (
-        <div>
-          <p className="text-sm text-muted-foreground">
-            Here's how {config.label} is performing
-          </p>
-        </div>
-      )}
-      <div className="flex items-center gap-2 ml-auto">
-        {!isUserOverview && (
-          <>
-            <ConcurrencyChip explain={pilot} />
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft text-brand px-3 py-1 text-xs font-medium">
-              <span className="h-1.5 w-1.5 rounded-full bg-brand" />
-              {config.label} program
-            </span>
-            {pilot ? <PilotSyncLabel programId={config.id} syncing={isSyncing} /> : (
-            <span
-              className={`text-xs ${
-                isSyncing
-                  ? "text-muted-foreground"
-                  : stale
-                    ? "text-amber-600 dark:text-amber-400"
-                    : "text-muted-foreground"
-              }`}
-              title={lastSynced ?? "Never synced"}
-            >
-              {isSyncing ? "Updating…" : `Updated ${ago}`}
-            </span>
-            )}
-            {session?.role !== "voicera" && <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => sync.mutate({ force: true })}
-              disabled={isSyncing}
-              title={`Last synced ${ago}`}
-            >
-              <RefreshCw className={`h-4 w-4 ${isSyncing ? "animate-spin" : ""}`} />
-              {isSyncing ? "Syncing…" : "Refresh"}
-            </Button>}
-            {canDirectLaunch && (
-              <Link to="/launch">
-                <Button variant="outline" size="sm" className="gap-1.5">
-                  <Upload className="h-4 w-4" /> Upload CSV
-                </Button>
-              </Link>
-            )}
-            {!readOnly && canDirectLaunch && <Link to="/launch">
-              <Button size="sm" className="gap-1.5 bg-brand text-brand-foreground hover:bg-brand/90">
-                <Rocket className="h-4 w-4" /> Launch campaign
-              </Button>
-            </Link>}
-          </>
+    <>
+      <span className="hidden sm:inline">
+        {pilot ? (
+          <PilotSyncLabel programId={config.id} syncing={isSyncing} />
+        ) : (
+          <span
+            className={`text-xs ${
+              !isSyncing && stale ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"
+            }`}
+            title={lastSynced ?? "Never synced"}
+          >
+            {isSyncing ? "Updating…" : `Updated ${ago}`}
+          </span>
         )}
-        <AccountMenu />
-      </div>
-    </header>
+      </span>
+      {canRefresh && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8"
+          onClick={() => sync.mutate({ force: true })}
+          disabled={isSyncing}
+          title={`Refresh · last synced ${ago}`}
+          aria-label="Refresh data"
+        >
+          <RefreshCw className={`h-4 w-4 ${isSyncing ? "animate-spin" : ""}`} />
+        </Button>
+      )}
+    </>
   );
 }
 
