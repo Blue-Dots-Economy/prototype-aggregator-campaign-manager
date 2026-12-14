@@ -2,6 +2,7 @@
 // Reads Google Sheets via the shared sheets.server reader and produces a
 // compact, UI-shaped payload.
 import { listSheetTabs, readSheet } from "./sheets.server";
+import { maskEmail, maskPhone } from "./mask-phone";
 import { REGION_CONFIGS, type RegionConfig } from "./ecosystem-config";
 
 export interface EcoJob {
@@ -165,8 +166,8 @@ async function readJobs(cfg: RegionConfig, district: string, unmapped: Set<strin
         "recommended_action_seeker",
       ]),
       contact_name: pick(idx, row, ["contact_name_of_created_by_id", "contact_name"]),
-      contact_phone: pick(idx, row, ["contact_number_of_created_by_id", "contact_number", "contact_phone"]),
-      contact_email: pick(idx, row, ["contact_email_id", "contact_email"]),
+      contact_phone: maskPhone(pick(idx, row, ["contact_number_of_created_by_id", "contact_number", "contact_phone"])),
+      contact_email: maskEmail(pick(idx, row, ["contact_email_id", "contact_email"])),
       location_district: pick(idx, row, ["location_district", "district"]) || district,
       location_state: pick(idx, row, ["location_state", "state"]) || cfg.state,
     };

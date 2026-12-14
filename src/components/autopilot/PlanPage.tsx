@@ -6,6 +6,7 @@ import { AlertCircle, ArrowLeft, ChevronLeft, ChevronRight, LockKeyhole, Trash2 
 import { toast } from "sonner";
 import { editItemFn, getPlanFn, rejectPlanFn, tonightFn } from "@/lib/autopilot.functions";
 import { cityLabel } from "@/lib/autopilot/model";
+import { maskPhone } from "@/lib/mask-phone";
 import type { PlanItemDto } from "@/lib/autopilot/types";
 import { Panel } from "@/components/Panel";
 import { PageHeader } from "@/components/explain/PageHeader";
@@ -52,10 +53,10 @@ function ItemCard({ item, city, day, page, editable, onPage }: { item: PlanItemD
       </div> : null}
       <div className="overflow-x-auto rounded-md border">
         <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Name</th><th className="px-3 py-2 font-medium">Phone</th><th className="px-3 py-2 font-medium">Status</th>{editable ? <th className="px-3 py-2 font-medium">Draft action</th> : null}</tr></thead>
+          <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium">Name</th><th className="px-3 py-2 font-medium">Phone number</th><th className="px-3 py-2 font-medium">Status</th>{editable ? <th className="px-3 py-2 font-medium">Draft action</th> : null}</tr></thead>
           <tbody>{item.contacts.length ? item.contacts.map((contact) => <tr key={`${contact.contact_phone}-${contact.status}`} className="border-t">
-            <td className="px-3 py-2">{contact.contact_name || "—"}</td><td className="px-3 py-2 font-mono text-xs">+{contact.country_code} {contact.contact_phone}</td><td className="px-3 py-2"><Badge variant="outline">{contact.status.replaceAll("_", " ")}</Badge></td>
-            {editable ? <td className="px-3 py-2"><Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" disabled={mutation.isPending} onClick={() => mutation.mutate({ data: { itemId: item.id, dropPhone: contact.contact_phone } })}>Drop number</Button></td> : null}
+            <td className="px-3 py-2">{contact.contact_name || "-"}</td><td className="px-3 py-2 font-mono text-xs">{maskPhone(contact.contact_phone)}</td><td className="px-3 py-2"><Badge variant="outline">{contact.status.replaceAll("_", " ")}</Badge></td>
+            {editable ? <td className="px-3 py-2"><Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" disabled={mutation.isPending} onClick={() => { if (window.confirm(`Drop ${contact.contact_name || maskPhone(contact.contact_phone)} from the ${item.agentName} list?`)) mutation.mutate({ data: { itemId: item.id, dropPhone: contact.contact_phone } }); }}>Drop number</Button></td> : null}
           </tr>) : <tr><td colSpan={editable ? 4 : 3} className="px-3 py-8 text-center text-muted-foreground">No people on this list.</td></tr>}</tbody>
         </table>
       </div>

@@ -19,7 +19,7 @@ describe("navFor", () => {
   });
   it("hides pages a role cannot open", () => {
     expect(paths("coordinator")).not.toContain("/settings");
-    expect(paths("ecosystem")).toEqual(["/user-level-analysis", "/", "/ecosystem-view"]);
+    expect(paths("ecosystem")).toEqual(["/user-level-analysis", "/ecosystem-view", "/"]);
   });
   it("titles nested pages from their section", () => {
     expect(titleFor("/campaigns/batch/1")).toBe("Campaigns");
@@ -28,15 +28,17 @@ describe("navFor", () => {
 });
 
 describe("nav links hidden for one person", () => {
-  it("that email gets no Ecosystem view link and no ATLAS link", () => {
+  it("that email gets Supply and demand and Home, but no ATLAS or old overview link", () => {
     const seen = paths("admin", HIDDEN_EMAIL);
-    expect(seen).not.toContain("/ecosystem-view");
+    expect(seen).toContain("/ecosystem-view");
+    expect(seen).toContain("/home");
+    expect(seen).not.toContain("/");
     expect(navLinkHidden(HIDDEN_EMAIL, "/atlas")).toBe(true);
-    expect(hiddenNavPaths(HIDDEN_EMAIL)).toEqual(["/ecosystem-view", "/atlas", "/"]);
+    expect(hiddenNavPaths(HIDDEN_EMAIL)).toEqual(["/atlas", "/"]);
   });
   it("matches the email regardless of case or surrounding spaces", () => {
     const seen = paths("admin", `  ${HIDDEN_EMAIL.toUpperCase()}  `);
-    expect(seen).not.toContain("/ecosystem-view");
+    expect(seen).not.toContain("/");
     expect(navLinkHidden(`  ${HIDDEN_EMAIL.toUpperCase()}  `, "/atlas")).toBe(true);
   });
   it("another admin still sees both links", () => {

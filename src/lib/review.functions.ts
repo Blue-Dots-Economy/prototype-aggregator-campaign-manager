@@ -47,7 +47,7 @@ const REVIEW_COLS = "call_id, campaign_day, campaign_date, campaign_type, langua
 /** List variant: REVIEW_COLS minus the fat `data` jsonb. Selecting `data` forces
  *  Postgres to detoast every transcript just to build a list → the Review hub
  *  times out against the pipeline matview (76k+ rows). Detail fetches keep `data`. */
-const REVIEW_LIST_COLS = "call_id, campaign_day, campaign_date, campaign_type, language, city_campaign, call_outcome, call_duration_seconds, intent_score, drop_reason, job_status, phone, channel";
+const REVIEW_LIST_COLS = "call_id, campaign_day, campaign_date, campaign_type, language, city_campaign, call_outcome, call_duration_seconds, intent_score, drop_reason, job_status, channel";
 
 /** A server-function response is capped at 16 MB by the framework, and the whole
  *  KKB list is ~24 MB even without `data` — so the list is returned one slice at
@@ -87,7 +87,6 @@ export function mapReviewRow(r: Record<string, unknown>): Record<string, string>
     drop_reason: s(r.drop_reason),
     job_status: s(r.job_status),
     channel: r.channel != null ? String(r.channel) : "outbound",
-    contact_phone: s(r.phone),
     call_recording_url: "",
   };
 }
@@ -190,6 +189,15 @@ export const fetchReviewCall = createServerFn({ method: "GET" })
 export const fetchCallDetail = createServerFn({ method: "GET" })
   .inputValidator((data: { dataset: ReviewDataset; callId: string }) => data)
   .handler(async ({ data }) => {
+    // Phone numbers in transcripts are masked here so they never reach the browser.
+    const { maskPhonesInText } = await import("./mask-phone");
+    const res = await loadCallDetail(data);
+    if (!res) return res;
+    return { ...res, call_transcript: maskPhonesInText(res.call_transcript ?? ""), final_summary: maskPhonesInText(res.final_summary ?? "") };
+  });
+
+async function loadCallDetail(data: { dataset: ReviewDataset; callId: string }) {
+  {
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     const scope = await campaignReadScope({ cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined, ...data });
     data = scope;
@@ -248,7 +256,8 @@ export const fetchCallDetail = createServerFn({ method: "GET" })
       console.error("[fetchCallDetail] sheet fallback failed:", e);
     }
     return { call_transcript: transcript, final_summary: summary, call_recording_url: recording, effectiveTab: "supabase" };
-  });
+  }
+}
 
 async function loadScopedReviewMap(scope: { dataset: ReviewDataset; cityCampaign: string; dateFrom: string }) {
   const region = scope.cityCampaign === "Hubli-Dharwad" ? "KA" : undefined;
@@ -466,7 +475,23 @@ export const submitReview = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requireWriteAccess } = await import("./write-auth.server");
     const reviewerEmail = await requireWriteAccess();
-    const review: ReviewInput = { review_type: "transcript", ...data.review, company_name: "", reviewer_email: reviewerEmail, reviewer_name: reviewerEmail };
+    const { checkReviewFields } = await import("./review-fields");
+    const problem = checkReviewFields(data.review);
+    if (problem) throw new Error(problem);
+    const review: ReviewInput = { review_type: "transcript", ...data.review, company_name: "", reviewer_email: reviewerEmail, reviewer_name: reviewerEmail, contact_phone: null };
+    // The phone never travels through the browser: read it here for the review row and sheet.
+    if (review.call_id) {
+      try {
+        const { callRowsRegion } = await import("./review-fields");
+        const calls = await sb(review.dataset, callRowsRegion(review.city_campaign));
+        const { data: callRow, error: phoneError } = await calls.from("call_rows").select("phone")
+          .eq("program", review.dataset).eq("call_id", review.call_id).limit(1).maybeSingle();
+        if (phoneError) console.error("[submitReview] phone lookup failed:", phoneError.message);
+        review.contact_phone = callRow?.phone != null ? String(callRow.phone) : null;
+      } catch (e) {
+        console.error("[submitReview] phone lookup failed:", e);
+      }
+    }
     const client = await sb();
     const { error } = await client
       .from("transcript_reviews")

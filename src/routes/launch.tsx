@@ -8,6 +8,7 @@ import { useProgramOverrides } from "@/lib/program-overrides";
 import {
   rayaCreateBatch,
   rayaStartBatch,
+  rayaStopBatch,
   rayaFindBatchByName,
   validateContacts,
 } from "@/lib/raya.functions";
@@ -53,12 +54,18 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ScheduleEditor, type ScheduleState, makeDefaultSchedule } from "@/components/ScheduleEditor";
+import { ScheduleEditor, type ScheduleState, makeDefaultSchedule, movePassedStart } from "@/components/ScheduleEditor";
 import { appendLaunchLog } from "@/lib/launch-log";
 import { cn } from "@/lib/utils";
 import { loadSeekersAsync, type Seeker } from "@/lib/my-blue-dots-live.functions";
 import { buildCohort, type CohortIntent, type ConfidenceBand } from "@/lib/cohort";
 import { previewMasterCohort, createMasterBatch, type MasterFilters } from "@/lib/master-cohort.functions";
+import { detectRegionFromFilename, languageMismatch, languageOf, parseCsv } from "@/lib/launch-safety";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useExplain } from "@/components/explain/ExplainContext";
+import { BatchSizeChoice, RetriesTimeline, SafetyChecklist, SplitLaunch, WindowPresets } from "@/components/v2/launch/LaunchPilot";
+import { evaluateChecklist } from "@/lib/v2/launch-plan";
 
 export const Route = createFileRoute("/launch")({
   head: () => ({ meta: [{ title: "Launch | Blue Dots Dashboard" }, { name: "description", content: "Create and schedule Blue Dots campaigns." }, { property: "og:title", content: "Launch | Blue Dots Dashboard" }, { property: "og:description", content: "Create and schedule Blue Dots campaigns." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -82,25 +89,12 @@ interface ValidationReport {
   missingCols: string[];
   problems: { row: number; reason: string; phone?: string; name?: string }[];
   validRows: { name: string; phone: string; cc: string; extras: Record<string, string>; rowIndex: number }[];
+  calledBefore?: { phone: string; batchId: string; at: string }[];
+  calledBeforeCount?: number;
+  calledBeforeError?: string | null;
 }
 
-interface ParsedCsv { headers: string[]; rows: string[][] }
-
-function parseCsv(text: string): ParsedCsv {
-  const lines = text.trim().split(/\r?\n/);
-  if (!lines.length) return { headers: [], rows: [] };
-  const headers = lines[0].split(",").map((h) => h.trim());
-  const rows = lines.slice(1).map((l) => l.split(",").map((c) => c.trim()));
-  return { headers, rows };
-}
-
-function detectRegion(filename: string): { region: string; language: string; city: string } {
-  const f = filename.toLowerCase();
-  if (f.includes("ka") || f.includes("kannada") || f.includes("hubli")) {
-    return { region: "KA", language: "Kannada", city: "Hubli-Dharwad" };
-  }
-  return { region: "GZB", language: "Hindi", city: "Ghaziabad" };
-}
+type ParsedCsv = ReturnType<typeof parseCsv>;
 
 function LaunchWizard() {
   const { programId: ctxProgram, config: ctxConfig, setProgramId } = useProgram();
@@ -150,6 +144,18 @@ function LaunchWizard() {
   const [startPending, setStartPending] = useState(false);
   const [createUncertain, setCreateUncertain] = useState(false);
   const [requested, setRequested] = useState(false);
+  const [requesting, setRequesting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [stopOpen, setStopOpen] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  const [leaveOutRepeats, setLeaveOutRepeats] = useState(true);
+  const [scheduleNote, setScheduleNote] = useState<string | null>(null);
+  // Pilot only: safety checklist, window presets, retries timeline and batch split.
+  const explain = useExplain();
+  const [batchSize, setBatchSize] = useState<number | null>(null);
+  const WINDOW_ENDED = "Today's calling window has ended. Go back to Schedule and pick a new time.";
+  const windowEnded = scheduleNote === WINDOW_ENDED;
   const { session } = useAuth();
   const canDirectLaunch = session?.role === "admin" || session?.role === "jfc";
 
@@ -158,6 +164,7 @@ function LaunchWizard() {
   const createBatchFn = useServerFn(rayaCreateBatch);
   const findBatchFn = useServerFn(rayaFindBatchByName);
   const startBatchFn = useServerFn(rayaStartBatch);
+  const stopBatchFn = useServerFn(rayaStopBatch);
   const recordBatchFn = useServerFn(recordLaunchedBatch);
   const submitRequestFn = useServerFn(submitCampaignRequest);
   const createMasterBatchFn = useServerFn(createMasterBatch);
@@ -175,12 +182,45 @@ function LaunchWizard() {
     if (region === "GZB") return { language: "Hindi", city: "Ghaziabad" };
     return { language: "", city: "" };
   }, [region]);
+  const repeatPhones = useMemo(() => new Set((report?.calledBefore ?? []).map((c) => c.phone)), [report]);
+  const uploadRows = useMemo(
+    () => (report?.validRows ?? []).filter((r) => !(leaveOutRepeats && repeatPhones.has(r.phone))),
+    [report, leaveOutRepeats, repeatPhones],
+  );
+  const botLang = languageOf(agentName);
+  const audienceRegion = source === "pick" ? detectRegionFromFilename(pickRegion) : detectRegionFromFilename(region);
+  const wrongLanguage = languageMismatch(botLang, audienceRegion);
+  const regionUnknownForPick = source === "pick" && !!botLang && !audienceRegion;
   const campaignType = useMemo(() => {
     const lang = regionInfo.language || region || "";
     const dayNum = (campaignDay.match(/\d+/) || ["1"])[0];
     const intentTag = source === "cohort" ? (cohortIntent === "drive" ? "DriveApplications" : "FillInfo") : "";
     return `${program.toUpperCase()}_${lang}_${intentTag ? intentTag + "_" : ""}Day${dayNum}`;
   }, [program, regionInfo.language, region, campaignDay, source, cohortIntent]);
+
+  const batchCount = explain && source === "upload" && batchSize ? Math.max(1, Math.ceil(uploadRows.length / batchSize)) : 1;
+  const checks = evaluateChecklist({
+    source,
+    calledBeforeCount: report?.calledBeforeCount ?? 0,
+    calledBeforeError: report?.calledBeforeError ?? null,
+    leaveOutRepeats,
+    wrongLanguage,
+    languageNote: regionUnknownForPick ? `All regions picked: check that every person speaks ${botLang}.` : null,
+    invalidRows: report?.invalid ?? 0,
+    repeatsLeftOut: (report?.valid ?? 0) - uploadRows.length,
+    missingCols: report?.missingCols.length ?? 0,
+    proceedInvalid,
+    lines: concurrency,
+    batches: batchCount,
+    available,
+    usageUnknown,
+    cap,
+    startTime: schedule.startTime,
+    endTime: schedule.endTime,
+    days: schedule.days,
+    windowEnded,
+  });
+  const checksOk = !explain || checks.every((c) => c.ok);
 
   useEffect(() => {
     if (source === "cohort" && !seekers && !seekersLoading && !seekersError) {
@@ -250,12 +290,14 @@ function LaunchWizard() {
     if (step === 2) {
       if (source === "cohort") return seekers !== null && !seekersLoading && !seekersError && cohortContacts.length > 0;
       if (source === "pick") return pickCount > 0;
-      if (validating || !report) return false;
+      if (validating || !report || !region) return false;
       if (report.missingCols.length > 0) return false;
       if (report.invalid === 0) return true;
       return proceedInvalid;
     }
     if (step === 3) return schedule.startTime < schedule.endTime && schedule.days.length > 0;
+    if (step === 5 && windowEnded) return false;
+    if (step === 5 && !checksOk) return false;
     if (step === 4) {
       if (!(concurrency > 0 && maxRetries >= 0 && retryAfterHrs > 0)) return false;
       if (usageUnknown) return false;
@@ -263,7 +305,7 @@ function LaunchWizard() {
       return true;
     }
     return true;
-  }, [step, program, agentId, report, validating, proceedInvalid, schedule, concurrency, maxRetries, retryAfterHrs, available, usageUnknown, source, seekers, seekersLoading, seekersError, cohortContacts.length, pickCount]);
+  }, [step, program, agentId, report, validating, proceedInvalid, schedule, concurrency, maxRetries, retryAfterHrs, available, usageUnknown, source, seekers, seekersLoading, seekersError, cohortContacts.length, pickCount, region, windowEnded, checksOk]);
 
   const pickFilters = (): MasterFilters => ({
     program,
@@ -280,7 +322,7 @@ function LaunchWizard() {
     setParsed(null);
     setReport(null);
     setProceedInvalid(false);
-    setRegion(detectRegion(f.name).region);
+    setRegion(detectRegionFromFilename(f.name) ?? "");
     setValidating(true);
     try {
       const text = await f.text();
@@ -352,7 +394,7 @@ function LaunchWizard() {
   const buildContacts = () =>
     source === "cohort"
       ? cohortContacts.map((c) => ({ ...c, _region: region }))
-      : (report?.validRows ?? []).map((r) => ({
+      : uploadRows.map((r) => ({
             contact_name: r.name,
             contact_phone: r.phone,
             country_code: r.cc,
@@ -361,6 +403,12 @@ function LaunchWizard() {
           }));
 
   const requestCampaign = async () => {
+    if (requesting) return;
+    setRequesting(true);
+    try { await submitCampaign(); } finally { setRequesting(false); }
+  };
+
+  const submitCampaign = async () => {
     if (createUncertain) {
       toast.error("Verify or rename the unconfirmed Raya batch before requesting another campaign.");
       return;
@@ -434,6 +482,15 @@ function LaunchWizard() {
   };
 
   const launch = async () => {
+    if (launching) return;
+    if (!checkPassedStart()) {
+      setLaunchError("The start time had passed. Check the new time on this page and press Launch again.");
+      return;
+    }
+    if (wrongLanguage) {
+      setLaunchError(`This bot speaks ${botLang}; the audience is ${audienceRegion}. Pick a matching bot or audience.`);
+      return;
+    }
     if (createUncertain) {
       setLaunchError("The previous create result is unverified. Rename the batch or verify it in Raya before trying again.");
       return;
@@ -467,16 +524,7 @@ function LaunchWizard() {
         await startCreatedBatch(id, created.count);
         return;
       }
-      const contacts =
-        source === "cohort"
-          ? cohortContacts.map((c) => ({ ...c, _region: region }))
-            : (report?.validRows ?? []).map((r) => ({
-                contact_name: r.name,
-                contact_phone: r.phone,
-                country_code: r.cc,
-                ...r.extras,
-                _region: region,
-              }));
+      const contacts = buildContacts();
       if (contacts.length === 0) {
         toast.error("No contacts to launch.");
         setLaunching(false);
@@ -567,6 +615,41 @@ function LaunchWizard() {
     }
   };
 
+
+  const stopCampaign = async () => {
+    if (!batchId || stopping) return;
+    setStopping(true);
+    try {
+      await stopBatchFn({ data: { batchId } });
+      setStopped(true);
+      toast.success("Campaign stopped");
+      refreshUsage();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Stop failed");
+    } finally {
+      setStopping(false);
+    }
+  };
+
+  // A one-day schedule for today whose start has passed: move only the start, keep the chosen end.
+  const checkPassedStart = (): boolean => {
+    const moved = movePassedStart(schedule);
+    if (moved === schedule) {
+      if (windowEnded) setScheduleNote(null);
+      return true;
+    }
+    if (moved) {
+      setSchedule(moved);
+      setScheduleNote(`Start time moved to ${moved.startTime} because the old one had passed. Calls still end at ${moved.endTime}.`);
+    } else {
+      setScheduleNote(WINDOW_ENDED);
+    }
+    return false;
+  };
+  useEffect(() => {
+    if (step === 5 || step === 6) checkPassedStart();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, schedule]);
 
   return (
     <div className="space-y-6">
@@ -707,6 +790,7 @@ function LaunchWizard() {
 
       {step === 3 && (
         <Panel title="Step 4 · Schedule" description="Days, time window, and timezone for the call window">
+          {explain && <div className="max-w-xl"><WindowPresets value={schedule} onChange={setSchedule} /></div>}
           <div className="max-w-xl"><ScheduleEditor value={schedule} onChange={setSchedule} /></div>
         </Panel>
       )}
@@ -789,12 +873,15 @@ function LaunchWizard() {
               Pending = new / not-yet-called contacts. Add Unanswered or Failed to also re-call those from a previous run.
             </p>
           </div>
+          {explain && <RetriesTimeline schedule={schedule} maxRetries={maxRetries} retryAfterHrs={retryAfterHrs} />}
+          {explain && source === "upload" && <BatchSizeChoice value={batchSize} onChange={setBatchSize} people={uploadRows.length} lines={concurrency} />}
 
         </Panel>
       )}
 
       {step === 5 && (
         <Panel title="Step 6 · Review" description="Confirm everything before sending to Raya">
+          {explain && <SafetyChecklist items={checks} />}
           <div className="grid gap-3 sm:grid-cols-2 text-sm max-w-3xl">
             <Field label="Program" value={config.label} />
             <Field label="Agent" value={agentName || agentId} mono />
@@ -815,8 +902,8 @@ function LaunchWizard() {
             <Field label="Campaign day" value={campaignDay} />
             <Field label="Campaign date" value={campaignDate} />
             <Field label="Campaign type" value={campaignType} />
-            <Field label="Contacts" value={source === "cohort" ? String(cohortContacts.length) : source === "pick" ? String(pickCount) : `${report?.valid ?? 0} of ${report?.total ?? 0}`} />
-            <Field label="Will skip" value={String(report?.invalid ?? 0)} />
+            <Field label="Contacts" value={source === "cohort" ? String(cohortContacts.length) : source === "pick" ? String(pickCount) : `${uploadRows.length} of ${report?.total ?? 0}`} />
+            <Field label="Will skip" value={String((report?.invalid ?? 0) + (report?.valid ?? 0) - uploadRows.length)} />
             <Field label="Days" value={dayLabels(schedule.days)} />
             <Field label="Time window" value={`${schedule.startTime}–${schedule.endTime}`} />
             <Field label="Timezone" value={schedule.timezone} />
@@ -826,6 +913,30 @@ function LaunchWizard() {
             <Field label="Statuses to call" value={selectedStatuses.join(", ")} />
 
           </div>
+          {scheduleNote && (
+            <p className="mt-3 max-w-3xl text-xs text-amber-700 dark:text-amber-400">{scheduleNote}</p>
+          )}
+          {source === "upload" && (report?.calledBeforeCount ?? 0) > 0 && (
+            <div className="mt-4 max-w-3xl rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+              <div className="flex items-center gap-2 font-medium">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                {report!.calledBeforeCount} {report!.calledBeforeCount === 1 ? "person was" : "people were"} called in the last 7 days
+              </div>
+              <label className="mt-2 flex items-center gap-2 text-xs">
+                <Checkbox checked={leaveOutRepeats} onCheckedChange={(v) => setLeaveOutRepeats(v === true)} />
+                Leave them out
+              </label>
+            </div>
+          )}
+          {source === "upload" && report?.calledBeforeError && (
+            <p className="mt-3 max-w-3xl text-xs text-amber-700 dark:text-amber-400">Could not check earlier calls: {report.calledBeforeError}</p>
+          )}
+          {wrongLanguage && (
+            <p className="mt-3 max-w-3xl text-sm text-red-700 dark:text-red-400">This bot speaks {botLang}; the audience is {audienceRegion}. Pick a matching bot or audience.</p>
+          )}
+          {regionUnknownForPick && (
+            <p className="mt-3 max-w-3xl text-xs text-amber-700 dark:text-amber-400">All regions picked: check that every person speaks {botLang}.</p>
+          )}
           <div className="mt-6 grid gap-4 sm:grid-cols-3 max-w-3xl">
             <div>
               <Label htmlFor="bn" className="text-xs">Edit batch name</Label>
@@ -852,17 +963,32 @@ function LaunchWizard() {
                   onClick={requestCampaign}
                   className="bg-brand text-brand-foreground hover:bg-brand/90 gap-1.5"
                   size="lg"
-                  disabled={createUncertain}
+                  disabled={createUncertain || requesting || wrongLanguage || windowEnded}
                 >
-                  <Rocket className="h-4 w-4" /> Request campaign
+                  {requesting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Rocket className="h-4 w-4" />} Request campaign
                 </Button>
-                {canDirectLaunch && (
+                {canDirectLaunch && batchCount > 1 ? (
+                  <SplitLaunch
+                    contacts={buildContacts()}
+                    size={batchSize ?? uploadRows.length}
+                    base={batchName}
+                    agentId={agentId}
+                    start={{ schedule: { timezone: schedule.timezone, start_time: schedule.startTime, end_time: schedule.endTime, days: schedule.days }, maxRetries, retryAfterHrs, concurrency, selectedStatuses: selectedStatuses.length ? selectedStatuses : ["Pending"] }}
+                    record={{ program, agentName, campaignDay, campaignDate, campaignType, language: regionInfo.language, cityCampaign: regionInfo.city, region }}
+                    disabled={createUncertain || requesting || wrongLanguage || windowEnded || !checksOk}
+                    beforeLaunch={() => { const ok = checkPassedStart(); if (!ok) toast.error("The start time had passed. Check the new time and launch again."); return ok; }}
+                    onUsageChange={refreshUsage}
+                  />
+                ) : canDirectLaunch && (
                   <div className="space-y-1">
-                    <Button onClick={launch} variant="outline" className="gap-1.5" disabled={createUncertain}>
+                    <Button onClick={() => setConfirmOpen(true)} variant="outline" className="gap-1.5" disabled={createUncertain || requesting || wrongLanguage || windowEnded || !checksOk}>
                       <Rocket className="h-4 w-4" /> Launch campaign
                     </Button>
                     <p className="text-xs text-muted-foreground">Launch now (skips the request queue)</p>
                   </div>
+                )}
+                {wrongLanguage && (
+                  <p className="text-sm text-red-700 dark:text-red-400">This bot speaks {botLang}; the audience is {audienceRegion}. Pick a matching bot or audience.</p>
                 )}
               </div>
             )}
@@ -894,9 +1020,47 @@ function LaunchWizard() {
             )}
             {startStatus && (
               <div className="rounded-md bg-brand-soft text-brand px-3 py-2 text-sm flex items-center gap-2">
-                <Check className="h-4 w-4" /> Status: {startStatus}
+                <Check className="h-4 w-4" /> Status: {stopped ? "stopped" : startStatus}
               </div>
             )}
+            {startStatus && batchId && !stopped && (
+              <Button variant="outline" className="gap-1.5 text-red-700" disabled={stopping} onClick={() => setStopOpen(true)}>
+                {stopping && <Loader2 className="h-4 w-4 animate-spin" />} Stop campaign
+              </Button>
+            )}
+            <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Start these calls?</AlertDialogTitle>
+                  <AlertDialogDescription asChild>
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                      <dt className="text-muted-foreground">People</dt>
+                      <dd>{(source === "cohort" ? cohortContacts.length : source === "pick" ? pickCount : uploadRows.length).toLocaleString()}</dd>
+                      <dt className="text-muted-foreground">Lines</dt><dd>{concurrency} of {cap}</dd>
+                      <dt className="text-muted-foreground">Window</dt><dd>{dayLabels(schedule.days)}, {schedule.startTime} to {schedule.endTime} IST</dd>
+                      <dt className="text-muted-foreground">Retries</dt><dd>{maxRetries}, {retryAfterHrs} hrs apart</dd>
+                      <dt className="text-muted-foreground">Bot</dt><dd>{agentName || agentId}</dd>
+                    </dl>
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => void launch()}>Start calls</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+            <AlertDialog open={stopOpen} onOpenChange={setStopOpen}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Stop this campaign?</AlertDialogTitle>
+                  <AlertDialogDescription>Raya stops dialling batch {batchId}. People not yet called stay uncalled.</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Keep calling</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => void stopCampaign()}>Stop campaign</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
             {launchError && (
               <div className="rounded-md bg-red-500/15 text-red-700 dark:text-red-400 px-3 py-2 text-sm flex items-start gap-2">
                 <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
@@ -916,7 +1080,7 @@ function LaunchWizard() {
             Next <ChevronRight className="ml-1 h-4 w-4" />
           </Button>
         ) : (
-          <Button variant="outline" onClick={() => { fileValidationRef.current++; setStep(0); setBatchId(null); setStartStatus(null); setStartPending(false); setCreateUncertain(false); setValidating(false); setFile(null); setParsed(null); setReport(null); }}>
+          <Button variant="outline" onClick={() => { fileValidationRef.current++; setStep(0); setBatchId(null); setStartStatus(null); setStartPending(false); setCreateUncertain(false); setValidating(false); setFile(null); setParsed(null); setReport(null); setRequested(false); setLaunchError(null); setSource("upload"); setStopped(false); setLeaveOutRepeats(true); setScheduleNote(null); }}>
             Start over
           </Button>
         )}
@@ -1008,9 +1172,9 @@ function UploadStep({
           </div>
           <InfoTile label="Rows" value={parsed?.rows.length.toLocaleString() ?? "—"} />
           <div className="rounded-lg border bg-card p-3">
-            <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Detected region</div>
+            <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Region from file name (check it)</div>
             <Select value={region} onValueChange={setRegion}>
-              <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-8"><SelectValue placeholder="Pick the region" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="KA">KA · Kannada · Hubli</SelectItem>
                 <SelectItem value="GZB">GZB · Hindi · Ghaziabad</SelectItem>
@@ -1363,7 +1527,7 @@ function PickDataStep({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Phone</TableHead>
+                <TableHead>Phone number</TableHead>
                 <TableHead>Region</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Category</TableHead>

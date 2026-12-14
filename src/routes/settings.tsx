@@ -26,6 +26,8 @@ import { ConnectionsSection } from "@/components/settings/ConnectionsSection";
 import { AgentsSection } from "@/components/settings/AgentsSection";
 import { useAuth } from "@/auth/context";
 import { UsersRolesSection } from "@/components/settings/UsersRolesSection";
+import { useExplain } from "@/components/explain/ExplainContext";
+import { SettingsPilot } from "@/components/v2/settings/SettingsPilot";
 
 export const Route = createFileRoute("/settings")({
   component: Settings,
@@ -33,6 +35,9 @@ export const Route = createFileRoute("/settings")({
 
 function Settings() {
   const { isAdmin } = useAuth();
+  const { programId } = useProgram();
+  const pilot = useExplain();
+  if (pilot) return <SettingsPilot appearance={<AppearancePanel />} exportSheet={<ExportStagingPanel program={programId} />} />;
   return (
     <div className="space-y-6">
       <header>

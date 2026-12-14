@@ -36,12 +36,14 @@ import {
   type RayaSyncResult,
 } from "@/lib/raya-sync.functions";
 import { cn } from "@/lib/utils";
+import { SourceBoard } from "@/components/v2/ops/SourceBoard";
+import { useSyncFreshness } from "@/components/v2/ops/useSyncFreshness";
 
 export const Route = createFileRoute("/data")({
   head: () => ({ meta: [
-    { title: "Data & sync | Blue Dots Dashboard" },
+    { title: "Sync Keeper | Blue Dots Dashboard" },
     { name: "description", content: "Raya call coverage, sync health and Sheets freshness for Blue Dots administrators." },
-    { property: "og:title", content: "Data & sync | Blue Dots Dashboard" },
+    { property: "og:title", content: "Sync Keeper | Blue Dots Dashboard" },
     { property: "og:description", content: "Raya call coverage, sync health and Sheets freshness for Blue Dots administrators." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
@@ -51,9 +53,9 @@ export const Route = createFileRoute("/data")({
 });
 
 function formatIst(value: string | null): string {
-  if (!value) return "—";
+  if (!value) return "-";
   const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return "—";
+  if (!Number.isFinite(date.getTime())) return "-";
   return `${date.toLocaleString("en-IN", {
     timeZone: "Asia/Kolkata",
     day: "2-digit",
@@ -68,7 +70,7 @@ function formatIst(value: string | null): string {
 function relativeTime(value: string | null): string {
   if (!value) return "Never";
   const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return "—";
+  if (!Number.isFinite(date.getTime())) return "-";
   return formatDistanceToNowStrict(date, { addSuffix: true });
 }
 
@@ -119,7 +121,7 @@ function DataSyncLoading() {
 function runDuration(run: RayaRunDto): string {
   if (!run.finished_at) return "In progress";
   const ms = new Date(run.finished_at).getTime() - new Date(run.started_at).getTime();
-  if (!Number.isFinite(ms) || ms < 0) return "—";
+  if (!Number.isFinite(ms) || ms < 0) return "-";
   return ms < 1_000 ? `${ms} ms` : `${(ms / 1_000).toFixed(1)} s`;
 }
 
@@ -139,6 +141,7 @@ function DataSyncPage() {
     enabled: isAdmin,
     retry: 1,
   });
+  const freshness = useSyncFreshness();
 
   const reportResult = (result: RayaSyncResult, label: string) => {
     if (result.status === "ok") toast.success(`${label} complete`, { description: `${result.calls} calls and ${result.batches} batches processed.` });
@@ -146,6 +149,7 @@ function DataSyncPage() {
     else if (result.status === "skipped") toast.info(`${label} skipped`, { description: result.error ?? "Another run is active." });
     else toast.error(`${label} failed`, { description: result.error ?? "See sync history for details." });
     void queryClient.invalidateQueries({ queryKey: ["raya-sync-dashboard"] });
+    void queryClient.invalidateQueries({ queryKey: ["sync-sources"] });
   };
   const syncNow = useMutation({
     mutationFn: () => syncNowFn(),
@@ -161,7 +165,10 @@ function DataSyncPage() {
   if (!isAdmin) return null;
   if (dashboard.isLoading) return <DataSyncLoading />;
   if (dashboard.isError) {
-    return <ErrorState title="Data & sync could not load" message="The sync health read failed. No sync was started." onRetry={() => void dashboard.refetch()} />;
+    return <div className="space-y-6">
+      <SourceBoard sources={freshness.sources} loading={freshness.query.isPending} error={freshness.query.isError} onRetry={() => void freshness.query.refetch()} />
+      <ErrorState title="Raya sync health could not load" message="The sync health read failed. No sync was started." onRetry={() => void dashboard.refetch()} />
+    </div>;
   }
   const data = dashboard.data as RayaSyncDashboardDto;
   const busy = data.runActive || syncNow.isPending || backfill.isPending;
@@ -169,7 +176,7 @@ function DataSyncPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Data & sync" purpose="Whether the Raya copy and the sheet sync are complete and current." sources={["raya", "snapshot"]} actions={<>
+      <PageHeader title="Sync Keeper" purpose="How fresh every data source is, and whether today's numbers can be trusted." sources={["raya", "snapshot"]} actions={<>
           <Button variant="outline" onClick={() => {
             if (window.confirm("Backfill all Raya history? You can repeat it until every agent catches up.")) backfill.mutate();
           }} disabled={busy}>
@@ -181,6 +188,10 @@ function DataSyncPage() {
             {syncNow.isPending ? "Syncing…" : "Sync now"}
           </Button>
       </>} />
+
+      <SourceBoard sources={freshness.sources} loading={freshness.query.isPending} error={freshness.query.isError} onRetry={() => void freshness.query.refetch()} />
+
+      <h2 className="pt-2 text-base font-semibold">Raya copy in detail</h2>
 
       {latest?.error && (
         <div className="flex items-start gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm" role="alert">
@@ -212,12 +223,12 @@ function DataSyncPage() {
               return <TableRow key={agent.agent_id}>
                 <TableCell><div className="max-w-64"><div className="flex items-center gap-2"><p className="truncate font-medium">{agent.name}</p>{!agent.active && <Badge variant="outline" className="shrink-0">Retired</Badge>}</div><p className="truncate font-mono text-[11px] text-muted-foreground">{agent.agent_id}</p></div></TableCell>
                 <TableCell><Badge variant="secondary" className="uppercase">{agent.program}</Badge></TableCell>
-                <TableCell className="text-right tabular-nums">{agent.raya_total?.toLocaleString("en-IN") ?? "—"}</TableCell>
+                <TableCell className="text-right tabular-nums">{agent.raya_total?.toLocaleString("en-IN") ?? "-"}</TableCell>
                 <TableCell className="text-right tabular-nums">{agent.stored_count.toLocaleString("en-IN")}</TableCell>
-                <TableCell className={cn("text-right tabular-nums", gap !== null && gap > 0 && "font-medium text-destructive")}>{gap?.toLocaleString("en-IN") ?? "—"}</TableCell>
+                <TableCell className={cn("text-right tabular-nums", gap !== null && gap > 0 && "font-medium text-destructive")}>{gap?.toLocaleString("en-IN") ?? "-"}</TableCell>
                 <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{formatIst(agent.last_call_at)}</TableCell>
                 <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{formatIst(agent.synced_at)}</TableCell>
-                <TableCell className="text-right tabular-nums">{agent.resume_offset ? agent.resume_offset.toLocaleString("en-IN") : "—"}</TableCell>
+                <TableCell className="text-right tabular-nums">{agent.resume_offset ? agent.resume_offset.toLocaleString("en-IN") : "-"}</TableCell>
               </TableRow>;
             })}
           </TableBody>
@@ -236,7 +247,7 @@ function DataSyncPage() {
                 <TableCell>{runDuration(run)}</TableCell>
                 <TableCell><StatusBadge status={run.status} /></TableCell>
                 <TableCell className="text-right tabular-nums">{run.calls.toLocaleString("en-IN")}</TableCell>
-                <TableCell className="max-w-52"><p className="truncate text-xs text-muted-foreground" title={run.error ?? undefined}>{run.error ?? "—"}</p></TableCell>
+                <TableCell className="max-w-52"><p className="truncate text-xs text-muted-foreground" title={run.error ?? undefined}>{run.error ?? "-"}</p></TableCell>
               </TableRow>)}
             </TableBody>
           </Table>
@@ -252,7 +263,7 @@ function DataSyncPage() {
                 <TableCell className="whitespace-nowrap text-xs">{formatIst(sheet.last_synced_at)}</TableCell>
                 <TableCell className="text-right tabular-nums">{sheet.row_count.toLocaleString("en-IN")}</TableCell>
                 <TableCell><StatusBadge status={sheet.status} /></TableCell>
-                <TableCell className="max-w-48"><p className="truncate text-xs text-muted-foreground" title={sheet.last_error ?? undefined}>{sheet.last_error ?? "—"}</p></TableCell>
+                <TableCell className="max-w-48"><p className="truncate text-xs text-muted-foreground" title={sheet.last_error ?? undefined}>{sheet.last_error ?? "-"}</p></TableCell>
               </TableRow>)}
             </TableBody>
           </Table>

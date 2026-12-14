@@ -52,3 +52,18 @@ describe("Pilot-only pages", () => {
     expect(canAccess("coordinator", "/bot-doctor", PILOT)).toBe(false);
   });
 });
+
+describe("pilot landing and pilot-only redesign pages", () => {
+  const pilot = "gaurav.khandelwal@ekstepplus.org";
+  it("sends the pilot to Home and everyone else where they went before", () => {
+    expect(landingFor("admin", pilot)).toBe("/home");
+    expect(landingFor("admin")).toBe(landingFor("admin", "someone@else.org"));
+    expect(landingFor("jfc", pilot)).toBe(landingFor("jfc"));
+  });
+  it("keeps Home, city and bot pages for the pilot only", () => {
+    for (const p of ["/home", "/city/ghaziabad", "/bots", "/bots/abc"]) {
+      expect(canAccess("admin", p, pilot)).toBe(true);
+      expect(canAccess("admin", p, "someone@else.org")).toBe(false);
+    }
+  });
+});

@@ -23,7 +23,23 @@ export async function resolvePilotHydration(
   const storedEmail = (stored as { email?: unknown }).email;
   if (typeof storedEmail !== "string" || !isBlueDotsV2Pilot(storedEmail)) return null;
 
-  const verified = await fetchServer();
+  let verified: PilotServerSession | null;
+  try {
+    verified = await fetchServer();
+  } catch {
+    // Network blip: keep the stored session as a UI hint only. Server calls still need the signed cookie.
+    const st = stored as Partial<Session>;
+    if (typeof st.role !== "string") return null;
+    return {
+      email: storedEmail.trim().toLowerCase(),
+      role: st.role,
+      name: st.name ?? null,
+      district: st.district ?? null,
+      program: st.program ?? null,
+      nodeType: st.nodeType ?? null,
+      nodeName: st.nodeName ?? null,
+    };
+  }
   // Pilot accounts (including a pilot admin) restore only from the signed httpOnly cookie plus an active registry row.
   if (!verified || !isBlueDotsV2Pilot(verified.email)) return null;
   return {

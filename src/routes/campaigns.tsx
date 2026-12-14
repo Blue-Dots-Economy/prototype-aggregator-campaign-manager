@@ -13,6 +13,9 @@ import { CampaignCalendar } from "@/components/campaigns/CampaignCalendar";
 import { PageHeader } from "@/components/explain/PageHeader";
 import { TermLabel } from "@/components/explain/TermLabel";
 import { useExplain } from "@/components/explain/ExplainContext";
+import { CampaignsV2 } from "@/components/v2/campaigns/CampaignsV2";
+import type { PeriodKey } from "@/lib/period";
+import type { City } from "@/lib/v2/campaigns-model";
 
 import { Panel } from "@/components/Panel";
 import { LoadingState, ErrorState } from "@/components/EmptyState";
@@ -30,7 +33,13 @@ import { exportBatchToStaging } from "@/lib/raya-export.functions";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
+const PERIODS: PeriodKey[] = ["today", "yesterday", "this_week", "last_week", "this_month", "last_month"];
+
 export const Route = createFileRoute("/campaigns")({
+  validateSearch: (s: Record<string, unknown>): { period?: PeriodKey; city?: City } => ({
+    period: PERIODS.includes(s.period as PeriodKey) ? (s.period as PeriodKey) : undefined,
+    city: s.city === "GZB" || s.city === "KA" ? s.city : undefined,
+  }),
   head: () => ({ meta: [
     { title: "Campaign Analysis | Blue Dots Dashboard" },
     { name: "description", content: "Blue Dots campaign-level results, schedules and live call progress." },
@@ -66,6 +75,25 @@ function formatDate(d: string | null): string { const dt = parseDate(d); return 
 function pct(n: number, d: number): string { if (!d) return "—"; return `${Math.round((n/d)*1000)/10}%`; }
 
 function CampaignsPage() {
+  // The pilot gets the campaign table; every other login keeps the page below unchanged.
+  if (useExplain()) return <PilotCampaigns />;
+  return <LegacyCampaignsPage />;
+}
+
+function PilotCampaigns() {
+  const { period, city } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  return (
+    <CampaignsV2
+      period={period ?? "this_week"}
+      city={city}
+      onPeriod={(p) => navigate({ search: (prev) => ({ ...prev, period: p }) })}
+      onCity={(c) => navigate({ search: (prev) => ({ ...prev, city: c }) })}
+    />
+  );
+}
+
+function LegacyCampaignsPage() {
   const { config } = useProgram();
   const [openLiveBatch, setOpenLiveBatch] = useState<LiveBatch | null>(null);
   return (

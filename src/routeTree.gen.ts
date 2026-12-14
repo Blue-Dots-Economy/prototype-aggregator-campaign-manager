@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AtlasRouteImport } from './routes/atlas'
 import { Route as AutopilotRouteImport } from './routes/autopilot'
 import { Route as BotDoctorRouteImport } from './routes/bot-doctor'
+import { Route as BotsRouteImport } from './routes/bots'
 import { Route as CallsRouteImport } from './routes/calls'
 import { Route as CampaignsRouteImport } from './routes/campaigns'
 import { Route as CmTestRouteImport } from './routes/cm-test'
@@ -21,6 +22,7 @@ import { Route as DataRouteImport } from './routes/data'
 import { Route as DoneraRouteImport } from './routes/donera'
 import { Route as EcosystemViewRouteImport } from './routes/ecosystem-view'
 import { Route as GlossaryRouteImport } from './routes/glossary'
+import { Route as HomeRouteImport } from './routes/home'
 import { Route as LaunchRouteImport } from './routes/launch'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResultsRouteImport } from './routes/results'
@@ -30,7 +32,9 @@ import { Route as TonightRouteImport } from './routes/tonight'
 import { Route as UserLevelAnalysisRouteImport } from './routes/user-level-analysis'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AutopilotPlanIdRouteImport } from './routes/autopilot_.$planId'
+import { Route as BotsBotRouteImport } from './routes/bots_.$bot'
 import { Route as CampaignsCampaignRouteImport } from './routes/campaigns_.$campaign'
+import { Route as CityCityRouteImport } from './routes/city.$city'
 import { Route as ReviewCallIdRouteImport } from './routes/review_.$callId'
 import { Route as SettingsAutopilotRouteImport } from './routes/settings_.autopilot'
 import { Route as TonightCityRouteImport } from './routes/tonight_.$city'
@@ -59,6 +63,11 @@ const AutopilotRoute = AutopilotRouteImport.update({
 const BotDoctorRoute = BotDoctorRouteImport.update({
   id: '/bot-doctor',
   path: '/bot-doctor',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BotsRoute = BotsRouteImport.update({
+  id: '/bots',
+  path: '/bots',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CallsRoute = CallsRouteImport.update({
@@ -99,6 +108,11 @@ const EcosystemViewRoute = EcosystemViewRouteImport.update({
 const GlossaryRoute = GlossaryRouteImport.update({
   id: '/glossary',
   path: '/glossary',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HomeRoute = HomeRouteImport.update({
+  id: '/home',
+  path: '/home',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LaunchRoute = LaunchRouteImport.update({
@@ -146,9 +160,19 @@ const AutopilotPlanIdRoute = AutopilotPlanIdRouteImport.update({
   path: '/autopilot/$planId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BotsBotRoute = BotsBotRouteImport.update({
+  id: '/bots_/$bot',
+  path: '/bots/$bot',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CampaignsCampaignRoute = CampaignsCampaignRouteImport.update({
   id: '/campaigns_/$campaign',
   path: '/campaigns/$campaign',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CityCityRoute = CityCityRouteImport.update({
+  id: '/city/$city',
+  path: '/city/$city',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReviewCallIdRoute = ReviewCallIdRouteImport.update({
@@ -204,6 +228,7 @@ export interface FileRoutesByFullPath {
   '/atlas': typeof AtlasRoute
   '/autopilot': typeof AutopilotRoute
   '/bot-doctor': typeof BotDoctorRoute
+  '/bots': typeof BotsRoute
   '/calls': typeof CallsRoute
   '/campaigns': typeof CampaignsRoute
   '/cm-test': typeof CmTestRoute
@@ -212,6 +237,7 @@ export interface FileRoutesByFullPath {
   '/donera': typeof DoneraRoute
   '/ecosystem-view': typeof EcosystemViewRoute
   '/glossary': typeof GlossaryRoute
+  '/home': typeof HomeRoute
   '/launch': typeof LaunchRoute
   '/login': typeof LoginRoute
   '/results': typeof ResultsRoute
@@ -221,7 +247,9 @@ export interface FileRoutesByFullPath {
   '/user-level-analysis': typeof UserLevelAnalysisRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/autopilot/$planId': typeof AutopilotPlanIdRoute
+  '/bots/$bot': typeof BotsBotRoute
   '/campaigns/$campaign': typeof CampaignsCampaignRoute
+  '/city/$city': typeof CityCityRoute
   '/review/$callId': typeof ReviewCallIdRoute
   '/settings/autopilot': typeof SettingsAutopilotRoute
   '/tonight/$city': typeof TonightCityRoute
@@ -237,6 +265,7 @@ export interface FileRoutesByTo {
   '/atlas': typeof AtlasRoute
   '/autopilot': typeof AutopilotRoute
   '/bot-doctor': typeof BotDoctorRoute
+  '/bots': typeof BotsRoute
   '/calls': typeof CallsRoute
   '/campaigns': typeof CampaignsRoute
   '/cm-test': typeof CmTestRoute
@@ -245,6 +274,7 @@ export interface FileRoutesByTo {
   '/donera': typeof DoneraRoute
   '/ecosystem-view': typeof EcosystemViewRoute
   '/glossary': typeof GlossaryRoute
+  '/home': typeof HomeRoute
   '/launch': typeof LaunchRoute
   '/login': typeof LoginRoute
   '/results': typeof ResultsRoute
@@ -254,7 +284,9 @@ export interface FileRoutesByTo {
   '/user-level-analysis': typeof UserLevelAnalysisRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/autopilot/$planId': typeof AutopilotPlanIdRoute
+  '/bots/$bot': typeof BotsBotRoute
   '/campaigns/$campaign': typeof CampaignsCampaignRoute
+  '/city/$city': typeof CityCityRoute
   '/review/$callId': typeof ReviewCallIdRoute
   '/settings/autopilot': typeof SettingsAutopilotRoute
   '/tonight/$city': typeof TonightCityRoute
@@ -271,6 +303,7 @@ export interface FileRoutesById {
   '/atlas': typeof AtlasRoute
   '/autopilot': typeof AutopilotRoute
   '/bot-doctor': typeof BotDoctorRoute
+  '/bots': typeof BotsRoute
   '/calls': typeof CallsRoute
   '/campaigns': typeof CampaignsRoute
   '/cm-test': typeof CmTestRoute
@@ -279,6 +312,7 @@ export interface FileRoutesById {
   '/donera': typeof DoneraRoute
   '/ecosystem-view': typeof EcosystemViewRoute
   '/glossary': typeof GlossaryRoute
+  '/home': typeof HomeRoute
   '/launch': typeof LaunchRoute
   '/login': typeof LoginRoute
   '/results': typeof ResultsRoute
@@ -288,7 +322,9 @@ export interface FileRoutesById {
   '/user-level-analysis': typeof UserLevelAnalysisRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/autopilot_/$planId': typeof AutopilotPlanIdRoute
+  '/bots_/$bot': typeof BotsBotRoute
   '/campaigns_/$campaign': typeof CampaignsCampaignRoute
+  '/city/$city': typeof CityCityRoute
   '/review_/$callId': typeof ReviewCallIdRoute
   '/settings_/autopilot': typeof SettingsAutopilotRoute
   '/tonight_/$city': typeof TonightCityRoute
@@ -306,6 +342,7 @@ export interface FileRouteTypes {
     | '/atlas'
     | '/autopilot'
     | '/bot-doctor'
+    | '/bots'
     | '/calls'
     | '/campaigns'
     | '/cm-test'
@@ -314,6 +351,7 @@ export interface FileRouteTypes {
     | '/donera'
     | '/ecosystem-view'
     | '/glossary'
+    | '/home'
     | '/launch'
     | '/login'
     | '/results'
@@ -323,7 +361,9 @@ export interface FileRouteTypes {
     | '/user-level-analysis'
     | '/auth/callback'
     | '/autopilot/$planId'
+    | '/bots/$bot'
     | '/campaigns/$campaign'
+    | '/city/$city'
     | '/review/$callId'
     | '/settings/autopilot'
     | '/tonight/$city'
@@ -339,6 +379,7 @@ export interface FileRouteTypes {
     | '/atlas'
     | '/autopilot'
     | '/bot-doctor'
+    | '/bots'
     | '/calls'
     | '/campaigns'
     | '/cm-test'
@@ -347,6 +388,7 @@ export interface FileRouteTypes {
     | '/donera'
     | '/ecosystem-view'
     | '/glossary'
+    | '/home'
     | '/launch'
     | '/login'
     | '/results'
@@ -356,7 +398,9 @@ export interface FileRouteTypes {
     | '/user-level-analysis'
     | '/auth/callback'
     | '/autopilot/$planId'
+    | '/bots/$bot'
     | '/campaigns/$campaign'
+    | '/city/$city'
     | '/review/$callId'
     | '/settings/autopilot'
     | '/tonight/$city'
@@ -372,6 +416,7 @@ export interface FileRouteTypes {
     | '/atlas'
     | '/autopilot'
     | '/bot-doctor'
+    | '/bots'
     | '/calls'
     | '/campaigns'
     | '/cm-test'
@@ -380,6 +425,7 @@ export interface FileRouteTypes {
     | '/donera'
     | '/ecosystem-view'
     | '/glossary'
+    | '/home'
     | '/launch'
     | '/login'
     | '/results'
@@ -389,7 +435,9 @@ export interface FileRouteTypes {
     | '/user-level-analysis'
     | '/auth/callback'
     | '/autopilot_/$planId'
+    | '/bots_/$bot'
     | '/campaigns_/$campaign'
+    | '/city/$city'
     | '/review_/$callId'
     | '/settings_/autopilot'
     | '/tonight_/$city'
@@ -406,6 +454,7 @@ export interface RootRouteChildren {
   AtlasRoute: typeof AtlasRoute
   AutopilotRoute: typeof AutopilotRoute
   BotDoctorRoute: typeof BotDoctorRoute
+  BotsRoute: typeof BotsRoute
   CallsRoute: typeof CallsRoute
   CampaignsRoute: typeof CampaignsRoute
   CmTestRoute: typeof CmTestRoute
@@ -414,6 +463,7 @@ export interface RootRouteChildren {
   DoneraRoute: typeof DoneraRoute
   EcosystemViewRoute: typeof EcosystemViewRoute
   GlossaryRoute: typeof GlossaryRoute
+  HomeRoute: typeof HomeRoute
   LaunchRoute: typeof LaunchRoute
   LoginRoute: typeof LoginRoute
   ResultsRoute: typeof ResultsRoute
@@ -423,7 +473,9 @@ export interface RootRouteChildren {
   UserLevelAnalysisRoute: typeof UserLevelAnalysisRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AutopilotPlanIdRoute: typeof AutopilotPlanIdRoute
+  BotsBotRoute: typeof BotsBotRoute
   CampaignsCampaignRoute: typeof CampaignsCampaignRoute
+  CityCityRoute: typeof CityCityRoute
   ReviewCallIdRoute: typeof ReviewCallIdRoute
   SettingsAutopilotRoute: typeof SettingsAutopilotRoute
   TonightCityRoute: typeof TonightCityRoute
@@ -463,6 +515,13 @@ declare module '@tanstack/react-router' {
       path: '/bot-doctor'
       fullPath: '/bot-doctor'
       preLoaderRoute: typeof BotDoctorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bots': {
+      id: '/bots'
+      path: '/bots'
+      fullPath: '/bots'
+      preLoaderRoute: typeof BotsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/calls': {
@@ -519,6 +578,13 @@ declare module '@tanstack/react-router' {
       path: '/glossary'
       fullPath: '/glossary'
       preLoaderRoute: typeof GlossaryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/home': {
+      id: '/home'
+      path: '/home'
+      fullPath: '/home'
+      preLoaderRoute: typeof HomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/launch': {
@@ -584,11 +650,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AutopilotPlanIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/bots_/$bot': {
+      id: '/bots_/$bot'
+      path: '/bots/$bot'
+      fullPath: '/bots/$bot'
+      preLoaderRoute: typeof BotsBotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/campaigns_/$campaign': {
       id: '/campaigns_/$campaign'
       path: '/campaigns/$campaign'
       fullPath: '/campaigns/$campaign'
       preLoaderRoute: typeof CampaignsCampaignRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/city/$city': {
+      id: '/city/$city'
+      path: '/city/$city'
+      fullPath: '/city/$city'
+      preLoaderRoute: typeof CityCityRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/review_/$callId': {
@@ -662,6 +742,7 @@ const rootRouteChildren: RootRouteChildren = {
   AtlasRoute: AtlasRoute,
   AutopilotRoute: AutopilotRoute,
   BotDoctorRoute: BotDoctorRoute,
+  BotsRoute: BotsRoute,
   CallsRoute: CallsRoute,
   CampaignsRoute: CampaignsRoute,
   CmTestRoute: CmTestRoute,
@@ -670,6 +751,7 @@ const rootRouteChildren: RootRouteChildren = {
   DoneraRoute: DoneraRoute,
   EcosystemViewRoute: EcosystemViewRoute,
   GlossaryRoute: GlossaryRoute,
+  HomeRoute: HomeRoute,
   LaunchRoute: LaunchRoute,
   LoginRoute: LoginRoute,
   ResultsRoute: ResultsRoute,
@@ -679,7 +761,9 @@ const rootRouteChildren: RootRouteChildren = {
   UserLevelAnalysisRoute: UserLevelAnalysisRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AutopilotPlanIdRoute: AutopilotPlanIdRoute,
+  BotsBotRoute: BotsBotRoute,
   CampaignsCampaignRoute: CampaignsCampaignRoute,
+  CityCityRoute: CityCityRoute,
   ReviewCallIdRoute: ReviewCallIdRoute,
   SettingsAutopilotRoute: SettingsAutopilotRoute,
   TonightCityRoute: TonightCityRoute,

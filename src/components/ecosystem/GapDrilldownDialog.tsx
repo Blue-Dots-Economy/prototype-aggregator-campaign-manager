@@ -7,9 +7,7 @@ import {
   GAP_LEVEL_CLASSES,
   fmtInt,
   gapLevel,
-  maskEmail,
   maskName,
-  maskPhone,
   nz,
 } from "./ecosystemHelpers";
 
@@ -69,8 +67,8 @@ export function GapDrilldownDialog({
                 return (
                   <TableRow key={j.id}>
                     <TableCell>{maskName(j.contact_name)}</TableCell>
-                    <TableCell className="tabular-nums">{maskPhone(j.contact_phone)}</TableCell>
-                    <TableCell>{maskEmail(j.contact_email)}</TableCell>
+                    <TableCell className="tabular-nums">{j.contact_phone || "—"}</TableCell>
+                    <TableCell>{j.contact_email || "—"}</TableCell>
                     <TableCell>{nz(j.posted_by)}</TableCell>
                     <TableCell>{j.title}</TableCell>
                     <TableCell>{nz(j.sector)}</TableCell>

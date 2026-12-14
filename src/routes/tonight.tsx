@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { TonightPage } from "@/components/autopilot/TonightPage";
+import { TonightBoard } from "@/components/v2/ops/TonightBoard";
 import { istDay } from "@/lib/autopilot/model";
 
 const head = () => ({ meta: [
-  { title: "Tonight’s Autopilot | Blue Dots Dashboard" },
+  { title: "Call Planner | Blue Dots Dashboard" },
   { name: "description", content: "Admin review of read-only Autopilot draft calling plans." },
-  { property: "og:title", content: "Tonight’s Autopilot | Blue Dots Dashboard" },
+  { property: "og:title", content: "Call Planner | Blue Dots Dashboard" },
   { property: "og:description", content: "Admin review of read-only Autopilot draft calling plans." },
   { property: "og:type", content: "website" },
   { name: "twitter:card", content: "summary" },
@@ -25,5 +25,5 @@ function TonightRoute() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const day = search.day ?? istDay();
-  return <TonightPage day={day} onDay={(next) => navigate({ to: ".", search: (previous) => ({ ...previous, day: next }) })} />;
+  return <TonightBoard day={day} onDay={(next) => navigate({ to: ".", search: (previous) => ({ ...previous, day: next }) })} />;
 }

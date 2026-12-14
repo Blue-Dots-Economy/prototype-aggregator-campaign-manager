@@ -108,10 +108,11 @@ export const rayaStartBatch = createServerFn({ method: "POST" })
       schedule?: RayaSchedule;
       maxRetries?: number;
       retryAfterHrs?: number;
-      concurrency?: number;
+      concurrency: number;
       selectedStatuses?: string[];
     }) => {
       if (!data.batchId) throw new Error("Missing batch id.");
+      if (typeof data.concurrency !== "number") throw new Error("Lines must be a whole number from 1 to 20.");
       if (data.schedule) {
         const s = data.schedule;
         if (!s.start_time || !s.end_time) throw new Error("Schedule requires start_time and end_time.");
@@ -125,12 +126,19 @@ export const rayaStartBatch = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requireLaunch } = await import("./write-auth.server");
     await requireLaunch();
+    const { readConcurrencyUsage, CONCURRENCY_CAP_DEFAULT } = await import("./concurrency.functions");
+    const { checkLaunchCapacity } = await import("./launch-safety");
+    const usage = await readConcurrencyUsage(CONCURRENCY_CAP_DEFAULT);
+    // A retried start of this same batch must not count its own lines against it.
+    const used = usage.batches.filter((b) => b.batchId !== data.batchId).reduce((s, b) => s + b.concurrency, 0);
+    const capacity = checkLaunchCapacity(data.concurrency, { used, partial: usage.partial }, CONCURRENCY_CAP_DEFAULT);
+    if (!capacity.ok) throw new Error(capacity.reason);
     await delay(1_500);
     const body: Record<string, any> = {};
     if (data.schedule) body.schedule = data.schedule;
     if (typeof data.maxRetries === "number") body.max_retries = data.maxRetries;
     if (typeof data.retryAfterHrs === "number") body.retry_after_hrs = data.retryAfterHrs;
-    if (typeof data.concurrency === "number") body.concurrency = data.concurrency;
+    body.concurrency = data.concurrency;
     // Raya requires selected_statuses on /batch/:id/start. Default to ["Pending"]
     // which dials freshly-uploaded contacts. Including "Unanswered"/"Failed"
     // immediately re-calls those contacts (resume mode).
@@ -228,6 +236,16 @@ export const validateContacts = createServerFn({ method: "POST" })
       });
     }
 
+    // Repeat calls stay in validRows; the launcher decides whether to leave them out.
+    const { findCalledBefore } = await import("./called-before.server");
+    let calledBefore: Awaited<ReturnType<typeof findCalledBefore>> = [];
+    let calledBeforeError: string | null = null;
+    try {
+      calledBefore = await findCalledBefore(validRows.map((r) => r.phone));
+    } catch (e) {
+      calledBeforeError = e instanceof Error ? e.message : "Could not check earlier calls.";
+    }
+
     return {
       total: data.rows.length,
       valid: validRows.length,
@@ -235,6 +253,9 @@ export const validateContacts = createServerFn({ method: "POST" })
       missingCols,
       problems: problems.slice(0, 500),
       validRows,
+      calledBefore,
+      calledBeforeCount: calledBefore.length,
+      calledBeforeError,
     };
   });
 
@@ -288,8 +309,8 @@ export const rayaStopBatch = createServerFn({ method: "POST" })
 export const rayaListBatches = createServerFn({ method: "GET" })
   .inputValidator((data: { agentId?: string; page?: number; pageSize?: number }) => data)
   .handler(async ({ data }) => {
-    const { requireSessionRead } = await import("./write-auth.server");
-    await requireSessionRead();
+    const { requireLaunch } = await import("./write-auth.server");
+    await requireLaunch();
     const qs = new URLSearchParams();
     if (data.agentId) qs.set("agent_id", data.agentId);
     if (data.page) qs.set("page", String(data.page));

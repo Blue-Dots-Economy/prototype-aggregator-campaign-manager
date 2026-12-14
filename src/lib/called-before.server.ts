@@ -1,0 +1,45 @@
+// Read-only lookup: which phones were in a batch launched from the wizard in the last N days.
+import { createClient } from "@supabase/supabase-js";
+
+export interface CalledBefore { phone: string; batchId: string; at: string }
+
+const PAGE = 1000;
+const CHUNK = 500;
+
+export async function findCalledBefore(phones: string[], days = 7, now = new Date()): Promise<CalledBefore[]> {
+  if (!phones.length || !process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return [];
+  const c = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const since = new Date(now.getTime() - days * 86_400_000).toISOString();
+  const { data: batches, error } = await c
+    .from("launched_batches")
+    .select("batch_id,created_at")
+    .gte("created_at", since);
+  if (error) throw new Error(error.message);
+  const when = new Map((batches ?? []).map((b) => [String(b.batch_id), String(b.created_at)]));
+  if (!when.size) return [];
+  const ids = [...when.keys()];
+  const latest = new Map<string, CalledBefore>();
+  for (let i = 0; i < phones.length; i += CHUNK) {
+    const chunk = phones.slice(i, i + CHUNK);
+    for (let from = 0; ; from += PAGE) {
+      const { data: rows, error: e } = await c
+        .from("launched_batch_inputs")
+        .select("normalized_phone,batch_id")
+        .in("batch_id", ids)
+        .in("normalized_phone", chunk)
+        .range(from, from + PAGE - 1);
+      if (e) throw new Error(e.message);
+      for (const r of rows ?? []) {
+        const phone = String(r.normalized_phone);
+        const batchId = String(r.batch_id);
+        const at = when.get(batchId) ?? "";
+        const prev = latest.get(phone);
+        if (!prev || at > prev.at) latest.set(phone, { phone, batchId, at });
+      }
+      if (!rows || rows.length < PAGE) break;
+    }
+  }
+  return [...latest.values()];
+}

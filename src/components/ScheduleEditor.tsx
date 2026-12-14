@@ -16,31 +16,49 @@ export const defaultSchedule: ScheduleState = {
   days: [1, 2, 3, 4, 5],
 };
 
-// Today (in IST) selected, start time = now + 5 min (IST), end = 18:00.
-export function makeDefaultSchedule(): ScheduleState {
+// Start at least 15 min out, on a quarter hour, ending 21:00 IST.
+// If that start is after 18:00 IST, use the next day 10:00-13:00 instead.
+export function makeDefaultSchedule(now: Date = new Date()): ScheduleState {
   const tz = "Asia/Kolkata";
-  const now = new Date(Date.now() + 5 * 60 * 1000);
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: tz,
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).formatToParts(now);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-  const weekdayMap: Record<string, number> = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
-  const day = weekdayMap[get("weekday")] ?? 1;
-  const hh = get("hour");
-  const mm = get("minute");
-  const startMin = parseInt(hh, 10) * 60 + parseInt(mm, 10);
-  const endMin = Math.min(startMin + 10, 23 * 60 + 59);
+  const IST_MS = 330 * 60_000;
+  const local = new Date(now.getTime() + IST_MS); // read UTC fields as IST wall clock
+  const weekday = (d: Date) => ((d.getUTCDay() + 6) % 7) + 1; // 1=Mon … 7=Sun
+  const minutes = local.getUTCHours() * 60 + local.getUTCMinutes() + (local.getUTCSeconds() > 0 ? 1 : 0);
+  const startMin = Math.ceil((minutes + 15) / 15) * 15;
   const pad = (n: number) => String(n).padStart(2, "0");
+  if (startMin > 18 * 60) {
+    const next = new Date(local.getTime() + 86_400_000);
+    return { timezone: tz, startTime: "10:00", endTime: "13:00", days: [weekday(next)] };
+  }
   return {
     timezone: tz,
-    startTime: `${hh}:${mm}`,
-    endTime: `${pad(Math.floor(endMin / 60))}:${pad(endMin % 60)}`,
-    days: [day],
+    startTime: `${pad(Math.floor(startMin / 60))}:${pad(startMin % 60)}`,
+    endTime: "21:00",
+    days: [weekday(local)],
   };
+}
+
+/** True when a one-day schedule for today (IST) starts at or before now: Raya would wait a week. */
+export function scheduleStartPassed(s: ScheduleState, now: Date = new Date()): boolean {
+  if (s.days.length !== 1) return false;
+  const local = new Date(now.getTime() + 330 * 60_000);
+  const today = ((local.getUTCDay() + 6) % 7) + 1;
+  if (s.days[0] !== today) return false;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return s.startTime <= `${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}`;
+}
+
+/** A passed start moves to the next quarter hour at least 15 min out, keeping the chosen end and days.
+ *  Returns the schedule unchanged when the start has not passed, or null when today's window has no room. */
+export function movePassedStart(s: ScheduleState, now: Date = new Date()): ScheduleState | null {
+  if (!scheduleStartPassed(s, now)) return s;
+  const local = new Date(now.getTime() + 330 * 60_000);
+  const minutes = local.getUTCHours() * 60 + local.getUTCMinutes() + (local.getUTCSeconds() > 0 ? 1 : 0);
+  const startMin = Math.ceil((minutes + 15) / 15) * 15;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const start = `${pad(Math.floor(startMin / 60))}:${pad(startMin % 60)}`;
+  if (startMin >= 24 * 60 || start >= s.endTime) return null;
+  return { ...s, startTime: start };
 }
 
 const DAYS: { v: number; label: string }[] = [

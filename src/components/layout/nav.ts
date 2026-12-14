@@ -2,7 +2,10 @@ import type { LucideIcon } from "lucide-react";
 import {
   BarChart3,
   BookOpen,
-  Briefcase,
+  Bot,
+  Home,
+  MapPin,
+  Scale,
   CalendarClock,
   Database,
   Headphones,
@@ -25,7 +28,12 @@ const SECTIONS: NavSection[] = [
   {
     label: "Overview",
     items: [
+      { to: "/home", label: "Home", icon: Home },
+      { to: "/city/ghaziabad", label: "Ghaziabad", icon: MapPin },
+      { to: "/city/hubli-dharwad", label: "Hubli-Dharwad", icon: MapPin },
+      { to: "/bots", label: "Bots", icon: Bot },
       { to: "/user-level-analysis", label: "My Bluedots", icon: Users },
+      { to: "/ecosystem-view", label: "Supply and demand", icon: Scale },
       { to: "/", label: "Campaign overview", icon: LayoutDashboard },
       { to: "/calls", label: "Calls overview", icon: PhoneCall },
     ],
@@ -33,27 +41,23 @@ const SECTIONS: NavSection[] = [
   {
     label: "Campaigns",
     items: [
-      { to: "/tonight", label: "Autopilot", icon: CalendarClock },
+      { to: "/tonight", label: "Call Planner", icon: CalendarClock },
       { to: "/campaigns", label: "Campaigns", icon: Megaphone },
-      { to: "/launch", label: "Launch", icon: Rocket },
+      { to: "/launch", label: "Campaign Launcher", icon: Rocket },
     ],
   },
   {
     label: "Results",
     items: [
-      { to: "/results", label: "Results", icon: BarChart3 },
-      { to: "/review", label: "Call review", icon: Headphones },
-      { to: "/bot-doctor", label: "Bot doctor", icon: Stethoscope },
+      { to: "/results", label: "Call Scorecard", icon: BarChart3 },
+      { to: "/review", label: "Call Checker", icon: Headphones },
+      { to: "/bot-doctor", label: "Bot Doctor", icon: Stethoscope },
     ],
-  },
-  {
-    label: "Reach",
-    items: [{ to: "/ecosystem-view", label: "Ecosystem view", icon: Briefcase, badge: "Soon" }],
   },
   {
     label: "Admin",
     items: [
-      { to: "/data", label: "Data & sync", icon: Database },
+      { to: "/data", label: "Sync Keeper", icon: Database },
       { to: "/glossary", label: "Definitions", icon: BookOpen },
       { to: "/settings", label: "Settings", icon: Settings },
     ],
@@ -67,7 +71,7 @@ const LAUNCH_ROLES = new Set<Role>(["admin", "jfc"]);
 // Nav links hidden for one person, keyed by lower-cased email. This changes only which
 // links render — routes, roles and permissions are untouched.
 export const NAV_HIDDEN_FOR: Record<string, string[]> = {
-  "gaurav.khandelwal@ekstepplus.org": ["/ecosystem-view", "/atlas", "/"],
+  "gaurav.khandelwal@ekstepplus.org": ["/atlas", "/"],
 };
 
 // Nav links shown only to these emails (lower-cased). Everyone else keeps the links they had.

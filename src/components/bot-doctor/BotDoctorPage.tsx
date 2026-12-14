@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Copy, Download, RefreshCw } from "lucide-react";
@@ -21,6 +21,9 @@ import { reportText, rowKey, sheetCsvRows, urlSelection, type Row } from "@/lib/
 import { cn } from "@/lib/utils";
 import { IssueDrawer } from "./IssueDrawer";
 import { IssuesTable } from "./IssuesTable";
+import { FixList } from "@/components/v2/ops/FixList";
+import { useSyncFreshness } from "@/components/v2/ops/useSyncFreshness";
+import { FreshnessChip } from "@/components/v2/FreshnessChip";
 
 function csv(value: unknown): string {
   const text = String(value ?? "");
@@ -60,7 +63,7 @@ function HealthStrip({ bots }: { bots: BotReport[] }) {
     {!bots.length ? <p className="py-4 text-sm text-muted-foreground">No active bot calls in this period.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground">
       <th className="pb-2 font-medium">Bot</th><th className="pb-2 font-medium"><TermLabel id="bd-answered">Answered</TermLabel></th><th className="pb-2 font-medium"><TermLabel id="bd-main-result">Main result</TermLabel></th><th className="pb-2 font-medium"><TermLabel id="bd-said-nothing">Said nothing</TermLabel></th><th className="pb-2 font-medium"><TermLabel id="bd-open-high">Open High</TermLabel></th><th className="pb-2 font-medium"><TermLabel id="bd-real-changes">Real changes</TermLabel></th>
     </tr></thead><tbody>{bots.map((bot) => <tr key={bot.agent} className="border-b last:border-0"><td className="py-3 pr-4 font-medium">{bot.agent}</td><td className="py-3 pr-4">{fmtInt(bot.answered)}</td>
-      <td className="py-3 pr-4">{bot.result.label} {fmtInt(bot.result.n)} of {fmtInt(bot.result.of)} <span className="text-muted-foreground">({bot.result.of ? fmtPct(bot.result.n / bot.result.of, 1) : "—"})</span></td>
+      <td className="py-3 pr-4">{bot.result.label} {fmtInt(bot.result.n)} of {fmtInt(bot.result.of)} <span className="text-muted-foreground">({bot.result.of ? fmtPct(bot.result.n / bot.result.of, 1) : "-"})</span></td>
       <td className="py-3 pr-4">{fmtPct(bot.noWords, 1)}</td><td className="py-3 pr-4"><Badge variant={bot.openHigh ? "destructive" : "secondary"}>{bot.openHigh}</Badge></td><td className="py-3">{bot.changes}</td></tr>)}</tbody></table></div>}
   </Panel>;
 }
@@ -84,21 +87,27 @@ export function BotDoctorPage({ search, onSearch }: { search: DoctorSearch; onSe
   const doctor = useServerFn(doctorFn); const issuesCall = useServerFn(issuesFn);
   const reportCall = useServerFn(campaignReportFn); const campaignIssuesCall = useServerFn(campaignIssuesFn);
   const backfillCall = useServerFn(runIssuesBackfillFn);
+  const freshness = useSyncFreshness();
   const doctorQuery = useQuery({ queryKey: ["bot-doctor", "doctor", days], queryFn: () => doctor({ data: { days } }) });
   const issuesQuery = useQuery({ queryKey: ["bot-doctor", "issues", days], queryFn: () => issuesCall({ data: { days } }) });
   const reportQuery = useQuery({ queryKey: ["bot-doctor", "report", search.batch], queryFn: () => reportCall({ data: { batchId: search.batch } }), enabled: tab === "report" });
   const selectedBatch = reportQuery.data?.batchId;
   const campaignQuery = useQuery({ queryKey: ["bot-doctor", "campaign-issues", selectedBatch], queryFn: () => campaignIssuesCall({ data: { batchId: selectedBatch! } }), enabled: tab === "report" && !!selectedBatch });
   const [scanMessage, setScanMessage] = useState("");
+  const [scanned, setScanned] = useState(0);
+  const stopScan = useRef(false);
   const backfill = useMutation({
+    // Each round scans up to 2,000 calls on the server; progress shows after every round and Stop ends after the current one.
     mutationFn: async () => {
       let total = 0; let more = true; let rounds = 0;
-      while (more && rounds++ < 100) {
+      stopScan.current = false; setScanned(0);
+      while (more && !stopScan.current && rounds++ < 100) {
         const result = await backfillCall(); total += result.scanned; more = result.more && result.scanned > 0;
+        setScanned(total);
       }
-      return total;
+      return { total, stopped: more && stopScan.current };
     },
-    onSuccess: (total) => { setScanMessage(`${fmtInt(total)} calls scanned`); toast.success(`${fmtInt(total)} calls scanned`); queryClient.invalidateQueries({ queryKey: ["bot-doctor"] }); },
+    onSuccess: ({ total, stopped }) => { const text = `${fmtInt(total)} calls scanned${stopped ? ", stopped before the end" : ""}`; setScanMessage(text); toast.success(text); queryClient.invalidateQueries({ queryKey: ["bot-doctor"] }); },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Scan failed"),
   });
 
@@ -118,7 +127,7 @@ export function BotDoctorPage({ search, onSearch }: { search: DoctorSearch; onSe
   const botReport = doctorQuery.data?.bots.find((b) => b.agent === selectedBot);
 
   return <div className="space-y-5 p-4 md:p-6">
-    <PageHeader title="Bot Doctor" purpose="Find bot script and tool problems from transcripts, and track each one until it is fixed." sources={["raya"]} actions={
+    <PageHeader title="Bot Doctor" purpose="Find bot script and tool problems from transcripts, and track each one until it is fixed." sources={["raya"]} asOf={<FreshnessChip sources={freshness.chip(["raya"])} />} actions={
       <div className="inline-flex rounded-lg bg-muted p-1">{(["issues", "bots", "report"] as const).map((value) => <button key={value} type="button" onClick={() => onSearch({ tab: value === "issues" ? undefined : value, issue: undefined })} className={cn("rounded-md px-3 py-1.5 text-sm", tab === value ? "bg-background shadow-sm" : "text-muted-foreground")}>{value === "issues" ? "Issues" : value === "bots" ? "Bots" : "Campaign report"}</button>)}</div>} />
     <div className="flex justify-end"><div className="inline-flex rounded-lg bg-muted p-1" aria-label="Report period">{([1, 7, 30] as const).map((value) => <button key={value} type="button" aria-pressed={days === value} onClick={() => onSearch({ days: value === 7 ? undefined : value })} className={cn("rounded-md px-3 py-1.5 text-sm", days === value ? "bg-background shadow-sm" : "text-muted-foreground")}>{value} {value === 1 ? "day" : "days"}</button>)}</div></div>
     {(doctorQuery.isError || issuesQuery.isError) ? <ErrorState title="Bot Doctor is unavailable" message={(doctorQuery.error ?? issuesQuery.error)?.message ?? "Could not load the report"} onRetry={retry} /> : <>
@@ -132,15 +141,17 @@ export function BotDoctorPage({ search, onSearch }: { search: DoctorSearch; onSe
       <FilterSelect label="Status" value={search.status} values={["all", ...STATUSES]} defaultValue="default" defaultLabel="All but Expected" labels={{ all: "Every status" }} onChange={(status) => onSearch({ status: status as DoctorSearch["status"] })} />
       <FilterSelect label="Kind" value={search.kind} values={KINDS} onChange={(kind) => onSearch({ kind: kind as DoctorSearch["kind"] })} />
       <Button variant="outline" size="sm" className="ml-auto" onClick={() => void downloadRows(filtered, "period")} disabled={!filtered.length}><Download className="mr-2 h-4 w-4" />Download CSV</Button>
-    </div>{issuesQuery.isLoading ? <Skeleton className="h-80" /> : <IssuesTable rows={filtered} selected={selection.selected} onSelect={selection.onSelect} />}</section>}
+    </div>{issuesQuery.isLoading ? <Skeleton className="h-80" /> : <FixList rows={filtered} selected={selection.selected} onSelect={selection.onSelect} />}</section>}
 
     {tab === "bots" && <section className="space-y-5"><div className="flex flex-wrap items-center gap-2"><FilterSelect label="Bots" value={selectedBot} values={doctorQuery.data?.bots.map((b) => b.agent) ?? []} onChange={(bot) => onSearch({ bot })} />
-      {isAdmin && <><Button variant="outline" size="sm" onClick={() => backfill.mutate()} disabled={backfill.isPending}><RefreshCw className={cn("mr-2 h-4 w-4", backfill.isPending && "animate-spin")} />{backfill.isPending ? "Scanning…" : "Scan all calls"}</Button>{scanMessage && <span className="text-sm text-muted-foreground">{scanMessage}</span>}</>}</div>
+      {isAdmin && <><Button variant="outline" size="sm" onClick={() => backfill.mutate()} disabled={backfill.isPending}><RefreshCw className={cn("mr-2 h-4 w-4", backfill.isPending && "animate-spin")} />{backfill.isPending ? "Scanning…" : "Scan all calls"}</Button>
+        {backfill.isPending && <Button variant="ghost" size="sm" onClick={() => { stopScan.current = true; }}>Stop</Button>}
+        <span className="text-sm text-muted-foreground" role="status" aria-live="polite">{backfill.isPending ? `${fmtInt(scanned)} calls scanned so far, still going` : scanMessage}</span></>}</div>
       {!botReport ? <div className="rounded-xl border bg-card p-10 text-center text-sm text-muted-foreground">No active bot data in this period.</div> : <>
         <Panel title="Answered calls by outcome" term="bd-outcomes"><div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{botReport.outcomes.map((outcome) => <div key={outcome.outcome} className="rounded-lg border p-3"><div className="flex justify-between gap-2"><span className="text-sm font-medium">{outcome.text}</span><span className="text-sm">{outcome.n} · {fmtPct(outcome.share, 1)}</span></div>{!!outcome.examples.length && <p className="mt-2 break-all font-mono text-[11px] text-muted-foreground">Examples: {outcome.examples.join(", ")}</p>}</div>)}</div></Panel>
         {behaviour && <><div className="grid gap-5 lg:grid-cols-2"><Panel title="Where people leave" term="bd-leave-time"><BarList title="By approximate seconds" rows={behaviour.leave.bySeconds} /></Panel><Panel title="Bot lines before leaving"><BarList title="By bot lines" rows={behaviour.leave.byBotLines} /></Panel></div>
           <Panel title="Most common last bot lines"><div className="space-y-2">{behaviour.leave.lastLines.map((line) => <div key={line.line} className="flex justify-between gap-4 text-sm"><span>{line.line}</span><span className="shrink-0 text-muted-foreground">{line.calls} · {fmtPct(line.share, 1)}</span></div>)}</div></Panel>
-          <Panel title="Step sequences" term="bd-step-sequences"><div className="overflow-x-auto"><table className="w-full min-w-[650px] text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="pb-2">Sequence</th><th className="pb-2">Calls</th><th className="pb-2">Share</th><th className="pb-2">Success</th><th className="pb-2">Left early</th></tr></thead><tbody>{behaviour.sequences.map((s) => <tr key={s.seq} className="border-b last:border-0"><td className="py-2 pr-3">{s.seq}</td><td>{s.calls}</td><td>{fmtPct(s.share, 1)}</td><td>{s.success === null ? "—" : fmtPct(s.success, 1)}</td><td>{fmtPct(s.leftEarly, 1)}</td></tr>)}</tbody></table></div></Panel></>}
+          <Panel title="Step sequences" term="bd-step-sequences"><div className="overflow-x-auto"><table className="w-full min-w-[650px] text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="pb-2">Sequence</th><th className="pb-2">Calls</th><th className="pb-2">Share</th><th className="pb-2">Success</th><th className="pb-2">Left early</th></tr></thead><tbody>{behaviour.sequences.map((s) => <tr key={s.seq} className="border-b last:border-0"><td className="py-2 pr-3">{s.seq}</td><td>{s.calls}</td><td>{fmtPct(s.share, 1)}</td><td>{s.success === null ? "-" : fmtPct(s.success, 1)}</td><td>{fmtPct(s.leftEarly, 1)}</td></tr>)}</tbody></table></div></Panel></>}
         <IssuesTable rows={activeRows} selected={selection.selected} onSelect={selection.onSelect} />
       </>}</section>}
 

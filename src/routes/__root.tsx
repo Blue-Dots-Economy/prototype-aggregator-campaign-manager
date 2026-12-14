@@ -161,9 +161,11 @@ function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!hydrated) return;
     if (!isAuthenticated && !isLogin && !isPublic) navigate({ to: "/login" });
-    else if (isAuthenticated && isLogin) navigate({ to: landingFor(role) });
-    else if (isAuthenticated && !allowed) navigate({ to: landingFor(role) });
-  }, [hydrated, isAuthenticated, isPublic, isLogin, allowed, role, navigate]);
+    else if (isAuthenticated && isLogin) navigate({ to: landingFor(role, session?.email) });
+    else if (isAuthenticated && !allowed) navigate({ to: landingFor(role, session?.email) });
+    // The pilot's first page is Home; the old overview link is already hidden for him.
+    else if (isAuthenticated && pathname === "/" && landingFor(role, session?.email) === "/home") navigate({ to: "/home" });
+  }, [hydrated, isAuthenticated, isPublic, isLogin, allowed, role, navigate, pathname, session?.email]);
 
   if (!hydrated) return null;
   if (isPublic || isLogin) return <>{children}</>;

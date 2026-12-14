@@ -72,7 +72,8 @@ const EMPTY: FormState = {
   active: true,
 };
 
-export function UsersRolesSection() {
+/** `confirmDeactivate` (pilot only) asks before deactivating and refuses to deactivate the last active admin. */
+export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeactivate?: boolean } = {}) {
   const qc = useQueryClient();
   const listFn = useServerFn(listAppUsers);
   const upsertFn = useServerFn(upsertAppUser);
@@ -208,7 +209,16 @@ export function UsersRolesSection() {
                     variant="ghost"
                     size="sm"
                     disabled={toggleActive.isPending}
-                    onClick={() => toggleActive.mutate({ email: u.email, active: !u.active })}
+                    onClick={() => {
+                      if (confirmDeactivate && u.active) {
+                        if (u.role === "admin" && (users ?? []).filter((x) => x.role === "admin" && x.active).length <= 1) {
+                          toast.error("This is the last active admin. Make someone else admin first.");
+                          return;
+                        }
+                        if (!confirm(`Deactivate ${u.email}? They will not be able to sign in until reactivated.`)) return;
+                      }
+                      toggleActive.mutate({ email: u.email, active: !u.active });
+                    }}
                   >
                     {u.active ? "Deactivate" : "Reactivate"}
                   </Button>

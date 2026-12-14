@@ -28,7 +28,7 @@ export function LegacyTopBar() {
   const lastSynced = query.data?.lastSyncedAt ?? null;
 
   // On-load freshness: kick off a silent background sync if the snapshot is stale.
-  const autoSync = useAutoFreshness(config.id, lastSynced);
+  const autoSync = useAutoFreshness(config.id, lastSynced, query.isSuccess);
   const isSyncing = sync.isPending || autoSync.isPending;
 
   const ageMs = lastSynced ? Date.now() - new Date(lastSynced).getTime() : null;

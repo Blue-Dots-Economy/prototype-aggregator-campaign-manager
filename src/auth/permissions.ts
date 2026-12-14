@@ -23,12 +23,13 @@ export const DEFAULT_LANDING: Record<Role, string> = {
   user: "/",
 };
 
-export function landingFor(role: Role | undefined): string {
+export function landingFor(role: Role | undefined, email?: string | null): string {
+  if (role && isBlueDotsV2Pilot(email) && canAccess(role, "/home", email)) return "/home";
   return role ? DEFAULT_LANDING[role] ?? "/user-level-analysis" : "/login";
 }
 
 // Pages added for Gaurav's pilot. Only his login opens them, whatever the role.
-export const PILOT_ONLY_ROUTES = ["/results", "/calls", "/bot-doctor", "/tonight", "/autopilot", "/settings/autopilot", "/data", "/glossary", "/campaigns/batch"];
+export const PILOT_ONLY_ROUTES = ["/home", "/city", "/bots", "/results", "/calls", "/bot-doctor", "/tonight", "/autopilot", "/settings/autopilot", "/data", "/glossary", "/campaigns/batch"];
 export function isPilotOnlyRoute(pathname: string): boolean {
   return PILOT_ONLY_ROUTES.some((r) => pathname === r || pathname.startsWith(r + "/"));
 }

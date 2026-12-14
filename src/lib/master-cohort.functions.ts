@@ -30,8 +30,8 @@ function rpcArgs(f: MasterFilters) {
 export const previewMasterCohort = createServerFn({ method: "POST" })
   .inputValidator((d: MasterFilters) => d)
   .handler(async ({ data }) => {
-    const { requireSessionRead } = await import("./write-auth.server");
-    await requireSessionRead();
+    const { requireLaunch } = await import("./write-auth.server");
+    await requireLaunch();
     const { masterClient } = await import("./master-cohort.server");
     const client = masterClient();
     if (!client) return { available: false, total: 0, confidenceAvailable: false, sample: [] as PreviewSampleRow[], regions: [] as string[], statuses: [] as string[] };

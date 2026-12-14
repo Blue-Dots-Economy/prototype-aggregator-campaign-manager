@@ -25,6 +25,15 @@ describe("pilot session hydration", () => {
     });
   });
 
+  it("keeps the stored pilot session as a hint when the server cannot be reached", async () => {
+    const stored = { email: verified.email, role: "jfc", name: "Stored name" };
+    await expect(resolvePilotHydration(stored, async () => { throw new TypeError("Failed to fetch"); })).resolves.toMatchObject({
+      email: verified.email,
+      role: "jfc",
+      name: "Stored name",
+    });
+  });
+
   it("clears a pilot when the server has no valid session", async () => {
     await expect(resolvePilotHydration({ email: verified.email, role: "jfc" }, async () => null)).resolves.toBeNull();
   });

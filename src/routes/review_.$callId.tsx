@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { maskPhone } from "@/lib/mask-phone";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -18,6 +19,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 import { playSwoosh } from "@/lib/sfx";
+import { useExplain } from "@/components/explain/ExplainContext";
+import { CallPagePilot } from "@/components/v2/review/CallPagePilot";
 
 export const Route = createFileRoute("/review_/$callId")({
   head: () => ({ meta: [
@@ -29,8 +32,16 @@ export const Route = createFileRoute("/review_/$callId")({
     { name: "twitter:card", content: "summary" },
   ] }),
   validateSearch: (s: Record<string, unknown>) => ({ bulk: typeof s.bulk === "string" ? s.bulk : undefined }),
-  component: TranscriptReview,
+  component: CallRoute,
 });
+
+// Pilot: the keyboard review screen. A bulk-queue link (?bulk=1) keeps the old page.
+function CallRoute() {
+  const pilot = useExplain();
+  const { callId } = Route.useParams();
+  const { bulk } = Route.useSearch();
+  return pilot && bulk !== "1" ? <CallPagePilot callId={callId} /> : <TranscriptReview />;
+}
 
 type TurnFlag = { turn: number; note: string };
 type Turn = { speaker: string; content: string; no_audio?: boolean };
@@ -109,7 +120,7 @@ function parseCallContext(raw: unknown): ParsedCallContext | null {
   ];
   for (const [re, label] of infoFields) {
     const m = text.match(re);
-    if (m) info.push({ label, value: m[1].trim() });
+    if (m) info.push({ label, value: label === "Contact phone" ? maskPhone(m[1].trim()) : m[1].trim() });
   }
 
   const jobs: Array<Record<string, string>> = [];
@@ -244,7 +255,6 @@ function TranscriptReview() {
     setSubmitting(true);
     const callIdStr = call.call_id && String(call.call_id).trim() ? String(call.call_id) : null;
     const jobIdStr = call.job_id && String(call.job_id).trim() ? String(call.job_id) : null;
-    const callAny = call as unknown as Record<string, string | undefined>;
     const review = {
       job_id: jobIdStr ?? callIdStr ?? "unknown",
       call_id: callIdStr ?? jobIdStr ?? "unknown",
@@ -252,7 +262,6 @@ function TranscriptReview() {
       reviewer_name: reviewerEmail,
       campaign_day: call.campaign_day, campaign_type: call.campaign_type, language: call.language,
       city_campaign: call.city_campaign, company_name: call.company_name,
-      contact_phone: callAny.contact_phone ?? null,
       call_outcome: call.call_outcome, job_status_in_master: call.job_status,
       reviewer_notes: notes, quantitative_issues: issues.join(", "),
       turn_flags: JSON.stringify(flags), overall_rating: rating,

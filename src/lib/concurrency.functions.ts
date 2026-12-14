@@ -45,15 +45,8 @@ function pickConcurrency(item: any): number {
   return pickBatchConcurrency(item as Record<string, unknown>);
 }
 
-export const getConcurrencyUsage = createServerFn({ method: "GET" })
-  .inputValidator((d: { cap?: number }) => d ?? {})
-  .handler(async ({ data }) => {
-    const { requireSessionRead } = await import("./write-auth.server");
-    await requireSessionRead();
-    const cap = Number.isFinite(data?.cap) && (data!.cap as number) > 0
-      ? (data!.cap as number)
-      : CONCURRENCY_CAP_DEFAULT;
-
+/** Lines in use across every agent's active Raya batches. No auth: callers check the session. */
+export async function readConcurrencyUsage(cap: number = CONCURRENCY_CAP_DEFAULT) {
     if (!process.env.RAYA_API_KEY) {
       return { cap, used: 0, available: null, batches: [] as ActiveBatch[], error: "RAYA_API_KEY not set", partial: true };
     }
@@ -108,4 +101,15 @@ export const getConcurrencyUsage = createServerFn({ method: "GET" })
       partial,
       ...(partial ? { error: "Some agents could not be checked; available concurrency is unknown." } : {}),
     };
+}
+
+export const getConcurrencyUsage = createServerFn({ method: "GET" })
+  .inputValidator((d: { cap?: number }) => d ?? {})
+  .handler(async ({ data }) => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    await requireSessionRead();
+    const cap = Number.isFinite(data?.cap) && (data!.cap as number) > 0
+      ? (data!.cap as number)
+      : CONCURRENCY_CAP_DEFAULT;
+    return readConcurrencyUsage(cap);
   });

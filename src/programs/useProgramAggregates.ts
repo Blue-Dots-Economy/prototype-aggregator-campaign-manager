@@ -214,19 +214,25 @@ export function useSyncProgram(programId: ProgramId) {
  * STALE_AFTER_MS. Non-blocking — the current snapshot stays on screen and the
  * aggregates refetch when the sync finishes.
  */
-export function useAutoFreshness(programId: ProgramId, lastSyncedAt: string | null | undefined) {
+/** Sync only once the snapshot has loaded and is missing or older than staleAfterMs. */
+export function shouldAutoSync(lastSyncedAt: string | null | undefined, loaded: boolean, now: number, staleAfterMs: number): boolean {
+  if (!loaded) return false;
+  if (!lastSyncedAt) return true;
+  return now - new Date(lastSyncedAt).getTime() > staleAfterMs;
+}
+
+export function useAutoFreshness(programId: ProgramId, lastSyncedAt: string | null | undefined, loaded: boolean) {
   const { session } = useAuth();
   const sync = useSyncProgram(programId);
   useEffect(() => {
     if (session?.role === "voicera") return;
     if (sync.isPending) return;
-    const ageMs = lastSyncedAt ? Date.now() - new Date(lastSyncedAt).getTime() : Infinity;
-    if (ageMs > STALE_AFTER_MS) {
+    if (shouldAutoSync(lastSyncedAt, loaded, Date.now(), STALE_AFTER_MS)) {
       sync.mutate({ silent: true });
     }
-    // We intentionally only re-run when the program or the timestamp changes.
+    // We intentionally only re-run when the program, the timestamp or the load state changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [programId, lastSyncedAt, session?.role]);
+  }, [programId, lastSyncedAt, loaded, session?.role]);
   return sync;
 }
 
