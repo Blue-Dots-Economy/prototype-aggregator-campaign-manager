@@ -210,7 +210,7 @@ function DataSyncPage() {
             {!data.agents.length ? <EmptyRow colSpan={8}>No agents configured yet. Add KKB or DKB agents in Settings.</EmptyRow> : data.agents.map((agent) => {
               const gap = agent.raya_total === null ? null : Math.max(0, agent.raya_total - agent.stored_count);
               return <TableRow key={agent.agent_id}>
-                <TableCell><div className="max-w-64"><p className="truncate font-medium">{agent.name}</p><p className="truncate font-mono text-[11px] text-muted-foreground">{agent.agent_id}</p></div></TableCell>
+                <TableCell><div className="max-w-64"><div className="flex items-center gap-2"><p className="truncate font-medium">{agent.name}</p>{!agent.active && <Badge variant="outline" className="shrink-0">Retired</Badge>}</div><p className="truncate font-mono text-[11px] text-muted-foreground">{agent.agent_id}</p></div></TableCell>
                 <TableCell><Badge variant="secondary" className="uppercase">{agent.program}</Badge></TableCell>
                 <TableCell className="text-right tabular-nums">{agent.raya_total?.toLocaleString("en-IN") ?? "—"}</TableCell>
                 <TableCell className="text-right tabular-nums">{agent.stored_count.toLocaleString("en-IN")}</TableCell>

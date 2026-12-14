@@ -23,6 +23,7 @@ export interface RayaAgentHealthDto {
   raya_total: number | null;
   total_at: string | null;
   resume_offset: number | null;
+  active: boolean;
   stored_count: number;
 }
 

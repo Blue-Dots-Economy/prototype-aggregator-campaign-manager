@@ -1,6 +1,14 @@
 // Server-only Raya call mirror. List rows and heavy call details are stored separately.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { RayaApiError, rayaFetch } from "./raya-api";
+import { resolveEndStage } from "./raya-end-stage";
+import { fieldsOf } from "./raya-fields";
+
+export const RETIRED_AGENT_NAMES = [
+  "KKB Placeholder- Hindi Signals API",
+  "KKB Placeholder- Kannada Signals API",
+  "TRRAIN Kannada",
+] as const;
 
 const OPTS = { auth: { persistSession: false, autoRefreshToken: false } } as const;
 const CALL_PAGE_SIZE = 100;
@@ -59,6 +67,8 @@ export interface RayaCallRow {
   drop_reason: string | null;
   end_stage: string | null;
   fields: JsonObject;
+  callback_at: string | null;
+  callback_asked: boolean | null;
   synced_at: string;
 }
 
@@ -171,6 +181,14 @@ export function parseRayaTimestamp(value: unknown): string | null {
   return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : null;
 }
 
+export function callbackAsked(value: unknown): boolean | null {
+  if (value === null || value === undefined) return null;
+  const normalized = String(value).trim();
+  if (!normalized || /^(NA|N\/A|null)$/i.test(normalized)) return null;
+  if (normalized.toLowerCase() === "no") return false;
+  return true;
+}
+
 const IST_PARTS = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Kolkata",
   year: "numeric",
@@ -235,8 +253,10 @@ export function mapRayaCall(value: unknown, agent: RayaAgent, syncedAt: string):
     applied: nullableBoolean(outputs.applied_to_job),
     applications: integer(outputs.applications_count) ?? 0,
     drop_reason: text(outputs.drop_reason),
-    end_stage: text(outputs.end_stage),
-    fields: outputs,
+    end_stage: null,
+    fields: fieldsOf(outputs) ?? {},
+    callback_at: parseRayaTimestamp(outputs.callback_requested),
+    callback_asked: callbackAsked(outputs.callback_requested),
     synced_at: syncedAt,
   };
 }
@@ -294,6 +314,7 @@ async function saveAgentProgress(
     raya_total: state?.raya_total ?? null,
     total_at: state?.total_at ?? null,
     resume_offset: state?.resume_offset ?? 0,
+    active: !RETIRED_AGENT_NAMES.includes(agent.name as typeof RETIRED_AGENT_NAMES[number]),
     ...patch,
   }, { onConflict: "agent_id" });
   if (error) throw new Error(error.message);
@@ -335,13 +356,17 @@ async function enrichConnectedCalls(
         const raw = await fetchWithinBudget(fetcher, `/call/${encodeURIComponent(uuid)}`, deadline, now);
         const detail = detailObject(raw);
         if (!detail) throw new Error("Raya returned a malformed call detail payload");
-        const outputs = object(detail.call_output) ?? row.fields;
+        const outputs = object(detail.call_output) ?? {};
+        const transcript = detail.call_transcript ?? detail.transcript ?? null;
         const recording = text(detail.call_recording_url ?? detail.enhanced_recording_url ?? detail.recording_url)
           ?? row.recording_url;
         const attemptedAt = new Date(now()).toISOString();
         const { error: callError } = await db.from("raya_calls").update({
           recording_url: recording,
-          fields: outputs,
+          fields: fieldsOf(outputs) ?? {},
+          end_stage: resolveEndStage(transcript, row.duration_s, row.started_at, now(), row.end_stage),
+          callback_at: parseRayaTimestamp(outputs.callback_requested),
+          callback_asked: callbackAsked(outputs.callback_requested),
           synced_at: attemptedAt,
           detail_error: null,
           detail_attempts: 0,
@@ -350,7 +375,7 @@ async function enrichConnectedCalls(
         if (callError) throw new RayaDetailStoreError(callError.message);
         const { error: detailError } = await db.from("raya_call_details").upsert({
           call_id: row.call_id,
-          transcript: detail.call_transcript ?? detail.transcript ?? null,
+          transcript,
           outputs,
         }, { onConflict: "call_id" });
         if (detailError) throw new RayaDetailStoreError(detailError.message);
@@ -460,7 +485,12 @@ export async function syncRayaAgent(
         if (row.started_at && (!newest || Date.parse(row.started_at) > Date.parse(newest))) newest = row.started_at;
       }
       if (rows.length) {
-        const { error } = await db.from("raya_calls").upsert(rows, { onConflict: "call_id" });
+        // List payloads do not carry a reliable stage; never erase a stage derived from details.
+        const listRows = rows.map((row) => {
+          const { end_stage: _endStage, ...listRow } = row;
+          return listRow;
+        });
+        const { error } = await db.from("raya_calls").upsert(listRows, { onConflict: "call_id" });
         if (error) throw new Error(error.message);
         calls += rows.length;
       }
@@ -582,6 +612,11 @@ export async function performRayaSync(options: RayaSyncOptions = {}): Promise<Ra
 
     const deadline = now() + budgetMs;
     const errors: string[] = [];
+    const { error: unknownStageError } = await db.rpc("mark_raya_unknown_end_stages", {
+      _started_before: new Date(now() - 2 * 60 * 60_000).toISOString(),
+      _limit: 500,
+    });
+    if (unknownStageError) throw new Error(unknownStageError.message);
     const retryResult = await retryPendingCallDetails(db, deadline, now, rayaFetch);
     if (!retryResult.complete) {
       errors.push(`Call detail retries: ${retryResult.error ?? "interrupted"}`.slice(0, 300));

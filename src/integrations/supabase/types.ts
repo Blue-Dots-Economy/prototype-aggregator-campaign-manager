@@ -996,6 +996,7 @@ export type Database = {
       }
       raya_agents: {
         Row: {
+          active: boolean
           agent_id: string
           last_call_at: string | null
           name: string
@@ -1006,6 +1007,7 @@ export type Database = {
           total_at: string | null
         }
         Insert: {
+          active?: boolean
           agent_id: string
           last_call_at?: string | null
           name?: string
@@ -1016,6 +1018,7 @@ export type Database = {
           total_at?: string | null
         }
         Update: {
+          active?: boolean
           agent_id?: string
           last_call_at?: string | null
           name?: string
@@ -1098,6 +1101,8 @@ export type Database = {
           batch_id: string | null
           call_id: string
           call_uuid: string | null
+          callback_asked: boolean | null
+          callback_at: string | null
           connected: boolean
           contact_id: string | null
           day: string | null
@@ -1128,6 +1133,8 @@ export type Database = {
           batch_id?: string | null
           call_id: string
           call_uuid?: string | null
+          callback_asked?: boolean | null
+          callback_at?: string | null
           connected?: boolean
           contact_id?: string | null
           day?: string | null
@@ -1158,6 +1165,8 @@ export type Database = {
           batch_id?: string | null
           call_id?: string
           call_uuid?: string | null
+          callback_asked?: boolean | null
+          callback_at?: string | null
           connected?: boolean
           contact_id?: string | null
           day?: string | null
@@ -1814,6 +1823,8 @@ export type Database = {
           batch_id: string | null
           call_id: string
           call_uuid: string | null
+          callback_asked: boolean | null
+          callback_at: string | null
           connected: boolean
           contact_id: string | null
           day: string | null
@@ -1844,6 +1855,27 @@ export type Database = {
         }
       }
       get_raya_sync_dashboard: { Args: never; Returns: Json }
+      mark_raya_unknown_end_stages: {
+        Args: { _limit?: number; _started_before: string }
+        Returns: number
+      }
+      raya_desired_end_stage: {
+        Args: {
+          p_connected: boolean
+          p_current: string
+          p_duration_s: number
+          p_now: string
+          p_started_at: string
+          p_transcript: Json
+        }
+        Returns: string
+      }
+      raya_end_stage: {
+        Args: { p_duration_s: number; p_transcript: Json }
+        Returns: string
+      }
+      raya_fields_of: { Args: { p_out: Json }; Returns: Json }
+      raya_location_flags: { Args: { p_out: Json }; Returns: Json }
       record_raya_call_detail_failure: {
         Args: { _attempted_at: string; _call_id: string; _error: string }
         Returns: undefined
@@ -1895,6 +1927,8 @@ export type Database = {
           batch_id: string | null
           call_id: string
           call_uuid: string | null
+          callback_asked: boolean | null
+          callback_at: string | null
           connected: boolean
           contact_id: string | null
           day: string | null

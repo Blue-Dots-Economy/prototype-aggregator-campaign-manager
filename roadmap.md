@@ -9,6 +9,7 @@
 - [x] Add the admin-only Data & sync page, bounded dashboard reads, manual sync and resumable backfill controls.
 - [x] Test mapping, watermark/resume, run locking and hook authorization; verify the page without a real sync or backfill.
 - [x] Record isolated call-detail failures for bounded retries without stalling offsets or watermarks; show missing-detail coverage.
+- [x] Store privacy-safe derived fields, transcript-based end stages, IST callbacks and retired-agent status; backfill stored details in bounded batches.
 - [ ] Activate the 15-minute Raya HTTP schedule — waits for the supported scheduler after draft acceptance and the shared-secret/database URL settings.
 
 - [x] Apply batch 1 server authorization, scoped-read, sign-out, webhook and CSV safety fixes.

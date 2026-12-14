@@ -9,11 +9,13 @@ vi.mock("./raya-api", async (importOriginal) => {
 });
 
 import {
+  callbackAsked,
   claimRayaRun,
   istDayHour,
   mapRayaCall,
   phoneKey,
   rayaSyncSecretRejection,
+  RETIRED_AGENT_NAMES,
   syncRayaAgent,
   type RayaAgent,
   type RayaAgentState,
@@ -106,6 +108,10 @@ describe("Raya field normalization", () => {
         applications_count: 2,
         drop_reason: "Salary too low",
         end_stage: "apply",
+        jobs_shown: true,
+        seeker_name: "Private Name",
+        pin_code: "560001",
+        callback_requested: "2026-12-20 09:15",
       },
     }, agent, "2026-12-14T21:00:00.000Z");
     expect(row).toMatchObject({
@@ -122,10 +128,37 @@ describe("Raya field normalization", () => {
       applied: false,
       applications: 2,
       drop_reason: "Salary too low",
-      end_stage: "apply",
+      end_stage: null,
+      fields: {
+        call_engaged: "Yes",
+        applied_to_job: "No",
+        applications_count: "2",
+        drop_reason: "Salary too low",
+        end_stage: "apply",
+        jobs_shown: "Yes",
+        loc_pin: "Yes",
+      },
+      callback_at: "2026-12-20T03:45:00.000Z",
+      callback_asked: true,
     });
+    expect(row?.fields).not.toHaveProperty("seeker_name");
+    expect(row?.fields).not.toHaveProperty("pin_code");
+    expect(row?.fields).not.toHaveProperty("callback_requested");
     const unreported = mapRayaCall(call(43, "2026-12-14T20:00:00Z"), agent, "2026-12-14T21:00:00.000Z");
-    expect(unreported).toMatchObject({ connected: false, engaged: null, applied: null, applications: 0 });
+    expect(unreported).toMatchObject({ connected: false, engaged: null, applied: null, applications: 0, end_stage: null });
+  });
+
+  it("parses callback datetimes as IST and distinguishes No, NA, and absence", () => {
+    expect(callbackAsked("2026-12-20 09:15")).toBe(true);
+    expect(callbackAsked("No")).toBe(false);
+    expect(callbackAsked("NA")).toBeNull();
+    expect(callbackAsked("")).toBeNull();
+    expect(callbackAsked(undefined)).toBeNull();
+    const no = mapRayaCall({
+      ...call(44, "2026-12-14T20:00:00Z"),
+      call_output: { callback_requested: "No" },
+    }, agent, "2026-12-14T21:00:00.000Z");
+    expect(no).toMatchObject({ callback_at: null, callback_asked: false });
   });
 });
 
@@ -208,6 +241,53 @@ describe("watermark and resume", () => {
       resume_offset: 0,
       raya_total: 101,
     });
+  });
+
+  it("derives detail fields and stages without changing transcript tool messages", async () => {
+    const { db, writes } = agentDb();
+    const transcript = [
+      { role: "user", content: "I want to apply" },
+      { role: "assistant", content: "First", tool_calls: [{ id: "call-1", function: { name: "apply_job", arguments: "{\"job_id\":\"job-1\"}" } }] },
+      { role: "tool", tool_call_id: "call-1", content: "submitted" },
+      { role: "assistant", content: "Second" },
+      { role: "assistant", content: "Third" },
+    ];
+    mocks.fetch.mockImplementation(async (path: string) => {
+      if (path.startsWith("/call?")) return { calls: [{ ...call(5, "2026-12-14T11:00:00Z", "Completed"), call_duration: 90 }], total: 1 };
+      if (path === "/call/uuid-5") return {
+        call_transcript: transcript,
+        call_output: { jobs_shown: true, pin_code: "560001", seeker_name: "Private", callback_requested: "2026-12-20 09:15" },
+      };
+      if (path.startsWith("/batch?")) return { items: [] };
+      throw new Error(`Unexpected fetch: ${path}`);
+    });
+    const result = await syncRayaAgent(db, agent, undefined, { full: false, deadline: Date.now() + 10_000 });
+    expect(result.complete).toBe(true);
+    const detailWrite = writes.find((write) => write.table === "raya_call_details")?.value as { transcript: unknown; outputs: Record<string, unknown> };
+    expect(detailWrite.transcript).toBe(transcript);
+    expect(detailWrite.transcript).toEqual(transcript);
+    expect(detailWrite.outputs).toMatchObject({ seeker_name: "Private", pin_code: "560001" });
+    expect(writes.find((write) => write.table === "raya_calls:update")?.value).toMatchObject({
+      fields: { jobs_shown: "Yes", loc_pin: "Yes" },
+      end_stage: "talk",
+      callback_at: "2026-12-20T03:45:00.000Z",
+      callback_asked: true,
+    });
+    const listWrite = writes.find((write) => write.table === "raya_calls")?.value as Array<Record<string, unknown>>;
+    expect(listWrite[0]).not.toHaveProperty("end_stage");
+  });
+
+  it("marks only the configured agent names retired while continuing to sync them", async () => {
+    const { db, writes } = agentDb();
+    const retired = { ...agent, name: RETIRED_AGENT_NAMES[0] };
+    mocks.fetch.mockImplementation(async (path: string) => {
+      if (path.startsWith("/call?")) return { calls: [], total: 0 };
+      if (path.startsWith("/batch?")) return { items: [] };
+      throw new Error(`Unexpected fetch: ${path}`);
+    });
+    const result = await syncRayaAgent(db, retired, undefined, { full: false, deadline: Date.now() + 10_000 });
+    expect(result.complete).toBe(true);
+    expect(writes.find((write) => write.table === "raya_agents")?.value).toMatchObject({ active: false });
   });
 
   it("saves the next offset and preserves the watermark when time runs out", async () => {
