@@ -7,6 +7,7 @@ import { landingFor } from "@/auth/permissions";
 import { AuroraFlow } from "@/components/AuroraFlow";
 import { PILOT_SESSION_NOTICE, PILOT_SESSION_NOTICE_KEY } from "@/auth/pilot-session";
 import { BlueDotsMark } from "@/components/layout/BlueDotsMark";
+import { setForcedDark } from "@/lib/theme";
 
 
 export const Route = createFileRoute("/login")({
@@ -30,6 +31,9 @@ function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState(false);
   const [sessionExpired, setSessionExpired] = useState(false);
+
+  // The sign-in page is always dark; AppShell sets the theme again after sign-in.
+  useEffect(() => { setForcedDark(true); }, []);
 
   useEffect(() => {
     try {

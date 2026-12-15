@@ -5,8 +5,7 @@ const LOGO_DARK_SRC = "/brand/blue-dots-logo-dark.png";
 
 /**
  * Official Blue Dots wordmark, served from public/brand (never hotlinked).
- * Pilot login: navy-text logo in light mode, white-text in dark mode, no plate.
- * Every other login (and the sign-in page) keeps the previous look: navy logo on a light plate (styles.css).
+ * Navy-text logo in light mode, white-text in dark mode, no plate, for every login and the sign-in page.
  */
 export function BlueDotsMark({
   className,
