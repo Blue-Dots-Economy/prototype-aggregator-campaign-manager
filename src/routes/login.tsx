@@ -82,7 +82,7 @@ function LoginPage() {
     <div className="bd-scope grid min-h-screen w-full bg-background text-foreground lg:grid-cols-[1.1fr_1fr]">
       <aside className="relative hidden overflow-hidden border-r bg-linear-to-br from-accent via-card to-card lg:flex lg:flex-col lg:justify-between lg:p-12">
         <div aria-hidden className="bd-dot-grid pointer-events-none absolute inset-0 opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent_75%)]" />
-        <svg aria-hidden viewBox="0 0 600 600" className="pointer-events-none absolute -bottom-52 -right-52 h-[520px] w-[520px]">
+        <svg aria-hidden viewBox="0 0 600 600" className="pointer-events-none absolute -bottom-52 -right-52 h-[520px] w-[520px] overflow-visible">
           <circle className="bd-ring" cx="300" cy="300" r="290" fill="var(--brand-muted)" />
           <circle className="bd-ring bd-ring-2" cx="300" cy="300" r="290" fill="var(--brand-muted)" />
           <circle className="bd-ring bd-ring-3" cx="300" cy="300" r="290" fill="var(--brand-muted)" />
