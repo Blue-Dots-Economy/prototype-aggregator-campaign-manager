@@ -46,15 +46,16 @@ function Fact({ label, children }: { label: React.ReactNode; children: React.Rea
   </div>;
 }
 
-function Countdown({ day, at, now }: { day: string; at: string; now: number | null }) {
+function Countdown({ day, at }: { day: string; at: string }) {
+  const now = useNow();
   if (now === null) return <span>{at} IST</span>;
   const left = timeLeft(day, at, now);
   return <span className={left.passed ? "text-muted-foreground" : "font-medium tabular-nums"}>{at} IST · {left.text}</span>;
 }
 
-function CityCard({ city, day, plan, detail, freeLines, now }: {
+function CityCard({ city, day, plan, detail, freeLines }: {
   city: (typeof AUTOPILOT_CITIES)[number]; day: string; plan?: PlanSummaryDto; detail?: PlanDetailDto | null;
-  freeLines: string; now: number | null;
+  freeLines: string;
 }) {
   const rest = detail ? restRulesApplied(detail.items) : null;
   return <section aria-labelledby={`city-${city}`} className="rounded-xl border bg-card p-5">
@@ -75,8 +76,8 @@ function CityCard({ city, day, plan, detail, freeLines, now }: {
         </>}
       </Fact>
       <Fact label={<TermLabel id="ap-lines">Lines</TermLabel>}>{plan ? `${nf.format(plan.lines)} planned` : "None"}<span className="block text-xs text-muted-foreground">{freeLines}</span></Fact>
-      <Fact label="Build cut-off"><Countdown day={day} at={BUILD_CUTOFF} now={now} /></Fact>
-      <Fact label="Review deadline"><Countdown day={day} at={REVIEW_DEADLINE} now={now} /></Fact>
+      <Fact label="Build cut-off"><Countdown day={day} at={BUILD_CUTOFF} /></Fact>
+      <Fact label="Review deadline"><Countdown day={day} at={REVIEW_DEADLINE} /></Fact>
     </dl>
     {plan?.warnings.length ? <ul className="mt-3 space-y-1 rounded-md bg-muted/50 p-3 text-xs text-muted-foreground">{plan.warnings.map((w) => <li key={w}>{w}</li>)}</ul> : null}
     <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -111,7 +112,6 @@ export function TonightBoard({ day, onDay }: { day: string; onDay: (day: string)
   })) });
   const freshness = useSyncFreshness();
   const usage = useConcurrencyUsage({ enabled: day === istDay() });
-  const now = useNow();
   const freeLines = day !== istDay() ? "Free lines shown for today only"
     : usage.data?.available != null ? `${nf.format(usage.data.available)} of ${nf.format(usage.data.cap)} free now, shared by both cities`
     : usage.isError || usage.data ? "Free lines unavailable" : "Checking free lines…";
@@ -137,7 +137,7 @@ export function TonightBoard({ day, onDay }: { day: string; onDay: (day: string)
       <div className="grid gap-4 lg:grid-cols-2">
         {AUTOPILOT_CITIES.map((city) => {
           const index = plans.findIndex((p) => p.city === city);
-          return <CityCard key={city} city={city} day={day} plan={plans[index]} detail={index >= 0 ? details[index]?.data : undefined} freeLines={freeLines} now={now} />;
+          return <CityCard key={city} city={city} day={day} plan={plans[index]} detail={index >= 0 ? details[index]?.data : undefined} freeLines={freeLines} />;
         })}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">

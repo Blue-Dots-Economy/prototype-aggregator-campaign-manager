@@ -16,7 +16,7 @@ export function CityRegistry({ label, mine, other }: { label: string; mine: R; o
         <Stat label="Live jobs" value={c.liveJobs} previous={c.liveJobsPrev} kind="count" n={c.liveJobs} source="mastersheet" />
         <Stat label={`Applications, ${label.toLowerCase()}`} value={c.applications} previous={c.applicationsPrev} kind="count" n={c.applications} source="mastersheet" />
       </div>
-      <p className="text-xs text-muted-foreground">{`Pipeline, not counted above: ${num(c.draftSeekers)} draft seeker profiles and ${num(c.draftJobs)} draft jobs. Counts cover the whole registry instance, out-of-region seekers included (see Not available yet).`}</p>
+      <p className="text-xs text-muted-foreground">{`Pipeline, not counted above: ${num(c.draftSeekers)} draft seeker profiles and ${num(c.draftJobs)} draft jobs. Counts cover the whole registry instance, out-of-region seekers included (see Not available yet). The change on live counts is the profiles and jobs live today that were created this period.`}</p>
       {other && (
         <p className="text-xs text-muted-foreground tabular-nums">
           {o ? `${other.label}: ${num(o.liveSeekers)} live seekers, ${num(o.liveJobs)} live jobs, ${num(o.applications)} applications, ${num(o.draftSeekers)} draft seekers.` : `${other.label}: registry could not be read.`}

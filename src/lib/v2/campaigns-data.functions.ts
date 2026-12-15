@@ -31,7 +31,7 @@ export const fetchCampaignTable = createServerFn({ method: "GET" })
           .eq("program", data.program).gte("campaign_date", readFrom).lte("campaign_date", data.to)
           .order("id").range(offset, offset + PAGE - 1);
       const first = await page(0);
-      if (first.error) throw new Error(first.error.message);
+      if (first.error) { console.error("[campaign-table]", first.error); throw new Error("The call sheet could not be read"); }
       const total = Math.min(first.count ?? 0, MAX_ROWS);
       const rows = [...((first.data ?? []) as unknown as SheetRow[])];
       const offsets: number[] = [];
@@ -39,7 +39,7 @@ export const fetchCampaignTable = createServerFn({ method: "GET" })
       for (let i = 0; i < offsets.length; i += 5) {
         const pages = await Promise.all(offsets.slice(i, i + 5).map(page));
         for (const p of pages) {
-          if (p.error) throw new Error(p.error.message);
+          if (p.error) { console.error("[campaign-table]", p.error); throw new Error("The call sheet could not be read"); }
           rows.push(...((p.data ?? []) as unknown as SheetRow[]));
         }
       }

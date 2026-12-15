@@ -89,7 +89,7 @@ function HomePage() {
               <Stat label={`Applications, ${range.label.toLowerCase()}`} value={total.applications} previous={total.applicationsPrev} kind="count" n={total.applications} source="mastersheet" />
             </div>
             <p className="text-xs text-muted-foreground">
-              {`Pipeline, not counted above: ${num(total.draftSeekers)} draft seeker profiles and ${num(total.draftJobs)} draft jobs. Live counts compare the end of this period with the end of the previous one.`}
+              {`Pipeline, not counted above: ${num(total.draftSeekers)} draft seeker profiles and ${num(total.draftJobs)} draft jobs. The change on live counts is the profiles and jobs live today that were created this period. Anything taken down since is not in either number.`}
               {failed.length > 0 && <span className="text-amber-700 dark:text-amber-400">{` ${failed.join(" and ")} could not be read, so totals leave it out.`}</span>}
             </p>
           </>

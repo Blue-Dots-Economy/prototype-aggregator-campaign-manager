@@ -11,7 +11,7 @@ async function latestDay(db: Db, program: string): Promise<string | null> {
 }
 
 const failed = (base: SyncSource, error: unknown): SyncSource =>
-  ({ ...base, note: `Could not read: ${error instanceof Error ? error.message.slice(0, 120) : "unknown error"}` });
+  (console.error("[sync-sources]", base.key, error), { ...base, note: "Could not read this source right now." });
 
 /** Read-only: when each data source was last updated, its rows and its newest data day. Pilot only. */
 export const fetchSyncSources = createServerFn({ method: "GET" })
