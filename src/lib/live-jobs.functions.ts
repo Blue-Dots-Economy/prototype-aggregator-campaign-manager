@@ -12,7 +12,6 @@ async function read(): Promise<LiveJobsResult> {
   const { countLiveJobs } = await import("./ecosystem.bluedot.server");
   try {
     const states = await countLiveJobs(["UP", "KA"]);
-    if (!states) return { ok: false, error: "The jobs database is not connected yet." };
     return { ok: true, states, checkedAt: new Date().toISOString() };
   } catch (e) {
     console.error("[live-jobs] count failed", e);

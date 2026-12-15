@@ -133,30 +133,37 @@ export async function loadEcosystemFromBlueDots(state: string, district: string)
 }
 
 // Cheap head-only counts for the Live Jobs page (polled every few seconds).
+// Reads the Blue Dots registry mirror (bluedot_job_postings, same source as Home), not the ECO project:
+// ECO_SUPABASE_URL points at a host that no longer resolves.
 export type LiveJobCount = { state: string; total: number; open: number; today: number; lastPostedAt: string | null };
 export function istMidnight(now: number): string {
   const istDay = new Date(now + 5.5 * 3600_000).toISOString().slice(0, 10);
   return `${istDay}T00:00:00+05:30`;
 }
-export function hasLiveJobsClient(): boolean {
-  return ecoClient() !== null;
+async function countLiveJobsFor(inst: string, since: string): Promise<LiveJobCount> {
+  const { blueDotsClient } = await import("./blue-dots-auth.server");
+  const sb = blueDotsClient(inst);
+  const head = () => sb.from("bluedot_job_postings").select("item_id", { count: "exact", head: true }).eq("instance", inst);
+  const [all, open, today, last] = await Promise.all([
+    head(),
+    // "Open now" = live, the same rule as Home's live jobs.
+    head().eq("lifecycle_status", "live"),
+    head().gte("created_at", since),
+    sb.from("bluedot_job_postings").select("created_at").eq("instance", inst).not("created_at", "is", null).order("created_at", { ascending: false }).limit(1),
+  ]);
+  for (const r of [all, open, today, last]) if (r.error) throw new Error(`${inst} job count failed (HTTP ${r.status}) ${r.error.message}`);
+  return { state: inst, total: all.count ?? 0, open: open.count ?? 0, today: today.count ?? 0,
+    lastPostedAt: (last.data?.[0] as { created_at?: string } | undefined)?.created_at ?? null };
 }
-export async function countLiveJobs(states: string[]): Promise<LiveJobCount[] | null> {
-  const sb = ecoClient();
-  if (!sb) return null;
-  // "Today" = since midnight IST.
+/** Counts per state; a state that fails is left out so the other still shows. Throws only if every state fails. */
+export async function countLiveJobs(states: string[]): Promise<LiveJobCount[]> {
   const since = istMidnight(Date.now());
-  return Promise.all(states.map(async (inst) => {
-    const head = () => sb.from("job_postings").select("item_id", { count: "exact", head: true }).eq("instance", inst);
-    const [all, open, today, last] = await Promise.all([
-      head(),
-      // Same "open" rule as loadEcosystemFromBlueDots: not closed / filled / archived (null counts as open).
-      head().or("lifecycle_status.is.null,and(lifecycle_status.not.ilike.*closed*,lifecycle_status.not.ilike.*filled*,lifecycle_status.not.ilike.*archived*)"),
-      head().gte("created_at", since),
-      sb.from("job_postings").select("created_at").eq("instance", inst).not("created_at", "is", null).order("created_at", { ascending: false }).limit(1),
-    ]);
-    for (const r of [all, open, today, last]) if (r.error) throw new Error(r.error.message);
-    return { state: inst, total: all.count ?? 0, open: open.count ?? 0, today: today.count ?? 0,
-      lastPostedAt: (last.data?.[0] as { created_at?: string } | undefined)?.created_at ?? null };
-  }));
+  const results = await Promise.allSettled(states.map((inst) => countLiveJobsFor(inst, since)));
+  const ok: LiveJobCount[] = [];
+  for (const r of results) {
+    if (r.status === "fulfilled") ok.push(r.value);
+    else console.error("[live-jobs]", r.reason instanceof Error ? r.reason.message : r.reason);
+  }
+  if (!ok.length) throw new Error("No state could be counted");
+  return ok;
 }
