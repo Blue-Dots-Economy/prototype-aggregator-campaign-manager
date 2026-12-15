@@ -101,6 +101,23 @@ describe("KKB master-sheet sync", () => {
     ]);
   });
 
+  it("retries without an optional column the source sheet lacks", async () => {
+    limit
+      .mockResolvedValueOnce({ data: null, error: { message: "column kkb_mastersheet.primary_topic does not exist" } })
+      .mockResolvedValue({ data: [{ id: 1, call_id: "c1" }], error: null });
+    const result = await performMastersheetSync({ source: "KA" });
+    expect(select.mock.calls[1]?.[0]).not.toContain("primary_topic");
+    expect(select.mock.calls[1]?.[0]).toContain("user_intent");
+    expect(result.perSource[0]?.error).toBeUndefined();
+    expect(rowUpsert).toHaveBeenCalled();
+  });
+
+  it("still fails on a missing required column", async () => {
+    limit.mockResolvedValue({ data: null, error: { message: "column kkb_mastersheet.call_id does not exist" } });
+    const result = await performMastersheetSync({ source: "KA" });
+    expect(result.perSource[0]?.error).toBe("column kkb_mastersheet.call_id does not exist");
+  });
+
   it("pulls the explicit lean columns and leaves transcript fields empty", async () => {
     limit.mockResolvedValue({ data: [{ id: 1 }], error: null });
     await performMastersheetSync({ source: "GZB" });

@@ -1,3 +1,4 @@
+import { BlueDotsMark } from "@/components/layout/BlueDotsMark";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -34,7 +35,7 @@ function LiveJobsPage() {
   return (
     <div className="dark min-h-screen bg-background text-foreground px-6 py-8 sm:px-12">
       <header className="flex items-center justify-between gap-4">
-        <img src="/brand/blue-dots-logo.png" alt="Blue Dots" className="h-12 w-auto" />
+        <BlueDotsMark caption={false} className="w-40 items-start" />
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <span className="relative flex h-3 w-3" aria-hidden>
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--brand-dot)] opacity-75" />

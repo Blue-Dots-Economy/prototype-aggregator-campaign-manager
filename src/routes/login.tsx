@@ -90,7 +90,7 @@ function LoginPage() {
           <circle cx="300" cy="300" r="130" fill="var(--primary)" stroke="var(--card)" strokeWidth="10" />
         </svg>
 
-        <div className="bd-rise relative z-10 w-[200px]"><BlueDotsMark caption={false} className="shadow-sm" /></div>
+        <div className="bd-rise relative z-10 w-[200px]"><BlueDotsMark caption={false} className="items-start" /></div>
 
         <div className="relative z-10 max-w-md">
           <p className="bd-rise text-xs font-semibold uppercase tracking-[0.16em] text-primary">Operation Rozgar</p>
@@ -116,7 +116,7 @@ function LoginPage() {
 
       <main className="flex items-center justify-center px-5 py-12 sm:px-8">
         <div className="bd-rise w-full max-w-sm">
-          <div className="mb-10 w-[170px] lg:hidden"><BlueDotsMark caption={false} /></div>
+          <div className="mb-10 w-[170px] lg:hidden"><BlueDotsMark caption={false} className="items-start" /></div>
           <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
           <p className="mt-1 text-sm text-muted-foreground">Use the account your admin created for you.</p>
 

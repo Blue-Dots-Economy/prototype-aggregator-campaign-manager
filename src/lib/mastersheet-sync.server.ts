@@ -7,6 +7,12 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 const OPTS = { auth: { persistSession: false, autoRefreshToken: false } } as const;
 const MAX_PER_RUN = 40000;
 const MASTER_COLUMNS = "id,jfc_campaign,bot_language,test_flag,phone_number,phone,name,seeker_name,call_duration_seconds,call_outcome,drop_reasom,call_answered,call_engaged,jobs_shown,applied_to_job,applications_count,intent_score,intent_score_reasoning,jobs_recommended,jobs_applied,jobs_failed_to_apply,campaign_day,call_id,raya_call_id,campaign_date,channel,campaign_name,primary_topic,user_intent";
+// Columns some source sheets lack (KA has no primary_topic): dropped for that run if the source says they don't exist.
+const OPTIONAL_COLUMNS = new Set(["primary_topic", "user_intent"]);
+export function missingOptionalColumn(message: string): string | null {
+  const col = /column kkb_mastersheet\.(\w+) does not exist/.exec(message)?.[1];
+  return col && OPTIONAL_COLUMNS.has(col) ? col : null;
+}
 
 type SourceKey = "GZB" | "KA";
 interface Source { key: SourceKey; url?: string; serviceKey?: string; channelDefault: string; }
@@ -188,8 +194,9 @@ export async function performMastersheetSync(opts?: { source?: SourceKey }): Pro
       done = cursor.done === true;
       mode = done ? "incremental" : "backfill";
 
+      let columns = MASTER_COLUMNS;
       for (;;) {
-        let query = remote.from("kkb_mastersheet").select(MASTER_COLUMNS);
+        let query = remote.from("kkb_mastersheet").select(columns);
         if (mode === "backfill") {
           // An empty initial cursor is not a valid UUID/numeric source id.
           if (lastId) query = query.gt("id", lastId);
@@ -200,8 +207,13 @@ export async function performMastersheetSync(opts?: { source?: SourceKey }): Pro
         const { data: rows, error } = await (mode === "backfill"
           ? ordered.limit(1000)
           : ordered.range(from, from + 999));
+        const missing = error ? missingOptionalColumn(error.message) : null;
+        if (missing && columns.split(",").includes(missing)) {
+          columns = columns.split(",").filter((c) => c !== missing).join(",");
+          continue;
+        }
         if (error) { err = error.message; break; }
-        const batch = (rows ?? []) as Array<Record<string, unknown>>;
+        const batch = (rows ?? []) as unknown as Array<Record<string, unknown>>;
         read += batch.length;
         const mapped = batch
           .filter((m) => { if (asBool(m.test_flag)) { skippedTest++; return false; } return true; })
