@@ -141,6 +141,8 @@ export function istMidnight(now: number): string {
   return `${istDay}T00:00:00+05:30`;
 }
 async function countLiveJobsFor(inst: string, since: string): Promise<LiveJobCount> {
+  // Without its own keys, blueDotsClient("KA") falls back to the UP project and would report a false 0.
+  if (inst === "KA" && !(process.env.KA_SUPABASE_URL && process.env.KA_SUPABASE_SERVICE_ROLE_KEY)) throw new Error("KA job source is not configured");
   const { blueDotsClient } = await import("./blue-dots-auth.server");
   const sb = blueDotsClient(inst);
   const head = () => sb.from("bluedot_job_postings").select("item_id", { count: "exact", head: true }).eq("instance", inst);
