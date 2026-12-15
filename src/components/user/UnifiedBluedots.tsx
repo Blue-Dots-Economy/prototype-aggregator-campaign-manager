@@ -414,10 +414,10 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const liveSeekerOrgs = useMemo(() => live.orgs.map(o => o.seekers).filter(s => !windowed || s.dots > 0), [live.orgs, windowed]);
   const lastSeekerOrgs = useRef<RollupStats[]>([]);
   useEffect(() => { if (liveSeekerOrgs.length) lastSeekerOrgs.current = liveSeekerOrgs; }, [liveSeekerOrgs]);
-  const seekerOrgs = liveSeekerOrgs.length ? liveSeekerOrgs : lastSeekerOrgs.current;
+  const seekerOrgs = liveSeekerOrgs.length ? liveSeekerOrgs : live.loading ? lastSeekerOrgs.current : [];
   const lastOrgs = useRef<typeof liveOrgs>([]);
   useEffect(() => { if (liveOrgs.length) lastOrgs.current = liveOrgs; }, [liveOrgs]);
-  const orgs = liveOrgs.length ? liveOrgs : lastOrgs.current;
+  const orgs = liveOrgs.length ? liveOrgs : live.loading ? lastOrgs.current : [];
   const coords = useMemo(() => orgs.flatMap(o => o.coords), [orgs]);
   const totals = useMemo(() => seekerOrgs.reduce((t, s) => ({ new7d: t.new7d + s.new7d, active: t.active + s.active, atRisk: t.atRisk + s.atRisk, inactive: t.inactive + s.inactive, dots: t.dots + s.dots, applied: t.applied + s.applied, strong: t.strong + s.strong, moderate: t.moderate + s.moderate, weak: t.weak + s.weak, live: t.live + s.live, draft: t.draft + s.draft, compSum: t.compSum + s.compSum, compUsers: t.compUsers + s.compUsers, below60: t.below60 + s.below60 }), { new7d: 0, active: 0, atRisk: 0, inactive: 0, dots: 0, applied: 0, strong: 0, moderate: 0, weak: 0, live: 0, draft: 0, compSum: 0, compUsers: 0, below60: 0 } as RollupStats), [seekerOrgs]);
   const avgComp = totals.compUsers ? Math.round(totals.compSum / totals.compUsers) : null;

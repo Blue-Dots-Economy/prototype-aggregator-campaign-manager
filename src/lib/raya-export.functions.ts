@@ -721,12 +721,13 @@ function mergeCallDetail(call: any, detail: any | null): any {
 }
 
 async function nextCampaignDay(c: ReturnType<typeof sb>, program: ProgramId): Promise<string> {
-  const { data: rows } = await c
+  const { data: rows, error } = await c
     .from("launched_batches")
     .select("campaign_day")
     .eq("program", program)
     .order("created_at", { ascending: false })
     .limit(100);
+  if (error) throw new Error(error.message);
   let maxN = 0;
   for (const r of rows ?? []) {
     const m = String((r as any).campaign_day ?? "").match(/(\d+)/);
@@ -750,8 +751,9 @@ export const exportBatchToStaging = createServerFn({ method: "POST" })
     },
   )
   .handler(async ({ data }) => {
-    const { requireWriteAccess } = await import("./write-auth.server");
-    await requireWriteAccess();
+    // Reads every contact of the batch unmasked and writes launch metadata, so launch roles only.
+    const { requireLaunch } = await import("./write-auth.server");
+    await requireLaunch();
     if (!process.env.RAYA_API_KEY) throw new Error("RAYA_API_KEY not set");
 
     const c = sb();
@@ -815,11 +817,13 @@ export const exportBatchToStaging = createServerFn({ method: "POST" })
     }
 
     // Look up launch-time metadata for this batch.
-    const { data: lb } = await c
+    const { data: lb, error: lbError } = await c
       .from("launched_batches")
       .select("*")
       .eq("batch_id", data.batchId)
       .maybeSingle();
+    // A failed read must not fall through to the upsert below and overwrite real launch metadata.
+    if (lbError) throw new Error(lbError.message);
     const contacts = await fetchAllBatchContacts(data.batchId);
     const sampleContact = contacts.find((contact) => pickLastCall(contact)) ?? contacts[0] ?? {};
     const detected = detectRegionForContact(sampleContact, {

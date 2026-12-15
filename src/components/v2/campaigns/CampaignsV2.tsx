@@ -109,7 +109,7 @@ function LiveBatches({ program }: { program: ProgramId }) {
   const query = useQuery({ queryKey: ["live-batches", program], queryFn: () => listFn({ data: { program } }), staleTime: 20_000, refetchInterval: 30_000, refetchOnWindowFocus: false });
   const stop = useMutation({
     mutationFn: (b: LiveBatch) => stopFn({ data: { batchId: b.batchId } }),
-    onSuccess: () => { toast.success("Stop requested."); void qc.invalidateQueries({ queryKey: ["live-batches"] }); },
+    onSuccess: () => { toast.success("Stop requested."); void qc.invalidateQueries({ queryKey: ["live-batches"] }); void qc.invalidateQueries({ queryKey: ["concurrency-usage"] }); },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Stop failed."),
   });
   const live = (query.data?.ok ? query.data.batches : []).filter((b) => LIVE.has(b.status));

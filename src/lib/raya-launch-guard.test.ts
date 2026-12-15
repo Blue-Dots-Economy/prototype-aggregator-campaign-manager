@@ -24,7 +24,28 @@ vi.mock("./concurrency.functions", () => ({ CONCURRENCY_CAP_DEFAULT: 20 }));
 vi.mock("./concurrency-usage.server", () => ({
   readConcurrencyUsage: vi.fn(async () => ({ batches: [], partial: false })),
 }));
-vi.mock("./db.server", () => ({ sbFor: () => { throw new Error("Unexpected registry lookup in explicit-context test"); } }));
+// Fake registry: program_agents names and launched_batches context, keyed by id.
+const registry = vi.hoisted(() => ({
+  agents: {} as Record<string, { agent_id: string; name: string }>,
+  batches: {} as Record<string, Record<string, unknown>>,
+}));
+vi.mock("./db.server", () => ({
+  sbFor: () => ({
+    from: (table: string) => {
+      let id = "";
+      const q = {
+        select: () => q,
+        eq: (_col: string, value: string) => { id = value; return q; },
+        maybeSingle: async () => ({
+          data: table === "program_agents" ? registry.agents[id] ?? null
+            : table === "launched_batches" ? registry.batches[id] ?? null : null,
+          error: null,
+        }),
+      };
+      return q;
+    },
+  }),
+}));
 
 import { createRayaBatch, startRayaBatch } from "./raya-launch.server";
 import { rayaInitiateCall, rayaStopBatch, rayaUpdateBatch } from "./raya.functions";
@@ -63,6 +84,17 @@ describe("new Raya launch city guard", () => {
       batchId: "g1", agentId: "gzb", agentName: "KKB Hindi", region: "GZB", concurrency: 1,
     })).resolves.toMatchObject({ status: "started" });
     expect(mocks.raya).toHaveBeenCalledOnce();
+  });
+
+  it("refuses a stored Hubli agent or batch even when the client sends Ghaziabad fields", async () => {
+    registry.agents["ka-agent"] = { agent_id: "ka-agent", name: "KKB Kannada" };
+    await expect(createRayaBatch({
+      agentId: "ka-agent", agentName: "KKB Hindi", batchName: "KKB_GZB_Day1", region: "GZB", contacts: [contact],
+    })).rejects.toThrow(message);
+    registry.batches["h2"] = { agent_id: "x", agent_name: "KKB Kannada", region: "KA" };
+    await expect(startRayaBatch({ batchId: "h2", agentName: "KKB Hindi", region: "GZB", concurrency: 1 })).rejects.toThrow(message);
+    expect(mocks.raya).not.toHaveBeenCalled();
+    registry.agents = {}; registry.batches = {};
   });
 
   it("refuses Hubli individual calls and master-cohort creation", async () => {

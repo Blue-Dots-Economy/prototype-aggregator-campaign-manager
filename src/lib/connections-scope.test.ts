@@ -12,7 +12,7 @@ beforeEach(() => {
   mocks.sheet.mockResolvedValue({ headers: ["call_id", "city_campaign", "campaign_date", "jobs_recommended"], rows: [
     ["allowed", "Hubli-Dharwad", "2026-12-02", '[{"job_id":"j1"}]'], ["other", "Ghaziabad", "2026-12-02", "[]"], ["old", "Hubli-Dharwad", "2026-12-01", "[]"],
   ], effectiveTab: "tab" });
-  mocks.detail.mockResolvedValue({ call_transcript: "private detail" });
+  mocks.detail.mockResolvedValue({ call_transcript: "private detail, call me on 9876543210", final_summary: "", call_recording_url: "", effectiveTab: "" });
 });
 describe("legacy sheet campaign scope", () => {
   it("scopes program, city and start date and preserves job objects", async () => {
@@ -26,7 +26,9 @@ describe("legacy sheet campaign scope", () => {
     expect(mocks.detail).not.toHaveBeenCalled();
   });
   it("returns only an allowed scoped detail", async () => {
-    expect(await getCallDetailFn({ data: { program: "kkb", call_id: "allowed" } })).toMatchObject({ ok: true });
+    const allowed = await getCallDetailFn({ data: { program: "kkb", call_id: "allowed" } });
+    expect(allowed).toMatchObject({ ok: true });
+    expect(JSON.stringify(allowed)).not.toContain("9876543210");
     expect(mocks.detail).toHaveBeenCalledWith("sheet", undefined, "allowed");
   });
 });

@@ -44,12 +44,23 @@ function LoginPage() {
     } catch { /* ignore */ }
   }, []);
 
+  const [pending, setPending] = useState(false);
+
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (pending) return;
     setSessionExpired(false);
-    const role = await login(email, password);
-    if (role) navigate({ to: landingFor(role, email.trim().toLowerCase()) });
-    else setError(true);
+    setPending(true);
+    try {
+      const role = await login(email, password);
+      if (role) navigate({ to: landingFor(role, email.trim().toLowerCase()) });
+      else setError(true);
+    } catch {
+      // Network or server failure: show the error instead of failing silently.
+      setError(true);
+    } finally {
+      setPending(false);
+    }
   };
 
   return (
@@ -99,7 +110,7 @@ function LoginPage() {
           {error && !sessionExpired && (
             <p id="login-error" role="alert" className="text-xs text-rose-600">Not an authorised email, or wrong admin password.</p>
           )}
-          <Button type="submit" className="w-full">Sign in</Button>
+          <Button type="submit" className="w-full" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</Button>
         </form>
       </div>
     </div>

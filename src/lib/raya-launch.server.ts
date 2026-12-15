@@ -38,7 +38,8 @@ export interface StartRayaBatchInput extends RayaLaunchPolicyInput {
 export async function assertRayaLaunchAllowed(input: RayaLaunchPolicyInput): Promise<void> {
   let refusal = rayaLaunchRefusal(input);
   if (refusal) throw new Error(refusal);
-  if (input.agentId && !input.agentName) {
+  // Always check the stored agent name too: a client-sent agentName must not replace it.
+  if (input.agentId) {
     const { sbFor } = await import("./db.server");
     const { data: agent, error } = await sbFor().from("program_agents").select("agent_id,name").eq("agent_id", input.agentId).maybeSingle();
     if (error) throw new Error(error.message);
@@ -134,10 +135,9 @@ export async function createRayaBatch(data: CreateRayaBatchInput): Promise<Creat
 
 /** Shared server implementation behind rayaStartBatch; authorization stays in its caller. */
 export async function startRayaBatch(data: StartRayaBatchInput): Promise<Record<string, any>> {
-  const context = data.agentName || data.region || data.cityCampaign
-    ? data
-    : { ...await batchLaunchContext(data.batchId), ...data };
-  await assertRayaLaunchAllowed(context);
+  // Check the client's fields and the stored batch context separately, so neither can mask the other.
+  await assertRayaLaunchAllowed(data);
+  await assertRayaLaunchAllowed(await batchLaunchContext(data.batchId));
   const { CONCURRENCY_CAP_DEFAULT } = await import("./concurrency.functions");
   const { readConcurrencyUsage } = await import("./concurrency-usage.server");
   const { checkLaunchCapacity } = await import("./launch-safety");

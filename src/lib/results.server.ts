@@ -65,6 +65,7 @@ export async function loadCallsOverview(input: ResultsFilters): Promise<CallsOve
   const c = await context(input); const range = bounds(c.filters, c.cutoff);
   const prev = input.from && input.to ? previousRange(input.from, input.to) : null;
   const usable = prev && !(c.cutoff && prev.to < c.cutoff) ? { ...prev, from: c.cutoff && prev.from < c.cutoff ? c.cutoff : prev.from } : null;
-  const [now, previous] = await Promise.all([calls(c, range), usable ? calls(c, usable) : Promise.resolve(null)]);
+  // A failed comparison range must not blank the current range.
+  const [now, previous] = await Promise.all([calls(c, range), usable ? calls(c, usable).catch(() => null) : Promise.resolve(null)]);
   return { now, previous, previousRange: usable };
 }

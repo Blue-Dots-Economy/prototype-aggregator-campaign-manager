@@ -206,11 +206,12 @@ export const performSync = createServerOnlyFn(async (program: ProgramId, opts?: 
       };
     }
 
-    const { data: conns } = await client
+    const { data: conns, error: connsError } = await client
       .from("sheet_connections")
       .select("*")
       .eq("program", program)
       .eq("enabled", true);
+    if (connsError) throw new Error(connsError.message);
     const list = (conns ?? []) as Array<{
       id: string;
       name: string;
@@ -441,10 +442,13 @@ export const performSync = createServerOnlyFn(async (program: ProgramId, opts?: 
 
       lastSyncedAt = new Date().toISOString();
       statusWritten = true;
+      // A failed connection adds 0 to totalRows, but its call_rows are still stored: report the real table size.
+      const { count: storedRows, error: countError } = await client
+        .from("call_rows").select("*", { count: "exact", head: true }).eq("program", program);
       await client.from("program_sync_state").upsert({
         program,
         last_synced_at: lastSyncedAt,
-        row_count: totalRows,
+        row_count: !countError && storedRows != null ? storedRows : totalRows,
         status: errors.length > 0 ? "partial" : "ok",
         last_error: errors.length > 0 ? errors[0].message : null,
         updated_at: lastSyncedAt,

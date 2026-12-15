@@ -106,7 +106,7 @@ function LegacyCampaignsPage() {
       } />
       <LiveBatchesSection program={config.id} onOpen={setOpenLiveBatch} />
       <CompletedCampaigns />
-      <LiveBatchDetailDialog batch={openLiveBatch} program={config.id} onClose={() => setOpenLiveBatch(null)} />
+      <LiveBatchDetailDialog key={openLiveBatch?.batchId ?? "none"} batch={openLiveBatch} program={config.id} onClose={() => setOpenLiveBatch(null)} />
     </div>
   );
 }
@@ -405,6 +405,8 @@ function Meta({ label, value, mono }: { label: ReactNode; value: string; mono?: 
 function LiveBatchDetailDialog({ batch, program, onClose }: { batch: LiveBatch | null; program: "kkb"|"dkb"; onClose: () => void }) {
   const { session } = useAuth();
   const readOnly = session?.role === "jfc_readonly";
+  // Mirrors requireLaunch on the server: only admin and jfc may stop or export a batch.
+  const canStop = session?.role === "admin" || session?.role === "jfc";
   const detailFn = useServerFn(getBatchLiveDetail);
   const stopFn = useServerFn(rayaStopBatch);
   const exportFn = useServerFn(exportBatchToStaging);
@@ -418,7 +420,7 @@ function LiveBatchDetailDialog({ batch, program, onClose }: { batch: LiveBatch |
   const query = useQuery({ enabled: open, queryKey: ["live-batch-detail", batch?.batchId], queryFn: () => detailFn({ data: { batchId: batch!.batchId, agentName: batch!.agentName, batchName: batch!.batchName } }), refetchInterval: open && visible ? 12_000 : false, refetchOnWindowFocus: false, staleTime: 8_000 });
   useEffect(() => { if (query.dataUpdatedAt) setUpdatedAt(query.dataUpdatedAt); }, [query.dataUpdatedAt]);
   useEffect(() => { if (!open) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [open]);
-  const stopMut = useMutation({ mutationFn: () => stopFn({ data: { batchId: batch!.batchId } }), onSuccess: () => { toast.success("Stop requested."); qc.invalidateQueries({ queryKey: ["live-batches"] }); qc.invalidateQueries({ queryKey: ["live-batch-detail", batch?.batchId] }); setConfirmStop(false); }, onError: (e) => toast.error(e instanceof Error ? e.message : "Failed to stop batch.") });
+  const stopMut = useMutation({ mutationFn: () => stopFn({ data: { batchId: batch!.batchId } }), onSuccess: () => { toast.success("Stop requested."); qc.invalidateQueries({ queryKey: ["live-batches"] }); qc.invalidateQueries({ queryKey: ["concurrency-usage"] }); qc.invalidateQueries({ queryKey: ["live-batch-detail", batch?.batchId] }); setConfirmStop(false); }, onError: (e) => toast.error(e instanceof Error ? e.message : "Failed to stop batch.") });
   const d = query.data;
   const total = d?.total ?? batch?.total ?? 0;
   const dialed = d?.dialed ?? batch?.dialed ?? 0;
@@ -438,7 +440,7 @@ function LiveBatchDetailDialog({ batch, program, onClose }: { batch: LiveBatch |
             <div><h4 className="mb-2 text-sm font-semibold">Recent calls</h4>{!d || d.recent.length === 0 ? <p className="text-xs text-muted-foreground">No recent calls yet.</p> : (<div className="overflow-hidden rounded-md border"><Table><TableHeader><TableRow><TableHead>Phone</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Duration</TableHead></TableRow></TableHeader><TableBody>{d.recent.map((c, i) => <TableRow key={`${c.phone}-${i}`}><TableCell className="font-mono text-xs">{maskPhone(c.phone)}</TableCell><TableCell className="text-xs">{c.status}</TableCell><TableCell className="text-right tabular-nums text-xs">{c.duration > 0 ? `${c.duration}s` : "—"}</TableCell></TableRow>)}</TableBody></Table></div>)}</div>
           </div>
         )}
-        {batch && !readOnly && (
+        {batch && canStop && (
           <div className="mt-3 flex flex-wrap items-start justify-between gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300">
             <span className="inline-flex items-center gap-1.5"><ShieldAlert className="h-3.5 w-3.5 shrink-0" /> Writing to staging sheet for QC — master sheets are not modified.</span>
             <div className="flex items-center gap-2">{exportMut.data?.sheetUrl && <a href={exportMut.data.sheetUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-brand underline">open staging <ExternalLink className="h-3 w-3" /></a>}<Button size="sm" variant="outline" disabled={exportMut.isPending} onClick={() => exportMut.mutate()}>{exportMut.isPending ? "Exporting…" : "Export results to staging"}</Button></div>
@@ -446,7 +448,7 @@ function LiveBatchDetailDialog({ batch, program, onClose }: { batch: LiveBatch |
         )}
         <DialogFooter className="mt-4 flex items-center justify-between gap-2 sm:justify-between">
           <div className="flex items-center gap-3"><p className="text-[11px] text-muted-foreground">Auto-refresh every 12s while tab is visible.</p>{batch && isBlueDotsV2Pilot(session?.email) && <Link to="/campaigns/batch/$batchId" params={{ batchId: batch.batchId }} className="text-xs font-medium text-brand">Results →</Link>}</div>
-          {isRunning && !readOnly && (confirmStop ? (<div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">Stop this campaign?</span><Button size="sm" variant="ghost" onClick={() => setConfirmStop(false)}>Cancel</Button><Button size="sm" variant="destructive" disabled={stopMut.isPending} onClick={() => stopMut.mutate()}>{stopMut.isPending ? "Stopping…" : "Confirm stop"}</Button></div>) : <Button size="sm" variant="destructive" onClick={() => setConfirmStop(true)}>Stop campaign</Button>)}
+          {isRunning && canStop && (confirmStop ? (<div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">Stop this campaign?</span><Button size="sm" variant="ghost" onClick={() => setConfirmStop(false)}>Cancel</Button><Button size="sm" variant="destructive" disabled={stopMut.isPending} onClick={() => stopMut.mutate()}>{stopMut.isPending ? "Stopping…" : "Confirm stop"}</Button></div>) : <Button size="sm" variant="destructive" onClick={() => setConfirmStop(true)}>Stop campaign</Button>)}
         </DialogFooter>
       </DialogContent>
     </Dialog>

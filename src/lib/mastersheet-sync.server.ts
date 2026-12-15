@@ -263,11 +263,12 @@ export async function performMastersheetSync(opts?: { source?: SourceKey }): Pro
 
   // Record freshness only when at least one selected source completed successfully.
   result.lastSyncedAt = result.perSource.some((s) => !s.error) ? nowIso : null;
-  const { count } = await local.from("call_rows").select("*", { count: "exact", head: true }).eq("program", "kkb");
+  const { count, error: countError } = await local.from("call_rows").select("*", { count: "exact", head: true }).eq("program", "kkb");
   await local.from("program_sync_state").upsert({
     program: "kkb",
     ...(result.lastSyncedAt ? { last_synced_at: result.lastSyncedAt } : {}),
-    row_count: count ?? result.total,
+    // On a failed count keep the stored row_count; this run's upserts are not the table size.
+    ...(countError || count == null ? {} : { row_count: count }),
     status: result.ok ? "ok" : "partial",
     last_error: result.ok ? null : (result.perSource.find((s) => s.error)?.error ?? "sync error"),
     updated_at: nowIso,

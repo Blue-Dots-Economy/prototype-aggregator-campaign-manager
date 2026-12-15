@@ -15,7 +15,9 @@ export async function findCalledBefore(phones: string[], days = 7, now = new Dat
   const { data: batches, error } = await c
     .from("launched_batches")
     .select("batch_id,created_at")
-    .gte("created_at", since);
+    .gte("created_at", since)
+    // shortcut: one capped read of recent batches; page it if a week ever holds more than 5,000 launches.
+    .limit(5000);
   if (error) throw new Error(error.message);
   const when = new Map((batches ?? []).map((b) => [String(b.batch_id), String(b.created_at)]));
   if (!when.size) return [];
@@ -23,12 +25,15 @@ export async function findCalledBefore(phones: string[], days = 7, now = new Dat
   const latest = new Map<string, CalledBefore>();
   for (let i = 0; i < phones.length; i += CHUNK) {
     const chunk = phones.slice(i, i + CHUNK);
-    for (let from = 0; ; from += PAGE) {
+    // Stable order, step by rows actually returned, stop only on an empty page (AGENTS.md).
+    for (let from = 0; ; ) {
       const { data: rows, error: e } = await c
         .from("launched_batch_inputs")
         .select("normalized_phone,batch_id")
         .in("batch_id", ids)
         .in("normalized_phone", chunk)
+        .order("batch_id")
+        .order("normalized_phone")
         .range(from, from + PAGE - 1);
       if (e) throw new Error(e.message);
       for (const r of rows ?? []) {
@@ -38,7 +43,8 @@ export async function findCalledBefore(phones: string[], days = 7, now = new Dat
         const prev = latest.get(phone);
         if (!prev || at > prev.at) latest.set(phone, { phone, batchId, at });
       }
-      if (!rows || rows.length < PAGE) break;
+      if (!rows || rows.length === 0) break;
+      from += rows.length;
     }
   }
   return [...latest.values()];

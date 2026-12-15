@@ -269,7 +269,8 @@ function TranscriptReview() {
     };
     try {
       await submitFn({ data: { review } });
-      qc.invalidateQueries({ queryKey: ["review-map"] });
+      // review-map is not mounted here and uses refetchOnMount: false, so force a refetch now.
+      qc.invalidateQueries({ queryKey: ["review-map"], refetchType: "all" });
       qc.invalidateQueries({ queryKey: ["existing-reviews", callIdStr, jobIdStr] });
       const newCount = sessionReviewed + 1;
       setSessionReviewed(newCount);

@@ -302,13 +302,27 @@ export const getCallDetailFn = createServerFn({ method: "POST" })
           if (!row || !withinSheetScope(row, scope)) continue;
         }
         const d = await getCallDetail(c.sheet_id, c.tab_name ?? undefined, data.call_id);
-        if (d) return { ok: true as const, detail: d };
+        if (d) {
+          // Same phone masking as fetchCallDetail in review.functions.ts.
+          const { maskPhonesInText } = await import("./mask-phone");
+          return { ok: true as const, detail: { ...d, call_transcript: maskPhonesInText(d.call_transcript), final_summary: maskPhonesInText(d.final_summary) } };
+        }
       } catch {
         /* try next */
       }
     }
     return { ok: false as const, error: "Not found" };
   });
+
+// Only these raw sheet columns are read in the browser (src/programs/metrics.ts).
+const CLIENT_RAW_KEYS = ["call_outcome", "call_status", "intent_score", "job_status", "new_job_posted", "phases_reached", "talent_insights_shown"];
+
+// Strips contact PII and unused raw columns before rows leave the server.
+function toClientRow(row: CallRow): CallRow {
+  const raw: Record<string, string> = {};
+  for (const k of CLIENT_RAW_KEYS) if (row.raw?.[k] !== undefined) raw[k] = row.raw[k];
+  return { ...row, phone: "", seeker_name: "", candidate_name: undefined, raw };
+}
 
 export const fetchProgramRows = createServerFn({ method: "GET" })
   .inputValidator((d: { program: ProgramId }) => d)
@@ -379,5 +393,5 @@ export const fetchProgramRows = createServerFn({ method: "GET" })
         errors,
       };
     }
-    return { source: "sheets" as const, connectionCount: list.length, rows: out.map((row) => ({ ...row, jobs_recommended: row.jobs_recommended as Json[], jobs_applied: row.jobs_applied as Json[], jobs_failed_to_apply: row.jobs_failed_to_apply as Json[] })), errors };
+    return { source: "sheets" as const, connectionCount: list.length, rows: out.map((row) => ({ ...toClientRow(row), jobs_recommended: row.jobs_recommended as Json[], jobs_applied: row.jobs_applied as Json[], jobs_failed_to_apply: row.jobs_failed_to_apply as Json[] })), errors };
   });
