@@ -3,8 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const req = vi.hoisted(() => ({ current: null as Request | null }));
 vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => req.current }));
 
-import { usesSecondProject } from "./db.server";
-import { rememberVerifiedEmail } from "./verified-actor.server";
+import { rememberVerifiedEmail, usesSecondProject } from "./db.server";
 
 const forged = (email: string) =>
   new Request("https://x.test/", { headers: { cookie: `rozgar_auth=${encodeURIComponent(JSON.stringify({ email }))}` } });

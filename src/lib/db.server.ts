@@ -1,7 +1,7 @@
 // Server-only. Per-actor Supabase project selection. Default = CURRENT project (fail-safe).
 // Never import this from client code. Use sbForAuth() (not sbFor) on auth/login paths.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { verifiedEmail } from "./verified-actor.server";
+import { getRequest } from "@tanstack/react-start/server";
 
 const SWITCH_EMAILS = new Set(["vineela@bluedots.com"]);
 const OPTS = { auth: { persistSession: false, autoRefreshToken: false } } as const;
@@ -43,9 +43,19 @@ function kaReadClient(): SupabaseClient | null {
   return createClient(url, key, OPTS);
 }
 // Only the signed-session email counts; the client-written rozgar_auth cookie can be forged.
-// Before verification (or on cron paths) this is null, so reads stay on the current project.
+// write-auth records it per request after verifying bd_session; before that (or on cron paths)
+// this is null, so reads stay on the current project.
+const verifiedByRequest = new WeakMap<object, string>();
+function currentRequest(): object | null {
+  try { return getRequest() ?? null; } catch { return null; }
+}
+export function rememberVerifiedEmail(email: string): void {
+  const req = currentRequest();
+  if (req) verifiedByRequest.set(req, email);
+}
 function actorEmail(): string | null {
-  return verifiedEmail();
+  const req = currentRequest();
+  return req ? verifiedByRequest.get(req) ?? null : null;
 }
 /** True when the current actor should read/write the second project:
  *  cutover ON (everyone) OR a pilot email — and only if the new env is present. */

@@ -2,7 +2,6 @@ import { getCookie } from "@tanstack/react-start/server";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { assertWritableRole } from "@/auth/write-policy";
 import { isBlueDotsV2Pilot } from "@/auth/permissions";
-import { rememberVerifiedEmail } from "./verified-actor.server";
 
 const LEGACY_EMAILS = ["admin@bluedots.com", "sanketika@bluedots.com", "aggregator-coordinator@bluedots.com", "aggregator-owner@bluedots.com", "ecosystem@bluedots.com"];
 const COORDINATOR_ISSUER = "https://auth-bluedots.bluedotseconomy.org/auth/realms/bluedots";
@@ -34,11 +33,16 @@ export async function verifySessionIdentity(allowCoordinator = false): Promise<{
       : (typeof payload.preferred_username === "string" ? payload.preferred_username : undefined);
     if (!email) throw new Error("Missing email");
     const verified = email.trim().toLowerCase();
-    rememberVerifiedEmail(verified);
+    await rememberForProjectChoice(verified);
     return { email: verified, source: token ? "bd_session" : "cm_tokens" };
   } catch {
     throw new Error("Please sign in again");
   }
+}
+
+/** Lets db.server pick the Supabase project from this verified email; failure only means the default project. */
+async function rememberForProjectChoice(email: string): Promise<void> {
+  try { (await import("./db.server")).rememberVerifiedEmail(email); } catch { /* default project */ }
 }
 
 async function findActor(email: string) {
