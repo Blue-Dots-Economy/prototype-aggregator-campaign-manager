@@ -8,7 +8,7 @@ import { useAuth } from "@/auth/context";
 import { landingFor } from "@/auth/permissions";
 import { PILOT_SESSION_NOTICE, PILOT_SESSION_NOTICE_KEY } from "@/auth/pilot-session";
 import { BlueDotsMark } from "@/components/layout/BlueDotsMark";
-import { revealFrom, signInTransition } from "@/lib/sign-in-reveal";
+import { revealFrom, signInTransition } from "@/lib/reveal";
 
 export const Route = createFileRoute("/login")({
   head: () => ({

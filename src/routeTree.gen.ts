@@ -24,6 +24,7 @@ import { Route as EcosystemViewRouteImport } from './routes/ecosystem-view'
 import { Route as GlossaryRouteImport } from './routes/glossary'
 import { Route as HomeRouteImport } from './routes/home'
 import { Route as LaunchRouteImport } from './routes/launch'
+import { Route as LiveJobsRouteImport } from './routes/live-jobs'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResultsRouteImport } from './routes/results'
 import { Route as ReviewRouteImport } from './routes/review'
@@ -118,6 +119,11 @@ const HomeRoute = HomeRouteImport.update({
 const LaunchRoute = LaunchRouteImport.update({
   id: '/launch',
   path: '/launch',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LiveJobsRoute = LiveJobsRouteImport.update({
+  id: '/live-jobs',
+  path: '/live-jobs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -239,6 +245,7 @@ export interface FileRoutesByFullPath {
   '/glossary': typeof GlossaryRoute
   '/home': typeof HomeRoute
   '/launch': typeof LaunchRoute
+  '/live-jobs': typeof LiveJobsRoute
   '/login': typeof LoginRoute
   '/results': typeof ResultsRoute
   '/review': typeof ReviewRoute
@@ -276,6 +283,7 @@ export interface FileRoutesByTo {
   '/glossary': typeof GlossaryRoute
   '/home': typeof HomeRoute
   '/launch': typeof LaunchRoute
+  '/live-jobs': typeof LiveJobsRoute
   '/login': typeof LoginRoute
   '/results': typeof ResultsRoute
   '/review': typeof ReviewRoute
@@ -314,6 +322,7 @@ export interface FileRoutesById {
   '/glossary': typeof GlossaryRoute
   '/home': typeof HomeRoute
   '/launch': typeof LaunchRoute
+  '/live-jobs': typeof LiveJobsRoute
   '/login': typeof LoginRoute
   '/results': typeof ResultsRoute
   '/review': typeof ReviewRoute
@@ -353,6 +362,7 @@ export interface FileRouteTypes {
     | '/glossary'
     | '/home'
     | '/launch'
+    | '/live-jobs'
     | '/login'
     | '/results'
     | '/review'
@@ -390,6 +400,7 @@ export interface FileRouteTypes {
     | '/glossary'
     | '/home'
     | '/launch'
+    | '/live-jobs'
     | '/login'
     | '/results'
     | '/review'
@@ -427,6 +438,7 @@ export interface FileRouteTypes {
     | '/glossary'
     | '/home'
     | '/launch'
+    | '/live-jobs'
     | '/login'
     | '/results'
     | '/review'
@@ -465,6 +477,7 @@ export interface RootRouteChildren {
   GlossaryRoute: typeof GlossaryRoute
   HomeRoute: typeof HomeRoute
   LaunchRoute: typeof LaunchRoute
+  LiveJobsRoute: typeof LiveJobsRoute
   LoginRoute: typeof LoginRoute
   ResultsRoute: typeof ResultsRoute
   ReviewRoute: typeof ReviewRoute
@@ -592,6 +605,13 @@ declare module '@tanstack/react-router' {
       path: '/launch'
       fullPath: '/launch'
       preLoaderRoute: typeof LaunchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/live-jobs': {
+      id: '/live-jobs'
+      path: '/live-jobs'
+      fullPath: '/live-jobs'
+      preLoaderRoute: typeof LiveJobsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -753,6 +773,7 @@ const rootRouteChildren: RootRouteChildren = {
   GlossaryRoute: GlossaryRoute,
   HomeRoute: HomeRoute,
   LaunchRoute: LaunchRoute,
+  LiveJobsRoute: LiveJobsRoute,
   LoginRoute: LoginRoute,
   ResultsRoute: ResultsRoute,
   ReviewRoute: ReviewRoute,

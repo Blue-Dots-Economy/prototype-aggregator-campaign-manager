@@ -83,8 +83,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:title", content: "Blue Dots Dashboard" },
       { property: "og:description", content: "Master operations dashboard for voice-AI job-outreach campaigns" },
       { name: "twitter:description", content: "Master operations dashboard for voice-AI job-outreach campaigns" },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/45a59886-eca6-4cd9-b8f4-b02c1a06aae8/id-preview-bde7329d--013d57c2-a89d-4925-a75d-31db897b263f.lovable.app-1782117420656.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/45a59886-eca6-4cd9-b8f4-b02c1a06aae8/id-preview-bde7329d--013d57c2-a89d-4925-a75d-31db897b263f.lovable.app-1782117420656.png" },
+      { property: "og:image", content: "https://bluedotsdashboard.lovable.app/brand/blue-dots-logo.png" },
+      { name: "twitter:image", content: "https://bluedotsdashboard.lovable.app/brand/blue-dots-logo.png" },
       { name: "twitter:card", content: "summary_large_image" },
       { property: "og:type", content: "website" },
     ],
@@ -139,14 +139,15 @@ import { AuthProvider, useAuth } from "../auth/context";
 import { ThemeProvider } from "../lib/theme";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { canAccess, landingFor, canAccessAtlas, isBlueDotsV2Pilot } from "../auth/permissions";
-import { signInTransition } from "../lib/sign-in-reveal";
+import { signInTransition } from "../lib/reveal";
 
 
 function AuthGate({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { isAuthenticated, hydrated, session } = useAuth();
   const navigate = useNavigate();
-  const isPublic = pathname === "/donera";
+  // shortcut: /live-jobs is public (owner decision); remove to put it behind login.
+  const isPublic = pathname === "/donera" || pathname === "/live-jobs";
   const isLogin = pathname === "/login" || pathname === "/auth/callback" || pathname === "/coordinator-login";
   const role = session?.role;
   const isAtlas = pathname === "/atlas" || pathname.startsWith("/atlas/");

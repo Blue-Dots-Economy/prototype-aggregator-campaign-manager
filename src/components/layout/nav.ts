@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   Megaphone,
   PhoneCall,
+  Radio,
   Rocket,
   Settings,
   Stethoscope,
@@ -34,6 +35,7 @@ const SECTIONS: NavSection[] = [
       { to: "/bots", label: "Bots", icon: Bot },
       { to: "/user-level-analysis", label: "My Bluedots", icon: Users },
       { to: "/ecosystem-view", label: "Supply and demand", icon: Scale },
+      { to: "/live-jobs", label: "Live jobs", icon: Radio },
       { to: "/", label: "Campaign overview", icon: LayoutDashboard },
       { to: "/calls", label: "Calls overview", icon: PhoneCall },
     ],
@@ -77,6 +79,7 @@ export const NAV_HIDDEN_FOR: Record<string, string[]> = {
 // Nav links shown only to these emails (lower-cased). Everyone else keeps the links they had.
 export const NAV_ONLY_FOR: Record<string, string[]> = {
   "/calls": ["gaurav.khandelwal@ekstepplus.org"],
+  "/live-jobs": ["gaurav.khandelwal@ekstepplus.org"],
 };
 
 /** Paths whose nav link is hidden for this email (case-insensitive). */

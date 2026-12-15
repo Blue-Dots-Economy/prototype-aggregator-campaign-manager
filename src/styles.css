@@ -52,6 +52,9 @@
 }
 
 :root {
+  --brand-dot: #0074ff;
+  --brand-navy: #283571;
+  --brand-ring: #d6e6f5;
   --radius: 0.75rem;
   --background: oklch(0.985 0.005 180);
   --foreground: oklch(0.22 0.02 200);
@@ -92,6 +95,9 @@
 }
 
 .dark {
+  --brand-dot: #3b8cff;
+  --brand-navy: #c9d6ff;
+  --brand-ring: #1e2f4d;
   --background: oklch(0.17 0.012 170);
   --foreground: oklch(0.97 0.01 175);
   --card: oklch(0.215 0.014 172);

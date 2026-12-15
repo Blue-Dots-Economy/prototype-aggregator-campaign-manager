@@ -105,3 +105,18 @@ export function summarizeSeekers(seekers: Seeker[]) {
     usersMulti: [...users.values()].filter(n => n > 1).length, usersWithApps: usersWithApps.size,
     lifecycle, signalByStatus };
 }
+export type RecommendedActionKind = "profile" | "followup" | "share" | "nudge" | "winback" | "none";
+export type RecommendedAction = { kind: RecommendedActionKind; label: string };
+type ActionInput = Pick<Seeker, "profileSignal" | "pending" | "status" | "applications" | "profileFieldChecks">;
+/** First matching rule wins (owner-defined order). */
+export function recommendAction(s: ActionInput): RecommendedAction {
+  const missing = s.profileFieldChecks.filter((f) => !f.passed).map((f) => f.label);
+  const complete = { kind: "profile" as const, label: missing.length ? `Complete profile: ${missing.join(", ")}` : "Complete profile" };
+  if (s.profileSignal === "Weak") return complete;
+  if (s.pending > 0) return { kind: "followup", label: `Follow up on ${s.pending} pending application${s.pending === 1 ? "" : "s"}` };
+  if (s.status === "New" && s.applications === 0) return { kind: "share", label: "Share matching jobs" };
+  if (s.status === "At Risk") return { kind: "nudge", label: "Nudge to apply again" };
+  if (s.status === "Inactive") return { kind: "winback", label: "Win-back call" };
+  if (s.profileSignal === "Moderate") return complete;
+  return { kind: "none", label: "No action needed" };
+}

@@ -51,3 +51,7 @@
 - Cron hooks share a length-checked timingSafeEqual secret comparison and reject unset secrets; this prevents unauthenticated scheduler execution.
 - Raya list upserts separate rows with and without outputs, preserve detail-derived columns, and revisit the previous three hours; one running slot covers every trigger and expires at the run budget plus two minutes to avoid races and stale final statuses.
 - Sheet job arrays retain structured JSON elements; only the server-function response boundary narrows them to serializable JSON because unknown[] is not an RPC-safe type.
+
+## Public server functions (no auth middleware, by owner decision)
+- `getLiveJobCounts` (`src/lib/live-jobs.functions.ts`) and the `/live-jobs` page: aggregate UP/KA job counts only, 5 s shared cache; never add names, contacts or IDs to its response.
+- The sign-in circle transition sets `signInTransition.active` (`src/lib/reveal.ts`) so AuthGate does not redirect off /login mid-animation.
