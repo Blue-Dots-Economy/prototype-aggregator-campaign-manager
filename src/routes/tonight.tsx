@@ -4,9 +4,9 @@ import { istDay } from "@/lib/autopilot/model";
 
 const head = () => ({ meta: [
   { title: "Call Planner | Blue Dots Dashboard" },
-  { name: "description", content: "Admin review of read-only Autopilot draft calling plans." },
+  { name: "description", content: "Review and approve Autopilot calling plans before the nightly deadline." },
   { property: "og:title", content: "Call Planner | Blue Dots Dashboard" },
-  { property: "og:description", content: "Admin review of read-only Autopilot draft calling plans." },
+  { property: "og:description", content: "Review and approve Autopilot calling plans before the nightly deadline." },
   { property: "og:type", content: "website" },
   { name: "twitter:card", content: "summary" },
   { name: "robots", content: "noindex,nofollow" },

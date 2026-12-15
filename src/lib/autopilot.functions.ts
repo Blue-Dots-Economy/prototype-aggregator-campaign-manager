@@ -1,10 +1,19 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createMiddleware, createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { calendarDayInput, campaignRulesInput, editItemInput } from "./autopilot/settings";
 
 const dayInput = z.object({ day: calendarDayInput.optional() }).strict();
 const planInput = z.object({ planId: z.number().int().positive(), page: z.number().int().min(1).max(100_000).default(1) }).strict();
 const phoneInput = z.object({ phone: z.string().min(1).max(30) }).strict();
+const approvalPreviewInput = z.object({ planId: z.number().int().positive(), builtAt: z.string().min(1).max(80) }).strict();
+const approvalInput = approvalPreviewInput.extend({ confirmation: z.string().max(100) }).strict();
+
+const approvalSession = createMiddleware({ type: "function" }).server(async ({ next }) => {
+  const { requirePilot, requireLaunch } = await import("./write-auth.server");
+  await requirePilot();
+  const actor = await requireLaunch();
+  return next({ context: { actor } });
+});
 
 async function day(value?: string): Promise<string> {
   return value ?? (await import("./autopilot/model")).istDay();
@@ -97,6 +106,22 @@ export const rejectPlanFn = createServerFn({ method: "POST" }).inputValidator((i
     const { sbFor } = await import("./db.server");
     const { rejectAutopilotPlan } = await import("./autopilot/edit.server");
     return rejectAutopilotPlan(sbFor(), data.planId, actor);
+  });
+
+export const previewApprovalFn = createServerFn({ method: "POST" }).middleware([approvalSession])
+  .inputValidator((input) => approvalPreviewInput.parse(input))
+  .handler(async ({ data }) => {
+    const { sbFor } = await import("./db.server");
+    const { previewAutopilotApproval } = await import("./autopilot/approval.server");
+    return previewAutopilotApproval(sbFor(), data);
+  });
+
+export const approvePlanFn = createServerFn({ method: "POST" }).middleware([approvalSession])
+  .inputValidator((input) => approvalInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const { sbFor } = await import("./db.server");
+    const { approveAutopilotPlan } = await import("./autopilot/approval.server");
+    return approveAutopilotPlan(sbFor(), data, context.actor);
   });
 
 export const setAutopilotSettingsFn = createServerFn({ method: "POST" }).inputValidator((input) => campaignRulesInput.parse(input))

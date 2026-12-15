@@ -11,9 +11,9 @@ export const Route = createFileRoute("/tonight_/$city")({
   beforeLoad: ({ params }) => { if (params.city !== "gzb" && params.city !== "hubli") throw notFound(); },
   head: () => ({ meta: [
     { title: "Autopilot draft lists | Blue Dots Dashboard" },
-    { name: "description", content: "Admin review of one city’s read-only Autopilot draft lists." },
+    { name: "description", content: "Review, confirm and schedule one city’s Autopilot calling lists." },
     { property: "og:title", content: "Autopilot draft lists | Blue Dots Dashboard" },
-    { property: "og:description", content: "Admin review of one city’s read-only Autopilot draft lists." },
+    { property: "og:description", content: "Review, confirm and schedule one city’s Autopilot calling lists." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
     { name: "robots", content: "noindex,nofollow" },

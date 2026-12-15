@@ -3,7 +3,7 @@ import { ACTIVE_BATCH_STATUSES, pickBatchConcurrency } from "@/lib/concurrency.m
 import { masterClient } from "@/lib/master-cohort.server";
 import { cycleStart, heldOut } from "./holdout";
 import {
-  AUTOPILOT_CITIES, AUTOPILOT_DEFAULTS, masterRegion, weekdayIst,
+  SCHEDULED_CITIES, AUTOPILOT_DEFAULTS, isScheduledCity, masterRegion, weekdayIst,
   type AutopilotCity, type AutopilotCampaignRule,
 } from "./model";
 import { assertBuildWindow, capLines, peopleFor, split, STATUS_ORDER } from "./plan";
@@ -59,14 +59,16 @@ function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
-async function localConcurrency(db: SupabaseClient): Promise<{ free: number; warnings: string[] }> {
+export async function localConcurrency(db: SupabaseClient): Promise<{ free: number; warnings: string[]; batchIds: string[] }> {
   const { data, error } = await db.from("raya_batches").select("batch_id,status,raw,synced_at")
     .order("synced_at", { ascending: false }).limit(500);
   if (error) throw new Error(error.message);
   let used = 0;
   let unknown = 0;
+  const batchIds: string[] = [];
   for (const batch of data ?? []) {
     if (!ACTIVE_BATCH_STATUSES.has(String(batch.status ?? "").toLowerCase().trim())) continue;
+    batchIds.push(String(batch.batch_id));
     const concurrency = pickBatchConcurrency(record(batch.raw));
     if (concurrency) used += concurrency;
     else unknown += 1;
@@ -74,6 +76,7 @@ async function localConcurrency(db: SupabaseClient): Promise<{ free: number; war
   return {
     free: Math.max(0, AUTOPILOT_DEFAULTS.cap - used),
     warnings: unknown ? [`${unknown} active synced batch(es) have no saved concurrency; their usage is counted as zero for this draft.`] : [],
+    batchIds,
   };
 }
 
@@ -105,7 +108,7 @@ async function recentApprovedKeys(db: SupabaseClient, today: string): Promise<Se
   return keys;
 }
 
-async function statusMap(db: SupabaseClient, keys: Set<string>): Promise<Map<string, AutopilotContactStatus>> {
+export async function statusMap(db: SupabaseClient, keys: Set<string>): Promise<Map<string, AutopilotContactStatus>> {
   const result = new Map<string, AutopilotContactStatus>();
   const all = [...keys];
   for (let from = 0; from < all.length; from += 400) {
@@ -145,11 +148,11 @@ export async function buildAutopilotPlans(today: string, options: AutopilotBuild
   const { free, warnings: capacityWarnings } = await localConcurrency(db);
   warnings.push(...capacityWarnings);
   const avgMin = await averageCallMinutes(db);
-  const rules = settings.campaigns.filter((rule) => rule.weekdays.includes(weekdayIst(today)));
+  const rules = settings.campaigns.filter((rule) => isScheduledCity(rule.city) && rule.weekdays.includes(weekdayIst(today)));
 
   const claims = new Map<AutopilotCity, { id: number; claim: string }>();
   const plans: AutopilotBuildResult["plans"] = [];
-  for (const city of AUTOPILOT_CITIES) {
+  for (const city of SCHEDULED_CITIES) {
     const claim = await claimCity(db, city, today);
     if (claim) claims.set(city, claim);
     else {
@@ -225,12 +228,12 @@ export async function buildAutopilotPlans(today: string, options: AutopilotBuild
     if (!rules.length) warnings.push("No campaign rules are enabled for this weekday.");
     if (free <= 0) warnings.push("No concurrency lines are free in the synced local batches.");
 
-    const cityLines = split(AUTOPILOT_CITIES.filter((city) => claims.has(city)).map((city) => ({
+    const cityLines = split(SCHEDULED_CITIES.filter((city) => claims.has(city)).map((city) => ({
       key: city, people: pools.filter((pool) => pool.rule.city === city).reduce((sum, pool) => sum + pool.eligible.length, 0),
     })), free);
 
     const tonight = new Set<string>();
-    for (const city of AUTOPILOT_CITIES) {
+    for (const city of SCHEDULED_CITIES) {
       const claim = claims.get(city);
       if (!claim) continue;
       const cityPools = pools.filter((pool) => pool.rule.city === city);

@@ -1,5 +1,12 @@
 # Roadmap
 
+- [x] Require pilot access before launch-role authorization for Autopilot approval; hide approval from non-pilot users and verify tests/build.
+- [x] Restrict Autopilot builds, Tonight and approval to Ghaziabad while retaining read-only Hubli plans and saved rules.
+- [x] Remove Hubli from new-launch choices and enforce one shared server refusal without changing sync, reads, stop or update.
+- [x] Add Hubli/GZB policy regression tests; verify typecheck, full suite and production build without SQL or live launches.
+- [x] Add typed, atomically claimed Autopilot approval with a no-write preview and final per-person safety re-check.
+- [x] Launch approved lists through shared Raya helpers with late cuts, free-line allocation and independent per-list outcomes.
+- [x] Update Tonight/plan states and glossary; run rule, authorization, typecheck, build and non-dialling browser checks.
 - [x] Add private Autopilot Phase A settings, draft plans, contact statuses, holdouts, DNC and count-only audit storage.
 - [x] Add tested status/holdout/list-sizing rules, atomic local plan builds, admin edits, Tonight and settings pages, legacy redirects and fail-closed cron jobs.
 - [x] Verify no Raya calls or batch writes, admin-only navigation/pages, local draft build/edit/save/DNC flows, typecheck, production build and browser states.

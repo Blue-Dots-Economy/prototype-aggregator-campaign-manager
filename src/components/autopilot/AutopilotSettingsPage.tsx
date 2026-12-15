@@ -37,7 +37,7 @@ export function AutopilotSettingsPage() {
   const removeMutation = useMutation({ mutationFn: removeDnc, onSuccess: invalidate, onError: (error) => toast.error(error.message) });
   const lookupMutation = useMutation({ mutationFn: lookup, onError: (error) => toast.error(error.message) });
   const runBuild = () => {
-    if (window.confirm("Build now / rebuild drafts for Ghaziabad and Hubli-Dharwad? Existing draft edits will be lost. Approved, rejected and expired plans are not touched.")) buildMutation.mutate();
+    if (window.confirm("Build now / rebuild the Ghaziabad draft? Existing draft edits will be lost. Approved, rejected and expired plans are not touched.")) buildMutation.mutate();
   };
   const update = (index: number, patch: Partial<AutopilotCampaignRule>) => setRules((current) => current.map((rule, i) => i === index ? { ...rule, ...patch } : rule));
   const addRule = () => {
@@ -48,14 +48,15 @@ export function AutopilotSettingsPage() {
   return <div className="space-y-6">
     <div>
       <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2"><Link to="/tonight" search={{}}><ArrowLeft className="h-4 w-4" />Tonight</Link></Button>
-      <PageHeader title="Autopilot settings" purpose="Choose which bots build each city's draft calling lists, and manage calling rules and do-not-call numbers. Admin only; nothing is sent to Raya in this phase." sources={["app"]} />
+      <PageHeader title="Autopilot settings" purpose="Choose which bots build Ghaziabad's draft calling lists, and manage calling rules and do-not-call numbers." sources={["app"]} />
     </div>
     {settings.isPending ? <Panel><p className="text-sm text-muted-foreground">Loading source rules…</p></Panel> : settings.isError ? <Panel><div className="flex items-center gap-3 text-sm text-destructive"><AlertCircle className="h-4 w-4" />Could not load settings.<Button size="sm" variant="outline" onClick={() => settings.refetch()}><RefreshCw className="h-4 w-4" />Retry</Button></div></Panel> : <>
       <Panel title="Campaign sources" description="Bots come from the registered program agents; no agent ID is hard-coded.">
         <div className="space-y-4">
+          {rules.some((rule) => rule.city === "hubli") ? <p className="rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">Hubli-Dharwad campaigns are run outside this dashboard. Saved Hubli source rules remain here but are ignored by builds.</p> : null}
           {rules.length ? rules.map((rule, index) => <div key={`${rule.agentId}-${index}`} className="rounded-md border p-4 space-y-3">
             <div className="grid gap-3 md:grid-cols-4">
-              <div><Label className="text-xs">City</Label><select aria-label={`City for rule ${index + 1}`} className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm" value={rule.city} onChange={(event) => update(index, { city: event.target.value === "hubli" ? "hubli" : "gzb" })}><option value="gzb">Ghaziabad</option><option value="hubli">Hubli-Dharwad</option></select></div>
+              <div><Label className="text-xs">City</Label>{rule.city === "hubli" ? <div className="mt-1 flex h-9 items-center rounded-md border bg-muted/30 px-2 text-sm text-muted-foreground">Hubli-Dharwad</div> : <select aria-label={`City for rule ${index + 1}`} className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm" value="gzb" onChange={() => update(index, { city: "gzb" })}><option value="gzb">Ghaziabad</option></select>}</div>
               <div className="md:col-span-2"><Label className="text-xs">Registered bot</Label><select aria-label={`Bot for rule ${index + 1}`} className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm" value={rule.agentId} onChange={(event) => { const agent = settings.data.agents.find((item) => item.agentId === event.target.value); if (agent) update(index, { agentId: agent.agentId, agentName: agent.name, program: agent.program === "dkb" ? "dkb" : "kkb", audience: agent.program === "dkb" ? "employers" : "seekers" }); }}>{settings.data.agents.map((agent) => <option key={agent.agentId} value={agent.agentId}>{agent.name} · {agent.program.toUpperCase()}</option>)}</select></div>
               <div><Label className="text-xs">Source region</Label><Input aria-label={`Region for rule ${index + 1}`} value={rule.region} onChange={(event) => update(index, { region: event.target.value })} /></div>
             </div>

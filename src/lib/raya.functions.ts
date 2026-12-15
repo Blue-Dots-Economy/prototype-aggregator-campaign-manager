@@ -2,7 +2,7 @@
 // inside .handler() and never sent to the browser.
 
 import { createServerFn } from "@tanstack/react-start";
-import { delay, rayaFetch, RayaApiError } from "./raya-api";
+import { delay, rayaFetch } from "./raya-api";
 
 export interface RayaContact {
   contact_name: string;
@@ -32,72 +32,8 @@ export const rayaCreateBatch = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requireLaunch } = await import("./write-auth.server");
     await requireLaunch();
-    const body = {
-      agent_id: data.agentId,
-      batch_name: data.batchName,
-      contacts: data.contacts,
-    };
-    let res: any;
-    try {
-      res = await rayaFetch("/batch", { method: "POST", json: body });
-    } catch (e) {
-      // Raya 400 validation: { status:"error", message, errors:[{row,field,...}] }
-      if (e instanceof RayaApiError && e.body && typeof e.body === "object") {
-        const b = e.body as Record<string, any>;
-        if (b.status === "error" || Array.isArray(b.errors)) {
-          return {
-            ok: false as const,
-            batchId: null,
-            validation: {
-              message: b.message ?? "Validation failed",
-              totalRows: b.totalRows,
-              validRows: b.validRows,
-              invalidRows: b.invalidRows,
-              errors: Array.isArray(b.errors) ? b.errors : [],
-            },
-          };
-        }
-      }
-      throw e;
-    }
-
-    const r = (res ?? {}) as Record<string, any>;
-    // Raya success uses camelCase `batchId` (number). Fall back to other common keys.
-    const rawId =
-      r.batchId ??
-      r.batch_id ??
-      r.id ??
-      r.data?.batchId ??
-      r.data?.batch_id ??
-      r.data?.id ??
-      r.batch?.id ??
-      r.batch?.batchId;
-
-    if (r.status === "error" || (!rawId && typeof r.invalidRows === "number" && r.invalidRows > 0)) {
-      return {
-        ok: false as const,
-        batchId: null,
-        validation: {
-          message: r.message ?? "Validation failed",
-          totalRows: r.totalRows,
-          validRows: r.validRows,
-          invalidRows: r.invalidRows,
-          errors: Array.isArray(r.errors) ? r.errors : [],
-        },
-      };
-    }
-
-    if (!rawId) throw new Error("Raya did not return a batchId.");
-
-    return {
-      ok: true as const,
-      batchId: String(rawId),
-      totalRows: r.totalRows,
-      validRows: r.validRows,
-      invalidRows: r.invalidRows,
-      contactsInserted: r.contactsInserted,
-      message: r.message,
-    };
+    const { createRayaBatch } = await import("./raya-launch.server");
+    return createRayaBatch(data);
   });
 
 // ---------- startBatch ----------
@@ -126,29 +62,8 @@ export const rayaStartBatch = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requireLaunch } = await import("./write-auth.server");
     await requireLaunch();
-    const { CONCURRENCY_CAP_DEFAULT } = await import("./concurrency.functions");
-    const { readConcurrencyUsage } = await import("./concurrency-usage.server");
-    const { checkLaunchCapacity } = await import("./launch-safety");
-    const usage = await readConcurrencyUsage(CONCURRENCY_CAP_DEFAULT);
-    // A retried start of this same batch must not count its own lines against it.
-    const used = usage.batches.filter((b) => b.batchId !== data.batchId).reduce((s, b) => s + b.concurrency, 0);
-    const capacity = checkLaunchCapacity(data.concurrency, { used, partial: usage.partial }, CONCURRENCY_CAP_DEFAULT);
-    if (!capacity.ok) throw new Error(capacity.reason);
-    await delay(1_500);
-    const body: Record<string, any> = {};
-    if (data.schedule) body.schedule = data.schedule;
-    if (typeof data.maxRetries === "number") body.max_retries = data.maxRetries;
-    if (typeof data.retryAfterHrs === "number") body.retry_after_hrs = data.retryAfterHrs;
-    body.concurrency = data.concurrency;
-    // Raya requires selected_statuses on /batch/:id/start. Default to ["Pending"]
-    // which dials freshly-uploaded contacts. Including "Unanswered"/"Failed"
-    // immediately re-calls those contacts (resume mode).
-    body.selected_statuses =
-      data.selectedStatuses && data.selectedStatuses.length ? data.selectedStatuses : ["Pending"];
-    return (await rayaFetch(`/batch/${encodeURIComponent(data.batchId)}/start`, {
-      method: "POST",
-      json: body,
-    })) as Record<string, any>;
+    const { startRayaBatch } = await import("./raya-launch.server");
+    return startRayaBatch(data);
   });
 
 // ---------- listAgents ----------
@@ -384,6 +299,14 @@ export const rayaInitiateCall = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requireLaunch } = await import("./write-auth.server");
     await requireLaunch();
+    const { assertRayaLaunchAllowed } = await import("./raya-launch.server");
+    await assertRayaLaunchAllowed({
+      agentId: data.agentId,
+      region: data.agentArgs?.["region"] ?? data.agentArgs?.["_region"] ?? null,
+      city: data.agentArgs?.["city"] ?? null,
+      cityCampaign: data.agentArgs?.["city_campaign"] ?? null,
+      language: data.agentArgs?.["language"] ?? null,
+    });
     const body = {
       agent_id: data.agentId,
       to_number: data.toNumber,

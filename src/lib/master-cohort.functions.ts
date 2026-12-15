@@ -57,6 +57,8 @@ export const createMasterBatch = createServerFn({ method: "POST" })
     await requireLaunch();
     if (!data.agentId) throw new Error("Missing agent id.");
     if (!data.batchName) throw new Error("Missing batch name.");
+    const { assertRayaLaunchAllowed } = await import("./raya-launch.server");
+    await assertRayaLaunchAllowed({ agentId: data.agentId, batchName: data.batchName, region: data.filters.region });
     const { masterClient } = await import("./master-cohort.server");
     const client = masterClient();
     if (!client) throw new Error("Master record source isn't configured (NEW_SUPABASE_* missing).");
@@ -65,6 +67,7 @@ export const createMasterBatch = createServerFn({ method: "POST" })
     const p = (res ?? {}) as { contacts?: Array<Record<string, string>>; enrichedCount?: number };
     const contacts = Array.isArray(p.contacts) ? p.contacts : [];
     if (contacts.length === 0) throw new Error("No contacts matched the filters.");
+    await assertRayaLaunchAllowed({ agentId: data.agentId, batchName: data.batchName, region: data.filters.region, contacts });
 
     const r = (await rayaFetch("/batch", {
       method: "POST",

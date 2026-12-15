@@ -66,6 +66,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useExplain } from "@/components/explain/ExplainContext";
 import { BatchSizeChoice, RetriesTimeline, SafetyChecklist, SplitLaunch, WindowPresets } from "@/components/v2/launch/LaunchPilot";
 import { evaluateChecklist } from "@/lib/v2/launch-plan";
+import { hasHubliLaunchMarker, rayaLaunchRefusal } from "@/lib/raya-launch-policy";
 
 export const Route = createFileRoute("/launch")({
   head: () => ({ meta: [{ title: "Launch | Blue Dots Dashboard" }, { name: "description", content: "Create and schedule Blue Dots campaigns." }, { property: "og:title", content: "Launch | Blue Dots Dashboard" }, { property: "og:description", content: "Create and schedule Blue Dots campaigns." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -180,7 +181,6 @@ function LaunchWizard() {
 
   // Derive language + city_campaign from region.
   const regionInfo = useMemo(() => {
-    if (region === "KA") return { language: "Kannada", city: "Hubli-Dharwad" };
     if (region === "GZB") return { language: "Hindi", city: "Ghaziabad" };
     return { language: "", city: "" };
   }, [region]);
@@ -276,19 +276,26 @@ function LaunchWizard() {
     retry: false,
   });
 
+  const launchAgents = useMemo(() => (agentsQuery.data ?? []).filter((agent) => rayaLaunchRefusal({
+    agentId: agent.agent_id, agentName: agent.name,
+  }) === null), [agentsQuery.data]);
+
   useEffect(() => {
-    if (!agentName && agentsQuery.data && agentId) {
-      const found = agentsQuery.data.find((a) => a.agent_id === agentId);
+    if (agentsQuery.data && agentId && !launchAgents.some((agent) => agent.agent_id === agentId)) {
+      setAgentId("");
+      setAgentName("");
+    } else if (!agentName && agentId) {
+      const found = launchAgents.find((a) => a.agent_id === agentId);
       if (found) setAgentName(found.name);
     }
-  }, [agentsQuery.data, agentId, agentName]);
+  }, [agentsQuery.data, launchAgents, agentId, agentName]);
 
   const next = () => setStep((s) => Math.min(STEPS.length - 1, s + 1));
   const back = () => setStep((s) => Math.max(0, s - 1));
 
   const canNext = useMemo(() => {
     if (step === 0) return !!program;
-    if (step === 1) return !!agentId;
+    if (step === 1) return launchAgents.some((agent) => agent.agent_id === agentId);
     if (step === 2) {
       if (source === "cohort") return seekers !== null && !seekersLoading && !seekersError && cohortContacts.length > 0;
       if (source === "pick") return pickCount > 0;
@@ -307,7 +314,7 @@ function LaunchWizard() {
       return true;
     }
     return true;
-  }, [step, program, agentId, report, validating, proceedInvalid, schedule, concurrency, maxRetries, retryAfterHrs, available, usageUnknown, source, seekers, seekersLoading, seekersError, cohortContacts.length, pickCount, region, windowEnded, checksOk]);
+  }, [step, program, agentId, launchAgents, report, validating, proceedInvalid, schedule, concurrency, maxRetries, retryAfterHrs, available, usageUnknown, source, seekers, seekersLoading, seekersError, cohortContacts.length, pickCount, region, windowEnded, checksOk]);
 
   const pickFilters = (): MasterFilters => ({
     program,
@@ -324,7 +331,9 @@ function LaunchWizard() {
     setParsed(null);
     setReport(null);
     setProceedInvalid(false);
-    setRegion(detectRegionFromFilename(f.name) ?? "");
+    // Hubli is not launched from this dashboard, so a KA file name leaves the region for the user to pick.
+    const detected = detectRegionFromFilename(f.name);
+    setRegion(detected === "GZB" ? detected : "");
     setValidating(true);
     try {
       const text = await f.text();
@@ -687,25 +696,25 @@ function LaunchWizard() {
               {(agentsQuery.error as Error).message}
             </div>
           )}
-          {agentsQuery.data && agentsQuery.data.length === 0 && (
+          {agentsQuery.data && launchAgents.length === 0 && (
             <div className="rounded-md border border-dashed px-4 py-6 text-sm text-muted-foreground">
               No agents saved for {program.toUpperCase()}.{" "}
               <Link to="/settings" className="text-brand underline">Add one in the Agents section</Link>.
             </div>
           )}
-          {agentsQuery.data && agentsQuery.data.length > 0 && (
+          {agentsQuery.data && launchAgents.length > 0 && (
             <div className="space-y-2 max-w-xl">
               <Label>Raya agent</Label>
               <Select
                 value={agentId}
                 onValueChange={(v) => {
                   setAgentId(v);
-                  setAgentName(agentsQuery.data?.find((a) => a.agent_id === v)?.name ?? "");
+                  setAgentName(launchAgents.find((a) => a.agent_id === v)?.name ?? "");
                 }}
               >
                 <SelectTrigger><SelectValue placeholder="Select an agent" /></SelectTrigger>
                 <SelectContent>
-                  {agentsQuery.data.map((a) => (
+                  {launchAgents.map((a) => (
                     <SelectItem key={a.id} value={a.agent_id}>
                       <div className="flex flex-col">
                         <span>{a.name} — <span className="font-mono text-[10px] opacity-60">{a.agent_id}</span></span>
@@ -1182,7 +1191,6 @@ function UploadStep({
             <Select value={region} onValueChange={setRegion}>
               <SelectTrigger className="h-8"><SelectValue placeholder="Pick the region" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="KA">KA · Kannada · Hubli</SelectItem>
                 <SelectItem value="GZB">GZB · Hindi · Ghaziabad</SelectItem>
               </SelectContent>
             </Select>
@@ -1463,7 +1471,7 @@ function PickDataStep({
             <SelectTrigger className="mt-1"><SelectValue placeholder="All regions" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="__all">All regions</SelectItem>
-              {(preview?.regions ?? []).map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+              {(preview?.regions ?? []).filter((region) => !hasHubliLaunchMarker(region)).map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>

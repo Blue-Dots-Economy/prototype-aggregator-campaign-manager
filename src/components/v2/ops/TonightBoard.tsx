@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertCircle, AlertTriangle, ArrowRight, LockKeyhole, RefreshCw, Settings } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowRight, RefreshCw, Settings } from "lucide-react";
 import { getPlanFn, tonightFn } from "@/lib/autopilot.functions";
-import { AUTOPILOT_CITIES, AUTOPILOT_DEFAULTS, cityLabel, istDay } from "@/lib/autopilot/model";
+import { AUTOPILOT_CITIES, AUTOPILOT_DEFAULTS, cityLabel, istDay, SCHEDULED_CITIES } from "@/lib/autopilot/model";
 import type { PlanDetailDto, PlanSummaryDto, TonightDto } from "@/lib/autopilot/types";
 import { restRulesApplied, timeLeft } from "@/lib/v2/ops-tonight";
 import { useConcurrencyUsage } from "@/hooks/useConcurrencyUsage";
@@ -36,6 +36,10 @@ function stateText(plan: PlanSummaryDto | undefined): string {
   if (!plan) return "Not built yet";
   if (plan.status === "draft" && !plan.completedAt) return "Being built";
   if (plan.status === "draft") return "Waiting for review";
+  if (plan.status === "approved" && plan.launchStatus === "scheduled") return "Approved; scheduled for 17:00 IST";
+  if (plan.status === "approved" && plan.launchStatus === "started") return "Approved; started";
+  if (plan.status === "approved" && plan.launchStatus === "failed") return "Approved; lists failed";
+  if (plan.status === "approved") return "Approved; preparing lists";
   return plan.status.charAt(0).toUpperCase() + plan.status.slice(1);
 }
 
@@ -79,12 +83,11 @@ function CityCard({ city, day, plan, detail, freeLines }: {
       <Fact label="Build cut-off"><Countdown day={day} at={BUILD_CUTOFF} /></Fact>
       <Fact label="Review deadline"><Countdown day={day} at={REVIEW_DEADLINE} /></Fact>
     </dl>
+    {plan?.failedLists ? <p className="mt-3 text-xs text-destructive">{plan.failedLists} list{plan.failedLists === 1 ? "" : "s"} failed; open the plan for reasons.</p> : null}
     {plan?.warnings.length ? <ul className="mt-3 space-y-1 rounded-md bg-muted/50 p-3 text-xs text-muted-foreground">{plan.warnings.map((w) => <li key={w}>{w}</li>)}</ul> : null}
     <div className="mt-4 flex flex-wrap items-center gap-2">
-      {/* Phase A: no approve server function exists, so the single approve action stays locked. */}
-      <Button disabled title="Approval is turned off until Phase B."><LockKeyhole className="h-4 w-4" />Approve (not enabled yet)</Button>
       {plan
-        ? <Button asChild variant="outline"><Link to="/tonight/$city" params={{ city }} search={{ day, page: 1 }}>Review and edit lists<ArrowRight className="h-4 w-4" /></Link></Button>
+        ? <Button asChild variant="outline"><Link to="/tonight/$city" params={{ city }} search={{ day, page: 1 }}>Review and approve lists<ArrowRight className="h-4 w-4" /></Link></Button>
         : <span className="text-xs text-muted-foreground">Build drafts from Autopilot settings before {BUILD_CUTOFF} IST.</span>}
     </div>
   </section>;
@@ -130,12 +133,12 @@ export function TonightBoard({ day, onDay }: { day: string; onDay: (day: string)
         <p className="mt-1 text-foreground">The local Raya copy holds 0 calls, so everyone looks New, rest rules cannot see who was called recently, and last night shows nothing. Check <Link to="/data" className="font-medium underline">Data and sync</Link> before approving.</p>
       </div>
     </div>}
-    <p className="rounded-md border border-brand/20 bg-brand-soft px-4 py-3 text-sm text-brand">Approval is turned off in Phase A. These plans never create, start or change a Raya batch.</p>
+    <p className="rounded-md border border-brand/20 bg-brand-soft px-4 py-3 text-sm text-brand">Approval runs a final safety re-check, removes anyone no longer callable, and schedules or starts each eligible list on Raya.</p>
     {query.isPending ? <Panel><p className="text-sm text-muted-foreground">Loading tonight's plans…</p></Panel> : query.isError ? (
       <Panel><div className="flex items-center gap-3 text-sm text-destructive"><AlertCircle className="h-4 w-4" /><span>Could not load the plans.</span><Button variant="outline" size="sm" onClick={() => query.refetch()}><RefreshCw className="h-4 w-4" />Retry</Button></div></Panel>
     ) : <>
       <div className="grid gap-4 lg:grid-cols-2">
-        {AUTOPILOT_CITIES.map((city) => {
+        {SCHEDULED_CITIES.map((city) => {
           const index = plans.findIndex((p) => p.city === city);
           return <CityCard key={city} city={city} day={day} plan={plans[index]} detail={index >= 0 ? details[index]?.data : undefined} freeLines={freeLines} />;
         })}

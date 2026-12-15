@@ -23,6 +23,7 @@ function summary(row: Record<string, unknown>): PlanSummaryDto {
     builtAt: row["built_at"] ? String(row["built_at"]) : null,
     completedAt: row["completed_at"] ? String(row["completed_at"]) : null,
     lists: Number(row["lists"] ?? 0), people: Number(row["people"] ?? 0),
+    launchStatus: null, failedLists: 0,
   };
 }
 
@@ -32,9 +33,32 @@ export async function loadTonight(db: SupabaseClient, day: string): Promise<Toni
   const value = (data ?? {}) as Record<string, unknown>;
   const manual = Array.isArray(value["manualBatches"]) ? value["manualBatches"] as Array<Record<string, unknown>> : [];
   const last = (value["lastNight"] ?? {}) as Record<string, unknown>;
+  const plans = (Array.isArray(value["plans"]) ? value["plans"] as Array<Record<string, unknown>> : []).map(summary);
+  const approvedIds = plans.filter((plan) => plan.status === "approved").map((plan) => plan.id);
+  const outcomes = new Map<number, string[]>();
+  if (approvedIds.length) {
+    const { data: items, error: launchError } = await db.from("autopilot_plan_items").select("plan_id,left_out")
+      .in("plan_id", approvedIds).limit(60);
+    if (launchError) throw new Error(launchError.message);
+    for (const item of items ?? []) {
+      const left = item.left_out && typeof item.left_out === "object" && !Array.isArray(item.left_out)
+        ? item.left_out as Record<string, unknown> : {};
+      const launch = left["launch"];
+      const status = launch && typeof launch === "object" && !Array.isArray(launch)
+        ? String((launch as Record<string, unknown>)["status"] ?? "") : "";
+      outcomes.set(item.plan_id, [...(outcomes.get(item.plan_id) ?? []), status]);
+    }
+  }
   return {
     day,
-    plans: (Array.isArray(value["plans"]) ? value["plans"] as Array<Record<string, unknown>> : []).map(summary),
+    plans: plans.map((plan) => {
+      const statuses = outcomes.get(plan.id) ?? [];
+      const failedLists = statuses.filter((status) => status === "failed").length;
+      const launchStatus = statuses.includes("started") ? "started" as const
+        : statuses.includes("scheduled") ? "scheduled" as const
+          : failedLists > 0 && failedLists === statuses.length ? "failed" as const : null;
+      return { ...plan, launchStatus, failedLists };
+    }),
     manualBatches: manual.map((row) => ({
       batchId: String(row["batchId"] ?? ""), name: row["name"] ? String(row["name"]) : null,
       agent: row["agent"] ? String(row["agent"]) : null, program: String(row["program"] ?? ""),
@@ -50,7 +74,7 @@ export async function listAutopilotPlans(db: SupabaseClient, day: string): Promi
 export async function getAutopilotPlan(db: SupabaseClient, planId: number, requestedPage: number, admin: boolean): Promise<PlanDetailDto | null> {
   const page = Math.max(1, Math.min(100_000, Math.floor(requestedPage)));
   const [{ data: plan, error }, { data: items, error: itemsError }, agents] = await Promise.all([
-    db.from("autopilot_plans").select("id,city,day,status,lines,warnings,built_at,completed_at").eq("id", planId).maybeSingle(),
+    db.from("autopilot_plans").select("id,city,day,status,lines,warnings,built_at,completed_at,approved_at,removed_on_approve").eq("id", planId).maybeSingle(),
     db.from("autopilot_plan_items").select("id,position,agent_id,audience,people,concurrency,why,left_out,contacts,batch_id")
       .eq("plan_id", planId).order("position").limit(30),
     registeredAutopilotAgents(db),
@@ -70,17 +94,26 @@ export async function getAutopilotPlan(db: SupabaseClient, planId: number, reque
         status: String(contact["status"] ?? "new") as AutopilotStatus,
       };
     });
+    const left = item.left_out && typeof item.left_out === "object" && !Array.isArray(item.left_out)
+      ? item.left_out as Record<string, unknown> : {};
+    const launch = left["launch"] && typeof left["launch"] === "object" && !Array.isArray(left["launch"])
+      ? left["launch"] as Record<string, unknown> : {};
+    const rawLaunchStatus = String(launch["status"] ?? "");
+    const launchStatus = ["scheduled", "started", "created", "skipped", "failed"].includes(rawLaunchStatus)
+      ? rawLaunchStatus as PlanItemDto["launchStatus"] : null;
     return {
       id: Number(item.id), position: Number(item.position), agentId: item.agent_id,
       agentName: names.get(item.agent_id) ?? item.agent_id, audience: item.audience,
       people: Number(item.people), concurrency: Number(item.concurrency), why: counts(item.why),
       leftOut: counts(item.left_out), contacts, hasMore: all.length > page * 50,
-      batchId: item.batch_id ?? null,
+      batchId: item.batch_id ?? null, launchStatus,
+      launchError: launch["error"] ? String(launch["error"]) : null,
     };
   });
   return {
     id: Number(plan.id), city: plan.city as AutopilotCity, day: plan.day, status: plan.status,
     lines: plan.lines, warnings: strings(plan.warnings), builtAt: plan.built_at, completedAt: plan.completed_at,
+    approvedAt: plan.approved_at ?? null, removedOnApprove: plan.removed_on_approve ?? null,
     items: mapped, page,
   };
 }

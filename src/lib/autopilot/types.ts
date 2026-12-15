@@ -21,6 +21,8 @@ export interface PlanItemDto {
   contacts: PlanContact[];
   hasMore: boolean;
   batchId: string | null;
+  launchStatus: "scheduled" | "started" | "created" | "skipped" | "failed" | null;
+  launchError: string | null;
 }
 
 export interface PlanDetailDto {
@@ -32,6 +34,8 @@ export interface PlanDetailDto {
   warnings: string[];
   builtAt: string | null;
   completedAt: string | null;
+  approvedAt: string | null;
+  removedOnApprove: number | null;
   items: PlanItemDto[];
   page: number;
 }
@@ -47,6 +51,8 @@ export interface PlanSummaryDto {
   completedAt: string | null;
   lists: number;
   people: number;
+  launchStatus: "scheduled" | "started" | "failed" | null;
+  failedLists: number;
 }
 
 export interface TonightDto {

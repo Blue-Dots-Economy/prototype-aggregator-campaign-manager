@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultCampaignRules, masterRegion, weekdayIst } from "./model";
+import { defaultCampaignRules, isScheduledCity, masterRegion, SCHEDULED_CITIES, weekdayIst } from "./model";
 import { validateCampaignRules } from "./settings.server";
 
 const agents = [
@@ -19,6 +19,13 @@ describe("Autopilot source defaults", () => {
     ]);
     expect(rules.find((rule) => rule.agentId === "live-employer")?.audience).toBe("employers");
     expect(rules.some((rule) => rule.agentId === "unknown")).toBe(false);
+  });
+  it("keeps saved Hubli rules available but excludes them from scheduled builds", () => {
+    const rules = defaultCampaignRules(agents);
+    expect(rules.some((rule) => rule.city === "hubli")).toBe(true);
+    expect(SCHEDULED_CITIES).toEqual(["gzb"]);
+    expect(rules.filter((rule) => isScheduledCity(rule.city)).map((rule) => rule.agentId)).toEqual(["live-employer", "live-hi"]);
+    expect(isScheduledCity("hubli")).toBe(false);
   });
   it("maps editable source defaults to confirmed source region labels", () => {
     expect(masterRegion("gzb")).toBe("Ghaziabad");

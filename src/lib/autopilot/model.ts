@@ -1,7 +1,12 @@
 import { agentCity, CITY_LABELS, type ResultsCity } from "@/lib/results-cities";
 
 export const AUTOPILOT_CITIES = ["gzb", "hubli"] as const;
+// Hubli campaigns run on another platform; owner decision 2026-12-15.
+export const SCHEDULED_CITIES = ["gzb"] as const;
 export type AutopilotCity = (typeof AUTOPILOT_CITIES)[number];
+export function isScheduledCity(city: string): city is (typeof SCHEDULED_CITIES)[number] {
+  return (SCHEDULED_CITIES as readonly string[]).includes(city);
+}
 export type AutopilotProgram = "kkb" | "dkb";
 export { CITY_LABELS };
 

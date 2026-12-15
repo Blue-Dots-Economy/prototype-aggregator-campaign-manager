@@ -254,12 +254,27 @@ export const TERMS: readonly Term[] = [
   {
     id: "ap-people", area: "Autopilot", label: "People on tonight's lists", source: "app",
     meaning: "Contacts selected for tonight's draft calling lists.",
-    definition: "The sum of people across all draft lists for the city. Lists are built by Autopilot from contact statuses refreshed after each Raya sync. Nothing is dialled in Phase A.",
+    definition: "The sum of people across the city's calling lists. Lists are built by Autopilot from contact statuses refreshed after each Raya sync; approval re-checks everyone before launch.",
   },
   {
     id: "ap-lines", area: "Autopilot", label: "Lines", source: "app",
     meaning: "Calling lines the draft lists would use.",
     definition: "The sum of each list's concurrency. Free lines = 20 minus lines used by active batches in the Raya copy.",
+  },
+  {
+    id: "ap-approve", area: "Autopilot", label: "Approve and schedule", source: "app",
+    meaning: "Confirm a finished draft and send its eligible calling lists to Raya.",
+    definition: "Only Ghaziabad plans can be approved; Hubli-Dharwad campaigns run on another platform. An active admin or JFC types the exact Ghaziabad city and day, then one atomic approval wins before 20:00 IST. Lists start at 17:00 IST, or immediately from two minutes before that time. Each list can fail independently and is never retried automatically.",
+  },
+  {
+    id: "ap-recheck", area: "Autopilot", label: "Re-check", source: "app",
+    meaning: "The final safety check applied to every person at approval.",
+    definition: "Removes people who are no longer callable, callbacks not yet due, people already called that day, anyone in another pending or running campaign, do-not-call entries and duplicates on an earlier list of the same plan. The preview and real launch both run this check; the real launch runs it again after claiming the plan.",
+  },
+  {
+    id: "ap-cut-for-time", area: "Autopilot", label: "Cut for time", source: "app",
+    meaning: "People left off a list because approval happened after calling started.",
+    definition: "After 17:00 IST, each list keeps its build-order prefix up to (21:00 minus approval time) divided by four hours. Before 17:00 nothing is cut; after 21:00 nobody is kept. A list reduced to zero people is skipped.",
   },
   {
     id: "ap-last-night", area: "Autopilot", label: "Last night's result", source: "raya",

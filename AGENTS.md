@@ -45,9 +45,9 @@
 - Results keeps source contribution math in results-moved.ts and client-safe projections in results.model.ts; unknown raw flags stay unavailable rather than becoming negative results.
 - Campaign batch reporting is read-only, excludes test calls, uses bounded service-only aggregates, derives registered bot cities through the Results projection, and rechecks VoiceEra launch/city scope for stats, deep dives and peers; never add dial or launch behavior to these reads.
 - Bot Doctor uses service-only masked scans; admin/JFC reads, admin writes; `BOT_DOCTOR_SECRET` fails closed.
-- Autopilot Phase A keeps admin-only local drafts, bounded 50-person reads, local synced capacity and `AUTOPILOT_SECRET`; its build/functions never call Raya or create batches because approval requires a separate owner-approved phase.
+- Autopilot builds keep bounded local drafts and `AUTOPILOT_SECRET`; `SCHEDULED_CITIES` is Ghaziabad-only because Hubli moved platforms on 2026-12-15. Pilot-first signed admin/JFC approval uses atomic claims, re-checks and independent list outcomes. Historical Hubli plans stay read-only; builds, reads and cron never launch them.
 
-- Launch writes and unmasked batch-contact reads use the shared requireLaunch guard (active registry admin/JFC only); other content-write guards remain separate because their role policies differ.
+- Launch writes and unmasked batch-contact reads use requireLaunch (active admin/JFC); every new Raya create/start/call/master path also applies `raya-launch-policy.ts` against KA/Hubli/Kannada. Historical reads/sync and existing-batch stop/update remain allowed; other write guards stay separate.
 - Cron hooks share a length-checked timingSafeEqual secret comparison and reject unset secrets; this prevents unauthenticated scheduler execution.
 - Raya list upserts separate rows with and without outputs, preserve detail-derived columns, and revisit the previous three hours; one running slot covers every trigger and expires at the run budget plus two minutes to avoid races and stale final statuses.
 - Sheet job arrays retain structured JSON elements; only the server-function response boundary narrows them to serializable JSON because unknown[] is not an RPC-safe type.
