@@ -1,7 +1,7 @@
 import { blueDotsClient } from "./blue-dots-auth.server";
 import { getCookie } from "@tanstack/react-start/server";
 import { jwtVerify } from "jose";
-import { aggregateActions, mapLiveProfile, summarizeSeekers, type ApplyAction, type LiveProfile } from "./my-blue-dots-live.model";
+import { aggregateActions, mapLiveProfile, summarizeSeekers, type ApplyAction, type ApplyStats, type LiveProfile } from "./my-blue-dots-live.model";
 
 // This read path authorizes the credential, not the browser's selected role or instance.
 async function authorizeInstance(instance: string) {
@@ -43,8 +43,9 @@ export async function loadLiveInstance(input: { instance: string }) {
     }
     return out;
   };
+  // Counts are folded in page by page so the raw apply rows never sit in memory all at once.
   const loadActions = async () => {
-    const out: ApplyAction[] = [];
+    const out = new Map<string, ApplyStats>();
     let after: string | null = null;
     for (;;) {
       let q = sb.from("bluedot_item_actions").select("action_id,source_item_id,action_status,created_at,instance")
@@ -56,13 +57,12 @@ export async function loadLiveInstance(input: { instance: string }) {
       const rows = (data ?? []) as ApplyAction[];
       const last = rows.at(-1);
       if (!last) break;
-      out.push(...rows);
+      aggregateActions(rows, out);
       after = last.action_id;
     }
     return out;
   };
-  const [profiles, actions] = await Promise.all([loadProfiles(), loadActions()]);
-  const counts = aggregateActions(actions);
+  const [profiles, counts] = await Promise.all([loadProfiles(), loadActions()]);
   const now = Date.parse(asOf);
   const seekers = profiles.map(p => mapLiveProfile(p, counts, now));
   return { seekers, summary: summarizeSeekers(seekers), asOf };

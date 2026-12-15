@@ -19,8 +19,7 @@ export type ApplyAction = {
   created_at: string | null; instance: string;
 };
 export type ApplyStats = { total: number; accepted: number; rejected: number; pending: number; cancelled: number; latest: string | null };
-export function aggregateActions(actions: ApplyAction[]): Map<string, ApplyStats> {
-  const out = new Map<string, ApplyStats>();
+export function aggregateActions(actions: ApplyAction[], out = new Map<string, ApplyStats>()): Map<string, ApplyStats> {
   for (const a of actions) {
     if (!a.source_item_id) continue;
     const key = `${a.instance}:${a.source_item_id}`;

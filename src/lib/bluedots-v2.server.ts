@@ -35,7 +35,7 @@ export async function requireV2Pilot(instance: string) {
 
 type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 /** Bounded keyset paging: steps from the last row returned, so concurrent inserts cannot shift pages. */
-async function readAll<T>(key: keyof T, page: (lastKey: string | null, size: number) => Page<T>, size = 1000, maxPages = 150): Promise<T[]> {
+export async function readAll<T>(key: keyof T, page: (lastKey: string | null, size: number) => Page<T>, size = 1000, maxPages = 150): Promise<T[]> {
   const out: T[] = [];
   let lastKey: string | null = null;
   for (let i = 0; i < maxPages; i++) {

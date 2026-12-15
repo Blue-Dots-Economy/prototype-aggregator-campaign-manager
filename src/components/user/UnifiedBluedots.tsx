@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronDown, ChevronRight, LoaderCircle, MapPin, RefreshCw, Sparkles, Users, AlertTriangle, PauseCircle, X, Gauge, Building2, CircleCheck, FileText, Download, Send } from "lucide-react";
+import { ChevronDown, ChevronRight, LoaderCircle, MapPin, RefreshCw, Sparkles, Users, AlertTriangle, PauseCircle, X, Gauge, Building2, CircleCheck, FileText, Download, Send, UserX, Briefcase } from "lucide-react";
 import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { useLiveRollup, Freshness, LiveState } from "./live-rollup";
 import { fetchScopedSeekers, fetchFieldCompletion, fetchCoordinatorQrs, fetchProviderFieldCompletion, fetchScopedProviders, type ScopedSeekerRow, type FieldCompletion, type QrRow, type ProviderFieldCompletion, type ProviderRow, type ScopedProviders } from "@/lib/scoped-seekers.functions";
 import type { RollupStats } from "@/lib/rollup.functions";
+import { fetchDistrictExtras, type DistrictExtras } from "@/lib/district-extras.functions";
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
 
 const INSTANCE: Record<string, string> = { Ghaziabad: "UP", "Hubli-Dharwad": "KA", GZB: "UP", Dharwad: "KA", Karnataka: "KA", UP: "UP", KA: "KA" };
@@ -375,6 +376,26 @@ function AggRow({ a, depth, open, onToggle, view }: { a: Agg; depth: number; ope
   </tr>;
 }
 
+function DistrictExtrasStrip({ data, loading, failed }: { data?: DistrictExtras; loading: boolean; failed: boolean }) {
+  const v = (n?: number) => data ? fmt(n ?? 0) : loading ? "…" : "—";
+  const tiles = [
+    { label: "No live profile", value: v(data?.noLiveProfile), sub: data ? `Of ${fmt(data.accounts)} seeker accounts · call list for outbound` : "Seeker accounts without a published profile", Icon: UserX, c: "text-rose-600 dark:text-rose-400" },
+    { label: "Unique people", value: v(data?.people), sub: data ? `${fmt(data.profiles)} live or draft profiles · one person can have several` : "People with a live or draft profile", Icon: Users, c: "text-blue-600 dark:text-blue-400" },
+    { label: "Missing location", value: v(data?.missingLocation), sub: data ? `Of ${fmt(data.profiles)} live or draft profiles` : "Profiles still on the default location", Icon: MapPin, c: "text-amber-600 dark:text-amber-400" },
+    { label: "Vacancies", value: v(data?.vacancies), sub: data ? `Openings across ${fmt(data.listings)} live postings created in this period` : "Openings on live postings", Icon: Briefcase, c: "text-emerald-600 dark:text-emerald-400" },
+  ];
+  return <div className="space-y-2">
+    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {tiles.map(t => <div key={t.label} className="rounded-xl border bg-card p-5">
+        <div className="flex items-center gap-2 text-muted-foreground"><t.Icon className={cn("h-4 w-4", t.c)} /><span className="text-sm font-medium">{t.label}</span></div>
+        <div className={cn("mt-3 text-3xl font-bold tabular-nums", t.c)}>{t.value}</div>
+        <div className="mt-1 text-xs text-muted-foreground">{t.sub}</div>
+      </div>)}
+    </div>
+    {failed && !data && <p className="text-xs text-muted-foreground">Couldn't load these four counts. The rest of the page is unaffected; use Refresh to try again.</p>}
+  </div>;
+}
+
 export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { district: string; readOnly?: boolean }) {
   const instance = INSTANCE[district] ?? "UP";
   const [level, setLevel] = useState<Level>("org");
@@ -385,6 +406,8 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const currentIstDate = useCurrentIstDate();
   const scope = useMemo(() => ({ ...timeRange(filters.time, Date.now()), source: source === "all" ? null : source }), [filters.time, source, currentIstDate]);
   const live = useLiveRollup(instance, undefined, undefined, scope);
+  const extrasFn = useServerFn(fetchDistrictExtras);
+  const extrasQ = useQuery({ queryKey: ["district-extras", instance, scope.from ?? "", scope.to ?? "", scope.source ?? ""], queryFn: () => extrasFn({ data: { instance, ...scope } }), placeholderData: keepPreviousData, staleTime: 5 * 60_000, retry: 1 });
   const windowed = filters.time !== "all" || source !== "all";
   const toggle = (id: string) => setOpen(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const liveOrgs = useMemo(() => { const hide = windowed || view === "provider"; return live.orgs.map(o => ({ id: o.id, name: o.name, s: view === "provider" ? o.providers : o.seekers, lp: o.livePostings, coords: o.coordinators.map(c => ({ id: c.id, name: c.name, s: view === "provider" ? c.providers : c.seekers, lp: c.livePostings })).filter(c => !hide || c.s.dots > 0) })).filter(o => !hide || o.s.dots > 0); }, [live.orgs, windowed, view]);
@@ -409,7 +432,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   return <section className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h1 className="text-3xl font-bold">My Blue Dots</h1><p className="text-sm text-muted-foreground">Organisations, coordinators and seekers in one view.</p></div>
-      <div className="flex items-center gap-3"><Freshness updatedAt={live.updatedAt} error={live.refreshError} /><Button variant="outline" size="sm" onClick={live.refresh} disabled={live.refreshing}><RefreshCw className={cn("mr-2 h-4 w-4", live.refreshing && "animate-spin")} />Refresh</Button></div>
+      <div className="flex items-center gap-3"><Freshness updatedAt={live.updatedAt} error={live.refreshError} /><Button variant="outline" size="sm" onClick={() => { live.refresh(); void extrasQ.refetch(); }} disabled={live.refreshing}><RefreshCw className={cn("mr-2 h-4 w-4", live.refreshing && "animate-spin")} />Refresh</Button></div>
     </div>
 
     {view === "provider" ? (
@@ -455,6 +478,8 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
       </div>
     </div>
     )}
+
+    <DistrictExtrasStrip data={extrasQ.data} loading={extrasQ.isLoading} failed={extrasQ.isError} />
 
     <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card px-3 py-2.5">
       <span className="inline-flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-blue-500" />Scope</span>
