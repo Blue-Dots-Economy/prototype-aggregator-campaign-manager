@@ -99,6 +99,12 @@ describe("pilot nav: 5 groups", () => {
     expect(tabs).not.toContain("/launch");
     expect(tabs).toContain("/campaigns");
   });
+  it("Home tabs are Overview and Full call report; old overview pages stay under Home", () => {
+    const home = groupFor("/home", "admin", P);
+    expect(home?.tabs).toEqual([{ to: "/home", label: "Overview" }, { to: "/calls", label: "Full call report" }]);
+    for (const p of ["/city/ghaziabad", "/results", "/calls"]) expect(groupFor(p, "admin", P)?.to).toBe("/home");
+    expect(titleFor("/calls", P)).toBe("Full call report");
+  });
   it("titles come from the active tab", () => {
     expect(titleFor("/review", P)).toBe("Call Checker");
     expect(titleFor("/bots/agt_1", P)).toBe("Bots");

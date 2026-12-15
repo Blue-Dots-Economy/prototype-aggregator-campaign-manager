@@ -3,10 +3,10 @@ import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 
 /** One row of the Home brief: a name, one line of numbers, a link to its page. */
-export function OneLiner({ to, params, name, tag, children }: { to: string; params: Record<string, string>; name: string; tag?: string; children: ReactNode }) {
+export function OneLiner({ to, params, search, name, tag, children }: { to: string; params: Record<string, string>; search?: Record<string, string>; name: string; tag?: string; children: ReactNode }) {
   return (
     <li>
-      <Link to={to as never} params={params as never} className="group flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/50 focus-visible:bg-muted/50">
+      <Link to={to as never} params={params as never} search={search as never} className="group flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/50 focus-visible:bg-muted/50">
         <div className="min-w-0">
           <p className="text-sm font-medium">
             {name}

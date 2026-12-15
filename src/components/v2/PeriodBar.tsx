@@ -1,7 +1,7 @@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PERIOD_LABEL, type PeriodKey } from "@/lib/period";
 
-const KEYS: PeriodKey[] = ["today", "yesterday", "this_week", "last_week", "this_month", "last_month"];
+const KEYS: PeriodKey[] = ["today", "yesterday", "this_week", "last_week", "last_30_days", "this_month", "last_month"];
 
 /** Period picker for the pilot pages. The page keeps the value in its ?period= search param. */
 export function PeriodBar({ value, onChange }: { value: PeriodKey; onChange: (k: PeriodKey) => void }) {

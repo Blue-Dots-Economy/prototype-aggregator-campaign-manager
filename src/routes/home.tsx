@@ -1,8 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { PageHeader } from "@/components/explain/PageHeader";
 import { ErrorState } from "@/components/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FreshnessChip } from "@/components/v2/FreshnessChip";
 import { PeriodBar } from "@/components/v2/PeriodBar";
 import { Stat } from "@/components/v2/Stat";
@@ -12,13 +13,14 @@ import { useBots, useCalls, useIssues, useLiveBatches, useRegistry, useSync, voi
 import { periodRange, type PeriodKey } from "@/lib/period";
 import { agentCity } from "@/lib/results-cities";
 import { answeredCalls, rateLabel } from "@/lib/v2/bots-funnel";
-import { CITIES, cityCalls } from "@/lib/v2/city-rollup";
+import { CITIES, cityCalls, type CitySlug } from "@/lib/v2/city-rollup";
+import { homeCalls } from "@/lib/v2/home-calls";
 import { rankNeeds } from "@/lib/v2/home-needs";
-import { periodSearch } from "@/lib/v2/home-period";
+import { homeSearch } from "@/lib/v2/home-period";
 import type { RegistryCounts } from "@/lib/v2/home-registry";
 
 export const Route = createFileRoute("/home")({
-  validateSearch: periodSearch,
+  validateSearch: homeSearch,
   head: () => ({ meta: [
     { title: "Home | Blue Dots Dashboard" },
     { name: "description", content: "Did the last period go well, and what needs attention today." },
@@ -31,25 +33,30 @@ const num = (n: number) => n.toLocaleString("en-IN");
 const KEYS = ["liveSeekers", "liveSeekersPrev", "draftSeekers", "liveJobs", "liveJobsPrev", "draftJobs", "applications", "applicationsPrev"] as const;
 
 function HomePage() {
-  const { period = "yesterday" } = Route.useSearch();
+  const { period = "last_30_days", city } = Route.useSearch();
   const navigate = Route.useNavigate();
   const range = useMemo(() => periodRange(period, new Date()), [period]);
-  const setPeriod = (k: PeriodKey) => navigate({ to: ".", search: { period: k }, replace: true });
+  const setPeriod = (k: PeriodKey) => navigate({ to: ".", search: (prev) => ({ ...prev, period: k }), replace: true });
+  const setCity = (c: CitySlug | undefined) => navigate({ to: ".", search: (prev) => ({ ...prev, city: c }), replace: true });
+  // The chosen city, or both; every section below follows it.
+  const shown = city ? [CITIES[city]] : Object.values(CITIES);
+  const code = city ? CITIES[city].code : undefined;
 
-  const { overview, calls } = useCalls({ from: range.from, to: range.to });
+  const { overview, calls } = useCalls({ from: range.from, to: range.to, ...(code ? { city: code } : {}) });
   const registry = useRegistry(range);
   const bots = useBots();
   const issues = useIssues();
   const sync = useSync();
   const batches = useLiveBatches();
 
-  const cities = registry.data ? Object.values(CITIES).map((c) => ({ city: c, r: registry.data.cities[c.instance] })) : [];
+  const cities = registry.data ? shown.map((c) => ({ city: c, r: registry.data.cities[c.instance] })) : [];
   const okCounts = cities.flatMap(({ r }) => (r.ok ? [r.counts] : []));
   const total = okCounts.length ? (Object.fromEntries(KEYS.map((k) => [k, okCounts.reduce((s, c) => s + c[k], 0)])) as RegistryCounts) : null;
   const failed = cities.filter(({ r }) => !r.ok).map(({ city }) => city.label);
 
   const voicemail = voicemailByAgent(calls.data?.now.agents);
   const agents = overview.data?.agents ?? [];
+  const tiles = overview.data && calls.data ? homeCalls(agents, voicemail, shown.map((c) => c.code)) : null;
 
   const needs = useMemo(() => rankNeeds({
     now: Date.now(),
@@ -72,7 +79,15 @@ function HomePage() {
         sources={["mastersheet", "raya"]}
         asOf={`${range.label}: ${range.from === range.to ? range.from : `${range.from} to ${range.to}`}, compared with ${range.prevFrom === range.prevTo ? range.prevFrom : `${range.prevFrom} to ${range.prevTo}`} (IST)`}
         actions={fresh.length ? <FreshnessChip sources={fresh} /> : undefined}
-        toolbar={<PeriodBar value={period} onChange={setPeriod} />}
+        toolbar={
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <PeriodBar value={period} onChange={setPeriod} />
+            <ToggleGroup type="single" size="sm" variant="outline" value={city ?? "all"} onValueChange={(v) => { if (v) setCity(v === "all" ? undefined : (v as CitySlug)); }} aria-label="City">
+              <ToggleGroupItem value="all" className="text-xs">All cities</ToggleGroupItem>
+              {Object.values(CITIES).map((c) => <ToggleGroupItem key={c.slug} value={c.slug} className="text-xs">{c.label}</ToggleGroupItem>)}
+            </ToggleGroup>
+          </div>
+        }
       />
 
       <section aria-labelledby="headline" className="space-y-2">
@@ -96,6 +111,19 @@ function HomePage() {
         )}
       </section>
 
+      <section aria-labelledby="home-calls" className="space-y-2">
+        <h2 id="home-calls" className="text-base font-semibold">Calls</h2>
+        {overview.isError || calls.isError ? <p className="text-sm text-muted-foreground">{`Call numbers could not load: ${(overview.error ?? calls.error)?.message}`}</p> : !tiles ? <div className="grid gap-3 sm:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24" />)}</div> : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Stat label="Calls" value={tiles.calls} kind="count" n={tiles.calls} source="raya" />
+            <Stat label="Answered" value={tiles.calls ? tiles.answered / tiles.calls : null} kind="rate" n={tiles.calls} source="raya" />
+            <Stat label="Applied" value={tiles.applied} kind="count" n={tiles.answered} source="raya" />
+            <Stat label="New jobs posted" value={tiles.newJobs} kind="count" n={tiles.answered} source="raya" />
+          </div>
+        )}
+        <Link to="/calls" search={{ from: range.from, to: range.to, ...(code ? { city: code } : {}) }} className="inline-block text-sm font-medium text-brand underline-offset-4 hover:underline">Full call report</Link>
+      </section>
+
       <section aria-labelledby="needs" className="space-y-2">
         <h2 id="needs" className="text-base font-semibold">Needs you</h2>
         {needsLoading ? <Skeleton className="h-24" /> : <NeedsList needs={needs} />}
@@ -107,14 +135,14 @@ function HomePage() {
       <section aria-labelledby="cities" className="space-y-2">
         <h2 id="cities" className="text-base font-semibold">Cities</h2>
         <ul className="divide-y rounded-xl border bg-card">
-          {Object.values(CITIES).map((c) => {
+          {shown.map((c) => {
             const r = registry.data?.cities[c.instance];
             const callsLine = overview.data && calls.data ? (() => {
               const cc = cityCalls(agents, voicemail, c.code);
               return cc.calls ? `${num(cc.calls)} calls, ${rateLabel(cc.answered, cc.calls)} answered, ${num(cc.applied)} applied on calls` : "no Raya calls in this period";
             })() : "calls loading";
             const regLine = !r ? "registry loading" : r.ok ? `${num(r.counts.liveSeekers)} live seekers, ${num(r.counts.liveJobs)} live jobs, ${num(r.counts.applications)} applications` : "registry could not be read";
-            return <OneLiner key={c.slug} to="/city/$city" params={{ city: c.slug }} name={c.label}>{`${callsLine} · ${regLine}`}</OneLiner>;
+            return <OneLiner key={c.slug} to="/city/$city" params={{ city: c.slug }} search={{ period }} name={c.label}>{`${callsLine} · ${regLine}`}</OneLiner>;
           })}
         </ul>
       </section>
@@ -125,7 +153,7 @@ function HomePage() {
           <p className="text-sm text-muted-foreground">No bots are registered. Add them in Settings.</p>
         ) : (
           <ul className="divide-y rounded-xl border bg-card">
-            {bots.data.map((b) => {
+            {bots.data.filter((b) => !code || agentCity(b) === code).map((b) => {
               const a = agents.find((x) => x.agent_id === b.agent_id);
               const city = agentCity(b);
               const tag = [b.program.toUpperCase(), city ? Object.values(CITIES).find((c) => c.code === city)?.label : null].filter(Boolean).join(", ");
@@ -135,7 +163,7 @@ function HomePage() {
                 const outcome = b.program === "kkb" ? `${num(a.counts["Applied"] ?? 0)} applied` : `${num(a.counts["New job posted"] ?? 0)} new jobs posted`;
                 line = `${num(a.calls)} calls, ${rateLabel(ans, a.calls)} answered, ${outcome}`;
               }
-              return <OneLiner key={b.agent_id} to="/bots/$bot" params={{ bot: b.agent_id }} name={b.name} tag={tag}>{line}</OneLiner>;
+              return <OneLiner key={b.agent_id} to="/bots/$bot" params={{ bot: b.agent_id }} search={{ period }} name={b.name} tag={tag}>{line}</OneLiner>;
             })}
           </ul>
         )}

@@ -82,11 +82,10 @@ const PILOT_GROUPS: NavItem[] = [
     to: "/home", label: "Home", icon: Home,
     tabs: [
       { to: "/home", label: "Overview" },
-      { to: "/calls", label: "Calls overview" },
-      { to: "/results", label: "Call Scorecard" },
-      { to: "/city/ghaziabad", label: "Ghaziabad" },
-      { to: "/city/hubli-dharwad", label: "Hubli-Dharwad" },
+      { to: "/calls", label: "Full call report" },
     ],
+    // Home's own city filter and call tiles replace these; the pages stay reachable from Home.
+    match: ["/results", "/city"],
   },
   {
     to: "/campaigns", label: "Campaigns", icon: Megaphone,

@@ -33,7 +33,7 @@ import { exportBatchToStaging } from "@/lib/raya-export.functions";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
-const PERIODS: PeriodKey[] = ["today", "yesterday", "this_week", "last_week", "this_month", "last_month"];
+const PERIODS: PeriodKey[] = ["today", "yesterday", "this_week", "last_week", "last_30_days", "this_month", "last_month"];
 
 export const Route = createFileRoute("/campaigns")({
   validateSearch: (s: Record<string, unknown>): { period?: PeriodKey; city?: City } => ({

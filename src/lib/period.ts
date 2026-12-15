@@ -1,12 +1,13 @@
 // Date ranges for the pilot pages' period bar. All dates are YYYY-MM-DD in IST; weeks start Monday.
 
-export type PeriodKey = "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month" | "custom";
+export type PeriodKey = "today" | "yesterday" | "this_week" | "last_week" | "last_30_days" | "this_month" | "last_month" | "custom";
 
 export const PERIOD_LABEL: Record<PeriodKey, string> = {
   today: "Today",
   yesterday: "Yesterday",
   this_week: "This week",
   last_week: "Last week",
+  last_30_days: "Last 30 days",
   this_month: "This month",
   last_month: "Last month",
   custom: "Custom",
@@ -54,6 +55,8 @@ export function periodRange(k: PeriodKey, now: Date, custom?: { from: string; to
       return range(monday, today, addDays(monday, -7), addDays(today, -7), label);
     case "last_week":
       return range(addDays(monday, -7), addDays(monday, -1), addDays(monday, -14), addDays(monday, -8), label);
+    case "last_30_days":
+      return before(addDays(today, -29), today, label);
     case "this_month": {
       const start = monthStart(today);
       const prevStart = monthStart(today, -1);

@@ -28,7 +28,7 @@ describe("shell", () => {
     expect(html).not.toContain("max-w-[1440px]");
   });
   it("other admin still has the old menu items", () => { const html = render("admin", "a@b.org", "/campaigns"); for (const l of ['href="/campaigns"', 'href="/review"', 'href="/launch"', 'href="/settings"', 'href="/user-level-analysis"']) expect(html, l).toContain(l); expect(html).toContain("Campaign Overview"); });
-  it("pilot gets the new layout with Calls overview and no Campaign overview", () => { const html = render("admin", "gaurav.khandelwal@ekstepplus.org", "/calls"); expect(html).toContain("max-w-[1440px]"); expect(html).toContain('href="/calls"'); expect(html).toContain('href="/results"'); expect(html).not.toContain("Campaign overview"); });
+  it("pilot gets the new layout with Calls overview and no Campaign overview", () => { const html = render("admin", "gaurav.khandelwal@ekstepplus.org", "/calls"); expect(html).toContain("max-w-[1440px]"); expect(html).toContain('href="/calls"'); expect(html).toContain("Full call report"); expect(html).not.toContain("Campaign overview"); });
   it("explanations only inside the pilot context", () => {
     const el = (v: boolean) => renderToString(<ExplainContext.Provider value={v}><MetricCard term="pickup-rate" value={5} /><PageHeader title="T" purpose="PURPOSE" sources={["raya"]} legacy={<h1>OLD</h1>} /><TermLabel id="pickup-rate" /></ExplainContext.Provider>);
     const off = el(false), on = el(true);
