@@ -126,7 +126,8 @@ export const rayaStartBatch = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requireLaunch } = await import("./write-auth.server");
     await requireLaunch();
-    const { readConcurrencyUsage, CONCURRENCY_CAP_DEFAULT } = await import("./concurrency.functions");
+    const { CONCURRENCY_CAP_DEFAULT } = await import("./concurrency.functions");
+    const { readConcurrencyUsage } = await import("./concurrency-usage.server");
     const { checkLaunchCapacity } = await import("./launch-safety");
     const usage = await readConcurrencyUsage(CONCURRENCY_CAP_DEFAULT);
     // A retried start of this same batch must not count its own lines against it.
