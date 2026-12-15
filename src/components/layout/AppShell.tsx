@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { hasStoredTheme, useTheme } from "@/lib/theme";
+import { setForcedDark } from "@/lib/theme";
 import { useAuth } from "@/auth/context";
 import { isBlueDotsV2Pilot } from "@/auth/permissions";
 import { ExplainContext } from "@/components/explain/ExplainContext";
@@ -14,9 +14,8 @@ import { Toaster } from "@/components/ui/sonner";
 export function AppShell({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const pilot = isBlueDotsV2Pilot(session?.email);
-  const { setTheme } = useTheme();
-  // Light by default for the pilot only; an explicit choice in Settings always wins.
-  useEffect(() => { if (pilot && !hasStoredTheme()) setTheme("light"); }, [pilot]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Every login but the pilot is dark only; the pilot keeps the choice made in Settings.
+  useEffect(() => { setForcedDark(!pilot); }, [pilot]);
   return (
     <ExplainContext.Provider value={pilot}>
       <div className="flex min-h-screen w-full bg-background">

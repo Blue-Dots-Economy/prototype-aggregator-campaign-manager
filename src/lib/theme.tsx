@@ -3,23 +3,26 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 export type Theme = "light" | "dark" | "system";
 const KEY = "rozgar-theme";
 
-// Default is the system setting, as before; the pilot login is switched to light by AppShell.
+// Dark by default. Only the pilot login can pick another theme; AppShell locks every other login to dark.
 export function getStoredTheme(): Theme {
-  if (typeof window === "undefined") return "system";
+  if (typeof window === "undefined") return "dark";
   try {
     const t = window.localStorage.getItem(KEY);
     if (t === "light" || t === "dark" || t === "system") return t;
   } catch { /* ignore */ }
-  return "system";
+  return "dark";
 }
-export function hasStoredTheme(): boolean {
-  try { return typeof window !== "undefined" && !!window.localStorage.getItem(KEY); } catch { return false; }
+let forcedDark = false;
+// Locks the page to dark whatever the stored choice; the stored choice is kept for the pilot login.
+export function setForcedDark(on: boolean): void {
+  forcedDark = on;
+  applyTheme(getStoredTheme());
 }
 function systemPrefersDark(): boolean {
   return typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 export function resolveDark(theme: Theme): boolean {
-  return theme === "dark" || (theme === "system" && systemPrefersDark());
+  return forcedDark || theme === "dark" || (theme === "system" && systemPrefersDark());
 }
 export function applyTheme(theme: Theme): void {
   if (typeof document === "undefined") return;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { getStoredTheme, resolveDark } from "./theme";
+import { getStoredTheme, resolveDark, setForcedDark } from "./theme";
 
 const realWindow = globalThis.window;
 
@@ -17,19 +17,27 @@ function stubWindow(stored: string | null) {
 }
 
 afterEach(() => {
+  setForcedDark(false);
   globalThis.window = realWindow;
 });
 
 describe("stored theme default", () => {
-  it("defaults to the system setting when nothing is stored", () => {
+  it("defaults to dark when nothing is stored", () => {
     stubWindow(null);
-    expect(getStoredTheme()).toBe("system");
-    expect(resolveDark(getStoredTheme())).toBe(false);
+    expect(getStoredTheme()).toBe("dark");
+    expect(resolveDark(getStoredTheme())).toBe(true);
   });
 
-  it("defaults to system when the stored value is not a theme", () => {
+  it("defaults to dark when the stored value is not a theme", () => {
     stubWindow("neon");
-    expect(getStoredTheme()).toBe("system");
+    expect(getStoredTheme()).toBe("dark");
+  });
+
+  it("forced dark overrides a stored light choice", () => {
+    stubWindow("light");
+    expect(resolveDark(getStoredTheme())).toBe(false);
+    setForcedDark(true);
+    expect(resolveDark(getStoredTheme())).toBe(true);
   });
 
   it("keeps an explicit dark choice", () => {
@@ -43,8 +51,8 @@ describe("stored theme default", () => {
     expect(getStoredTheme()).toBe("system");
   });
 
-  it("defaults to system on the server, where there is no window", () => {
+  it("defaults to dark on the server, where there is no window", () => {
     globalThis.window = undefined as unknown as Window & typeof globalThis;
-    expect(getStoredTheme()).toBe("system");
+    expect(getStoredTheme()).toBe("dark");
   });
 });
