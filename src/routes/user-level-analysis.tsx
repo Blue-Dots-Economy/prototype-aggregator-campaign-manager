@@ -128,9 +128,6 @@ function UserLevelAnalysis() {
   const { session } = useAuth();
   if (isBlueDotsV2Pilot(session?.email)) return <RegistryPage />;
   if (session?.role === "admin") return <AdminDistrictBluedots email={session.email} district={session.district} />;
-  if ((session?.role === "owner" || session?.role === "coordinator" || session?.role === "jfc" || session?.role === "jfc_readonly") && !session.district?.trim()) {
-    return <div role="status" className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">No district is assigned to your account — contact your admin.</div>;
-  }
   if (session?.role === "owner" && session.district) {
     return <AggregatorBluedots orgName={session.nodeName ?? "Your organisation"} district={session.district} />;
   }
