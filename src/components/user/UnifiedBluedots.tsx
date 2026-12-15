@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronDown, ChevronRight, LoaderCircle, MapPin, RefreshCw, Sparkles, Users, AlertTriangle, PauseCircle, X, Gauge, Building2, CircleCheck, FileText, Download, Send, UserX, Briefcase } from "lucide-react";
+import { ChevronDown, ChevronRight, LoaderCircle, MapPin, RefreshCw, Sparkles, Users, AlertTriangle, PauseCircle, X, Gauge, CircleCheck, FileText, Download, Send, UserX, Briefcase } from "lucide-react";
 import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { useLiveRollup, Freshness, LiveState } from "./live-rollup";
 import { fetchScopedSeekers, fetchFieldCompletion, fetchCoordinatorQrs, fetchProviderFieldCompletion, fetchScopedProviders, type ScopedSeekerRow, type FieldCompletion, type QrRow, type ProviderFieldCompletion, type ProviderRow, type ScopedProviders } from "@/lib/scoped-seekers.functions";
 import type { RollupStats } from "@/lib/rollup.functions";
-import { fetchDistrictExtras, type DistrictExtras } from "@/lib/district-extras.functions";
+import { fetchDistrictExtras } from "@/lib/district-extras.functions";
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
 
 const INSTANCE: Record<string, string> = { Ghaziabad: "UP", "Hubli-Dharwad": "KA", GZB: "UP", Dharwad: "KA", Karnataka: "KA", UP: "UP", KA: "KA" };
@@ -376,23 +376,17 @@ function AggRow({ a, depth, open, onToggle, view }: { a: Agg; depth: number; ope
   </tr>;
 }
 
-function DistrictExtrasStrip({ data, loading, failed }: { data?: DistrictExtras; loading: boolean; failed: boolean }) {
-  const v = (n?: number) => data ? fmt(n ?? 0) : loading ? "…" : "—";
-  const tiles = [
-    { label: "No live profile", value: v(data?.noLiveProfile), sub: data ? `Of ${fmt(data.accounts)} seeker accounts · call list for outbound` : "Seeker accounts without a published profile", Icon: UserX, c: "text-rose-600 dark:text-rose-400" },
-    { label: "Unique people", value: v(data?.people), sub: data ? `${fmt(data.profiles)} live or draft profiles · one person can have several` : "People with a live or draft profile", Icon: Users, c: "text-blue-600 dark:text-blue-400" },
-    { label: "Missing location", value: v(data?.missingLocation), sub: data ? `Of ${fmt(data.profiles)} live or draft profiles` : "Profiles still on the default location", Icon: MapPin, c: "text-amber-600 dark:text-amber-400" },
-    { label: "Vacancies", value: v(data?.vacancies), sub: data ? `Openings across ${fmt(data.listings)} live postings created in this period` : "Openings on live postings", Icon: Briefcase, c: "text-emerald-600 dark:text-emerald-400" },
-  ];
+function Stat({ label, value, sub, Icon, c }: { label: string; value: string; sub: string; Icon: typeof Users; c: string }) {
+  return <div className="rounded-xl border bg-card p-4">
+    <div className="flex items-center gap-2 text-muted-foreground"><Icon className={cn("h-4 w-4", c)} /><span className="text-sm font-medium">{label}</span></div>
+    <div className={cn("mt-2 text-2xl font-bold tabular-nums", c)}>{value}</div>
+    <div className="mt-1 text-xs text-muted-foreground">{sub}</div>
+  </div>;
+}
+function Group({ title, cols, children }: { title: string; cols: string; children: ReactNode }) {
   return <div className="space-y-2">
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-      {tiles.map(t => <div key={t.label} className="rounded-xl border bg-card p-5">
-        <div className="flex items-center gap-2 text-muted-foreground"><t.Icon className={cn("h-4 w-4", t.c)} /><span className="text-sm font-medium">{t.label}</span></div>
-        <div className={cn("mt-3 text-3xl font-bold tabular-nums", t.c)}>{t.value}</div>
-        <div className="mt-1 text-xs text-muted-foreground">{t.sub}</div>
-      </div>)}
-    </div>
-    {failed && !data && <p className="text-xs text-muted-foreground">Couldn't load these four counts. The rest of the page is unaffected; use Refresh to try again.</p>}
+    <h2 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{title}</h2>
+    <div className={cn("grid grid-cols-2 gap-3", cols)}>{children}</div>
   </div>;
 }
 
@@ -408,6 +402,8 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const live = useLiveRollup(instance, undefined, undefined, scope);
   const extrasFn = useServerFn(fetchDistrictExtras);
   const extrasQ = useQuery({ queryKey: ["district-extras", instance, scope.from ?? "", scope.to ?? "", scope.source ?? ""], queryFn: () => extrasFn({ data: { instance, ...scope } }), placeholderData: keepPreviousData, staleTime: 5 * 60_000, retry: 1 });
+  const extras = extrasQ.data;
+  const ev = (n?: number) => extras ? fmt(n ?? 0) : extrasQ.isLoading ? "…" : "—";
   const windowed = filters.time !== "all" || source !== "all";
   const toggle = (id: string) => setOpen(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const liveOrgs = useMemo(() => { const hide = windowed || view === "provider"; return live.orgs.map(o => ({ id: o.id, name: o.name, s: view === "provider" ? o.providers : o.seekers, lp: o.livePostings, coords: o.coordinators.map(c => ({ id: c.id, name: c.name, s: view === "provider" ? c.providers : c.seekers, lp: c.livePostings })).filter(c => !hide || c.s.dots > 0) })).filter(o => !hide || o.s.dots > 0); }, [live.orgs, windowed, view]);
@@ -431,55 +427,9 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const th = "px-3 py-2 font-medium text-right";
   return <section className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-3xl font-bold">My Blue Dots</h1><p className="text-sm text-muted-foreground">Organisations, coordinators and seekers in one view.</p></div>
+      <div><h1 className="text-3xl font-bold">My Blue Dots</h1><p className="text-sm text-muted-foreground">{district} · {fmt(view === "provider" ? orgs.length : orgCount)} organisations in this scope</p></div>
       <div className="flex items-center gap-3"><Freshness updatedAt={live.updatedAt} error={live.refreshError} /><Button variant="outline" size="sm" onClick={() => { live.refresh(); void extrasQ.refetch(); }} disabled={live.refreshing}><RefreshCw className={cn("mr-2 h-4 w-4", live.refreshing && "animate-spin")} />Refresh</Button></div>
     </div>
-
-    {view === "provider" ? (
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-        <div className="rounded-xl border bg-card p-5"><div className="flex items-center gap-2 text-muted-foreground"><Users className="h-4 w-4 text-violet-600 dark:text-violet-400" /><span className="text-sm font-medium">Providers</span></div><div className="mt-3 text-3xl font-bold tabular-nums text-violet-600 dark:text-violet-400">{fmt(providerTotals.dots)}</div><div className="mt-1 text-xs text-muted-foreground">In this scope</div></div>
-        <div className="rounded-xl border bg-card p-5"><div className="flex items-center gap-2 text-muted-foreground"><Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /><span className="text-sm font-medium">New</span></div><div className="mt-3 text-3xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{fmt(providerTotals.new7d)}</div><div className="mt-1 text-xs text-muted-foreground">Joined within the last 7 days</div></div>
-        <div className="rounded-xl border bg-card p-5"><div className="flex items-center gap-2 text-muted-foreground"><CircleCheck className="h-4 w-4 text-blue-600 dark:text-blue-400" /><span className="text-sm font-medium">Active</span></div><div className="mt-3 text-3xl font-bold tabular-nums text-blue-600 dark:text-blue-400">{fmt(providerTotals.active)}</div><div className="mt-1 text-xs text-muted-foreground">Has a live job posting</div></div>
-        <div className="rounded-xl border bg-card p-5"><div className="flex items-center gap-2 text-muted-foreground"><PauseCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" /><span className="text-sm font-medium">Inactive</span></div><div className="mt-3 text-3xl font-bold tabular-nums text-rose-600 dark:text-rose-400">{fmt(providerTotals.inactive)}</div><div className="mt-1 text-xs text-muted-foreground">No live postings</div></div>
-        <div className="rounded-xl border bg-card p-5"><div className="flex items-center gap-2 text-muted-foreground"><FileText className="h-4 w-4 text-amber-600 dark:text-amber-400" /><span className="text-sm font-medium">Live postings</span></div><div className="mt-3 text-3xl font-bold tabular-nums text-amber-600 dark:text-amber-400">{fmt(providerTotals.lp)}</div><div className="mt-1 text-xs text-muted-foreground">Open across providers</div></div>
-        <div className="rounded-xl border bg-card p-5"><div className="flex items-center gap-2 text-muted-foreground"><Building2 className="h-4 w-4 text-indigo-600 dark:text-indigo-400" /><span className="text-sm font-medium">Organisations</span></div><div className="mt-3 text-3xl font-bold tabular-nums text-indigo-600 dark:text-indigo-400">{fmt(orgs.length)}</div><div className="mt-1 text-xs text-muted-foreground">In this scope</div></div>
-      </div>
-    ) : (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-      {LIFE.map(l => <div key={l.status} className="rounded-xl border bg-card p-5">
-        <div className="flex items-center gap-2 text-muted-foreground"><l.Icon className={cn("h-4 w-4", l.c)} /><span className="text-sm font-medium">{l.status}</span></div>
-        <div className={cn("mt-3 text-3xl font-bold tabular-nums", l.c)}>{fmt(totals[l.key])}</div>
-        <div className="mt-1 text-xs text-muted-foreground">{l.desc}</div>
-      </div>)}
-      <div className="rounded-xl border bg-card p-5">
-        <div className="flex items-center gap-2 text-muted-foreground"><Building2 className="h-4 w-4 text-indigo-600 dark:text-indigo-400" /><span className="text-sm font-medium">Organisations</span></div>
-        <div className="mt-3 text-3xl font-bold tabular-nums text-indigo-600 dark:text-indigo-400">{fmt(orgCount)}</div>
-        <div className="mt-1 text-xs text-muted-foreground">In this scope</div>
-      </div>
-      <div className="rounded-xl border bg-card p-5">
-        <div className="flex items-center gap-2 text-muted-foreground"><CircleCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /><span className="text-sm font-medium">Live</span></div>
-        <div className="mt-3 text-3xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{fmt(totals.live)}</div>
-        <div className="mt-1 text-xs text-muted-foreground">Seekers with a published profile</div>
-      </div>
-      <div className="rounded-xl border bg-card p-5">
-        <div className="flex items-center gap-2 text-muted-foreground"><FileText className="h-4 w-4 text-amber-600 dark:text-amber-400" /><span className="text-sm font-medium">Draft</span></div>
-        <div className="mt-3 text-3xl font-bold tabular-nums text-amber-600 dark:text-amber-400">{fmt(totals.draft)}</div>
-        <div className="mt-1 text-xs text-muted-foreground">Only draft, not yet published</div>
-      </div>
-      <div className="rounded-xl border bg-card p-5">
-        <div className="flex items-center gap-2 text-muted-foreground"><Send className="h-4 w-4 text-violet-600 dark:text-violet-400" /><span className="text-sm font-medium">Applied</span></div>
-        <div className="mt-3 text-3xl font-bold tabular-nums text-violet-600 dark:text-violet-400">{fmt(totals.applied)}</div>
-        <div className="mt-1 text-xs text-muted-foreground">Applied at least once · an action, not added to Live or Draft</div>
-      </div>
-      <div className="rounded-xl border bg-card p-5">
-        <div className="flex items-center gap-2 text-muted-foreground"><Gauge className="h-4 w-4 text-cyan-600 dark:text-cyan-400" /><span className="text-sm font-medium">Average completeness</span></div>
-        <div className="mt-3 text-3xl font-bold tabular-nums text-cyan-600 dark:text-cyan-400">{avgComp === null ? "—" : `${avgComp}%`}</div>
-        <div className="mt-1 text-xs text-muted-foreground">Participant-weighted</div>
-      </div>
-    </div>
-    )}
-
-    <DistrictExtrasStrip data={extrasQ.data} loading={extrasQ.isLoading} failed={extrasQ.isError} />
 
     <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card px-3 py-2.5">
       <span className="inline-flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-blue-500" />Scope</span>
@@ -495,6 +445,34 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
       <span className="flex-1" />
       {activeCount > 0 && <Button variant="ghost" className="inline-flex h-auto items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs text-muted-foreground hover:border-border hover:bg-transparent hover:text-foreground" onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setSource("all"); }}><X className="h-3 w-3" />{activeCount} active · Clear</Button>}
     </div>
+
+    {view === "provider" ? <>
+      <Group title="Providers and jobs" cols="lg:grid-cols-3">
+        <Stat label="Providers" value={fmt(providerTotals.dots)} sub="In this scope" Icon={Users} c="text-violet-600 dark:text-violet-400" />
+        <Stat label="New" value={fmt(providerTotals.new7d)} sub="Joined within the last 7 days" Icon={Sparkles} c="text-emerald-600 dark:text-emerald-400" />
+        <Stat label="Active" value={fmt(providerTotals.active)} sub="Has a live job posting" Icon={CircleCheck} c="text-blue-600 dark:text-blue-400" />
+        <Stat label="Inactive" value={fmt(providerTotals.inactive)} sub="No live postings" Icon={PauseCircle} c="text-rose-600 dark:text-rose-400" />
+        <Stat label="Live postings" value={fmt(providerTotals.lp)} sub="Open across providers" Icon={FileText} c="text-amber-600 dark:text-amber-400" />
+        <Stat label="Vacancies" value={ev(extras?.vacancies)} sub={extras ? `Openings across ${fmt(extras.listings)} live postings created in this period` : "Openings on live postings"} Icon={Briefcase} c="text-emerald-600 dark:text-emerald-400" />
+      </Group>
+    </> : <>
+      <Group title="Seekers and profiles" cols="lg:grid-cols-5">
+        <Stat label="Seekers" value={fmt(totals.dots)} sub="In this scope" Icon={Users} c="text-foreground" />
+        <Stat label="Unique people" value={ev(extras?.people)} sub={extras ? `${fmt(extras.profiles)} profiles · one person can have several` : "People with a live or draft profile"} Icon={Users} c="text-blue-600 dark:text-blue-400" />
+        <Stat label="Live" value={fmt(totals.live)} sub="Seekers with a published profile" Icon={CircleCheck} c="text-emerald-600 dark:text-emerald-400" />
+        <Stat label="Draft" value={fmt(totals.draft)} sub="Only draft, not yet published" Icon={FileText} c="text-amber-600 dark:text-amber-400" />
+        <Stat label="Applied" value={fmt(totals.applied)} sub="Applied at least once · an action, not added to Live or Draft" Icon={Send} c="text-violet-600 dark:text-violet-400" />
+      </Group>
+      <Group title="Activity" cols="lg:grid-cols-4">
+        {LIFE.map(l => <Stat key={l.status} label={l.status} value={fmt(totals[l.key])} sub={l.desc} Icon={l.Icon} c={l.c} />)}
+      </Group>
+      <Group title="Needs follow-up" cols="lg:grid-cols-3">
+        <Stat label="No live profile" value={ev(extras?.noLiveProfile)} sub={extras ? `Of ${fmt(extras.accounts)} seeker accounts · call list for outbound` : "Seeker accounts without a published profile"} Icon={UserX} c="text-rose-600 dark:text-rose-400" />
+        <Stat label="Missing location" value={ev(extras?.missingLocation)} sub={extras ? `Of ${fmt(extras.profiles)} live or draft profiles` : "Profiles still on the default location"} Icon={MapPin} c="text-amber-600 dark:text-amber-400" />
+        <Stat label="Average completeness" value={avgComp === null ? "—" : `${avgComp}%`} sub="Participant-weighted" Icon={Gauge} c="text-cyan-600 dark:text-cyan-400" />
+      </Group>
+    </>}
+    {extrasQ.isError && !extras && <p className="text-xs text-muted-foreground">Couldn't load the district counts (unique people, no live profile, missing location, vacancies). The rest of the page is unaffected; use Refresh to try again.</p>}
 
     <div className={cn("overflow-auto rounded-xl border bg-card", live.fetching && "opacity-60 transition-opacity")}>
       {level === "flat" ? <FlatRows instance={instance} coords={coords.filter(c => c.s.dots > 0)} filters={filters} from={scope.from} to={scope.to} source={scope.source} /> : <table className="w-full text-sm">
