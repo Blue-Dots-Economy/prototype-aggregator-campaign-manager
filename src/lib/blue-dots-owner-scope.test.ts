@@ -59,6 +59,14 @@ describe("owner coordinator scope", () => {
     expect(mocks.rpc).not.toHaveBeenCalledWith("get_bluedot_members", expect.anything());
   });
 
+  it("lets a user row read only its own district", async () => {
+    mocks.actor.mockResolvedValue({ data: { role: "user", district: "Ghaziabad", node_name: null, active: true }, error: null });
+    await expect(blueDotsScope({ instance: "UP" })).resolves.toMatchObject({ instance: "UP" });
+    await expect(blueDotsScope({ instance: "KA" })).rejects.toThrow("Unauthorized district");
+    mocks.actor.mockResolvedValue({ data: { role: "user", district: null, node_name: null, active: true }, error: null });
+    await expect(blueDotsScope({ instance: "UP" })).rejects.toThrow("Unauthorized district");
+  });
+
   it("propagates rollup failures instead of reporting no rollup", async () => {
     mocks.rpc.mockResolvedValue({ data: null, error: { message: "rollup unavailable" } });
     await expect(loadDistrictRollup("UP")).rejects.toThrow("rollup unavailable");
