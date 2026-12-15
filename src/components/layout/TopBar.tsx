@@ -8,7 +8,6 @@ import {
   useProgramAggregates,
   useAutoFreshness,
 } from "@/programs/useProgramAggregates";
-import { ConcurrencyChip } from "@/components/ConcurrencyChip";
 import { isBlueDotsV2Pilot } from "@/auth/permissions";
 import { PilotSyncLabel } from "@/components/layout/PilotSyncLabel";
 import { cn } from "@/lib/utils";
@@ -17,9 +16,9 @@ import { AccountMenu } from "./AccountMenu";
 import { titleFor } from "./nav";
 
 // Sync status and Refresh only where the program snapshot is on screen, so other pages
-// don't load the aggregates (or start a background sync) just for the header.
+// don't load the aggregates (or start a background sync) just for the header. Elsewhere Refresh
+// stays in place, disabled, so the bar looks the same on every page.
 const SNAPSHOT_PAGE = (p: string) => p === "/" || p === "/campaigns" || p.startsWith("/campaigns/");
-const CONCURRENCY_PAGE = (p: string) => SNAPSHOT_PAGE(p) || p === "/launch";
 
 export function TopBar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -31,15 +30,19 @@ export function TopBar() {
     <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70 sm:px-5 lg:px-6">
       <MobileNav />
       {/* Phones show where they are next to the menu; wide screens have the sidebar for that. */}
-      <p className="min-w-0 flex-1 truncate text-sm font-medium md:sr-only">{titleFor(pathname)}</p>
+      <p className="min-w-0 flex-1 truncate text-sm font-medium md:sr-only">{titleFor(pathname, session?.email)}</p>
+      {/* Same controls, same order, on every page: program, sync, account. The concurrency chip lives on the Campaigns tab strip. */}
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
-        {CONCURRENCY_PAGE(pathname) && (
-          <span className="hidden sm:contents">
-            <ConcurrencyChip explain={pilot} />
-          </span>
-        )}
-        {SNAPSHOT_PAGE(pathname) && <SyncStatus pilot={pilot} canRefresh={role !== "voicera"} />}
         {role !== "voicera" && <ProgramSwitch locked={pathname === "/user-level-analysis"} />}
+        {SNAPSHOT_PAGE(pathname) ? (
+          <SyncStatus pilot={pilot} canRefresh={role !== "voicera"} />
+        ) : (
+          role !== "voicera" && (
+            <Button variant="ghost" size="icon" className="h-8 w-8" disabled aria-label="Refresh data" title="Refresh works on Campaigns pages">
+              <RefreshCw className="h-4 w-4" />
+            </Button>
+          )
+        )}
         <AccountMenu />
       </div>
     </header>

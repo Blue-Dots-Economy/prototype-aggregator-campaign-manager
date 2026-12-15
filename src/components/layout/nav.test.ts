@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hiddenNavPaths, navFor, navLinkHidden, titleFor } from "./nav";
+import { groupFor, hiddenNavPaths, navFor, navLinkHidden, titleFor } from "./nav";
 
 const paths = (role: Parameters<typeof navFor>[0], email?: string | null) =>
   navFor(role, email).flatMap((s) => s.items.map((i) => i.to));
@@ -28,9 +28,9 @@ describe("navFor", () => {
 });
 
 describe("nav links hidden for one person", () => {
-  it("that email gets Supply and demand and Home, but no ATLAS or old overview link", () => {
+  it("that email gets Home, but no Supply and demand, ATLAS or old overview link", () => {
     const seen = paths("admin", HIDDEN_EMAIL);
-    expect(seen).toContain("/ecosystem-view");
+    expect(seen).not.toContain("/ecosystem-view");
     expect(seen).toContain("/home");
     expect(seen).not.toContain("/");
     expect(navLinkHidden(HIDDEN_EMAIL, "/atlas")).toBe(true);
@@ -56,15 +56,52 @@ describe("nav links hidden for one person", () => {
 });
 
 describe("calls overview replaces campaign overview for one person", () => {
-  it("that email sees Calls overview and not Campaign overview", () => {
-    const seen = paths("admin", HIDDEN_EMAIL);
-    expect(seen).toContain("/calls");
-    expect(seen).not.toContain("/");
+  it("that email reaches Calls overview through the Home tabs, not Campaign overview", () => {
+    expect(groupFor("/calls", "admin", HIDDEN_EMAIL)?.tabs?.map((t) => t.to)).toContain("/calls");
+    expect(paths("admin", HIDDEN_EMAIL)).not.toContain("/");
   });
   it("everyone else keeps Campaign overview and gets no Calls overview link", () => {
     for (const [role, email] of [["admin", OTHER_ADMIN], ["voicera", undefined], ["coordinator", OTHER_ADMIN]] as const) {
       expect(paths(role, email)).toContain("/");
       expect(paths(role, email)).not.toContain("/calls");
     }
+  });
+});
+
+describe("pilot nav: 5 groups", () => {
+  const P = HIDDEN_EMAIL;
+  it("pilot sees exactly the 5 links", () => {
+    expect(paths("admin", P)).toEqual(["/home", "/campaigns", "/user-level-analysis", "/bots", "/settings"]);
+  });
+  it("email case and spaces do not matter", () => {
+    expect(paths("admin", `  ${P.toUpperCase()}  `)).toEqual(paths("admin", P));
+  });
+  it("non-pilot admin nav is unchanged", () => {
+    expect(paths("admin", OTHER_ADMIN)).toContain("/");
+    expect(paths("admin", OTHER_ADMIN).length).toBeGreaterThan(5);
+  });
+  it.each([
+    ["/bots/agt_123", "/bots"], ["/review/abc", "/bots"], ["/bot-doctor", "/bots"],
+    ["/campaigns/batch/9", "/campaigns"], ["/tonight/gzb", "/campaigns"], ["/autopilot/p1", "/campaigns"],
+    ["/settings/autopilot", "/settings"], ["/glossary", "/settings"], ["/data", "/settings"],
+    ["/city/ghaziabad", "/home"], ["/results", "/home"], ["/calls", "/home"],
+  ])("groupFor(%s) is %s", (path, group) => {
+    expect(groupFor(path, "admin", P)?.to).toBe(group);
+  });
+  it("no group for /, /ecosystem-view, /live-jobs, or non-pilots", () => {
+    expect(groupFor("/", "admin", P)).toBeNull();
+    expect(groupFor("/ecosystem-view", "admin", P)).toBeNull();
+    expect(groupFor("/live-jobs", "admin", P)).toBeNull();
+    expect(groupFor("/bots", "admin", OTHER_ADMIN)).toBeNull();
+  });
+  it("tabs a role cannot open are dropped", () => {
+    const tabs = groupFor("/campaigns", "coordinator", P)?.tabs?.map((t) => t.to) ?? [];
+    expect(tabs).not.toContain("/launch");
+    expect(tabs).toContain("/campaigns");
+  });
+  it("titles come from the active tab", () => {
+    expect(titleFor("/review", P)).toBe("Call Checker");
+    expect(titleFor("/bots/agt_1", P)).toBe("Bots");
+    expect(titleFor("/user-level-analysis", P)).toBe("My Bluedots");
   });
 });

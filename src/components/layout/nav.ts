@@ -19,9 +19,19 @@ import {
   Users,
 } from "lucide-react";
 import type { Role } from "@/auth/context";
-import { canAccess } from "@/auth/permissions";
+import { canAccess, isBlueDotsV2Pilot } from "@/auth/permissions";
 
-export type NavItem = { to: string; label: string; icon: LucideIcon; badge?: string };
+export type NavTab = { to: string; label: string };
+export type NavItem = {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  badge?: string;
+  /** Pages shown as a tab strip under this group (pilot nav only). */
+  tabs?: NavTab[];
+  /** Extra path prefixes that belong to this group without a tab of their own. */
+  match?: string[];
+};
 export type NavSection = { label: string; items: NavItem[] };
 
 // Grouped by the job: overview, running campaigns, results and bot health, reach, admin.
@@ -66,6 +76,46 @@ const SECTIONS: NavSection[] = [
   },
 ];
 
+// Pilot nav: five groups; related pages are tabs inside each group, so no page is lost.
+const PILOT_GROUPS: NavItem[] = [
+  {
+    to: "/home", label: "Home", icon: Home,
+    tabs: [
+      { to: "/home", label: "Overview" },
+      { to: "/calls", label: "Calls overview" },
+      { to: "/results", label: "Call Scorecard" },
+      { to: "/city/ghaziabad", label: "Ghaziabad" },
+      { to: "/city/hubli-dharwad", label: "Hubli-Dharwad" },
+    ],
+  },
+  {
+    to: "/campaigns", label: "Campaigns", icon: Megaphone,
+    tabs: [
+      { to: "/campaigns", label: "All campaigns" },
+      { to: "/tonight", label: "Today's plan" },
+      { to: "/launch", label: "New campaign" },
+    ],
+    match: ["/autopilot"],
+  },
+  { to: "/user-level-analysis", label: "My Bluedots", icon: Users },
+  {
+    to: "/bots", label: "Bots", icon: Bot,
+    tabs: [
+      { to: "/bots", label: "Bots" },
+      { to: "/review", label: "Call Checker" },
+      { to: "/bot-doctor", label: "Bot Doctor" },
+    ],
+  },
+  {
+    to: "/settings", label: "Settings", icon: Settings,
+    tabs: [
+      { to: "/settings", label: "Settings" },
+      { to: "/data", label: "Sync Keeper" },
+      { to: "/glossary", label: "Definitions" },
+    ],
+  },
+];
+
 // Voicera sees only the overview and call review; only admin and JFC launch directly.
 const VOICERA_ITEMS = new Set(["/", "/review"]);
 const LAUNCH_ROLES = new Set<Role>(["admin", "jfc"]);
@@ -93,8 +143,27 @@ export function navLinkHidden(email: string | null | undefined, to: string): boo
   return hiddenNavPaths(email).includes(to);
 }
 
+function tabAllowed(role: Role | undefined, to: string, email?: string | null): boolean {
+  if (to === "/launch" && !(role && LAUNCH_ROLES.has(role))) return false;
+  return canAccess(role, to, email);
+}
+
+/** Pilot groups with tabs the role cannot open removed; a group links to its first open tab. */
+function pilotGroups(role: Role | undefined, email?: string | null): NavItem[] {
+  return PILOT_GROUPS.flatMap((g) => {
+    if (!g.tabs) return tabAllowed(role, g.to, email) ? [g] : [];
+    const tabs = g.tabs.filter((t) => tabAllowed(role, t.to, email));
+    if (!tabs.length) return [];
+    return [{ ...g, to: tabs.some((t) => t.to === g.to) ? g.to : tabs[0].to, tabs }];
+  });
+}
+
 /** Navigation for a role. Same list on desktop and mobile. */
 export function navFor(role: Role | undefined, email?: string | null): NavSection[] {
+  if (isBlueDotsV2Pilot(email)) {
+    const items = pilotGroups(role, email);
+    return items.length ? [{ label: "", items }] : [];
+  }
   const hidden = hiddenNavPaths(email);
   return SECTIONS.map((s) => ({
     ...s,
@@ -113,8 +182,26 @@ export function isActive(pathname: string, to: string) {
   return to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(to + "/");
 }
 
+/** True when the path is this item, one of its tabs, or one of its extra prefixes. */
+export function itemActive(pathname: string, item: NavItem): boolean {
+  return [item.to, ...(item.tabs ?? []).map((t) => t.to), ...(item.match ?? [])].some((to) => isActive(pathname, to));
+}
+
+/** The pilot group a path belongs to; null for other logins and for paths in no group. */
+export function groupFor(pathname: string, role: Role | undefined, email?: string | null): NavItem | null {
+  if (!isBlueDotsV2Pilot(email)) return null;
+  return pilotGroups(role, email).find((g) => itemActive(pathname, g)) ?? null;
+}
+
 /** Title for the current page, from the nav entry it lives under. */
-export function titleFor(pathname: string): string {
+export function titleFor(pathname: string, email?: string | null): string {
+  if (isBlueDotsV2Pilot(email)) {
+    const g = PILOT_GROUPS.find((x) => itemActive(pathname, x));
+    if (g) {
+      const tab = (g.tabs ?? []).filter((t) => isActive(pathname, t.to)).sort((a, b) => b.to.length - a.to.length)[0];
+      return tab && tab.to !== g.to ? tab.label : g.label;
+    }
+  }
   const hit = SECTIONS.flatMap((s) => s.items)
     .filter((i) => isActive(pathname, i.to))
     .sort((a, b) => b.to.length - a.to.length)[0];

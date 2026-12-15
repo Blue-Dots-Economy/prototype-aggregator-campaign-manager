@@ -1,11 +1,11 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useAuth } from "@/auth/context";
 import { cn } from "@/lib/utils";
-import { isActive, navFor, type NavItem } from "./nav";
+import { itemActive, navFor, type NavItem } from "./nav";
 
 function NavRow({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const active = isActive(pathname, item.to);
+  const active = itemActive(pathname, item);
   const Icon = item.icon;
   return (
     <Link

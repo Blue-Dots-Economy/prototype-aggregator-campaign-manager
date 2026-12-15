@@ -6,6 +6,7 @@ import { ExplainContext } from "@/components/explain/ExplainContext";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { LegacySidebar } from "./LegacySidebar";
+import { SectionTabs } from "./SectionTabs";
 import { LegacyTopBar } from "./LegacyTopBar";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -23,7 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {pilot ? <Sidebar /> : <LegacySidebar />}
         <div className="flex-1 flex flex-col min-w-0">
           {pilot ? <TopBar /> : <LegacyTopBar />}
-          <main id="main-content" className={pilot ? "mx-auto w-full max-w-[1440px] flex-1 px-4 py-4 sm:px-5 lg:px-6" : "flex-1 px-6 py-6"}>{children}</main>
+          <main id="main-content" className={pilot ? "mx-auto w-full max-w-[1440px] flex-1 px-4 py-4 sm:px-5 lg:px-6" : "flex-1 px-6 py-6"}>{pilot && <SectionTabs />}{children}</main>
         </div>
         <Toaster position="top-right" />
       </div>
