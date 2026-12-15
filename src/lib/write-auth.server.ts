@@ -2,6 +2,7 @@ import { getCookie } from "@tanstack/react-start/server";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { assertWritableRole } from "@/auth/write-policy";
 import { isBlueDotsV2Pilot } from "@/auth/permissions";
+import { rememberVerifiedEmail } from "./verified-actor.server";
 
 const LEGACY_EMAILS = ["admin@bluedots.com", "sanketika@bluedots.com", "aggregator-coordinator@bluedots.com", "aggregator-owner@bluedots.com", "ecosystem@bluedots.com"];
 const COORDINATOR_ISSUER = "https://auth-bluedots.bluedotseconomy.org/auth/realms/bluedots";
@@ -32,7 +33,9 @@ export async function verifySessionIdentity(allowCoordinator = false): Promise<{
       ? payload.email
       : (typeof payload.preferred_username === "string" ? payload.preferred_username : undefined);
     if (!email) throw new Error("Missing email");
-    return { email: email.trim().toLowerCase(), source: token ? "bd_session" : "cm_tokens" };
+    const verified = email.trim().toLowerCase();
+    rememberVerifiedEmail(verified);
+    return { email: verified, source: token ? "bd_session" : "cm_tokens" };
   } catch {
     throw new Error("Please sign in again");
   }

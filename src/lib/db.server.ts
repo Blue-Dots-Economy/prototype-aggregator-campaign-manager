@@ -1,10 +1,9 @@
 // Server-only. Per-actor Supabase project selection. Default = CURRENT project (fail-safe).
 // Never import this from client code. Use sbForAuth() (not sbFor) on auth/login paths.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { getRequest } from "@tanstack/react-start/server";
+import { verifiedEmail } from "./verified-actor.server";
 
 const SWITCH_EMAILS = new Set(["vineela@bluedots.com"]);
-const AUTH_COOKIE = "rozgar_auth";
 const OPTS = { auth: { persistSession: false, autoRefreshToken: false } } as const;
 
 // Global cutover flag. When ROZGAR_CUTOVER is truthy AND the new project's env is present,
@@ -43,16 +42,10 @@ function kaReadClient(): SupabaseClient | null {
   if (!key) return null;
   return createClient(url, key, OPTS);
 }
+// Only the signed-session email counts; the client-written rozgar_auth cookie can be forged.
+// Before verification (or on cron paths) this is null, so reads stay on the current project.
 function actorEmail(): string | null {
-  try {
-    const cookie = getRequest()?.headers?.get("cookie");
-    if (!cookie) return null;
-    const m = cookie.split("; ").find((c) => c.startsWith(AUTH_COOKIE + "="));
-    if (!m) return null;
-    const raw = decodeURIComponent(m.split("=").slice(1).join("="));
-    const email = String(JSON.parse(raw)?.email ?? "").trim().toLowerCase();
-    return email || null;
-  } catch { return null; }
+  return verifiedEmail();
 }
 /** True when the current actor should read/write the second project:
  *  cutover ON (everyone) OR a pilot email — and only if the new env is present. */
