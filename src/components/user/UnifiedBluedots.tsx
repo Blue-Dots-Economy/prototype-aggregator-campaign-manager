@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronDown, ChevronRight, LoaderCircle, MapPin, RefreshCw, Sparkles, Users, AlertTriangle, PauseCircle, X, Gauge, Building2, CircleCheck, FileText, Download } from "lucide-react";
+import { ChevronDown, ChevronRight, LoaderCircle, MapPin, RefreshCw, Sparkles, Users, AlertTriangle, PauseCircle, X, Gauge, Building2, CircleCheck, FileText, Download, Send } from "lucide-react";
 import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
@@ -72,7 +72,7 @@ function ProviderRows({ instance, coordId }: { instance: string; coordId: string
     </ProviderTable>
   </td></tr>;
 }
-type Filters = { time: "all" | "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month"; signal: "all" | ScopedSeekerRow["profileSignal"]; status: "all" | Status };
+type Filters = { time: "all" | "last_15_days" | "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month"; signal: "all" | ScopedSeekerRow["profileSignal"]; status: "all" | Status };
 
 function FilterMenu<T extends string>({ label, value, options, onValueChange, active = value !== "all" }: { label: string; value: T; options: [T, string][]; onValueChange: (v: T) => void; active?: boolean }) {
   const selected = options.find(([v]) => v === value)?.[1] ?? value;
@@ -137,6 +137,8 @@ function SeekerTable({ rows, children }: { rows: ScopedSeekerRow[]; children?: R
 }
 /** V1 periods use IST calendar boundaries; current periods remain open-ended. */
 function timeRange(key: Filters["time"], now: number): { from: string | null; to: string | null } {
+  // Rolling 15 days, the default agreed in the 14 Dec inbound-campaigns call.
+  if (key === "last_15_days") return { from: new Date(now - 15 * 86_400_000).toISOString(), to: null };
   const range = v2TimeRange(key, now);
   return key === "today" || key === "this_week" || key === "this_month" ? { ...range, to: null } : range;
 }
@@ -377,7 +379,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const instance = INSTANCE[district] ?? "UP";
   const [level, setLevel] = useState<Level>("org");
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [filters, setFilters] = useState<Filters>({ time: "all", signal: "all", status: "all" });
+  const [filters, setFilters] = useState<Filters>({ time: "last_15_days", signal: "all", status: "all" });
   const [view, setView] = useState<View>("seeker");
   const [source, setSource] = useState<"all" | "voice" | "qr" | "bulk" | "self">("all");
   const currentIstDate = useCurrentIstDate();
@@ -402,7 +404,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   if (live.loading && !orgs.length) return <LiveState loading retry={live.retry} />;
   if (live.isError || !live.available) return <LiveState loading={false} retry={live.retry} />;
 
-  const activeCount = Number(filters.time !== "all") + Number(source !== "all") + Number(filters.signal !== "all") + Number(filters.status !== "all");
+  const activeCount = Number(filters.time !== "last_15_days") + Number(source !== "all") + Number(filters.signal !== "all") + Number(filters.status !== "all");
   const th = "px-3 py-2 font-medium text-right";
   return <section className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
@@ -420,7 +422,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
         <div className="rounded-xl border bg-card p-5"><div className="flex items-center gap-2 text-muted-foreground"><Building2 className="h-4 w-4 text-indigo-600 dark:text-indigo-400" /><span className="text-sm font-medium">Organisations</span></div><div className="mt-3 text-3xl font-bold tabular-nums text-indigo-600 dark:text-indigo-400">{fmt(orgs.length)}</div><div className="mt-1 text-xs text-muted-foreground">In this scope</div></div>
       </div>
     ) : (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
       {LIFE.map(l => <div key={l.status} className="rounded-xl border bg-card p-5">
         <div className="flex items-center gap-2 text-muted-foreground"><l.Icon className={cn("h-4 w-4", l.c)} /><span className="text-sm font-medium">{l.status}</span></div>
         <div className={cn("mt-3 text-3xl font-bold tabular-nums", l.c)}>{fmt(totals[l.key])}</div>
@@ -442,6 +444,11 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
         <div className="mt-1 text-xs text-muted-foreground">Only draft, not yet published</div>
       </div>
       <div className="rounded-xl border bg-card p-5">
+        <div className="flex items-center gap-2 text-muted-foreground"><Send className="h-4 w-4 text-violet-600 dark:text-violet-400" /><span className="text-sm font-medium">Applied</span></div>
+        <div className="mt-3 text-3xl font-bold tabular-nums text-violet-600 dark:text-violet-400">{fmt(totals.applied)}</div>
+        <div className="mt-1 text-xs text-muted-foreground">Applied at least once · an action, not added to Live or Draft</div>
+      </div>
+      <div className="rounded-xl border bg-card p-5">
         <div className="flex items-center gap-2 text-muted-foreground"><Gauge className="h-4 w-4 text-cyan-600 dark:text-cyan-400" /><span className="text-sm font-medium">Average completeness</span></div>
         <div className="mt-3 text-3xl font-bold tabular-nums text-cyan-600 dark:text-cyan-400">{avgComp === null ? "—" : `${avgComp}%`}</div>
         <div className="mt-1 text-xs text-muted-foreground">Participant-weighted</div>
@@ -455,13 +462,13 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
       <Seg value={view} options={[["seeker", "Seekers"], ["provider", "Providers"]]} onChange={setView} />
       <FilterMenu label="Level" value={level} options={[["org", "Organisation"], ["coord", "Coordinator"], ["flat", "Seekers (flat)"]]} onValueChange={setLevel} active={false} />
       {view === "seeker" && <FilterMenu label="Source" value={source} options={[["all", "All"], ["voice", "Voice"], ["qr", "QR"], ["bulk", "Bulk"], ["self", "Self"]]} onValueChange={setSource} />}
-      <FilterMenu label="Period" value={filters.time} options={[["all", "All time"], ["today", "Today"], ["yesterday", "Yesterday"], ["this_week", "This week"], ["last_week", "Last week"], ["this_month", "This month"], ["last_month", "Last month"]]} onValueChange={v => setFilters(f => ({ ...f, time: v }))} />
+      <FilterMenu label="Period" value={filters.time} options={[["last_15_days", "Last 15 days"], ["all", "All time"], ["today", "Today"], ["yesterday", "Yesterday"], ["this_week", "This week"], ["last_week", "Last week"], ["this_month", "This month"], ["last_month", "Last month"]]} onValueChange={v => setFilters(f => ({ ...f, time: v }))} />
       <span className="mx-1 h-5 w-px bg-border" />
       <span className="inline-flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-slate-400/60" />Refine</span>
       {view === "seeker" && <FilterMenu label="Signal" value={filters.signal} options={[["all", "All"], ["Strong", "Strong"], ["Moderate", "Moderate"], ["Weak", "Weak"]]} onValueChange={v => setFilters(f => ({ ...f, signal: v }))} />}
       <FilterMenu label="Status" value={filters.status} options={[["all", "All"], ["New", "New"], ["Active", "Active"], ["At Risk", "At Risk"], ["Inactive", "Inactive"]]} onValueChange={v => setFilters(f => ({ ...f, status: v }))} />
       <span className="flex-1" />
-      {activeCount > 0 && <Button variant="ghost" className="inline-flex h-auto items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs text-muted-foreground hover:border-border hover:bg-transparent hover:text-foreground" onClick={() => { setFilters({ time: "all", signal: "all", status: "all" }); setSource("all"); }}><X className="h-3 w-3" />{activeCount} active · Clear</Button>}
+      {activeCount > 0 && <Button variant="ghost" className="inline-flex h-auto items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs text-muted-foreground hover:border-border hover:bg-transparent hover:text-foreground" onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setSource("all"); }}><X className="h-3 w-3" />{activeCount} active · Clear</Button>}
     </div>
 
     <div className={cn("overflow-auto rounded-xl border bg-card", live.fetching && "opacity-60 transition-opacity")}>
