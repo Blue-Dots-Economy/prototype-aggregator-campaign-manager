@@ -139,6 +139,7 @@ import { AuthProvider, useAuth } from "../auth/context";
 import { ThemeProvider } from "../lib/theme";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { canAccess, landingFor, canAccessAtlas, isBlueDotsV2Pilot } from "../auth/permissions";
+import { signInTransition } from "../lib/sign-in-reveal";
 
 
 function AuthGate({ children }: { children: ReactNode }) {
@@ -161,7 +162,8 @@ function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!hydrated) return;
     if (!isAuthenticated && !isLogin && !isPublic) navigate({ to: "/login" });
-    else if (isAuthenticated && isLogin) navigate({ to: landingFor(role, session?.email) });
+    // The sign-in page navigates itself once its reveal circle covers the screen.
+    else if (isAuthenticated && isLogin && !signInTransition.active) navigate({ to: landingFor(role, session?.email) });
     else if (isAuthenticated && !allowed) navigate({ to: landingFor(role, session?.email) });
     // The pilot's first page is Home; the old overview link is already hidden for him.
     else if (isAuthenticated && pathname === "/" && landingFor(role, session?.email) === "/home") navigate({ to: "/home" });

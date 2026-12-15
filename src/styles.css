@@ -130,8 +130,8 @@
   --sidebar-ring: oklch(0.9 0 0);
 }
 
-/* Blue Dots look, only for the V2 pilot login: AuthGate sets <html data-ui="bd">. */
-html[data-ui="bd"] {
+/* Blue Dots look, only for the V2 pilot login: AuthGate sets <html data-ui="bd">. The sign-in page opts in with .bd-scope. */
+html[data-ui="bd"], .bd-scope {
   --radius: 0.625rem;
   --brand-navy: #283571;
   --background: #f4f7fb;
@@ -171,7 +171,7 @@ html[data-ui="bd"] {
   --sidebar-border: #e3e9f1;
   --sidebar-ring: #0074ff;
 }
-html.dark[data-ui="bd"] {
+html.dark[data-ui="bd"], html.dark .bd-scope {
   --brand-navy: #c9d6ff;
   --background: #0e1424;
   --foreground: #e6eaf5;
@@ -268,3 +268,13 @@ html[data-ui="bd"] :is(h1, h2, h3) {
 .bd-logo-plate{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;border-radius:12px;background:#ffffff;padding:10px 12px}
 html.dark .bd-logo-plate{background:#eef3f9;box-shadow:0 0 0 1px rgb(255 255 255 / 12%)}
 .bd-logo-caption{font-family:system-ui,sans-serif;font-size:9px;color:#5c7ba6;letter-spacing:.16em;text-transform:uppercase;line-height:1}
+
+/* Sign-in page: rings pulse out from the brand dot; content rises in once. Still under reduced motion. */
+@keyframes bd-ring-pulse { 0% { transform: scale(.55); opacity: .55 } 70% { opacity: .12 } 100% { transform: scale(1.35); opacity: 0 } }
+@keyframes bd-rise { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
+.bd-ring { transform-origin: center; transform-box: fill-box; animation: bd-ring-pulse 4.8s cubic-bezier(.2,.6,.3,1) infinite; }
+.bd-ring-2 { animation-delay: 1.6s } .bd-ring-3 { animation-delay: 3.2s }
+.bd-rise { animation: bd-rise .6s cubic-bezier(.2,.7,.3,1) both; }
+.bd-rise-2 { animation-delay: .08s } .bd-rise-3 { animation-delay: .16s }
+.bd-dot-grid { background-image: radial-gradient(color-mix(in oklab, var(--primary) 22%, transparent) 1.2px, transparent 1.3px); background-size: 22px 22px; }
+@media (prefers-reduced-motion: reduce) { .bd-ring { animation: none; opacity: .18 } .bd-rise { animation: none } }
