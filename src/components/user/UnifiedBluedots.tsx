@@ -45,9 +45,13 @@ function ProviderCells({ c }: { c?: ArmCounts }) {
     <Num n={e?.new7d} tone="text-emerald-600 dark:text-emerald-400" />
     <Num n={e?.withLiveJob} tone="text-blue-600 dark:text-blue-400" />
     <Num n={e && e.joined - e.withLiveJob} tone="text-rose-600 dark:text-rose-400" />
+    <Num n={e?.livePosts} />
+    <Num n={e?.openings} />
     <Num n={p?.live} tone="text-violet-600 dark:text-violet-400" />
     <Num n={p?.draft} />
     <Num n={p?.openings} tone="text-emerald-600 dark:text-emerald-400" />
+    <Num n={p?.periodLive} />
+    <Num n={p?.periodOpenings} />
   </>;
 }
 function ProviderRows({ instance, coordId }: { instance: string; coordId: string }) {
@@ -57,12 +61,12 @@ function ProviderRows({ instance, coordId }: { instance: string; coordId: string
   const pfq = useQuery({ queryKey: ["provider-fields", instance, coordId], queryFn: () => pfFn({ data: { instance, coordinatorId: coordId } }), staleTime: 5 * 60_000 });
   const qrFn = useServerFn(fetchCoordinatorQrs);
   const qrq = useQuery({ queryKey: ["coord-qrs", instance, coordId], queryFn: () => qrFn({ data: { instance, coordinatorId: coordId } }), staleTime: 5 * 60_000 });
-  if (q.isPending) return <tr className="border-t bg-muted/20"><td colSpan={8} className="px-3 py-3 text-xs text-muted-foreground"><LoaderCircle className="mr-2 inline h-3.5 w-3.5 animate-spin" />Loading providers…</td></tr>;
-  if (q.isError) return <tr className="border-t bg-muted/20"><td colSpan={8} className="px-3 py-3 text-xs text-muted-foreground">Couldn't load providers. <Button variant="link" size="sm" onClick={() => void q.refetch()}>Retry</Button></td></tr>;
+  if (q.isPending) return <tr className="border-t bg-muted/20"><td colSpan={COLS.provider} className="px-3 py-3 text-xs text-muted-foreground"><LoaderCircle className="mr-2 inline h-3.5 w-3.5 animate-spin" />Loading providers…</td></tr>;
+  if (q.isError) return <tr className="border-t bg-muted/20"><td colSpan={COLS.provider} className="px-3 py-3 text-xs text-muted-foreground">Couldn't load providers. <Button variant="link" size="sm" onClick={() => void q.refetch()}>Retry</Button></td></tr>;
   const rows = q.data.rows;
   const hasPf = !!pfq.data && pfq.data.total > 0;
   const qrReady = !!qrq.data;
-  return <tr className="border-t"><td colSpan={8} className="p-0">
+  return <tr className="border-t"><td colSpan={COLS.provider} className="p-0">
     {pfq.isError && <div className="border-t px-3 py-2 text-xs text-muted-foreground">Couldn't load provider field completion. <Button variant="link" size="sm" onClick={() => void pfq.refetch()}>Retry</Button></div>}
     {qrq.isError && <div className="border-t px-3 py-2 text-xs text-muted-foreground">Couldn't load coordinator QR codes. <Button variant="link" size="sm" onClick={() => void qrq.refetch()}>Retry</Button></div>}
     {(hasPf || qrReady) && <div className="grid border-t divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0">
@@ -94,6 +98,8 @@ function FilterMenu<T extends string>({ label, value, options, onValueChange, ac
   </DropdownMenu>;
 }
 const td = "px-3 py-2.5 text-right tabular-nums";
+/** Columns in the main table per view (Name + number columns), for the drill-down rows. */
+const COLS = { seeker: 13, provider: 12 } as const;
 const SHORT: Record<(typeof FIELDS)[number]["key"], string> = { role: "Role", location: "Loc", experience: "Exp", age: "Age", education: "Edu" };
 const pctTxt = (p: number) => p < 40 ? "text-rose-600 dark:text-rose-400" : p < 75 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400";
 function FieldCell({ fc }: { fc?: FieldCompletion | null }) {
@@ -109,11 +115,17 @@ function AggCells({ c }: { c?: ArmCounts }) {
   const rate = s?.signedUp ? `${(s.applied / s.signedUp * 100).toFixed(1)}%` : null;
   return <>
     <Num n={s?.signedUp} />
+    <Num n={s?.started} />
     <Num n={s?.live} />
     <Num n={s && s.started - s.live} />
-    <td className="px-3 py-2.5 text-right"><FieldCell fc={s?.fields} /></td>
+    <Num n={s?.new7d} tone="text-emerald-600 dark:text-emerald-400" />
+    <Num n={s?.active} tone="text-blue-600 dark:text-blue-400" />
+    <Num n={s?.atRisk} tone="text-amber-600 dark:text-amber-400" />
+    <Num n={s?.inactive} tone="text-rose-600 dark:text-rose-400" />
     <Num n={s?.applied} />
     <td className="px-3 py-2.5 text-right"><span className={cn("inline-block rounded-full bg-muted/40 px-2 py-0.5 text-xs tabular-nums", rate ? "text-foreground" : "text-muted-foreground")}>{rate ?? "—"}</span></td>
+    <Num n={s && s.fields.total - s.fields.location} tone="text-amber-600 dark:text-amber-400" />
+    <td className="px-3 py-2.5 text-right"><FieldCell fc={s?.fields} /></td>
   </>;
 }
 function SeekerRow({ r }: { r: ScopedSeekerRow }) {
@@ -332,10 +344,10 @@ function SeekerRows({ instance, coordId, filters, from, to, source, fc }: { inst
   const q = useQuery({ queryKey: ["scoped-seekers", instance, coordId, from ?? "", to ?? "", source ?? ""], queryFn: () => fn({ data: { instance, coordinatorId: coordId, from, to, source } }), placeholderData: keepPreviousData, staleTime: 5 * 60_000 });
   const qrFn = useServerFn(fetchCoordinatorQrs);
   const qrq = useQuery({ queryKey: ["coord-qrs", instance, coordId], queryFn: () => qrFn({ data: { instance, coordinatorId: coordId } }), staleTime: 5 * 60_000 });
-  if (q.isPending) return <tr className="border-t bg-muted/20"><td colSpan={7} className="px-3 py-3 text-xs text-muted-foreground"><LoaderCircle className="mr-2 inline h-3.5 w-3.5 animate-spin" />Loading seekers…</td></tr>;
-  if (q.isError) return <tr className="border-t bg-muted/20"><td colSpan={7} className="px-3 py-3 text-xs text-muted-foreground">Couldn't load seekers. <Button variant="link" size="sm" onClick={() => void q.refetch()}>Retry</Button></td></tr>;
+  if (q.isPending) return <tr className="border-t bg-muted/20"><td colSpan={COLS.seeker} className="px-3 py-3 text-xs text-muted-foreground"><LoaderCircle className="mr-2 inline h-3.5 w-3.5 animate-spin" />Loading seekers…</td></tr>;
+  if (q.isError) return <tr className="border-t bg-muted/20"><td colSpan={COLS.seeker} className="px-3 py-3 text-xs text-muted-foreground">Couldn't load seekers. <Button variant="link" size="sm" onClick={() => void q.refetch()}>Retry</Button></td></tr>;
   const rows = q.data.rows.filter(r => passes(r, filters));
-  return <tr className="border-t"><td colSpan={7} className="p-0">
+  return <tr className="border-t"><td colSpan={COLS.seeker} className="p-0">
     {qrq.isError && <div className="border-t px-3 py-2 text-xs text-muted-foreground">Couldn't load coordinator QR codes. <Button variant="link" size="sm" onClick={() => void qrq.refetch()}>Retry</Button></div>}
     {(() => {
       const hasFc = !!fc && fc.total > 0;
@@ -404,6 +416,9 @@ const HELP = {
 } as const;
 function Tip({ text }: { text: string }) {
   return <Tooltip><TooltipTrigger asChild><button type="button" aria-label={text} className="inline-flex shrink-0 align-middle text-muted-foreground/70 hover:text-foreground"><Info className="h-3.5 w-3.5" /></button></TooltipTrigger><TooltipContent className="max-w-xs text-xs leading-relaxed">{text}</TooltipContent></Tooltip>;
+}
+function Group({ span, label }: { span: number; label: string }) {
+  return <th scope="colgroup" colSpan={span} className="border-l px-3 pt-2 text-center text-[10px] font-bold uppercase tracking-wider">{label}</th>;
 }
 function Head({ label, help }: { label: string; help: string }) {
   return <th scope="col" className="px-3 py-2 text-right font-medium tabular-nums"><span className="inline-flex items-center gap-1">{label}<Tip text={help} /></span></th>;
@@ -521,8 +536,8 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
           { label: "Openings", value: ev(P?.openings), help: HELP.openings },
         ] },
         { title: "Jobs posted in this period", rows: [
-          { label: "Live job posts", value: ev(extras?.listings), help: HELP.periodPosts },
-          { label: "Openings", value: ev(extras?.vacancies), help: HELP.vacancies },
+          { label: "Live job posts", value: ev(P?.periodLive), help: HELP.periodPosts },
+          { label: "Openings", value: ev(P?.periodOpenings), help: HELP.vacancies },
         ] },
       ]} />
     </> : <>
@@ -546,7 +561,13 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
     <div className={cn("overflow-auto rounded-xl border bg-card", extrasQ.isFetching && "opacity-60 transition-opacity")}>
       {level === "flat" ? <FlatRows instance={instance} coords={coords.filter(c => (c.c?.seekers.signedUp ?? 1) > 0)} filters={filters} from={scope.from} to={scope.to} source={scope.source} /> : <table className="w-full text-sm">
         <thead className="bg-muted/50 text-xs text-muted-foreground">
-          {view === "provider" ? <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th><Head label="Employers" help={HELP.providers} /><Head label="New" help={HELP.providerNew} /><Head label="With a live job" help={HELP.providerActive} /><Head label="No live job" help={HELP.providerInactive} /><Head label="Live posts" help={HELP.livePostings} /><Head label="Draft posts" help={HELP.draftPostings} /><Head label="Openings" help={HELP.openings} /></tr> : <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th><Head label="Seekers" help={HELP.seekers} /><Head label="Live" help={HELP.live} /><Head label="Draft" help={HELP.draft} /><Head label="Field completion" help={HELP.fields} /><Head label="Applied" help={HELP.applied} /><Head label="Apply rate" help={HELP.applyRate} /></tr>}
+          {view === "provider" ? <>
+            <tr><th scope="col" rowSpan={2} className="px-3 py-2 text-left align-bottom font-medium">Name</th><Group span={6} label="Employers who joined in this period" /><Group span={3} label="All job posts now (any date)" /><Group span={2} label="Posted in this period" /></tr>
+            <tr><Head label="Employers" help={HELP.providers} /><Head label="New" help={HELP.providerNew} /><Head label="With a live job" help={HELP.providerActive} /><Head label="No live job" help={HELP.providerInactive} /><Head label="Their live posts" help={HELP.employerPosts} /><Head label="Their openings" help={HELP.employerOpenings} /><Head label="Live posts" help={HELP.livePostings} /><Head label="Draft posts" help={HELP.draftPostings} /><Head label="Openings" help={HELP.openings} /><Head label="Live posts" help={HELP.periodPosts} /><Head label="Openings" help={HELP.vacancies} /></tr>
+          </> : <>
+            <tr><th scope="col" rowSpan={2} className="px-3 py-2 text-left align-bottom font-medium">Name</th><Group span={4} label="Signed up in this period" /><Group span={4} label="Activity of live seekers" /><Group span={2} label="Applications" /><Group span={2} label="Profile quality (live)" /></tr>
+            <tr><Head label="Seekers" help={HELP.seekers} /><Head label="Started" help={HELP.people} /><Head label="Live" help={HELP.live} /><Head label="Draft" help={HELP.draft} /><Head label="New" help={HELP.New} /><Head label="Active" help={HELP.Active} /><Head label="At risk" help={HELP["At Risk"]} /><Head label="Inactive" help={HELP.Inactive} /><Head label="Applied" help={HELP.applied} /><Head label="Apply rate" help={HELP.applyRate} /><Head label="No location" help={HELP.location} /><Head label="Field completion" help={HELP.fields} /></tr>
+          </>}
         </thead>
         <tbody>
           {level === "org" && shownOrgs.map(o => <Fragment key={o.id}>
@@ -563,6 +584,6 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
         </tbody>
       </table>}
     </div>
-    <p className="text-xs text-muted-foreground">Every number is read live when you open the page or press Refresh. Organisation rows add up their coordinators, and the funnel adds up the rows. Open a coordinator row to see its QR codes, what each one brought in, and download them.</p>
+    <p className="text-xs text-muted-foreground">Every number is read live when you open the page or press Refresh. Organisation rows add up their coordinators, and the funnel and cards add up the rows, so every card number has its column in the table. Open a coordinator row to see its QR codes, what each one brought in, and download them.</p>
   </section></TooltipProvider>;
 }

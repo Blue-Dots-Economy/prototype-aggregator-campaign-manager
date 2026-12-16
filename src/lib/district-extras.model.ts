@@ -11,8 +11,8 @@ export type ArmSeekers = {
 };
 /** Employers who joined in the period, and the live job posts those same employers have open now. */
 export type ArmEmployers = { joined: number; new7d: number; withLiveJob: number; livePosts: number; openings: number };
-/** Job posts open right now, whatever the period. */
-export type CoordPostings = { live: number; draft: number; openings: number };
+/** Job posts open right now, whatever the period; `periodLive`/`periodOpenings` are the live ones created in the period. */
+export type CoordPostings = { live: number; draft: number; openings: number; periodLive: number; periodOpenings: number };
 export type ArmCounts = { seekers: ArmSeekers; employers: ArmEmployers; posts: CoordPostings };
 export type DistrictExtras = {
   arms: Record<string, ArmCounts>;
@@ -33,7 +33,7 @@ const armKey = (id: string | null) => id || "unattributed";
 export const emptyArm = (): ArmCounts => ({
   seekers: { signedUp: 0, started: 0, live: 0, applied: 0, new7d: 0, active: 0, atRisk: 0, inactive: 0, fields: emptyV2Fields() },
   employers: { joined: 0, new7d: 0, withLiveJob: 0, livePosts: 0, openings: 0 },
-  posts: { live: 0, draft: 0, openings: 0 },
+  posts: { live: 0, draft: 0, openings: 0, periodLive: 0, periodOpenings: 0 },
 });
 
 /** Adds arms together; used for organisation rows and district totals so every level sums the same way. */
@@ -98,6 +98,8 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
       arm.employers.openings += openings;
     }
     if (!v2DateInScope(j.created_at, scope)) continue;
+    arm.posts.periodLive++;
+    arm.posts.periodOpenings += openings;
     listings++;
     vacancies += openings;
   }
