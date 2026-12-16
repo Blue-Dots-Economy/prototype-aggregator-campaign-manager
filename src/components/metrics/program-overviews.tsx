@@ -5,6 +5,7 @@ import { MetricSection, SplitBar } from "@/components/metrics/primitives";
 import { MetricCard } from "@/components/metrics/MetricCard";
 import { TermLabel } from "@/components/explain/TermLabel";
 import { useExplain } from "@/components/explain/ExplainContext";
+import { signedPct, stepText } from "@/components/metrics/funnel-step";
 import { VerticalFunnel, type VerticalFunnelStage, type FunnelColor } from "@/components/metrics/VerticalFunnel";
 
 export interface DailyPoint {
@@ -217,20 +218,23 @@ export function KkbOverviewMetrics({
     { key: "intent", label: "High-Intent (≥5)", description: "Intent score ≥ 5", color: "coral", term: "kkb-high-intent" },
     { key: "apps", label: "Applications", description: `${(m.applicationsSubmitted ?? 0).toLocaleString()} submitted + ${(m.applicationsBlocked ?? 0).toLocaleString()} blocked`, color: "coral", term: "kkb-applications" },
   ];
+  // Every percentage compares like with like: seeker stages against seekers, call stages against calls.
+  const inDim = (dim: "calls" | "seekers", key: string) => (dim === "seekers" ? seekersByStage[key] : callsByStage[key]) ?? 0;
+  const pctOf = (n: number, d: number) => (d > 0 ? `${((n / d) * 100).toFixed(1)}%` : "-");
   const stages: VerticalFunnelStage[] = stageDefs.map((s, i) => {
     const value = valOf(s.key);
+    const dim = dimOf(s.key);
     const next = stageDefs[i + 1];
-    const nextVal = next ? valOf(next.key) : null;
-    const dropAnn =
-      next && value > 0 && nextVal != null
-        ? `-${Math.max(0, (1 - nextVal / value) * 100).toFixed(1)}% ${dropLabels[s.key] ?? "drop"}`
-        : undefined;
+    const dropAnn = next ? stepText(inDim(dimOf(next.key), s.key), valOf(next.key), dropLabels[s.key] ?? "drop") : undefined;
+    const mixed = dim === "seekers";
     return {
       key: s.key, label: s.label, description: s.description, value, color: s.color, term: s.term,
-      unit: dimOf(s.key) === "seekers" ? "seekers" : undefined,
-      nextAnnotation: dropAnn,
+      unit: dim === "seekers" ? "seekers" : undefined,
+      // "" hides the arrow text rather than letting the funnel compare calls with seekers.
+      nextAnnotation: next ? (dropAnn ?? "") : undefined,
       avgDurationSec: stageDurations?.[s.key],
       extraSub: s.extraSub,
+      ...(mixed ? { sub: `${pctOf(value, m.seekers)} of ${m.seekers.toLocaleString("en-IN")} seekers called`, pickedShareBase: m.answeredSeekers } : {}),
     };
   });
 
@@ -266,11 +270,10 @@ export function KkbOverviewMetrics({
               <MetricCard
                 term="kkb-high-intent"
                 legacyLabel="High Intent Seekers"
-                value={m.highIntentCalls}
-                sub={previous ? undefined : "Intent score ≥ 5"}
-                previous={prev(previous, "highIntentCalls")}
+                value={m.highIntentSeekers}
+                sub={previous ? undefined : "Seekers with intent score ≥ 5"}
+                previous={prev(previous, "highIntentSeekers")}
                 comparisonLabel={comparisonLabel}
-                trend={series(perDay, (p) => p.high_intent)}
               />
               <MetricCard
                 term="kkb-application-rate"
@@ -337,12 +340,12 @@ export function DkbOverviewMetrics({
     const prevStage = i > 0 ? funnelData[i - 1] : undefined;
     const base = primaryOf(funnelData[0]);
     const ofBase = base > 0 ? (primaryOf(s) / base) * 100 : 0;
-    const step = i === 0 || !prevStage ? 0 : Math.max(0, (1 - primaryOf(s) / (primaryOf(prevStage) || 1)) * 100);
+    const step = prevStage ? signedPct(primaryOf(prevStage), primaryOf(s)) : undefined;
     return {
       key: s.key, label: s.label, value: primaryOf(s), unit: unitLabel, term: dkbStageTerm[dview][s.key],
       secondaryValue: secondaryOf(s), secondaryLabel,
       color: colors[i] ?? "blue",
-      sub: i === 0 ? `100% of called` : `${ofBase.toFixed(1)}% of called  ·  −${step.toFixed(1)}% step`,
+      sub: i === 0 ? `100% of called` : `${ofBase.toFixed(1)}% of called${step ? `  ·  ${step} step` : ""}`,
       avgDurationSec: stageDurations?.[s.key],
     };
   });

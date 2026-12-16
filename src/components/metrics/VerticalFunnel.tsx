@@ -5,6 +5,7 @@ import { IconArrowNarrowDown } from "@tabler/icons-react";
 import { Copy, Phone, Headphones } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import type { Accent } from "./primitives";
+import { signedPct } from "@/components/metrics/funnel-step";
 
 const TINT: Record<Accent | "coral" | "purple", string> = {
   green: "bg-emerald-500/10", amber: "bg-amber-500/10", red: "bg-rose-500/10",
@@ -37,6 +38,8 @@ export interface VerticalFunnelStage {
   unit?: string;
   avgDurationSec?: number;
   extraSub?: string;
+  /** Base for the "of picked up" line when this stage counts something else than the picked-up stage (seekers vs calls). */
+  pickedShareBase?: number;
 }
 
 const fmtNum = (n: number) => Math.round(n).toLocaleString();
@@ -121,9 +124,9 @@ export function VerticalFunnel({
                   {s.extraSub ? (
                     <p className="text-[11px] text-muted-foreground tabular-nums">{s.extraSub}</p>
                   ) : null}
-                  {pickedUpIdx >= 0 && i > pickedUpIdx && pickedUpValue > 0 ? (
+                  {pickedUpIdx >= 0 && i > pickedUpIdx && (s.pickedShareBase ?? pickedUpValue) > 0 ? (
                     <p className="mt-0.5 text-[11px] font-medium tabular-nums text-sky-600 dark:text-sky-400">
-                      {fmtPct((s.value / pickedUpValue) * 100)} of {pickedUpLabel}
+                      {fmtPct((s.value / (s.pickedShareBase ?? pickedUpValue)) * 100)} of {pickedUpLabel}
                     </p>
                   ) : null}
                 </div>
@@ -168,9 +171,11 @@ export function VerticalFunnel({
 
               {i < stages.length - 1 ? (() => {
                 const next = stages[i + 1];
-                const dropPct = s.value > 0 ? ((s.value - next.value) / s.value) * 100 : 0;
-                const dropAbs = Math.max(0, s.value - next.value);
-                const annotation = s.nextAnnotation ?? `−${fmtPct(dropPct)} drop · ${fmtNum(dropAbs)} ${s.unit ?? ""} lost`.trim();
+                const step = signedPct(s.value, next.value);
+                const annotation =
+                  s.nextAnnotation ??
+                  (!step ? "" : next.value > s.value ? `${step} vs step above` : `${step} drop · ${fmtNum(s.value - next.value)} ${s.unit ?? ""} lost`.trim());
+                if (!annotation) return null;
                 return (
                   <div className="flex items-center justify-center gap-2 py-2 text-[11px] font-medium text-muted-foreground">
                     <IconArrowNarrowDown className="h-3.5 w-3.5" stroke={2} />
