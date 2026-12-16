@@ -18,3 +18,25 @@ export async function pilotSessionLost(fetchServer: () => Promise<object | null>
     return false;
   }
 }
+
+/** Roles that have always restored from browser storage alone (UI only; every server call re-checks the signed cookie). */
+const LOW_RISK_ROLES = ["user", "coordinator", "jfc_readonly", "voicera"];
+
+/**
+ * Should a session found in browser storage be restored on refresh? Admin and other roles restore
+ * only when the server confirms the signed bd_session cookie (12h) is valid for the same email,
+ * so a refresh keeps you signed in but a stale or shared browser does not.
+ */
+export async function canRestoreStoredSession(
+  stored: { email?: unknown; role?: unknown } | null,
+  checkServer: () => Promise<{ alive: boolean; email?: string }>,
+): Promise<boolean> {
+  if (!stored || typeof stored.email !== "string" || typeof stored.role !== "string") return false;
+  if (LOW_RISK_ROLES.includes(stored.role)) return true;
+  try {
+    const res = await checkServer();
+    return res.alive && res.email === stored.email.trim().toLowerCase();
+  } catch {
+    return false;
+  }
+}

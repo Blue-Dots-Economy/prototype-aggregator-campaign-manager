@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
 import { resolveLogin } from "@/lib/reviewers.functions";
 import { endSession, fetchSessionAlive } from "@/lib/session.functions";
-import { isPilotSessionError, pilotSessionLost, PILOT_SESSION_NOTICE_KEY } from "@/auth/pilot-session";
+import { canRestoreStoredSession, isPilotSessionError, pilotSessionLost, PILOT_SESSION_NOTICE_KEY } from "@/auth/pilot-session";
 
 const STORAGE_KEY = "rozgar-auth";
 const COOKIE_KEY = "rozgar_auth";
@@ -78,15 +78,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!raw) raw = readCookie(COOKIE_KEY);
           if (raw) {
             const parsed = JSON.parse(raw);
-            if (parsed?.email && (parsed.role === "user" || parsed.role === "coordinator" || parsed.role === "jfc_readonly" || parsed.role === "voicera")) {
-              // Existing low-risk roles restore exactly as before.
-              restore(parsed, raw);
-            } else {
-              // Never silently restore an admin (or unknown) session — admin must
-              // log in explicitly every time so a shared browser can't leave the
-              // next person signed in as admin. Clear the stale stored session.
-              clearStored();
-            }
+            // Admin and other roles restore only while the server's signed cookie is valid for the
+            // same email; otherwise the stale stored session is cleared (shared-browser safety).
+            const ok = await canRestoreStoredSession(parsed, () => fetchAliveRef.current());
+            if (cancelled) return;
+            if (ok) restore(parsed, raw);
+            else clearStored();
           }
         } catch { /* ignore */ }
       }

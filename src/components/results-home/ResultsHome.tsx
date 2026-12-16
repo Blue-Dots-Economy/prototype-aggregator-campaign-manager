@@ -7,8 +7,7 @@ import { useQueries } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Panel } from "@/components/Panel";
-import { MetricCard } from "@/components/metrics/MetricCard";
+import { KpiStrip, KpiTile, Section } from "./KpiStrip";
 import { InfoTip } from "@/components/explain/InfoTip";
 import { OverviewFilters, type OverviewFilterValue } from "@/components/metrics/OverviewFilters";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -33,7 +32,11 @@ const COLORS = { calls: "var(--color-chart-1)", answered: "var(--color-chart-2)"
 const tooltipStyle = { contentStyle: { background: "var(--color-card)", border: "1px solid var(--color-border)", borderRadius: 8, fontSize: 12 } } as const;
 
 const DEFAULT_DAYS = 30;
-const blank = (): OverviewFilterValue => ({ state: "all", dateFrom: null, dateTo: null, campaignType: "all", channel: "all" });
+// The filter shows the real default range (last 30 days), never "All time".
+const blank = (): OverviewFilterValue => {
+  const r = lastDays(DEFAULT_DAYS);
+  return { state: "all", dateFrom: r.from, dateTo: r.to, campaignType: "all", channel: "all" };
+};
 
 function useScope(filters: Filters, enabled = true) {
   const kkb = useProgramAggregates(registry.kkb, filters, enabled);
@@ -78,7 +81,8 @@ export function ResultsHome() {
             <Button asChild variant="outline" size="sm"><Link to="/results/campaigns">Campaigns</Link></Button>
           </div>
         </div>
-        <OverviewFilters value={value} onChange={setValue} showChannel />
+        {/* Clearing the dates goes back to the last 30 days, which is what the page shows. */}
+        <OverviewFilters value={value} onChange={(v) => setValue(v.dateFrom || v.dateTo ? v : { ...v, dateFrom: blank().dateFrom, dateTo: blank().dateTo })} showChannel />
       </div>
 
       {missing ? (
@@ -95,22 +99,23 @@ export function ResultsHome() {
       ) : loading ? (
         <Skeletons />
       ) : calls === 0 ? (
-        <Panel>
+        <div className="rounded-xl border bg-card p-4">
           <div className="py-10 text-center space-y-3">
             <p className="text-sm font-medium">No calls match these filters</p>
             <p className="text-xs text-muted-foreground">Widen the date range or clear the filters.</p>
             <Button size="sm" variant="outline" onClick={() => setValue(blank())}>Clear filters</Button>
           </div>
-        </Panel>
+        </div>
       ) : (
         <>
-          <KpiRow now={now.data} prev={before.data} daily={dailyOf([now.data.kkb, now.data.dkb])} />
+          <KpiRow now={now.data} prev={before.data} daily={dailyOf([now.data.kkb, now.data.dkb])} deltaLabel={`vs ${fmtDate(prev.from)} – ${fmtDate(prev.to)}`} />
+          <DailyChart daily={dailyOf([now.data.kkb, now.data.dkb])} />
           <Applications kkb={now.data.kkb} />
           <Profiles state={value.state} range={range} />
-          <DailyChart daily={dailyOf([now.data.kkb, now.data.dkb])} />
           <WhatMoved now={now.data} prev={before.data} ready={!!before.kkb.data && !!before.dkb.data} />
           <RecentCampaigns rows={recentCampaigns({ kkb: kkbList.data, dkb: dkbList.data })} loading={kkbList.isLoading || dkbList.isLoading} />
-          {allCities ? <CitySplit gzb={gzb.data} ka={ka.data} loading={!gzb.kkb.data || !ka.kkb.data} /> : null}
+          {allCities ? <CitySplit gzb={gzb.data} ka={ka.data} loading={!gzb.kkb.data || !ka.kkb.data} onPick={(state) => setValue({ ...value, state })} /> : null}
+          <LocationCaptured />
           <BotResults kkb={now.data.kkb} dkb={now.data.dkb} />
           <CountList
             title="Why calls ended"
@@ -148,7 +153,7 @@ function Skeletons() {
   );
 }
 
-function KpiRow({ now, prev, daily }: { now: Partial<Record<Program, AggregatePayload>>; prev: Partial<Record<Program, AggregatePayload>>; daily: DayPoint[] }) {
+function KpiRow({ now, prev, daily, deltaLabel }: { now: Partial<Record<Program, AggregatePayload>>; prev: Partial<Record<Program, AggregatePayload>>; daily: DayPoint[]; deltaLabel: string }) {
   const k = now.kkb?.metrics; const d = now.dkb?.metrics;
   const pk = prev.kkb?.metrics; const pd = prev.dkb?.metrics;
   const hasPrev = !!(pk || pd);
@@ -161,52 +166,59 @@ function KpiRow({ now, prev, daily }: { now: Partial<Record<Program, AggregatePa
   const pEngaged = hasPrev ? ratio(num(pk, "engagedCalls"), num(pk, "answeredCalls")) : null;
   const conv = ratio(num(k, "appliedSeekers"), num(k, "answeredSeekers"));
   const pConv = hasPrev ? ratio(num(pk, "appliedSeekers"), num(pk, "answeredSeekers")) : null;
-  const cmp = (p: number) => (hasPrev ? p : null);
-  const spark = (f: (x: DayPoint) => number) => (daily.length >= 4 ? daily.map(f) : undefined);
-  const rateSub = (main: string, c: number | null, p: number | null) => {
-    const pts = pointsChange(c, p);
-    return pts == null ? main : `${main} · ${fmtPts(pts)} vs previous`;
-  };
+  const pct = (c: number, p: number) => (hasPrev ? pctChange(c, p) : null);
+  const pts = (c: number | null, p: number | null) => (hasPrev ? pointsChange(c, p) : null);
+  const spark = (f: (x: DayPoint) => number) => (daily.length >= 2 ? daily.map(f) : undefined);
   const people = num(k, "seekers");
+  const common = { deltaLabel };
   return (
-    <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-      <MetricCard label="Total calls" value={calls} previous={cmp(pCalls)} trend={spark((x) => x.calls)} comparisonLabel="previous period"
-        info={<>Every call the KKB and DKB bots made in the selected dates, answered or not, test calls left out. Change compares with the same number of days just before.</>} />
-      <MetricCard label="Answered calls" value={answered} previous={cmp(pAnswered)} trend={spark((x) => x.answered)} comparisonLabel="previous period"
-        info={<>Calls where someone picked up, KKB plus DKB. Unanswered calls = {fmtInt(calls - answered)}.</>} />
-      <MetricCard label="Connect rate" value={fmtPct(connect)} trend={spark((x) => (x.calls ? x.answered / x.calls : 0))}
-        sub={rateSub(`${fmtInt(answered)} of ${fmtInt(calls)} calls answered`, connect, pConnect)}
-        info={<>Answered calls ÷ total calls. The change is in percentage points (pts) against the previous period.</>} />
-      <MetricCard label="Unique people called (KKB)" value={people}
-        sub={`${fmtInt(num(k, "answeredSeekers"))} of them answered`}
+    <KpiStrip>
+      <KpiTile {...common} label="Total calls" value={fmtInt(calls)} delta={pct(calls, pCalls)} series={spark((x) => x.calls)} color={COLORS.calls}
+        footnote={`${fmtInt(num(k, "totalCalls"))} job seeker (KKB), ${fmtInt(num(d, "totalCalls"))} employer (DKB)`}
+        info={<>Every call the KKB and DKB bots made in the selected dates, answered or not, test calls left out. The change compares with the same number of days just before.</>} />
+      <KpiTile {...common} label="Answered calls" value={fmtInt(answered)} delta={pct(answered, pAnswered)} series={spark((x) => x.answered)} color={COLORS.answered}
+        footnote={`${fmtInt(calls - answered)} not answered`}
+        info={<>Calls where someone picked up, KKB plus DKB.</>} />
+      <KpiTile {...common} label="Connect rate" value={fmtPct(connect)} delta={pts(connect, pConnect)} deltaUnit="pp" color={COLORS.answered}
+        series={spark((x) => (x.calls ? x.answered / x.calls : 0))}
+        footnote={`${fmtInt(answered)} of ${fmtInt(calls)} calls answered`}
+        info={<>Answered calls ÷ total calls. The change is in percentage points (pts).</>} />
+      <KpiTile {...common} label="Unique people called (KKB)" value={fmtInt(people)}
+        footnote={`${fmtInt(num(k, "answeredSeekers"))} of them answered`}
         info={<>Different phone numbers the job seeker bots called. One person called three times counts once.</>} />
-      <MetricCard label="Engaged rate (KKB)" value={fmtPct(engaged)}
-        sub={engaged == null ? "No KKB calls answered" : rateSub(`${fmtInt(num(k, "engagedCalls"))} of ${fmtInt(num(k, "answeredCalls"))} answered calls`, engaged, pEngaged)}
-        info={<>Answered job seeker calls where the person talked with the bot past the opening (engaged) ÷ answered KKB calls.</>} />
-      <MetricCard label="Calls with an application" value={num(k, "applicationsTotal")} previous={cmp(num(pk, "applicationsTotal"))}
-        trend={spark((x) => x.applied)} comparisonLabel="previous period"
-        info={<>Answered KKB calls in which the person applied to at least one job (submitted or blocked). One call with three applications counts once; see Applications submitted below for the full count.</>} />
-      <MetricCard label="Conversion rate (KKB)" value={fmtPct(conv)}
-        sub={conv == null ? "No KKB seekers answered" : rateSub(`${fmtInt(num(k, "appliedSeekers"))} of ${fmtInt(num(k, "answeredSeekers"))} people who answered`, conv, pConv)}
+      <KpiTile {...common} label="Engaged rate (KKB)" value={fmtPct(engaged)} notReported={engaged == null} delta={pts(engaged, pEngaged)} deltaUnit="pp" color={COLORS.engaged}
+        series={spark((x) => (x.answered ? x.engaged / x.answered : 0))}
+        footnote={`${fmtInt(num(k, "engagedCalls"))} of ${fmtInt(num(k, "answeredCalls"))} answered calls`}
+        info={<>Answered job seeker calls where the person talked with the bot past the opening ÷ answered KKB calls.</>} />
+      <KpiTile {...common} label="Calls with an application" value={fmtInt(num(k, "applicationsTotal"))} delta={pct(num(k, "applicationsTotal"), num(pk, "applicationsTotal"))}
+        series={spark((x) => x.applied)} color={COLORS.applied}
+        footnote={`${fmtPct(ratio(num(k, "applicationsTotal"), num(k, "answeredCalls")))} of answered KKB calls`}
+        info={<>Answered KKB calls in which the person applied to at least one job. One call with three applications counts once; Applications submitted below has the full count.</>} />
+      <KpiTile {...common} label="Conversion rate (KKB)" value={fmtPct(conv)} notReported={conv == null} delta={pts(conv, pConv)} deltaUnit="pp" color={COLORS.applied}
+        footnote={`${fmtInt(num(k, "appliedSeekers"))} of ${fmtInt(num(k, "answeredSeekers"))} people who answered applied`}
         info={<>People who applied to a job on a call ÷ people who answered a KKB call. Counted in people, not calls.</>} />
-      <MetricCard label="Avg talk time (KKB)" value={`${num(k, "avgDuration").toFixed(0)} s`}
-        info={<>Average length of answered job seeker calls, in seconds. Unanswered calls are left out.</>} />
-      <MetricCard label="High intent seekers (KKB)" value={num(k, "highIntentSeekers")}
+      <KpiTile {...common} label="High intent seekers (KKB)" value={fmtInt(num(k, "highIntentSeekers"))} series={spark((x) => x.highIntent)} color={COLORS.engaged}
+        footnote={`${fmtPct(ratio(num(k, "highIntentSeekers"), num(k, "answeredSeekers")))} of people who answered`}
         info={<>People whose intent score from the call was 5 or more, meaning they clearly want a job now.</>} />
-      <MetricCard label="Jobs posted (DKB)" value={num(d, "newJobsPosted")} previous={cmp(num(pd, "newJobsPosted"))} comparisonLabel="previous period"
-        info={<>New job posts that employers created through the job provider (DKB) bot calls in the selected dates.</>} />
-      <MetricCard label="New openings (DKB)" value={num(d, "newOpenings")}
-        info={<>Number of open positions in those new job posts. One post can have several openings.</>} />
-      <MetricCard label="Productive calls (DKB)" value={num(d, "productiveCalls")}
-        sub={`${fmtPct(ratio(num(d, "productiveCalls"), num(d, "totalCalls")))} of ${fmtInt(num(d, "totalCalls"))} DKB calls`}
+      <KpiTile {...common} label="Avg talk time (KKB)" value={num(k, "answeredCalls") ? `${num(k, "avgDuration").toFixed(0)} s` : "–"}
+        footnote="Answered job seeker calls only"
+        info={<>Average length of answered job seeker calls, in seconds. Unanswered calls are left out.</>} />
+      <KpiTile {...common} label="Jobs posted (DKB)" value={fmtInt(num(d, "newJobsPosted"))} delta={pct(num(d, "newJobsPosted"), num(pd, "newJobsPosted"))}
+        footnote="Created on employer calls"
+        info={<>New job posts employers created through the job provider (DKB) bot calls.</>} />
+      <KpiTile {...common} label="New openings (DKB)" value={fmtInt(num(d, "newOpenings"))} delta={pct(num(d, "newOpenings"), num(pd, "newOpenings"))}
+        footnote={`Across ${fmtInt(num(d, "newJobsPosted"))} new job posts`}
+        info={<>Open positions in those new job posts. One post can have several openings.</>} />
+      <KpiTile {...common} label="Productive calls (DKB)" value={fmtInt(num(d, "productiveCalls"))} delta={pct(num(d, "productiveCalls"), num(pd, "productiveCalls"))}
+        footnote={`${fmtPct(ratio(num(d, "productiveCalls"), num(d, "totalCalls")))} of ${fmtInt(num(d, "totalCalls"))} DKB calls`}
         info={<>Job provider calls that produced something useful: a job post, an update or a confirmed hiring need.</>} />
-    </div>
+    </KpiStrip>
   );
 }
 
 function DailyChart({ daily }: { daily: DayPoint[] }) {
   return (
-    <Panel title="Daily trend" info="Each line is a daily total for both programs. Applied counts calls with an application (KKB) plus DKB results." description="Calls, answered, engaged and applied per day, both programs.">
+    <Section title="Daily trend" info="Each line is a daily total for both programs. Applied counts calls with an application (KKB) plus DKB results." description="Calls, answered, engaged and applied per day, both programs.">
       {daily.length === 0 ? <p className="text-sm text-muted-foreground">No days with calls in this range.</p> : (
         <div className="h-72">
           <ResponsiveContainer width="100%" height="100%">
@@ -224,7 +236,7 @@ function DailyChart({ daily }: { daily: DayPoint[] }) {
           </ResponsiveContainer>
         </div>
       )}
-    </Panel>
+    </Section>
   );
 }
 
@@ -236,7 +248,7 @@ function Delta({ cur, prev }: { cur: number; prev: number }) {
 function WhatMoved({ now, prev, ready }: { now: Partial<Record<Program, AggregatePayload>>; prev: Partial<Record<Program, AggregatePayload>>; ready: boolean }) {
   const rows = useMemo(() => movedRows(now, prev), [now, prev]);
   return (
-    <Panel title="What moved" info="Each program now vs the same number of days just before. Connect rate change is in percentage points." description="Each program against the same number of days just before.">
+    <Section title="What moved" info="Each program now vs the same number of days just before. Connect rate change is in percentage points." description="Each program against the same number of days just before.">
       {!ready ? <Skeleton className="h-24" /> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -261,13 +273,13 @@ function WhatMoved({ now, prev, ready }: { now: Partial<Record<Program, Aggregat
           </table>
         </div>
       )}
-    </Panel>
+    </Section>
   );
 }
 
 function RecentCampaigns({ rows, loading }: { rows: ReturnType<typeof recentCampaigns>; loading: boolean }) {
   return (
-    <Panel title="Recent campaigns" info="One row per campaign and day. Answered % = answered ÷ calls. Converted = calls with an application (KKB) or a result (DKB)." description="Newest first, both programs, in the selected range."
+    <Section title="Recent campaigns" info="One row per campaign and day. Answered % = answered ÷ calls. Converted = calls with an application (KKB) or a result (DKB)." description="Newest first, both programs, in the selected range."
       action={<Button asChild variant="ghost" size="sm"><Link to="/results/campaigns">All campaigns</Link></Button>}>
       {loading ? <Skeleton className="h-40" /> : rows.length === 0 ? <p className="text-sm text-muted-foreground">No campaigns in this range.</p> : (
         <div className="overflow-x-auto">
@@ -296,36 +308,69 @@ function RecentCampaigns({ rows, loading }: { rows: ReturnType<typeof recentCamp
           </table>
         </div>
       )}
-    </Panel>
+    </Section>
   );
 }
 
-function CitySplit({ gzb, ka, loading }: { gzb: Partial<Record<Program, AggregatePayload>>; ka: Partial<Record<Program, AggregatePayload>>; loading: boolean }) {
+function CitySplit({ gzb, ka, loading, onPick }: { gzb: Partial<Record<Program, AggregatePayload>>; ka: Partial<Record<Program, AggregatePayload>>; loading: boolean; onPick: (state: "GZB" | "KA") => void }) {
   const cities = [{ key: "GZB" as const, data: gzb }, { key: "KA" as const, data: ka }];
   return (
-    <Panel title="By city" info="The same numbers split by city. Ghaziabad = Hindi bots, Hubli-Dharwad = Kannada bots." description="Ghaziabad runs Hindi bots, Hubli-Dharwad Kannada bots.">
-      {loading ? <Skeleton className="h-28" /> : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {cities.map(({ key, data }) => {
-            const k = data.kkb?.metrics; const d = data.dkb?.metrics;
-            const calls = num(k, "totalCalls") + num(d, "totalCalls");
-            const answered = num(k, "answeredCalls") + num(d, "answeredCalls");
-            return (
-              <div key={key} className="rounded-lg border p-4 space-y-2">
-                <div className="flex items-baseline justify-between"><span className="font-medium">{CITY[key]}</span><span className="text-xs text-muted-foreground">{data.kkb?.missingSource || data.kkb?.error ? "Data missing" : ""}</span></div>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-                  <dt className="text-muted-foreground">Calls</dt><dd className="text-right tabular-nums">{fmtInt(calls)}</dd>
-                  <dt className="text-muted-foreground">Connect rate</dt><dd className="text-right tabular-nums">{fmtPct(ratio(answered, calls))}</dd>
-                  <dt className="text-muted-foreground">Engaged (KKB)</dt><dd className="text-right tabular-nums">{fmtInt(num(k, "engagedCalls"))}</dd>
-                  <dt className="text-muted-foreground">Applications (KKB)</dt><dd className="text-right tabular-nums">{fmtInt(num(k, "applicationsTotal"))}</dd>
-                  <dt className="text-muted-foreground">Jobs posted (DKB)</dt><dd className="text-right tabular-nums">{fmtInt(num(d, "newJobsPosted"))}</dd>
-                </dl>
-              </div>
-            );
-          })}
+    <Section flush title="By city" info="The same numbers split by city. Ghaziabad = Hindi bots, Hubli-Dharwad = Kannada bots. Click a city to see only its results." description="Ghaziabad runs Hindi bots, Hubli-Dharwad Kannada bots. Click a city to filter the page.">
+      {loading ? <Skeleton className="m-4 h-20" /> : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-xs text-muted-foreground"><tr className="text-left">
+              <th className="px-4 py-2 font-medium">City</th><th className="px-4 py-2 font-medium text-right">Calls</th><th className="px-4 py-2 font-medium text-right">Connect rate</th>
+              <th className="px-4 py-2 font-medium text-right">Engaged (KKB)</th><th className="px-4 py-2 font-medium text-right">Calls with an application</th>
+              <th className="px-4 py-2 font-medium text-right">Jobs posted (DKB)</th><th className="px-4 py-2 font-medium text-right">Avg talk time (KKB)</th>
+            </tr></thead>
+            <tbody>
+              {cities.map(({ key, data }) => {
+                const k = data.kkb?.metrics; const d = data.dkb?.metrics;
+                const calls = num(k, "totalCalls") + num(d, "totalCalls");
+                const answered = num(k, "answeredCalls") + num(d, "answeredCalls");
+                const missing = data.kkb?.missingSource || data.kkb?.error;
+                return (
+                  <tr key={key} className="border-t">
+                    <td className="px-4 py-2">
+                      <button type="button" onClick={() => onPick(key)} className="font-medium text-foreground hover:text-primary hover:underline">{CITY[key]}</button>
+                      {missing ? <span className="block text-xs text-muted-foreground">Data missing</span> : null}
+                    </td>
+                    <td className="px-4 py-2 text-right tabular-nums">{fmtInt(calls)}</td>
+                    <td className="px-4 py-2 text-right tabular-nums" title={`${fmtInt(answered)} of ${fmtInt(calls)} calls answered`}>{fmtPct(ratio(answered, calls))}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{fmtInt(num(k, "engagedCalls"))}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{fmtInt(num(k, "applicationsTotal"))}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{fmtInt(num(d, "newJobsPosted"))}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{num(k, "answeredCalls") ? `${num(k, "avgDuration").toFixed(0)} s` : "–"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
-    </Panel>
+    </Section>
+  );
+}
+
+function LocationCaptured() {
+  return (
+    <Section flush title="Location captured"
+      info="Of the answered calls where the bot asked where the person lives: how often it got a pincode (valid 6-digit code), an area or a nearest landmark. Only whether it was captured is stored, never the place."
+      description="Answered calls where the bot asked where the person lives, and how often it got a pincode, an area or a nearest landmark.">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-xs text-muted-foreground"><tr className="text-left">
+            <th className="px-4 py-2 font-medium">Bot · city</th><th className="px-4 py-2 font-medium text-right">Answered calls asked</th>
+            <th className="px-4 py-2 font-medium text-right">Pincode</th><th className="px-4 py-2 font-medium text-right">Area</th>
+            <th className="px-4 py-2 font-medium text-right">Landmark</th><th className="px-4 py-2 font-medium text-right">Any of these</th>
+          </tr></thead>
+          <tbody><tr className="border-t"><td colSpan={6} className="px-4 py-6 text-center text-sm text-muted-foreground">
+            No call-by-call records yet. These counts come from each call's captured answers, which fill in once the Raya call sync brings calls into this project (it has 0 calls today).
+          </td></tr></tbody>
+        </table>
+      </div>
+    </Section>
   );
 }
 
@@ -348,7 +393,7 @@ function BotResults({ kkb, dkb }: { kkb?: AggregatePayload; dkb?: AggregatePaylo
   const outcomes = countsOf([kkb?.aggregates.outcomes ?? []], (r) => r.outcome, (r) => r.count).slice(0, 6);
   return (
     <div className="grid gap-3 lg:grid-cols-2">
-      <Panel title="Job seeker bots (KKB)" info="Each step counts different people. The % is the share of people called who reached that step." description="People at each step; share of people called.">
+      <Section title="Job seeker bots (KKB)" info="Each step counts different people. The % is the share of people called who reached that step." description="People at each step; share of people called.">
         <Stages rows={[
           { label: "Called", value: num(k, "seekers") },
           { label: "Answered", value: num(k, "answeredSeekers") },
@@ -363,8 +408,8 @@ function BotResults({ kkb, dkb }: { kkb?: AggregatePayload; dkb?: AggregatePaylo
             <ul className="space-y-1 text-sm">{outcomes.map((o) => <li key={o.label} className="flex justify-between"><span>{o.label}</span><span className="tabular-nums">{fmtInt(o.count)}</span></li>)}</ul>
           </div>
         ) : null}
-      </Panel>
-      <Panel title="Job provider bots (DKB)" info="Each step counts calls. The % is the share of DKB calls that reached that step." description="Calls at each step; share of calls made.">
+      </Section>
+      <Section title="Job provider bots (DKB)" info="Each step counts calls. The % is the share of DKB calls that reached that step." description="Calls at each step; share of calls made.">
         <Stages rows={[
           { label: "Called", value: num(d, "totalCalls") },
           { label: "Answered", value: num(d, "answeredCalls") },
@@ -372,7 +417,7 @@ function BotResults({ kkb, dkb }: { kkb?: AggregatePayload; dkb?: AggregatePaylo
           { label: "Jobs posted", value: num(d, "newJobsPosted") },
         ]} />
         <p className="mt-4 pt-3 border-t text-sm flex justify-between"><span className="text-muted-foreground">New openings</span><span className="tabular-nums">{fmtInt(num(d, "newOpenings"))}</span></p>
-      </Panel>
+      </Section>
     </div>
   );
 }
@@ -381,8 +426,8 @@ function CountList({ title, description, rows, info }: { title: string; descript
   const total = rows.reduce((s, r) => s + r.count, 0);
   const shown = rows.slice(0, 10);
   return (
-    <Panel title={title} description={description} info={info}>
-      {shown.length === 0 ? <p className="text-sm text-muted-foreground">No drop reasons recorded in this range.</p> : (
+    <Section title={title} description={description} info={info}>
+      {shown.length === 0 ? <p className="text-sm text-muted-foreground">Nothing recorded in this range.</p> : (
         <ul className="space-y-2">
           {shown.map((r) => (
             <li key={r.label} className="space-y-1">
@@ -392,15 +437,15 @@ function CountList({ title, description, rows, info }: { title: string; descript
           ))}
         </ul>
       )}
-    </Panel>
+    </Section>
   );
 }
 
 function Tile({ label, value, sub, info }: { label: string; value: string; sub?: string; info: string }) {
   return (
-    <div className="rounded-lg border p-4">
-      <p className="flex items-center gap-1 text-xs text-muted-foreground">{label}<InfoTip label={label}>{info}</InfoTip></p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
+    <div className="min-w-0 bg-card p-3">
+      <p className="flex items-center gap-1 text-xs font-medium text-muted-foreground">{label}<InfoTip label={label}>{info}</InfoTip></p>
+      <p className="mt-1 font-display text-xl font-bold tabular-nums text-brand-navy sm:text-2xl">{value}</p>
       {sub ? <p className="mt-1 text-xs text-muted-foreground">{sub}</p> : null}
     </div>
   );
@@ -414,15 +459,15 @@ function Applications({ kkb }: { kkb?: AggregatePayload }) {
   // Older data sources do not send totalApplications; do not show 0 when calls did have applications.
   const appsKnown = typeof k?.totalApplications === "number" && !(apps === 0 && callsWithApp > 0);
   return (
-    <Panel title="Job applications on calls (KKB)" info="Applications made by talking to the bot. In-app applications are in the Blue Dotted profiles panel." description="Applications job seekers made through the bot during calls in this range.">
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
+    <Section title="Job applications on calls (KKB)" info="Applications made by talking to the bot. In-app applications are in the Blue Dotted profiles panel." description="Applications job seekers made through the bot during calls in this range.">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-5">
         <Tile label="Calls made" info="Every KKB call in the selected dates, answered or not." value={fmtInt(calls)} sub={`${fmtInt(num(k, "answeredCalls"))} answered`} />
         <Tile label="Applications submitted" info="Total jobs applied to on KKB calls. One call where a person applies to three jobs adds 3." value={appsKnown ? fmtInt(apps) : "Not reported"} sub="Every job applied to, summed" />
         <Tile label="Calls with an application" info="Answered KKB calls with at least one application, submitted or blocked." value={fmtInt(callsWithApp)} sub={`${fmtPct(ratio(callsWithApp, num(k, "answeredCalls")))} of answered calls`} />
         <Tile label="Applications per call" info="Applications submitted ÷ calls made. The line below divides by answered calls instead." value={appsKnown && calls ? (apps / calls).toFixed(2) : "–"} sub={`${appsKnown && num(k, "answeredCalls") ? (apps / num(k, "answeredCalls")).toFixed(2) : "–"} per answered call`} />
         <Tile label="People who applied on a call" info="Different people (phone numbers) who applied to at least one job on a KKB call." value={fmtInt(num(k, "appliedSeekers"))} sub={`of ${fmtInt(num(k, "answeredSeekers"))} people who answered`} />
       </div>
-    </Panel>
+    </Section>
   );
 }
 
@@ -445,9 +490,9 @@ function Profiles({ state, range }: { state: string; range: Range }) {
   const v = profileTotals(voice.map((q) => q.data));
   const where = instances.map((i) => (i === "UP" ? "Uttar Pradesh" : "Karnataka")).join(" + ");
   return (
-    <Panel title="Blue Dotted profiles" info="Counts from the Blue Dots app, the same read as My Bluedots, for people who joined in the selected dates." description={`Job seekers who joined Blue Dots in this range, ${where}. Same counts as My Bluedots.`}>
+    <Section title="Blue Dotted profiles" info="Counts from the Blue Dots app, the same read as My Bluedots, for people who joined in the selected dates." description={`Job seekers who joined Blue Dots in this range, ${where}. Same counts as My Bluedots.`}>
       {failed ? <p className="text-sm text-muted-foreground">Profiles could not load: {(failed.error as Error | null)?.message ?? "unknown error"}</p> : loading ? <Skeleton className="h-24" /> : (
-        <div className="grid gap-3 grid-cols-2 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-6">
           <Tile label="Joined Blue Dots" info="Job seekers who created a Blue Dots account in the selected dates, any channel." value={fmtInt(t.joined)} sub="Unique job seekers" />
           <Tile label="Joined through a bot call" info="Of those, people whose account was created through a voice bot call." value={fmtInt(v.joined)} sub={`${fmtPct(ratio(v.joined, t.joined))} of everyone who joined`} />
           <Tile label="Profiles created" info="People who started a profile (live or draft), from the ones who joined in these dates." value={fmtInt(t.profiles)} sub="Live or draft profile" />
@@ -456,7 +501,6 @@ function Profiles({ state, range }: { state: string; range: Range }) {
           <Tile label="Applied in the app" info="People from this group who applied to a job inside the Blue Dots app, any time." value={fmtInt(t.appliedInApp)} sub="Of those who joined, applied on Blue Dots" />
         </div>
       )}
-      <p className="mt-3 text-xs text-muted-foreground">Location quality on calls (pincode, nearby landmark, both) needs the Raya call copy, which is empty in this project.</p>
-    </Panel>
+    </Section>
   );
 }

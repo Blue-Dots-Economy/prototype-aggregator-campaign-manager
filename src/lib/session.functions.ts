@@ -11,8 +11,8 @@ export const endSession = createServerFn({ method: "POST" }).handler(async () =>
 export const fetchSessionAlive = createServerFn({ method: "GET" }).handler(async () => {
   const { verifySessionEmail } = await import("./write-auth.server");
   try {
-    await verifySessionEmail(true);
-    return { alive: true as const };
+    const email = await verifySessionEmail(true);
+    return { alive: true as const, email };
   } catch {
     return { alive: false as const };
   }
