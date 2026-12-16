@@ -76,7 +76,8 @@ export function mergePayloads(main: AggregatePayload, extra: AggregatePayload): 
   if (main.error) return main;
   // A failed Hubli read keeps the main numbers and marks the sync partial, so the page says data is incomplete.
   if (extra.error) return { ...main, syncStatus: worse(main.syncStatus, "partial"), missingSource: "Hubli-Dharwad" };
-  if (extra.source !== "snapshot") return main;
+  // Hubli answered with no rows: still say so, never drop it silently.
+  if (extra.source !== "snapshot") return { ...main, missingSource: "Hubli-Dharwad" };
   if (main.source !== "snapshot") return extra;
   const aggregates = mergeAggregates(main.aggregates, extra.aggregates);
   const totalRows = Number(aggregates.kpis.total_calls ?? 0);

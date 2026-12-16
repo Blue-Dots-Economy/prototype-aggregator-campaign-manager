@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeAggregates, mergeCallIds, mergeDropAnalysis, mergeDurations, mergeMetrics, pickDropCauses } from "./aggregate-merge";
+import { mergePayloads, mergeAggregates, mergeCallIds, mergeDropAnalysis, mergeDurations, mergeMetrics, pickDropCauses } from "./aggregate-merge";
 import type { ProgramAggregates } from "./snapshot.functions";
 
 const agg = (over: Partial<ProgramAggregates>): ProgramAggregates => ({
@@ -63,5 +63,15 @@ describe("mergeCallIds and pickDropCauses", () => {
     const p = (sampleCalls: number) => ({ sampleCalls, region: null, highIntentNonApply: { segment: 0, top: [] }, phaseShare: [] });
     expect(pickDropCauses(p(0), p(40)).sampleCalls).toBe(40);
     expect(pickDropCauses(p(10), p(0)).sampleCalls).toBe(10);
+  });
+});
+
+describe("mergePayloads", () => {
+  it("flags Hubli as missing when its project returns no rows", () => {
+    const base = { source: "snapshot" as const, hasSnapshot: true, totalRows: 5, snapshotRowCount: 5, connectionCount: 1, lastSyncedAt: null, syncStatus: "ok",
+      aggregates: { kpis: {}, perDay: [], drops: [], intents: [], regions: [], phases: [], jobStatus: [], outcomes: [], dkbIntents: [], dropAnalysis: [] }, metricGroups: [], metrics: {}, campaigns: [] };
+    const out = mergePayloads(base, { ...base, source: "empty", hasSnapshot: false, totalRows: 0, emptyReason: "no_snapshot" });
+    expect(out.totalRows).toBe(5);
+    expect(out.missingSource).toBe("Hubli-Dharwad");
   });
 });
