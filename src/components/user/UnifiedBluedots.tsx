@@ -27,11 +27,6 @@ const SIGNAL: Record<ScopedSeekerRow["profileSignal"], string> = {
   Moderate: "border-blue-500/40 bg-blue-500/10 text-blue-600 dark:text-blue-400",
   Weak: "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400",
 };
-const SIG: { key: "strong" | "moderate" | "weak"; label: string; dot: string }[] = [
-  { key: "strong", label: "Strong", dot: "bg-emerald-500" },
-  { key: "moderate", label: "Moderate", dot: "bg-blue-500" },
-  { key: "weak", label: "Weak", dot: "bg-amber-500" },
-];
 const fmt = (n: number) => n.toLocaleString("en-IN");
 type Level = "org" | "coord" | "flat";
 type Agg = { id: string; name: string; s: RollupStats; lp: number };
@@ -92,23 +87,23 @@ function FilterMenu<T extends string>({ label, value, options, onValueChange, ac
   </DropdownMenu>;
 }
 const td = "px-3 py-2.5 text-right tabular-nums";
-function AggCells({ s }: { s: RollupStats }) {
+const SHORT: Record<(typeof FIELDS)[number]["key"], string> = { role: "Role", location: "Loc", experience: "Exp", age: "Age", education: "Edu" };
+const pctTxt = (p: number) => p < 40 ? "text-rose-600 dark:text-rose-400" : p < 75 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400";
+function FieldCell({ fc }: { fc?: FieldCompletion | null }) {
+  if (fc === undefined) return <span className="text-xs text-muted-foreground">…</span>;
+  if (!fc || !fc.total) return <span className="text-xs text-muted-foreground">—</span>;
+  const label = FIELDS.map(f => `${f.label} ${Math.round(fc[f.key] / fc.total * 100)}%`).join(" · ");
+  return <span className="inline-flex flex-wrap justify-end gap-x-2 gap-y-0.5 text-[11px] tabular-nums" title={`${label} of ${fmt(fc.total)} live profiles`}>
+    {FIELDS.map(f => { const p = Math.round(fc[f.key] / fc.total * 100); return <span key={f.key} className="whitespace-nowrap"><span className="text-muted-foreground">{SHORT[f.key]}</span> <span className={cn("font-semibold", pctTxt(p))}>{p}%</span></span>; })}
+  </span>;
+}
+function AggCells({ s, fc }: { s: RollupStats; fc?: FieldCompletion | null }) {
   const rate = s.dots ? `${(s.applied / s.dots * 100).toFixed(1)}%` : null;
-  const t = s.strong + s.moderate + s.weak;
-  const split = SIG.map(x => `${x.label} ${fmt(s[x.key])}`).join(" · ");
   return <>
     <td className={td}>{fmt(s.dots)}</td>
     <td className={cn(td, s.live ? "" : "text-muted-foreground")}>{fmt(s.live)}</td>
     <td className={cn(td, s.draft ? "" : "text-muted-foreground")}>{fmt(s.draft)}</td>
-    <td className="px-3 py-2.5">
-      <div className="flex items-center justify-end gap-2">
-        <TooltipProvider><Tooltip><TooltipTrigger asChild>
-          <span tabIndex={0} aria-label={split} className="flex h-[9px] w-[120px] overflow-hidden rounded-full bg-muted">
-            {t > 0 && SIG.filter(x => s[x.key] > 0).map(x => <span key={x.key} className={cn("h-full shrink-0", x.dot)} style={{ width: `${s[x.key] / t * 100}%` }} />)}
-          </span>
-        </TooltipTrigger><TooltipContent>{split}</TooltipContent></Tooltip></TooltipProvider>
-      </div>
-    </td>
+    <td className="px-3 py-2.5 text-right"><FieldCell fc={fc} /></td>
     <td className={cn(td, s.applied ? "" : "text-muted-foreground")} title="Seekers with ≥1 application">{fmt(s.applied)}</td>
     <td className="px-3 py-2.5 text-right"><span className={cn("inline-block rounded-full bg-muted/40 px-2 py-0.5 text-xs tabular-nums", rate ? "text-foreground" : "text-muted-foreground")}>{rate ?? "—"}</span></td>
   </>;
@@ -366,13 +361,13 @@ function FlatRows({ instance, coords, filters, from, to, source }: { instance: s
     {qs.some(q => q.data?.capped) && <tr className="border-t"><td colSpan={9} className="px-3 py-2 text-xs text-muted-foreground">Showing first 1,000 profiles per capped coordinator.</td></tr>}
   </SeekerTable>;
 }
-function AggRow({ a, depth, open, onToggle, view }: { a: Agg; depth: number; open: boolean; onToggle: () => void; view: View }) {
+function AggRow({ a, depth, open, onToggle, view, fc }: { a: Agg; depth: number; open: boolean; onToggle: () => void; view: View; fc?: FieldCompletion | null }) {
   const Icon = open ? ChevronDown : ChevronRight;
   return <tr className="border-t hover:bg-muted/30">
     <td className="px-3 py-2.5" style={{ paddingLeft: 12 + depth * 24 }}>
       <Button variant="ghost" onClick={onToggle} className="h-auto justify-start gap-1.5 whitespace-normal p-0 text-left font-semibold hover:bg-transparent" aria-expanded={open}><Icon className="h-4 w-4 shrink-0 text-muted-foreground" />{a.name}</Button>
     </td>
-    {view === "provider" ? <ProviderCells s={a.s} lp={a.lp} /> : <AggCells s={a.s} />}
+    {view === "provider" ? <ProviderCells s={a.s} lp={a.lp} /> : <AggCells s={a.s} fc={fc} />}
   </tr>;
 }
 
@@ -394,8 +389,8 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const instance = INSTANCE[district] ?? "UP";
   const [level, setLevel] = useState<Level>("org");
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [filters, setFilters] = useState<Filters>({ time: "last_15_days", signal: "all", status: "all" });
-  const [view, setView] = useState<View>("seeker");
+  const [filters, setFilters] = useState<Filters>({ time: "this_week", signal: "all", status: "all" });
+  const [view, setView] = useState<View>("provider");
   const [source, setSource] = useState<"all" | "voice" | "qr" | "bulk" | "self">("all");
   const currentIstDate = useCurrentIstDate();
   const scope = useMemo(() => ({ ...timeRange(filters.time, Date.now()), source: source === "all" ? null : source }), [filters.time, source, currentIstDate]);
@@ -418,12 +413,23 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const totals = useMemo(() => seekerOrgs.reduce((t, s) => ({ new7d: t.new7d + s.new7d, active: t.active + s.active, atRisk: t.atRisk + s.atRisk, inactive: t.inactive + s.inactive, dots: t.dots + s.dots, applied: t.applied + s.applied, strong: t.strong + s.strong, moderate: t.moderate + s.moderate, weak: t.weak + s.weak, live: t.live + s.live, draft: t.draft + s.draft, compSum: t.compSum + s.compSum, compUsers: t.compUsers + s.compUsers, below60: t.below60 + s.below60 }), { new7d: 0, active: 0, atRisk: 0, inactive: 0, dots: 0, applied: 0, strong: 0, moderate: 0, weak: 0, live: 0, draft: 0, compSum: 0, compUsers: 0, below60: 0 } as RollupStats), [seekerOrgs]);
   const avgComp = totals.compUsers ? Math.round(totals.compSum / totals.compUsers) : null;
   const orgCount = seekerOrgs.length;
+  const fcFn = useServerFn(fetchFieldCompletion);
+  const fcQs = useQueries({ queries: coords.map(c => ({ queryKey: ["field-completion", instance, c.id, scope.from ?? "", scope.to ?? "", scope.source ?? ""], queryFn: () => fcFn({ data: { instance, coordinatorId: c.id, from: scope.from, to: scope.to, source: scope.source } }), enabled: view === "seeker" && level !== "flat", placeholderData: keepPreviousData, staleTime: 5 * 60_000, retry: 1 })) });
+  // undefined = still loading, null = failed; org rows sum their coordinators.
+  const fcById = new Map<string, FieldCompletion | null | undefined>(coords.map((c, i) => [c.id, fcQs[i]?.data ?? (fcQs[i]?.isError ? null : undefined)]));
+  const fcOrg = (o: { coords: { id: string }[] }): FieldCompletion | null | undefined => {
+    const parts = o.coords.map(c => fcById.get(c.id));
+    if (parts.some(p => p === undefined)) return undefined;
+    const ok = parts.filter((p): p is FieldCompletion => !!p);
+    if (!ok.length) return null;
+    return ok.reduce((t, p) => ({ total: t.total + p.total, role: t.role + p.role, location: t.location + p.location, experience: t.experience + p.experience, age: t.age + p.age, education: t.education + p.education }), { total: 0, role: 0, location: 0, experience: 0, age: 0, education: 0 });
+  };
   const providerTotals = useMemo(() => orgs.reduce((t, o) => ({ dots: t.dots + o.s.dots, new7d: t.new7d + o.s.new7d, active: t.active + o.s.active, inactive: t.inactive + o.s.inactive, lp: t.lp + o.lp }), { dots: 0, new7d: 0, active: 0, inactive: 0, lp: 0 }), [orgs]);
 
   if (live.loading && !orgs.length) return <LiveState loading retry={live.retry} />;
   if (live.isError || !live.available) return <LiveState loading={false} retry={live.retry} />;
 
-  const activeCount = Number(filters.time !== "last_15_days") + Number(source !== "all") + Number(filters.signal !== "all") + Number(filters.status !== "all");
+  const activeCount = Number(filters.time !== "this_week") + Number(source !== "all") + Number(filters.signal !== "all") + Number(filters.status !== "all");
   const th = "px-3 py-2 font-medium text-right";
   return <section className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
@@ -443,7 +449,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
       {view === "seeker" && <FilterMenu label="Signal" value={filters.signal} options={[["all", "All"], ["Strong", "Strong"], ["Moderate", "Moderate"], ["Weak", "Weak"]]} onValueChange={v => setFilters(f => ({ ...f, signal: v }))} />}
       <FilterMenu label="Status" value={filters.status} options={[["all", "All"], ["New", "New"], ["Active", "Active"], ["At Risk", "At Risk"], ["Inactive", "Inactive"]]} onValueChange={v => setFilters(f => ({ ...f, status: v }))} />
       <span className="flex-1" />
-      {activeCount > 0 && <Button variant="ghost" className="inline-flex h-auto items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs text-muted-foreground hover:border-border hover:bg-transparent hover:text-foreground" onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setSource("all"); }}><X className="h-3 w-3" />{activeCount} active · Clear</Button>}
+      {activeCount > 0 && <Button variant="ghost" className="inline-flex h-auto items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs text-muted-foreground hover:border-border hover:bg-transparent hover:text-foreground" onClick={() => { setFilters({ time: "this_week", signal: "all", status: "all" }); setSource("all"); }}><X className="h-3 w-3" />{activeCount} active · Clear</Button>}
     </div>
 
     {view === "provider" ? <>
@@ -477,18 +483,18 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
     <div className={cn("overflow-auto rounded-xl border bg-card", live.fetching && "opacity-60 transition-opacity")}>
       {level === "flat" ? <FlatRows instance={instance} coords={coords.filter(c => c.s.dots > 0)} filters={filters} from={scope.from} to={scope.to} source={scope.source} /> : <table className="w-full text-sm">
         <thead className="bg-muted/50 text-xs text-muted-foreground">
-          {view === "provider" ? <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th>{["Providers", "New", "Active", "Inactive", "Live postings"].map(h => <th key={h} scope="col" className={cn(th, "tabular-nums")}>{h}</th>)}</tr> : <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th><th scope="col" className={cn(th, "tabular-nums")}>Seekers</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with ≥1 published profile">Live</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with only draft profiles">Draft</th><th scope="col" className={cn(th, "tabular-nums")}>Profile status</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with ≥1 application">Applied</th><th scope="col" className={cn(th, "tabular-nums")}>Apply rate</th></tr>}
+          {view === "provider" ? <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th>{["Providers", "New", "Active", "Inactive", "Live postings"].map(h => <th key={h} scope="col" className={cn(th, "tabular-nums")}>{h}</th>)}</tr> : <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th><th scope="col" className={cn(th, "tabular-nums")}>Seekers</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with ≥1 published profile">Live</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with only draft profiles">Draft</th><th scope="col" className={cn(th, "tabular-nums")} title="Share of live profiles with each field filled">Field completion</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with ≥1 application">Applied</th><th scope="col" className={cn(th, "tabular-nums")}>Apply rate</th></tr>}
         </thead>
         <tbody>
           {level === "org" && orgs.map(o => <Fragment key={o.id}>
-            <AggRow a={o} depth={0} open={open.has(o.id)} onToggle={() => toggle(o.id)} view={view} />
+            <AggRow a={o} depth={0} open={open.has(o.id)} onToggle={() => toggle(o.id)} view={view} fc={fcOrg(o)} />
             {open.has(o.id) && o.coords.map(c => <Fragment key={c.id}>
-              <AggRow a={c} depth={1} open={open.has(c.id)} onToggle={() => toggle(c.id)} view={view} />
+              <AggRow a={c} depth={1} open={open.has(c.id)} onToggle={() => toggle(c.id)} view={view} fc={fcById.get(c.id)} />
               {open.has(c.id) && (view === "provider" ? <ProviderRows instance={instance} coordId={c.id} /> : <SeekerRows instance={instance} coordId={c.id} filters={filters} from={scope.from} to={scope.to} source={scope.source} />)}
             </Fragment>)}
           </Fragment>)}
           {level === "coord" && coords.map(c => <Fragment key={c.id}>
-            <AggRow a={c} depth={0} open={open.has(c.id)} onToggle={() => toggle(c.id)} view={view} />
+            <AggRow a={c} depth={0} open={open.has(c.id)} onToggle={() => toggle(c.id)} view={view} fc={fcById.get(c.id)} />
             {open.has(c.id) && (view === "provider" ? <ProviderRows instance={instance} coordId={c.id} /> : <SeekerRows instance={instance} coordId={c.id} filters={filters} from={scope.from} to={scope.to} source={scope.source} />)}
           </Fragment>)}
         </tbody>
