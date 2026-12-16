@@ -727,6 +727,38 @@ const addsKaToAll = createServerOnlyFn(async (program: string, state: string): P
   return usesSecondProject(program);
 });
 
+/** The parts of get_program_aggregate_payload (same functions and keys), each its own statement. */
+export async function loadAggregatePartsSeparately(
+  client: Awaited<ReturnType<typeof sb>>,
+  program: ProgramId,
+  args: Record<string, string | null>,
+): Promise<AggregateRpcPayload> {
+  const rpc = async (name: "get_program_aggregates" | "get_program_metric_groups" | "get_program_metrics_raw") => {
+    const { data, error } = await client.rpc(name, args as never);
+    if (error) throw new Error(error.message);
+    return data;
+  };
+  const [aggregates, metricGroups, metrics, stateRow, connections] = await Promise.all([
+    rpc("get_program_aggregates"),
+    rpc("get_program_metric_groups"),
+    rpc("get_program_metrics_raw"),
+    client.from("program_sync_state").select("last_synced_at,row_count,status").eq("program", program).maybeSingle(),
+    client.from("sheet_connections").select("*", { count: "exact", head: true }).eq("program", program).eq("enabled", true),
+  ]);
+  if (stateRow.error) throw new Error(stateRow.error.message);
+  if (connections.error) throw new Error(connections.error.message);
+  const st = stateRow.data as { last_synced_at: string | null; row_count: number | null; status: string | null } | null;
+  return {
+    connectionCount: connections.count ?? 0,
+    lastSyncedAt: st?.last_synced_at ?? null,
+    syncStatus: st?.status ?? "idle",
+    stateRowCount: st?.row_count ?? 0,
+    aggregates,
+    metricGroups,
+    metrics,
+  } as AggregateRpcPayload;
+}
+
 const loadAggregatePayload = createServerOnlyFn(async (
   program: ProgramId, region: string, state: string, dateFrom: string | null, dateTo: string | null,
   campaignType: string, campaign: string | null, channel: string,
@@ -735,7 +767,7 @@ const loadAggregatePayload = createServerOnlyFn(async (
       let payload: AggregateRpcPayload;
       try {
         const client = await sb(program, region);
-        const { data: rpcData, error } = await client.rpc("get_program_aggregate_payload", {
+        const args = {
           _program: program,
           _state: state,
           _date_from: dateFrom,
@@ -743,9 +775,16 @@ const loadAggregatePayload = createServerOnlyFn(async (
           _campaign_type: campaignType,
           _campaign: campaign,
           _channel: channel,
-        });
-        if (error) throw new Error(error.message);
-        payload = (rpcData && typeof rpcData === "object" ? rpcData : {}) as AggregateRpcPayload;
+        };
+        const { data: rpcData, error } = await client.rpc("get_program_aggregate_payload", args);
+        if (error && /statement timeout/i.test(error.message)) {
+          // The payload runs its three heavy parts in one statement, so a long date range can pass the
+          // database time limit. Run the same parts as separate, parallel statements, each with its own limit.
+          payload = await loadAggregatePartsSeparately(client, program, args);
+        } else {
+          if (error) throw new Error(error.message);
+          payload = (rpcData && typeof rpcData === "object" ? rpcData : {}) as AggregateRpcPayload;
+        }
       } catch (e) {
         return emptyPayload(0, null, e instanceof Error ? e.message : String(e));
       }
