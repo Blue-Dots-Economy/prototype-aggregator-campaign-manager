@@ -863,16 +863,33 @@ export const fetchCampaignList = createServerFn({ method: "GET" })
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     data = await campaignReadScope(data);
     try {
-      const client = await sb(data.program, data.state && data.state !== "all" ? data.state : "all");
-      const { data: rpcData, error } = await client.rpc("get_campaign_list", {
-        _program: data.program,
-        _state: data.state && data.state !== "all" ? data.state : "all",
-        _date_from: data.dateFrom ?? null,
-        _date_to: data.dateTo ?? null,
-        _channel: data.channel ?? "all",
-      });
-      if (error) throw new Error(error.message);
-      if (!Array.isArray(rpcData)) return [];
+      const state = data.state && data.state !== "all" ? data.state : "all";
+      const list = async (region: string) => {
+        const client = await sb(data.program, region);
+        const { data: rpcData, error } = await client.rpc("get_campaign_list", {
+          _program: data.program,
+          _state: region,
+          _date_from: data.dateFrom ?? null,
+          _date_to: data.dateTo ?? null,
+          _channel: data.channel ?? "all",
+        });
+        if (error) throw new Error(error.message);
+        return Array.isArray(rpcData) ? (rpcData as unknown[]) : [];
+      };
+      let rpcData = await list(state);
+      // KKB "all": Hubli-Dharwad rows live in the KA project, so swap them in the way the pilot
+      // campaign table does (mergeProjectRows). Otherwise "All" leaves out or misstates Hubli.
+      if (data.program === "kkb" && state === "all" && process.env.KA_SUPABASE_SERVICE_ROLE_KEY) {
+        // A failed KA read keeps the previous main-only list rather than failing the page.
+        const ka = await list("KA").catch((e) => { console.error("[campaign-list] KA project read failed", e); return null; });
+        if (ka) {
+          type Item = { region?: unknown; campaignType?: unknown; campaignDate?: unknown } | null;
+          const key = (it: unknown) => `${String((it as Item)?.campaignType ?? "")}|${String((it as Item)?.campaignDate ?? "")}`;
+          // A mixed-region main campaign-day (region null) already holds its Hubli calls: keep it and skip the KA copy, so nothing counts twice.
+          const mixed = new Set(rpcData.filter((it) => (it as Item)?.region == null).map(key));
+          rpcData = [...rpcData.filter((it) => (it as Item)?.region !== "KA"), ...ka.filter((it) => !mixed.has(key(it)))];
+        }
+      }
       return rpcData.flatMap((it): CampaignListItem[] => {
         if (!it || typeof it !== "object") return [];
         const o = it as Record<string, unknown>;

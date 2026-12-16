@@ -1,7 +1,7 @@
 import { PERIOD_LABEL, type PeriodKey } from "@/lib/period";
 import { CITIES, type CitySlug } from "@/lib/v2/city-rollup";
 
-/** `?period=` for the Home, city and bot pages; custom is not offered there, yesterday is the default. */
+/** `?period=` for the Home, city and bot pages; custom is not offered there. Defaults: Home last 30 days, city and bot pages yesterday. */
 export function periodSearch(raw: Record<string, unknown>): { period?: PeriodKey } {
   const p = raw.period;
   return typeof p === "string" && p !== "custom" && p in PERIOD_LABEL ? { period: p as PeriodKey } : {};

@@ -56,7 +56,7 @@ function HomePage() {
 
   const voicemail = voicemailByAgent(calls.data?.now.agents);
   const agents = overview.data?.agents ?? [];
-  const tiles = overview.data && calls.data ? homeCalls(agents, voicemail, shown.map((c) => c.code)) : null;
+  const tiles = overview.data && calls.data ? homeCalls(agents, voicemail, code ? [code] : null) : null;
 
   const needs = useMemo(() => rankNeeds({
     now: Date.now(),
@@ -104,7 +104,7 @@ function HomePage() {
               <Stat label={`Applications, ${range.label.toLowerCase()}`} value={total.applications} previous={total.applicationsPrev} kind="count" n={total.applications} source="mastersheet" />
             </div>
             <p className="text-xs text-muted-foreground">
-              {`Pipeline, not counted above: ${num(total.draftSeekers)} draft seeker profiles and ${num(total.draftJobs)} draft jobs. The change on live counts is the profiles and jobs live today that were created this period. Anything taken down since is not in either number.`}
+              {`Live seekers counts people in each city, not profiles: one person can hold several. Pipeline, not counted above: ${num(total.draftSeekers)} seekers with only draft profiles and ${num(total.draftJobs)} draft jobs. The change on live counts is the people and jobs live today that were created this period. Anything taken down since is not in either number.`}
               {failed.length > 0 && <span className="text-amber-700 dark:text-amber-400">{` ${failed.join(" and ")} could not be read, so totals leave it out.`}</span>}
             </p>
           </>
@@ -160,7 +160,7 @@ function HomePage() {
               let line = overview.data && calls.data ? "no calls in this period" : "loading";
               if (a && a.calls && calls.data) {
                 const ans = answeredCalls(a.connected, voicemail[a.agent_id] ?? 0);
-                const outcome = b.program === "kkb" ? `${num(a.counts["Applied"] ?? 0)} applied` : `${num(a.counts["New job posted"] ?? 0)} new jobs posted`;
+                const outcome = b.program === "kkb" ? `${num(a.applied)} applied` : `${num(a.counts["New job posted"] ?? 0)} new jobs posted`;
                 line = `${num(a.calls)} calls, ${rateLabel(ans, a.calls)} answered, ${outcome}`;
               }
               return <OneLiner key={b.agent_id} to="/bots/$bot" params={{ bot: b.agent_id }} search={{ period }} name={b.name} tag={tag}>{line}</OneLiner>;

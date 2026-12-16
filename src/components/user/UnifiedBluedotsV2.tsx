@@ -496,8 +496,8 @@ export function UnifiedBluedotsV2({ district, readOnly: _readOnly = false }: { d
     {view === "provider" ? (
       <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3">
         {card("mb-msmes", fmt(providerTotals.dots), "Providers in this scope and period", Building2, "text-primary")}
-        {card("mb-listings", v2.isError ? "—" : d ? fmt(providerTotals.lp) : "…", "Live job postings in this period", FileText, "text-amber-600 dark:text-amber-400")}
-        {card("mb-vacancies", v2.isError ? "—" : d ? fmt(providerTotals.op) : "…", "Sum of positions on those postings", Briefcase, "text-emerald-600 dark:text-emerald-400")}
+        {card("mb-listings", v2.isError ? "—" : d ? fmt(d.jobs.listings) : "…", "Live job postings in this period", FileText, "text-amber-600 dark:text-amber-400")}
+        {card("mb-vacancies", v2.isError ? "—" : d ? fmt(d.jobs.openings) : "…", "Sum of positions on those postings", Briefcase, "text-emerald-600 dark:text-emerald-400")}
       </div>
     ) : (
       <div className="grid grid-cols-1 overflow-hidden rounded-xl border sm:max-w-sm">

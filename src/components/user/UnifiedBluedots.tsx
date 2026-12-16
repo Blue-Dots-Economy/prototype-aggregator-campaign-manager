@@ -137,10 +137,9 @@ function SeekerTable({ rows, children }: { rows: ScopedSeekerRow[]; children?: R
 }
 /** V1 periods use IST calendar boundaries; current periods remain open-ended. */
 function timeRange(key: Filters["time"], now: number): { from: string | null; to: string | null } {
-  // Rolling 15 days, the default agreed in the 14 Dec inbound-campaigns call.
-  if (key === "last_15_days") return { from: new Date(now - 15 * 86_400_000).toISOString(), to: null };
+  // Last 15 days = today plus the 14 IST days before it, the same window the district counts and V2 use.
   const range = v2TimeRange(key, now);
-  return key === "today" || key === "this_week" || key === "this_month" ? { ...range, to: null } : range;
+  return key === "today" || key === "last_15_days" || key === "this_week" || key === "this_month" ? { ...range, to: null } : range;
 }
 function useCurrentIstDate() {
   const [date, setDate] = useState(() => istDateKey(Date.now()));
@@ -480,7 +479,9 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   };
   // Postings per arm, counted from the postings table; replaces the rollup figure once loaded.
   const pcFor = (ids: string[]): CoordPostings | undefined => extras ? ids.reduce((t, id) => { const c = extras.byCoord[id]; return c ? { live: t.live + c.live, draft: t.draft + c.draft, openings: t.openings + c.openings } : t; }, { live: 0, draft: 0, openings: 0 }) : undefined;
-  const providerTotals = useMemo(() => orgs.reduce((t, o) => ({ dots: t.dots + o.s.dots, new7d: t.new7d + o.s.new7d, active: t.active + o.s.active, inactive: t.inactive + o.s.inactive, lp: t.lp + o.lp }), { dots: 0, new7d: 0, active: 0, inactive: 0, lp: 0 }), [orgs]);
+  const providerTotals = useMemo(() => orgs.reduce((t, o) => ({ dots: t.dots + o.s.dots, new7d: t.new7d + o.s.new7d, active: t.active + o.s.active, inactive: t.inactive + o.s.inactive, applied: t.applied + o.s.applied, lp: t.lp + o.lp }), { dots: 0, new7d: 0, active: 0, inactive: 0, applied: 0, lp: 0 }), [orgs]);
+  // Seekers, Live and Draft read the same district counts as the funnel, so the tiles and funnel agree; rollup until they load.
+  const people = extras ? { dots: extras.accounts, live: extras.accounts - extras.noLiveProfile, draft: extras.people - (extras.accounts - extras.noLiveProfile) } : { dots: totals.dots, live: totals.live, draft: totals.draft };
 
   if (live.loading && !orgs.length) return <LiveState loading retry={live.retry} />;
   if (live.isError || !live.available) return <LiveState loading={false} retry={live.retry} />;
@@ -515,7 +516,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
     {view === "provider" ? <>
       <Funnel title="Employer funnel" steps={[
         { label: "Employers", value: providerTotals.dots, help: HELP.providers },
-        { label: "With a live job", value: providerTotals.active, help: HELP.providerActive },
+        { label: "With a live job", value: providerTotals.applied, help: HELP.providerActive },
         { label: "Live job posts", value: pcFor(live.orgs.flatMap(o => o.coordinators.map(c => c.id)))?.live ?? null, help: HELP.livePostings },
         { label: "Openings", value: pcFor(live.orgs.flatMap(o => o.coordinators.map(c => c.id)))?.openings ?? null, help: HELP.openings },
       ]} />
@@ -540,7 +541,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
         { title: "Activity", rows: LIFE.map(l => ({ label: l.status, value: fmt(totals[l.key]), help: HELP[l.status], dot: l.dot })) },
         { title: "Needs follow-up", rows: [
           { label: "No live profile", value: ev(extras?.noLiveProfile), help: HELP.noLive },
-          { label: "Draft only", value: fmt(totals.draft), help: HELP.draft },
+          { label: "Draft only", value: fmt(people.draft), help: HELP.draft },
           { label: "Missing location", value: ev(extras?.missingLocation), help: HELP.location },
           { label: "Average completeness", value: avgComp === null ? "—" : `${avgComp}%`, help: HELP.completeness },
         ] },

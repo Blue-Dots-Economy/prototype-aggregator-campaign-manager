@@ -203,4 +203,21 @@ describe("VoiceEra server scope", () => {
     mocks.query.mockReturnValue(query({ data: null, error: { message: "North Star unavailable" } }));
     await expect(fetchNorthStar({ data: { program: "kkb" } })).rejects.toThrow("North Star unavailable");
   });
+  it("KKB all swaps in the KA project's Hubli campaigns and keeps the main list if that read fails", async () => {
+    await signed("admin");
+    vi.stubEnv("KA_SUPABASE_SERVICE_ROLE_KEY", "test");
+    {
+      const item = (campaignType: string, region: string) => ({ campaignType, campaignDate: "2026-12-01", region, totalCalls: 1 });
+      mocks.rpc.mockImplementation(async (_name: string, args: { _state: string }) =>
+        args._state === "KA" ? { data: [item("hubli-new", "KA")], error: null } : { data: [item("gzb", "GZB"), item("hubli-stale", "KA")], error: null });
+      expect((await fetchCampaignList({ data: { program: "kkb" } })).map((c) => c.campaignType)).toEqual(["gzb", "hubli-new"]);
+      mocks.rpc.mockImplementation(async (_name: string, args: { _state: string }) =>
+        args._state === "KA" ? { data: null, error: { message: "KA down" } } : { data: [item("gzb", "GZB"), item("hubli-stale", "KA")], error: null });
+      expect((await fetchCampaignList({ data: { program: "kkb" } })).map((c) => c.campaignType)).toEqual(["gzb", "hubli-stale"]);
+      mocks.rpc.mockImplementation(async (_name: string, args: { _state: string }) =>
+        args._state === "KA" ? { data: [item("mixed", "KA")], error: null } : { data: [{ ...item("mixed", ""), region: null, totalCalls: 5 }], error: null });
+      const mixed = await fetchCampaignList({ data: { program: "kkb" } });
+      expect(mixed.map((c) => [c.campaignType, c.totalCalls])).toEqual([["mixed", 5]]);
+    }
+  });
 });

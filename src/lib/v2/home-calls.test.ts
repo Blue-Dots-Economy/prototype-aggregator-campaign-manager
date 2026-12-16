@@ -17,6 +17,10 @@ describe("homeCalls", () => {
   it("counts only the chosen city", () => {
     expect(homeCalls(AGENTS, {}, ["hubli"])).toEqual({ calls: 30, answered: 10, applied: 2, newJobs: 0 });
   });
+  it("all cities (null) also counts bots with no city, like the Results page", () => {
+    const unmapped = agent({ agent_id: "u", program: "kkb", city: null, calls: 20, connected: 5, applied: 1 });
+    expect(homeCalls([...AGENTS, unmapped], { k1: 5 }, null)).toEqual({ calls: 200, answered: 70, applied: 10, newJobs: 3 });
+  });
   it("is all zero with no calls", () => {
     expect(homeCalls([], {}, ["gzb", "hubli"])).toEqual({ calls: 0, answered: 0, applied: 0, newJobs: 0 });
   });
