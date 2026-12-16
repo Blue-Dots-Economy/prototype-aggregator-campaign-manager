@@ -1,8 +1,8 @@
 import { blueDotsClient } from "./blue-dots-auth.server";
 import { readAll } from "./bluedots-v2.server";
-import { districtExtras, type DistrictExtras, type DistrictQr, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
+import { districtExtras, qrFieldStats, type DistrictExtras, type DistrictQr, type QrFields, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
 
-export async function loadDistrictExtras(instance: string, scope: { from?: string | null; to?: string | null; source?: string | null; qr?: string | null }): Promise<DistrictExtras & { qrs: DistrictQr[] }> {
+export async function loadDistrictExtras(instance: string, scope: { from?: string | null; to?: string | null; source?: string | null; qr?: string | null }): Promise<DistrictExtras & { qrs: DistrictQr[]; qrFields: Record<string, QrFields> }> {
   const db = blueDotsClient(instance);
   const usersP = readAll<ExtrasUser>("id", (lastKey, size) => {
     let q = db.from("bluedot_users").select("id,created_at,onboarded_by_org_id,onboarded_via,onboarded_source_id").eq("instance", instance).contains("domains", ["seeker"]);
@@ -25,7 +25,7 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
     return q.order("id").limit(size);
   });
   const postingsP = readAll<ExtrasPosting & { item_id: string }>("item_id", (lastKey, size) => {
-    let q = db.from("bluedot_job_postings").select("item_id,created_by,created_at,lifecycle_status,positions").eq("instance", instance);
+    let q = db.from("bluedot_job_postings").select("item_id,created_by,created_at,lifecycle_status,positions,is_default_geo,salary_min,salary_max").eq("instance", instance);
     if (lastKey) q = q.gt("item_id", lastKey);
     return q.order("item_id").limit(size);
   });
@@ -40,5 +40,5 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
   if (arms.error) throw new Error("Couldn't load district hierarchy");
   const coordIds = ((arms.data ?? []) as { coordinator_org_id: string }[]).map(a => a.coordinator_org_id);
   const qrs = links.map(l => ({ id: l.link_id, title: (l.title ?? l.name ?? "").trim() || "Untitled QR", coordinatorId: l.coordinator_org_id }));
-  return { ...districtExtras(users, profiles, applies, postings, providers, coordIds, scope), qrs };
+  return { ...districtExtras(users, profiles, applies, postings, providers, coordIds, scope), qrs, qrFields: qrFieldStats(users, profiles, postings, providers) };
 }

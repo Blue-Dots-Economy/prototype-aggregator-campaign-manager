@@ -12,7 +12,9 @@ export type ArmSeekers = {
 /** Employers who joined in the period, and the live job posts those same employers have open now. */
 export type ArmEmployers = { joined: number; new7d: number; withLiveJob: number; livePosts: number; openings: number };
 /** Job posts open right now, whatever the period; `periodLive`/`periodOpenings` are the live ones created in the period. */
-export type CoordPostings = { live: number; draft: number; openings: number; periodLive: number; periodOpenings: number; msmes: number; periodMsmes: number };
+export type CoordPostings = { live: number; draft: number; openings: number; periodLive: number; periodOpenings: number; msmes: number; periodMsmes: number;
+  /** All postings of the arm's MSMEs (any status, any date) and how many have a real location, for the Location bar. */
+  total: number; located: number };
 export type ArmCounts = { seekers: ArmSeekers; employers: ArmEmployers; posts: CoordPostings };
 export type DistrictExtras = {
   arms: Record<string, ArmCounts>;
@@ -24,7 +26,7 @@ export type DistrictQr = { id: string; title: string; coordinatorId: string | nu
 export type ExtrasUser = { id: string; created_at: string; onboarded_by_org_id: string | null; onboarded_via: string | null; onboarded_source_id?: string | null };
 export type ExtrasProfile = Omit<V2Profile, "item_id" | "created_at">;
 export type ExtrasApply = { source_item_owner: string; created_at: string };
-export type ExtrasPosting = { created_by: string; created_at: string | null; lifecycle_status: string | null; positions: number | null };
+export type ExtrasPosting = { created_by: string; created_at: string | null; lifecycle_status: string | null; positions: number | null; is_default_geo?: boolean | null; salary_min?: number | null; salary_max?: number | null };
 export type ExtrasProvider = { id: string; onboarded_by_org_id: string | null; created_at?: string | null; onboarded_source_id?: string | null };
 /** `qr` keeps only the seekers and employers who signed up through that QR link. */
 type Scope = { from?: string | null; to?: string | null; source?: string | null; qr?: string | null };
@@ -36,7 +38,7 @@ const armKey = (id: string | null) => id || "unattributed";
 export const emptyArm = (): ArmCounts => ({
   seekers: { signedUp: 0, started: 0, live: 0, applied: 0, new7d: 0, active: 0, atRisk: 0, inactive: 0, fields: emptyV2Fields() },
   employers: { joined: 0, new7d: 0, withLiveJob: 0, livePosts: 0, openings: 0 },
-  posts: { live: 0, draft: 0, openings: 0, periodLive: 0, periodOpenings: 0, msmes: 0, periodMsmes: 0 },
+  posts: { live: 0, draft: 0, openings: 0, periodLive: 0, periodOpenings: 0, msmes: 0, periodMsmes: 0, total: 0, located: 0 },
 });
 
 /** Adds arms together; used for organisation rows and district totals so every level sums the same way. */
@@ -92,6 +94,8 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
   for (const j of postings) {
     const arm = arms[armOf.get(j.created_by) ?? ""];
     if (!arm) continue;
+    arm.posts.total++;
+    if (j.is_default_geo === false) arm.posts.located++;
     if (j.lifecycle_status === "draft") arm.posts.draft++;
     if (j.lifecycle_status !== "live") continue;
     const openings = Math.max(0, Number(j.positions ?? 0));
@@ -111,4 +115,25 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
     vacancies += openings;
   }
   return { arms, listings, vacancies };
+}
+
+/** Per QR link, all time: the field completion of what it brought, seekers' live profiles and MSMEs' postings. */
+export type QrFields = { seekers: V2Fields; postings: { total: number; live: number; salary: number; location: number; positions: number } };
+export function qrFieldStats(users: ExtrasUser[], profiles: ExtrasProfile[], postings: ExtrasPosting[], providers: ExtrasProvider[]): Record<string, QrFields> {
+  const out: Record<string, QrFields> = {};
+  const get = (id: string) => (out[id] ??= { seekers: emptyV2Fields(), postings: { total: 0, live: 0, salary: 0, location: 0, positions: 0 } });
+  const seekerQr = new Map(users.filter(u => u.onboarded_source_id).map(u => [u.id, u.onboarded_source_id!]));
+  for (const p of profiles) { const q = seekerQr.get(p.created_by); if (q && p.lifecycle_status === "live") addV2Profile(get(q).seekers, p); }
+  const providerQr = new Map(providers.filter(p => p.onboarded_source_id).map(p => [p.id, p.onboarded_source_id!]));
+  for (const j of postings) {
+    const q = providerQr.get(j.created_by);
+    if (!q) continue;
+    const t = get(q).postings;
+    t.total++;
+    if (j.lifecycle_status === "live") t.live++;
+    if (j.salary_min != null || j.salary_max != null) t.salary++;
+    if (j.is_default_geo === false) t.location++;
+    if (Number(j.positions ?? 0) > 0) t.positions++;
+  }
+  return out;
 }
