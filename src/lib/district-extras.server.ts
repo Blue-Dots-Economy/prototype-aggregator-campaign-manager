@@ -1,6 +1,6 @@
 import { blueDotsClient } from "./blue-dots-auth.server";
 import { readAll } from "./bluedots-v2.server";
-import { districtExtras, type DistrictExtras, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
+import { districtExtras, type DistrictExtras, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
 
 export async function loadDistrictExtras(instance: string, scope: { from?: string | null; to?: string | null; source?: string | null }): Promise<DistrictExtras> {
   const db = blueDotsClient(instance);
@@ -10,9 +10,14 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
     return q.order("id").limit(size);
   });
   const profilesP = readAll<ExtrasProfile & { item_id: string }>("item_id", (lastKey, size) => {
-    let q = db.from("bluedot_seeker_profiles").select("item_id,created_by,lifecycle_status,is_default_geo").eq("instance", instance);
+    let q = db.from("bluedot_seeker_profiles").select("item_id,created_by,lifecycle_status,role_wanted_raw,age_masked,education_category,work_experience,is_default_geo").eq("instance", instance);
     if (lastKey) q = q.gt("item_id", lastKey);
     return q.order("item_id").limit(size);
+  });
+  const appliesP = readAll<ExtrasApply & { action_id: string }>("action_id", (lastKey, size) => {
+    let q = db.from("bluedot_item_actions").select("action_id,source_item_owner,created_at").eq("instance", instance).eq("action_type", "apply");
+    if (lastKey) q = q.gt("action_id", lastKey);
+    return q.order("action_id").limit(size);
   });
   const providersP = readAll<ExtrasProvider>("id", (lastKey, size) => {
     let q = db.from("bluedot_users").select("id,created_at,onboarded_by_org_id").eq("instance", instance).contains("domains", ["provider"]);
@@ -25,8 +30,8 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
     return q.order("item_id").limit(size);
   });
   const armsP = db.rpc("get_bluedot_rollup", { p_instance: instance });
-  const [users, profiles, providers, postings, arms] = await Promise.all([usersP, profilesP, providersP, postingsP, armsP]);
+  const [users, profiles, applies, providers, postings, arms] = await Promise.all([usersP, profilesP, appliesP, providersP, postingsP, armsP]);
   if (arms.error) throw new Error("Couldn't load district hierarchy");
   const coordIds = ((arms.data ?? []) as { coordinator_org_id: string }[]).map(a => a.coordinator_org_id);
-  return districtExtras(users, profiles, postings, providers, coordIds, scope);
+  return districtExtras(users, profiles, applies, postings, providers, coordIds, scope);
 }
