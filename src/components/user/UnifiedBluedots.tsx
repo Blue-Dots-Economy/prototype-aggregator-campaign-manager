@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { useLiveRollup, Freshness, LiveState } from "./live-rollup";
 import { fetchScopedSeekers, fetchCoordinatorQrs, fetchProviderFieldCompletion, fetchScopedProviders, type ScopedSeekerRow, type FieldCompletion, type QrRow, type ProviderFieldCompletion, type ProviderRow, type ScopedProviders } from "@/lib/scoped-seekers.functions";
 import { fetchDistrictExtras } from "@/lib/district-extras.functions";
-import { sumArms, type ArmCounts, type ArmSeekers, type QrFields } from "@/lib/district-extras.model";
+import { isGzbPlace, sumArms, type ArmCounts, type ArmSeekers, type QrFields } from "@/lib/district-extras.model";
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
 
 const INSTANCE: Record<string, string> = { Ghaziabad: "UP", "Hubli-Dharwad": "KA", GZB: "UP", Dharwad: "KA", Karnataka: "KA", UP: "UP", KA: "KA" };
@@ -169,8 +169,8 @@ function customRange(from: string, to: string): { from: string | null; to: strin
 }
 const PERIODS: [Filters["time"], string][] = [["today", "Today"], ["yesterday", "Yesterday"], ["this_week", "This week"], ["last_week", "Last week"], ["last_15_days", "Last 15 days"], ["this_month", "This month"], ["last_month", "Last month"], ["all", "All time"], ["custom", "Custom dates"]];
 type Area = "all" | "gzb" | "tpa";
-// shortcut: the data has no district field on organisations, so Ghaziabad = an organisation or coordinator name with "Ghaziabad"/"GZB"; everything else in UP is UP TPA. Replace with a real field when the registry has one.
-const isGzb = (o: { name: string; coordinators: { name: string }[] }) => [o.name, ...o.coordinators.map(c => c.name)].some(n => /ghaziabad|\bgzb\b/i.test(n));
+// Ghaziabad = an organisation with a coordinator whose QR codes are placed in Ghaziabad (server: gzbCoords), or with Ghaziabad in a name; everything else in UP is UP TPA.
+const isGzb = (o: { name: string; coordinators: { id: string; name: string }[] }, gzbCoords: Set<string>) => o.coordinators.some(c => gzbCoords.has(c.id)) || [o.name, ...o.coordinators.map(c => c.name)].some(isGzbPlace);
 function useCurrentIstDate() {
   const [date, setDate] = useState(() => istDateKey(Date.now()));
   useEffect(() => {
@@ -473,16 +473,17 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const extras = extrasQ.data;
   const ev = (n?: number) => n !== undefined ? fmt(n) : extrasQ.isError ? "—" : "…";
   const windowed = filters.time !== "all" || source !== "all" || qr !== "all";
+  const gzbCoords = useMemo(() => new Set(extras?.gzbCoords ?? []), [extras?.gzbCoords]);
   const toggle = (id: string) => setOpen(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   // Rows with nothing to show in this view are hidden; organisation rows add up all their coordinators.
   const liveOrgs = useMemo(() => {
     const sum = (ids: string[]) => extras ? sumArms(ids.map(id => extras.arms[id])) : undefined;
     const shows = (c?: ArmCounts) => !c || (view === "provider" ? (windowed ? c.employers.joined + c.posts.periodLive > 0 : c.employers.joined + c.posts.live + c.posts.draft > 0) : !windowed || c.seekers.signedUp > 0);
-    return live.orgs.filter(o => area === "all" || isGzb(o) === (area === "gzb")).map(o => {
+    return live.orgs.filter(o => area === "all" || isGzb(o, gzbCoords) === (area === "gzb")).map(o => {
       const ids = o.coordinators.map(c => c.id);
       return { id: o.id, name: o.name, ids, c: sum(ids), coords: o.coordinators.map(c => ({ id: c.id, name: c.name, ids: [c.id], c: sum([c.id]) })).filter(c => shows(c.c)) };
     }).filter(o => o.coords.length > 0);
-  }, [live.orgs, extras, view, windowed, area]);
+  }, [live.orgs, extras, view, windowed, area, gzbCoords]);
   const lastOrgs = useRef<typeof liveOrgs>([]);
   useEffect(() => { if (liveOrgs.length) lastOrgs.current = liveOrgs; }, [liveOrgs]);
   const orgs = liveOrgs.length ? liveOrgs : live.loading ? lastOrgs.current : [];
@@ -493,7 +494,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
     return [["all", "All QR codes"], ...list];
   }, [extras?.qrs, live.orgs]);
   // Totals add up every coordinator of the organisations in the chosen area, shown or not.
-  const total = useMemo(() => extras ? (area === "all" ? sumArms(Object.values(extras.arms)) : sumArms(live.orgs.filter(o => isGzb(o) === (area === "gzb")).flatMap(o => o.coordinators.map(c => extras.arms[c.id])))) : undefined, [extras, area, live.orgs]);
+  const total = useMemo(() => extras ? (area === "all" ? sumArms(Object.values(extras.arms)) : sumArms(live.orgs.filter(o => isGzb(o, gzbCoords) === (area === "gzb")).flatMap(o => o.coordinators.map(c => extras.arms[c.id])))) : undefined, [extras, area, live.orgs, gzbCoords]);
   const periodLabel = filters.time === "custom" ? (custom.from && custom.to ? `${custom.from} to ${custom.to}` : custom.from ? `from ${custom.from}` : custom.to ? `until ${custom.to}` : "All time") : PERIODS.find(([k]) => k === filters.time)?.[1] ?? "";
   const areaLabel = instance === "UP" ? { all: "All UP", gzb: "Ghaziabad", tpa: "UP TPA" }[area] : district;
   const T = total?.seekers, E = total?.employers, P = total?.posts, F = T?.fields;

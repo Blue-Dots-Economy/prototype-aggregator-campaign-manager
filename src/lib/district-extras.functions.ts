@@ -11,7 +11,7 @@ export const fetchDistrictExtras = createServerFn({ method: "POST" })
     if (d.qr != null && (typeof d.qr !== "string" || !d.qr || d.qr.length > 150)) throw new Error("Invalid QR");
     return { instance: d.instance, from: d.from ?? null, to: d.to ?? null, source: d.source ?? null, qr: d.qr ?? null };
   })
-  .handler(async ({ data }): Promise<DistrictExtras & { qrs: DistrictQr[]; qrFields: Record<string, QrFields> }> => {
+  .handler(async ({ data }): Promise<DistrictExtras & { qrs: DistrictQr[]; qrFields: Record<string, QrFields>; gzbCoords: string[] }> => {
     const { blueDotsScope } = await import("./blue-dots-auth.server");
     const scoped = await blueDotsScope({ instance: data.instance });
     // Owner and coordinator logins are narrowed to their own arm; these counts are district-wide.

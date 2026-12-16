@@ -1,9 +1,9 @@
 import { blueDotsClient } from "./blue-dots-auth.server";
 import { readAll } from "./bluedots-v2.server";
 import { loadCoordinatorQrs } from "./scoped-seekers.server";
-import { districtExtras, qrFieldStats, type DistrictExtras, type DistrictQr, type QrFields, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
+import { districtExtras, isGzbPlace, qrFieldStats, type DistrictExtras, type DistrictQr, type QrFields, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
 
-export async function loadDistrictExtras(instance: string, scope: { from?: string | null; to?: string | null; source?: string | null; qr?: string | null }): Promise<DistrictExtras & { qrs: DistrictQr[]; qrFields: Record<string, QrFields> }> {
+export async function loadDistrictExtras(instance: string, scope: { from?: string | null; to?: string | null; source?: string | null; qr?: string | null }): Promise<DistrictExtras & { qrs: DistrictQr[]; qrFields: Record<string, QrFields>; gzbCoords: string[] }> {
   const db = blueDotsClient(instance);
   const usersP = readAll<ExtrasUser>("id", (lastKey, size) => {
     let q = db.from("bluedot_users").select("id,created_at,onboarded_by_org_id,onboarded_via,onboarded_source_id").eq("instance", instance).contains("domains", ["seeker"]);
@@ -42,15 +42,16 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
   const coordIds = ((arms.data ?? []) as { coordinator_org_id: string }[]).map(a => a.coordinator_org_id);
   // QR names come from the same RPC as the QR dialog; a coordinator whose RPC fails keeps the raw column as a fallback.
   const titles = new Map<string, string>();
+  const gzb = new Set<string>();
   const qrCoords = [...new Set(links.map(l => l.coordinator_org_id).filter((c): c is string => !!c))];
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(5, qrCoords.length) }, async () => {
     while (next < qrCoords.length) {
       const c = qrCoords[next++];
-      try { for (const q of await loadCoordinatorQrs(instance, c)) titles.set(q.linkId, q.title); }
+      try { for (const q of await loadCoordinatorQrs(instance, c)) { titles.set(q.linkId, q.title); if (isGzbPlace(q.location)) gzb.add(c); } }
       catch (error) { console.error("Couldn't load QR names", { instance, coordinatorId: c, error }); }
     }
   }));
   const qrs = links.map(l => ({ id: l.link_id, title: titles.get(l.link_id) ?? ((l.title ?? l.name ?? "").trim() || "Untitled QR"), coordinatorId: l.coordinator_org_id }));
-  return { ...districtExtras(users, profiles, applies, postings, providers, coordIds, scope), qrs, qrFields: qrFieldStats(users, profiles, postings, providers) };
+  return { ...districtExtras(users, profiles, applies, postings, providers, coordIds, scope), qrs, qrFields: qrFieldStats(users, profiles, postings, providers), gzbCoords: [...gzb] };
 }

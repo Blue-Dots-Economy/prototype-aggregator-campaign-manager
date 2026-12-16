@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { districtExtras, qrFieldStats, sumArms } from "./district-extras.model";
+import { districtExtras, isGzbPlace, qrFieldStats, sumArms } from "./district-extras.model";
 
 const NOW = Date.parse("2026-12-16T00:00:00Z");
 const u = (id: string, arm = "c1", created_at = "2026-12-01T00:00:00Z", via: string | null = "link") => ({ id, created_at, onboarded_by_org_id: arm, onboarded_via: via });
@@ -99,5 +99,14 @@ describe("qrFieldStats", () => {
     const r = qrFieldStats(users, [prof("a", "live")], postings, providers);
     expect(r.q1.seekers.total).toBe(1);
     expect(r.q2.postings).toEqual({ total: 2, live: 1, salary: 1, location: 1, positions: 1 });
+  });
+});
+
+describe("isGzbPlace", () => {
+  it("matches Ghaziabad and its localities, in English and Hindi", () => {
+    for (const t of ["Ghaziabad", "GZB camp", "Indirapuram mela", "Loni block", "गाज़ियाबाद", "Raj Nagar Extension"]) expect(isGzbPlace(t)).toBe(true);
+  });
+  it("does not match other UP places or empty values", () => {
+    for (const t of ["Lucknow", "Noida Sector 62", "Kanpur", "Glonibad", "", null, undefined]) expect(isGzbPlace(t)).toBe(false);
   });
 });
