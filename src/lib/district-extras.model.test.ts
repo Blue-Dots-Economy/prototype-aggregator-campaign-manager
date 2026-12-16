@@ -38,7 +38,7 @@ describe("districtExtras employers and posts", () => {
     const postings = [{ created_by: "p1", created_at: "2026-11-01T00:00:00Z", lifecycle_status: "live", positions: 4 }, { created_by: "p1", created_at: null, lifecycle_status: "draft", positions: 9 }];
     const r = districtExtras([], [], [], postings, providers, ["c1"], { from: "2026-12-10T00:00:00Z", to: null }, NOW);
     expect(r.listings).toBe(0);
-    expect(r.arms.c1.posts).toEqual({ live: 1, draft: 1, openings: 4, periodLive: 0, periodOpenings: 0 });
+    expect(r.arms.c1.posts).toEqual({ live: 1, draft: 1, openings: 4, periodLive: 0, periodOpenings: 0, msmes: 1, periodMsmes: 0 });
   });
 
   it("builds the employer funnel from employers who joined in the period", () => {
@@ -50,7 +50,7 @@ describe("districtExtras employers and posts", () => {
     ];
     const r = districtExtras([], [], [], postings, providers, ["c1"], { from: "2026-12-10T00:00:00Z", to: null }, NOW);
     expect(r.arms.c1.employers).toEqual({ joined: 2, new7d: 2, withLiveJob: 1, livePosts: 2, openings: 5 });
-    expect(r.arms.c1.posts).toEqual({ live: 3, draft: 0, openings: 14, periodLive: 3, periodOpenings: 14 });
+    expect(r.arms.c1.posts).toEqual({ live: 3, draft: 0, openings: 14, periodLive: 3, periodOpenings: 14, msmes: 2, periodMsmes: 2 });
     expect([r.listings, r.vacancies]).toEqual([3, 14]);
   });
 
@@ -59,7 +59,7 @@ describe("districtExtras employers and posts", () => {
     const postings = [{ created_by: "p1", created_at: null, lifecycle_status: "live", positions: 2 }, { created_by: "p2", created_at: null, lifecycle_status: "live", positions: 5 }];
     const r = districtExtras([u("a", "c1"), u("b", "c2")], [prof("a", "live")], [], postings, providers, ["c1", "c2"], {}, NOW);
     const t = sumArms([r.arms.c1, r.arms.c2, undefined]);
-    expect(t.posts).toEqual({ live: 2, draft: 0, openings: 7, periodLive: 2, periodOpenings: 7 });
+    expect(t.posts).toEqual({ live: 2, draft: 0, openings: 7, periodLive: 2, periodOpenings: 7, msmes: 2, periodMsmes: 2 });
     expect(t.seekers.signedUp).toBe(2);
     expect(t.seekers.fields.total).toBe(1);
   });
@@ -75,5 +75,18 @@ describe("districtExtras QR filter", () => {
     expect(r.arms.c1.employers.joined).toBe(1);
     expect(r.arms.c1.posts.live).toBe(1);
     expect(r.arms.c1.posts.openings).toBe(2);
+  });
+});
+
+describe("districtExtras unique MSMEs", () => {
+  it("counts each MSME with a live posting once", () => {
+    const providers = [{ id: "p1", onboarded_by_org_id: "c1" }, { id: "p2", onboarded_by_org_id: "c1" }];
+    const postings = [
+      { created_by: "p1", created_at: "2026-12-12T00:00:00Z", lifecycle_status: "live", positions: 1 },
+      { created_by: "p1", created_at: "2026-11-01T00:00:00Z", lifecycle_status: "live", positions: 1 },
+      { created_by: "p2", created_at: "2026-11-01T00:00:00Z", lifecycle_status: "draft", positions: 1 },
+    ];
+    const r = districtExtras([], [], [], postings, providers, ["c1"], { from: "2026-12-10T00:00:00Z" }, NOW);
+    expect([r.arms.c1.posts.msmes, r.arms.c1.posts.periodMsmes, r.arms.c1.posts.live]).toEqual([1, 1, 2]);
   });
 });

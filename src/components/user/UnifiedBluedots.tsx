@@ -42,14 +42,13 @@ function ProviderCells({ c }: { c?: ArmCounts }) {
   const e = c?.employers, p = c?.posts;
   return <>
     <Num n={e?.joined} />
-    <Num n={e?.new7d} tone="text-emerald-600 dark:text-emerald-400" />
     <Num n={e?.withLiveJob} tone="text-blue-600 dark:text-blue-400" />
     <Num n={e && e.joined - e.withLiveJob} tone="text-rose-600 dark:text-rose-400" />
-    <Num n={e?.livePosts} />
     <Num n={e?.openings} />
+    <Num n={p?.msmes} />
     <Num n={p?.live} tone="text-violet-600 dark:text-violet-400" />
-    <Num n={p?.draft} />
     <Num n={p?.openings} tone="text-emerald-600 dark:text-emerald-400" />
+    <Num n={p?.periodMsmes} />
     <Num n={p?.periodLive} />
     <Num n={p?.periodOpenings} />
   </>;
@@ -61,8 +60,8 @@ function ProviderRows({ instance, coordId }: { instance: string; coordId: string
   const pfq = useQuery({ queryKey: ["provider-fields", instance, coordId], queryFn: () => pfFn({ data: { instance, coordinatorId: coordId } }), staleTime: 5 * 60_000 });
   const qrFn = useServerFn(fetchCoordinatorQrs);
   const qrq = useQuery({ queryKey: ["coord-qrs", instance, coordId], queryFn: () => qrFn({ data: { instance, coordinatorId: coordId } }), staleTime: 5 * 60_000 });
-  if (q.isPending) return <tr className="border-t bg-muted/20"><td colSpan={COLS.provider} className="px-3 py-3 text-xs text-muted-foreground"><LoaderCircle className="mr-2 inline h-3.5 w-3.5 animate-spin" />Loading providers…</td></tr>;
-  if (q.isError) return <tr className="border-t bg-muted/20"><td colSpan={COLS.provider} className="px-3 py-3 text-xs text-muted-foreground">Couldn't load providers. <Button variant="link" size="sm" onClick={() => void q.refetch()}>Retry</Button></td></tr>;
+  if (q.isPending) return <tr className="border-t bg-muted/20"><td colSpan={COLS.provider} className="px-3 py-3 text-xs text-muted-foreground"><LoaderCircle className="mr-2 inline h-3.5 w-3.5 animate-spin" />Loading MSMEs…</td></tr>;
+  if (q.isError) return <tr className="border-t bg-muted/20"><td colSpan={COLS.provider} className="px-3 py-3 text-xs text-muted-foreground">Couldn't load MSMEs. <Button variant="link" size="sm" onClick={() => void q.refetch()}>Retry</Button></td></tr>;
   const rows = q.data.rows;
   const hasPf = !!pfq.data && pfq.data.total > 0;
   const qrReady = !!qrq.data;
@@ -74,8 +73,8 @@ function ProviderRows({ instance, coordId }: { instance: string; coordId: string
       {qrReady && <QrPanel qrs={qrq.data!} full={!hasPf} />}
     </div>}
     <ProviderTable rows={rows}>
-      {!rows.length && <tr className="border-t"><td colSpan={7} className="px-3 py-3 text-xs text-muted-foreground">No providers found.</td></tr>}
-      {q.data.capped && <tr className="border-t"><td colSpan={7} className="px-3 py-2 text-xs text-muted-foreground">Showing first 1,000 providers.</td></tr>}
+      {!rows.length && <tr className="border-t"><td colSpan={7} className="px-3 py-3 text-xs text-muted-foreground">No MSMEs found.</td></tr>}
+      {q.data.capped && <tr className="border-t"><td colSpan={7} className="px-3 py-2 text-xs text-muted-foreground">Showing first 1,000 MSMEs.</td></tr>}
     </ProviderTable>
   </td></tr>;
 }
@@ -99,7 +98,7 @@ function FilterMenu<T extends string>({ label, value, options, onValueChange, ac
 }
 const td = "px-3 py-2.5 text-right tabular-nums";
 /** Columns in the main table per view (Name + number columns), for the drill-down rows. */
-const COLS = { seeker: 13, provider: 12 } as const;
+const COLS = { seeker: 13, provider: 11 } as const;
 const SHORT: Record<(typeof FIELDS)[number]["key"], string> = { role: "Role", location: "Loc", experience: "Exp", age: "Age", education: "Edu" };
 const pctTxt = (p: number) => p < 40 ? "text-rose-600 dark:text-rose-400" : p < 75 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400";
 function FieldCell({ fc }: { fc?: FieldCompletion | null }) {
@@ -162,6 +161,10 @@ function customRange(from: string, to: string): { from: string | null; to: strin
   const start = from ? Date.parse(`${from}T00:00:00+05:30`) : NaN, end = to ? Date.parse(`${to}T00:00:00+05:30`) + 86_400_000 : NaN;
   return { from: Number.isFinite(start) ? new Date(start).toISOString() : null, to: Number.isFinite(end) ? new Date(end).toISOString() : null };
 }
+const PERIODS: [Filters["time"], string][] = [["today", "Today"], ["yesterday", "Yesterday"], ["this_week", "This week"], ["last_week", "Last week"], ["last_15_days", "Last 15 days"], ["this_month", "This month"], ["last_month", "Last month"], ["all", "All time"], ["custom", "Custom dates"]];
+type Area = "all" | "gzb" | "tpa";
+// shortcut: the data has no district field on organisations, so Ghaziabad = an organisation or coordinator name with "Ghaziabad"/"GZB"; everything else in UP is UP TPA. Replace with a real field when the registry has one.
+const isGzb = (o: { name: string; coordinators: { name: string }[] }) => [o.name, ...o.coordinators.map(c => c.name)].some(n => /ghaziabad|\bgzb\b/i.test(n));
 function useCurrentIstDate() {
   const [date, setDate] = useState(() => istDateKey(Date.now()));
   useEffect(() => {
@@ -229,7 +232,7 @@ function ProviderTable({ rows, children }: { rows: ProviderRow[]; children?: Rea
     <div className="overflow-x-auto">
       <table className="w-full text-sm" aria-label="Provider postings">
         <thead className="border-t bg-muted/50 text-xs text-muted-foreground"><tr>
-          {["Provider", "Signal", "Postings", "Live", "Applications", "Source", "Completeness"].map((h, i) => <th key={h} scope="col" className={cn("px-3 py-2 font-medium whitespace-nowrap", i >= 2 && i <= 4 ? "text-right" : "text-left")}>{h}</th>)}
+          {["MSME", "Signal", "Postings", "Live", "Applications", "Source", "Completeness"].map((h, i) => <th key={h} scope="col" className={cn("px-3 py-2 font-medium whitespace-nowrap", i >= 2 && i <= 4 ? "text-right" : "text-left")}>{h}</th>)}
         </tr></thead>
         <tbody>{rows.map(r => <ProviderRow key={r.id} r={r} />)}{children}</tbody>
       </table>
@@ -394,17 +397,18 @@ const HELP = {
   Inactive: "Live seekers who joined more than 7 days ago and have not applied in the last 90 days, or never.",
   location: "Live profiles still on the default location, so matching by area will not work well. The same profiles as Loc % in the table.",
   completeness: "Average share of the 5 key fields (job role, location, experience, age, education) filled on live profiles. The same fields as the Field completion column.",
-  providers: "Employers (shops, MSMEs, companies) who signed up in the selected period.",
-  providerNew: "Employers from this period who joined in the last 7 days.",
-  providerActive: "Employers from this period with at least one job post live right now.",
-  providerInactive: "Employers from this period with no job post live right now. With a live job + No live job = Employers.",
-  employerPosts: "Job posts live right now from the employers who joined in this period.",
-  employerOpenings: "People wanted on those live job posts. One post can ask for several people.",
-  livePostings: "Job posts that are published right now and visible to seekers, whatever date they were created.",
-  draftPostings: "Job posts that are saved but not published, so seekers cannot see them yet.",
-  openings: "Number of people wanted across live job posts. One post can ask for several people.",
-  vacancies: "Openings on live job posts created in the selected period.",
-  periodPosts: "Job posts created in the selected period that are live right now.",
+  providers: "MSMEs (shops, small businesses, companies) who signed up in the selected period. Each business is counted once.",
+  providerActive: "New MSMEs from this period with at least one live job posting right now.",
+  providerInactive: "New MSMEs from this period with no live job posting yet. With a live job + No live job yet = New MSMEs.",
+  employerOpenings: "People wanted on the live postings of the new MSMEs from this period. One posting can ask for several people.",
+  msmes: "MSMEs with at least one live job posting right now, whenever they joined. Each business is counted once.",
+  periodMsmes: "MSMEs with at least one live job posting created in the selected period. Each business is counted once.",
+  livePostings: "Job postings that are published right now and visible to seekers, whatever date they were created.",
+  openings: "People wanted across live job postings. One posting can ask for several people.",
+  vacancies: "People wanted on live job postings created in the selected period.",
+  openNow: "Everything live right now, whatever date it was posted.",
+  postedPeriod: "Only live job postings created in the selected period.",
+  periodPosts: "Job postings created in the selected period that are live right now.",
 } as const;
 function Tip({ text }: { text: string }) {
   return <Tooltip><TooltipTrigger asChild><button type="button" aria-label={text} className="inline-flex shrink-0 align-middle text-muted-foreground/70 hover:text-foreground"><Info className="h-3.5 w-3.5" /></button></TooltipTrigger><TooltipContent className="max-w-xs text-xs leading-relaxed">{text}</TooltipContent></Tooltip>;
@@ -432,6 +436,23 @@ function Funnel({ title, steps }: { title: string; steps: Step[] }) {
 }
 type Fact = { label: string; value: string; help: string; dot?: string };
 /** One card of label/value lists, side by side on wide screens. */
+/** Jobs: the same three rows for "open now" and "posted in the period", so nothing is repeated. */
+function JobsCard({ period, rows, ev }: { period: string; rows: { label: string; help: string; now?: number; period?: number }[]; ev: (n?: number) => string }) {
+  return <div className="overflow-hidden rounded-xl border bg-card">
+    <table className="w-full text-sm">
+      <thead className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground"><tr className="border-b">
+        <th scope="col" className="px-4 py-2 text-left">Jobs</th>
+        <th scope="col" className="px-4 py-2 text-right"><span className="inline-flex items-center gap-1">Open now · any date<Tip text={HELP.openNow} /></span></th>
+        <th scope="col" className="px-4 py-2 text-right"><span className="inline-flex items-center gap-1">Posted · {period}<Tip text={HELP.postedPeriod} /></span></th>
+      </tr></thead>
+      <tbody className="divide-y">{rows.map(r => <tr key={r.label}>
+        <th scope="row" className="px-4 py-2 text-left font-normal text-muted-foreground"><span className="inline-flex items-center gap-1.5">{r.label}<Tip text={r.help} /></span></th>
+        <td className="px-4 py-2 text-right font-semibold tabular-nums">{ev(r.now)}</td>
+        <td className="px-4 py-2 text-right font-semibold tabular-nums">{ev(r.period)}</td>
+      </tr>)}</tbody>
+    </table>
+  </div>;
+}
 function Facts({ groups }: { groups: { title: string; rows: Fact[] }[] }) {
   return <div className="grid gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-2">
     {groups.map(g => <div key={g.title} className="bg-card px-4 py-3">
@@ -453,6 +474,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const [filters, setFilters] = useState<Filters>({ time: "last_15_days", signal: "all", status: "all" });
   const [custom, setCustom] = useState({ from: "", to: "" });
   const [qr, setQr] = useState("all");
+  const [area, setArea] = useState<Area>("all");
   const [view, setView] = useState<View>("provider");
   const [source, setSource] = useState<"all" | "voice" | "qr" | "bulk" | "self">("all");
   const [find, setFind] = useState("");
@@ -470,11 +492,11 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const liveOrgs = useMemo(() => {
     const sum = (ids: string[]) => extras ? sumArms(ids.map(id => extras.arms[id])) : undefined;
     const shows = (c?: ArmCounts) => !c || (view === "provider" ? c.employers.joined + c.posts.live + c.posts.draft > 0 : !windowed || c.seekers.signedUp > 0);
-    return live.orgs.map(o => {
+    return live.orgs.filter(o => area === "all" || isGzb(o) === (area === "gzb")).map(o => {
       const ids = o.coordinators.map(c => c.id);
       return { id: o.id, name: o.name, ids, c: sum(ids), coords: o.coordinators.map(c => ({ id: c.id, name: c.name, ids: [c.id], c: sum([c.id]) })).filter(c => shows(c.c)) };
     }).filter(o => o.coords.length > 0);
-  }, [live.orgs, extras, view, windowed]);
+  }, [live.orgs, extras, view, windowed, area]);
   const lastOrgs = useRef<typeof liveOrgs>([]);
   useEffect(() => { if (liveOrgs.length) lastOrgs.current = liveOrgs; }, [liveOrgs]);
   const orgs = liveOrgs.length ? liveOrgs : live.loading ? lastOrgs.current : [];
@@ -484,7 +506,10 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
     const list = (extras?.qrs ?? []).map(q => [q.id, q.coordinatorId && names.get(q.coordinatorId) ? `${q.title} · ${names.get(q.coordinatorId)}` : q.title] as [string, string]).sort((x, y) => x[1].localeCompare(y[1]));
     return [["all", "All QR codes"], ...list];
   }, [extras?.qrs, live.orgs]);
-  const total = useMemo(() => extras ? sumArms(Object.values(extras.arms)) : undefined, [extras]);
+  // Totals add up every coordinator of the organisations in the chosen area, shown or not.
+  const total = useMemo(() => extras ? (area === "all" ? sumArms(Object.values(extras.arms)) : sumArms(live.orgs.filter(o => isGzb(o) === (area === "gzb")).flatMap(o => o.coordinators.map(c => extras.arms[c.id])))) : undefined, [extras, area, live.orgs]);
+  const periodLabel = filters.time === "custom" ? (custom.from && custom.to ? `${custom.from} to ${custom.to}` : custom.from ? `from ${custom.from}` : custom.to ? `until ${custom.to}` : "All time") : PERIODS.find(([k]) => k === filters.time)?.[1] ?? "";
+  const areaLabel = instance === "UP" ? { all: "All UP", gzb: "Ghaziabad", tpa: "UP TPA" }[area] : district;
   const T = total?.seekers, E = total?.employers, P = total?.posts, F = T?.fields;
   const avgComp = F?.total ? Math.round((F.role + F.location + F.experience + F.age + F.education) / (5 * F.total) * 100) : null;
 
@@ -495,20 +520,20 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const hit = (name: string) => name.toLowerCase().includes(needle);
   const shownOrgs = needle ? orgs.map(o => hit(o.name) ? o : { ...o, coords: o.coords.filter(c => hit(c.name)) }).filter(o => hit(o.name) || o.coords.length) : orgs;
   const shownCoords = needle ? coords.filter(c => hit(c.name)) : coords;
-  const activeCount = Number(!!needle) + Number(filters.time !== "last_15_days") + Number(source !== "all") + Number(qr !== "all") + Number(filters.signal !== "all") + Number(filters.status !== "all");
+  const activeCount = Number(!!needle) + Number(filters.time !== "last_15_days") + Number(source !== "all") + Number(qr !== "all") + Number(area !== "all") + Number(filters.signal !== "all") + Number(filters.status !== "all");
   return <TooltipProvider delayDuration={150}><section className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-3xl font-bold">My Blue Dots</h1><p className="text-sm text-muted-foreground">{district} · {fmt(orgs.length)} organisations in this scope</p></div>
+      <div><h1 className="text-3xl font-bold">My Blue Dots</h1><p className="text-sm text-muted-foreground">{areaLabel} · {fmt(orgs.length)} organisations in this scope</p></div>
       <div className="flex items-center gap-3"><Freshness updatedAt={extrasQ.dataUpdatedAt ? new Date(extrasQ.dataUpdatedAt).toISOString() : null} error={live.refreshError} /><Button variant="outline" size="sm" onClick={() => { live.refresh(); void extrasQ.refetch(); }} disabled={extrasQ.isFetching}><RefreshCw className={cn("mr-2 h-4 w-4", extrasQ.isFetching && "animate-spin")} />Refresh</Button></div>
     </div>
 
     <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card px-3 py-2.5">
       <span className="inline-flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-blue-500" />Scope</span>
-      <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1 text-xs font-medium"><MapPin className="h-3.5 w-3.5" />{district}</span>
-      <Seg value={view} options={[["seeker", "Seekers"], ["provider", "Providers"]]} onChange={setView} />
+      {instance === "UP" ? <FilterMenu label="District" value={area} options={[["all", "All UP"], ["gzb", "Ghaziabad"], ["tpa", "UP TPA"]]} onValueChange={setArea} /> : <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1 text-xs font-medium"><MapPin className="h-3.5 w-3.5" />{district}</span>}
+      <Seg value={view} options={[["seeker", "Seekers"], ["provider", "MSMEs"]]} onChange={setView} />
       <FilterMenu label="Level" value={level} options={[["org", "Organisation"], ["coord", "Coordinator"]]} onValueChange={setLevel} active={false} />
       {view === "seeker" && <FilterMenu label="Source" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Self sign-up"]]} onValueChange={setSource} />}
-      <FilterMenu label="Period" value={filters.time} options={[["today", "Today"], ["yesterday", "Yesterday"], ["this_week", "This week"], ["last_week", "Last week"], ["last_15_days", "Last 15 days"], ["this_month", "This month"], ["last_month", "Last month"], ["all", "All time"], ["custom", "Custom dates"]]} onValueChange={v => setFilters(f => ({ ...f, time: v }))} active={filters.time !== "last_15_days"} />
+      <FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} active={filters.time !== "last_15_days"} />
       {filters.time === "custom" && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Input type="date" aria-label="From date" value={custom.from} max={custom.to || undefined} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} className="h-8 w-36 text-xs" />to<Input type="date" aria-label="To date" value={custom.to} min={custom.from || undefined} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} className="h-8 w-36 text-xs" /></span>}
       {qrOptions.length > 1 && <FilterMenu label="QR" value={qr} options={qrOptions} onValueChange={setQr} />}
       <span className="mx-1 h-5 w-px bg-border" />
@@ -517,27 +542,21 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
       {view === "seeker" && <FilterMenu label="Status" value={filters.status} options={[["all", "All"], ["New", "New"], ["Active", "Active"], ["At Risk", "At Risk"], ["Inactive", "Inactive"]]} onValueChange={v => setFilters(f => ({ ...f, status: v }))} />}
       <label className="relative inline-flex items-center"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder="Search by name" aria-label="Find organisation or coordinator" className="h-8 w-56 pl-7 text-xs" /></label>
       <span className="flex-1" />
-      {activeCount > 0 && <Button variant="ghost" className="inline-flex h-auto items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs text-muted-foreground hover:border-border hover:bg-transparent hover:text-foreground" onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setQr("all"); setFind(""); }}><X className="h-3 w-3" />{activeCount} active · Clear</Button>}
+      {activeCount > 0 && <Button variant="ghost" className="inline-flex h-auto items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs text-muted-foreground hover:border-border hover:bg-transparent hover:text-foreground" onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setQr("all"); setArea("all"); setFind(""); }}><X className="h-3 w-3" />{activeCount} active · Clear</Button>}
     </div>
 
     {view === "provider" ? <>
-      <Funnel title="Employer funnel" steps={[
-        { label: "Employers who joined", value: E?.joined ?? null, help: HELP.providers },
-        { label: "With a live job", value: E?.withLiveJob ?? null, help: HELP.providerActive },
-        { label: "Their live job posts", value: E?.livePosts ?? null, help: HELP.employerPosts, note: "Posts by the employers with a live job" },
-        { label: "Openings on those posts", value: E?.openings ?? null, help: HELP.employerOpenings, note: "People wanted" },
+      <Funnel title={`New MSMEs · ${periodLabel}`} steps={[
+        { label: "New MSMEs", value: E?.joined ?? null, help: HELP.providers, note: "Each business counted once" },
+        { label: "With a live job", value: E?.withLiveJob ?? null, help: HELP.providerActive, note: E ? `${fmt(E.withLiveJob)} of ${fmt(E.joined)} new MSMEs posted a live job` : undefined },
+        { label: "No live job yet", value: E ? E.joined - E.withLiveJob : null, help: HELP.providerInactive, note: E ? `${fmt(E.joined - E.withLiveJob)} of ${fmt(E.joined)} new MSMEs have no live job` : undefined },
+        { label: "Live vacancies", value: E?.openings ?? null, help: HELP.employerOpenings, note: E ? `On ${fmt(E.livePosts)} live postings by these MSMEs` : undefined },
       ]} />
-      <Facts groups={[
-        { title: "All jobs open now (any date)", rows: [
-          { label: "Live job posts", value: ev(P?.live), help: HELP.livePostings },
-          { label: "Draft job posts", value: ev(P?.draft), help: HELP.draftPostings },
-          { label: "Openings", value: ev(P?.openings), help: HELP.openings },
-        ] },
-        { title: "Jobs posted in this period", rows: [
-          { label: "Live job posts", value: ev(P?.periodLive), help: HELP.periodPosts },
-          { label: "Openings", value: ev(P?.periodOpenings), help: HELP.vacancies },
-        ] },
-      ]} />
+      <JobsCard period={periodLabel} rows={[
+        { label: "Unique MSMEs", help: HELP.msmes, now: P?.msmes, period: P?.periodMsmes },
+        { label: "Live postings", help: HELP.livePostings, now: P?.live, period: P?.periodLive },
+        { label: "Live vacancies", help: HELP.openings, now: P?.openings, period: P?.periodOpenings },
+      ]} ev={ev} />
     </> : <>
       <Funnel title="Seeker funnel" steps={[
         { label: "Signed up", value: T?.signedUp ?? null, help: HELP.seekers },
@@ -560,10 +579,10 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
       <table className="w-full text-sm">
         <thead className="bg-muted/50 text-xs text-muted-foreground">
           {view === "provider" ? <>
-            <tr><th scope="col" rowSpan={2} className="px-3 py-2 text-left align-bottom font-medium">Name</th><Group span={6} label="Employers who joined in this period" /><Group span={3} label="All job posts now (any date)" /><Group span={2} label="Posted in this period" /></tr>
-            <tr><Head label="Employers" help={HELP.providers} /><Head label="New" help={HELP.providerNew} /><Head label="With a live job" help={HELP.providerActive} /><Head label="No live job" help={HELP.providerInactive} /><Head label="Their live posts" help={HELP.employerPosts} /><Head label="Their openings" help={HELP.employerOpenings} /><Head label="Live posts" help={HELP.livePostings} /><Head label="Draft posts" help={HELP.draftPostings} /><Head label="Openings" help={HELP.openings} /><Head label="Live posts" help={HELP.periodPosts} /><Head label="Openings" help={HELP.vacancies} /></tr>
+            <tr><th scope="col" rowSpan={2} className="px-3 py-2 text-left align-bottom font-medium">Name</th><Group span={4} label={`New MSMEs · ${periodLabel}`} /><Group span={3} label="Open now · any date" /><Group span={3} label={`Posted · ${periodLabel}`} /></tr>
+            <tr><Head label="New MSMEs" help={HELP.providers} /><Head label="With a live job" help={HELP.providerActive} /><Head label="No live job yet" help={HELP.providerInactive} /><Head label="Live vacancies" help={HELP.employerOpenings} /><Head label="Unique MSMEs" help={HELP.msmes} /><Head label="Live postings" help={HELP.livePostings} /><Head label="Live vacancies" help={HELP.openings} /><Head label="Unique MSMEs" help={HELP.periodMsmes} /><Head label="Live postings" help={HELP.periodPosts} /><Head label="Live vacancies" help={HELP.vacancies} /></tr>
           </> : <>
-            <tr><th scope="col" rowSpan={2} className="px-3 py-2 text-left align-bottom font-medium">Name</th><Group span={4} label="Signed up in this period" /><Group span={4} label="Activity of live seekers" /><Group span={2} label="Applications" /><Group span={2} label="Profile quality (live)" /></tr>
+            <tr><th scope="col" rowSpan={2} className="px-3 py-2 text-left align-bottom font-medium">Name</th><Group span={4} label={`Signed up · ${periodLabel}`} /><Group span={4} label="Activity of live seekers" /><Group span={2} label="Applications" /><Group span={2} label="Profile quality (live)" /></tr>
             <tr><Head label="Seekers" help={HELP.seekers} /><Head label="Started" help={HELP.people} /><Head label="Live" help={HELP.live} /><Head label="Draft" help={HELP.draft} /><Head label="New" help={HELP.New} /><Head label="Active" help={HELP.Active} /><Head label="At risk" help={HELP["At Risk"]} /><Head label="Inactive" help={HELP.Inactive} /><Head label="Applied" help={HELP.applied} /><Head label="Apply rate" help={HELP.applyRate} /><Head label="No location" help={HELP.location} /><Head label="Field completion" help={HELP.fields} /></tr>
           </>}
         </thead>
