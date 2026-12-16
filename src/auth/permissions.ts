@@ -23,7 +23,9 @@ export const DEFAULT_LANDING: Record<Role, string> = {
   user: "/",
 };
 
-export function landingFor(role: Role | undefined, district?: string | null): string {
+export function landingFor(role: Role | undefined, district?: string | null, email?: string | null): string {
+  // The Results pilot login sees only /results.
+  if (role && isResultsPilot(email)) return "/results";
   // JFC and user logins with a district (partners such as HHH and Samadhan) open My Bluedots first.
   if ((role === "jfc" || role === "user") && district) return "/user-level-analysis";
   return role ? DEFAULT_LANDING[role] ?? "/user-level-analysis" : "/login";
@@ -45,4 +47,13 @@ export function isAtlasPilot(email?: string | null) {
 }
 export function canAccessAtlas(role: Role | undefined, email?: string | null) {
   return role === "admin" || isAtlasPilot(email);
+}
+
+// Results (/results) is a pilot page for Gaurav's login only, whatever the role.
+export const RESULTS_PILOT_EMAILS = new Set(["gaurav.khandelwal@ekstepplus.org"]);
+export function isResultsPilot(email?: string | null) {
+  return !!email && RESULTS_PILOT_EMAILS.has(email.trim().toLowerCase());
+}
+export function isResultsPilotRoute(pathname: string) {
+  return pathname === "/results" || pathname.startsWith("/results/");
 }

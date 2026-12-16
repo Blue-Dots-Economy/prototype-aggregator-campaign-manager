@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { canAccess, landingFor } from "./permissions";
+import { canAccess, landingFor, isResultsPilot, isResultsPilotRoute } from "./permissions";
 import { assertWritableRole } from "./write-policy";
 describe("read-only JFC", () => {
   for (const path of ["/user-level-analysis", "/", "/campaigns", "/review", "/ecosystem-view", "/review/call-123"]) {
@@ -48,5 +48,17 @@ describe("district partner landing", () => {
     expect(landingFor("jfc", "Ghaziabad")).toBe("/user-level-analysis");
     expect(landingFor("user", "Ghaziabad")).toBe("/user-level-analysis");
     expect(landingFor("user")).toBe("/");
+  });
+});
+
+describe("Results pilot page", () => {
+  it("only the pilot email opens /results", () => {
+    expect(isResultsPilotRoute("/results")).toBe(true);
+    expect(isResultsPilotRoute("/resultsx")).toBe(false);
+    expect(isResultsPilot(" Gaurav.Khandelwal@ekstepplus.org ")).toBe(true);
+    expect(isResultsPilot("someone@example.org")).toBe(false);
+    expect(isResultsPilot(null)).toBe(false);
+    expect(landingFor("admin", null, "gaurav.khandelwal@ekstepplus.org")).toBe("/results");
+    expect(landingFor("admin", null, "a@b.org")).toBe("/user-level-analysis");
   });
 });

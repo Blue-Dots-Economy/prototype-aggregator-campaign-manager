@@ -2,6 +2,7 @@ import { Upload, Rocket, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProgram } from "@/programs/context";
 import { useAuth } from "@/auth/context";
+import { isResultsPilot } from "@/auth/permissions";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { LegacyMobileNav as MobileNav } from "./LegacyMobileNav";
 import { AccountMenu } from "./AccountMenu";
@@ -15,7 +16,8 @@ import { ConcurrencyChip } from "@/components/ConcurrencyChip";
 export function LegacyTopBar() {
   const { config } = useProgram();
   const { session } = useAuth();
-  const canDirectLaunch = session?.role === "admin" || session?.role === "jfc";
+  // The Results pilot login sees only /results, so no launch buttons.
+  const canDirectLaunch = (session?.role === "admin" || session?.role === "jfc") && !isResultsPilot(session?.email);
   const readOnly = session?.role === "jfc_readonly" || session?.role === "voicera";
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isUserOverview = pathname === "/user-level-analysis";

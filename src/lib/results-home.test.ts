@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { countsOf, dailyOf, lastDays, movedRows, num, pctChange, pointsChange, previousRange, ratio, recentCampaigns, todayIst } from "./results-home";
+import type { AggregatePayload } from "./snapshot.functions";
+
+const payload = (metrics: Record<string, number>, perDay: Array<Record<string, unknown>> = []) =>
+  ({ metrics, aggregates: { perDay } }) as unknown as AggregatePayload;
+
+describe("results-home ranges", () => {
+  it("IST today rolls over at 18:30 UTC", () => {
+    expect(todayIst(Date.parse("2026-12-16T18:29:00Z"))).toBe("2026-12-16");
+    expect(todayIst(Date.parse("2026-12-16T18:31:00Z"))).toBe("2026-12-17");
+  });
+  it("last 30 days and the 30 before", () => {
+    const r = lastDays(30, "2026-12-16");
+    expect(r).toEqual({ from: "2026-11-17", to: "2026-12-16" });
+    expect(previousRange(r)).toEqual({ from: "2026-10-18", to: "2026-11-16" });
+  });
+});
+
+describe("results-home numbers", () => {
+  it("num ignores missing and non-numbers", () => {
+    expect(num({ a: 3, b: "x" }, "a")).toBe(3);
+    expect(num({ b: "x" }, "b")).toBe(0);
+    expect(num(undefined, "a")).toBe(0);
+  });
+  it("rates and changes", () => {
+    expect(ratio(1, 0)).toBeNull();
+    expect(pointsChange(0.5, 0.4)).toBeCloseTo(10);
+    expect(pointsChange(0.5, null)).toBeNull();
+    expect(pctChange(150, 100)).toBe(50);
+    expect(pctChange(5, 0)).toBeNull();
+  });
+  it("daily sums both programs by date", () => {
+    const d = dailyOf([
+      payload({}, [{ date: "2026-12-02", rows: 10, answered: 4, engaged: 2, converted: 1, high_intent: 1 }]),
+      payload({}, [{ date: "2026-12-02", rows: 5, answered: 1, engaged: 0, converted: 0, high_intent: 0 }, { date: "2026-12-01", rows: 1, answered: 1, engaged: 1, converted: 1, high_intent: 0 }]),
+      undefined,
+    ]);
+    expect(d.map((x) => x.date)).toEqual(["2026-12-01", "2026-12-02"]);
+    expect(d[1]).toEqual({ date: "2026-12-02", calls: 15, answered: 5, engaged: 2, applied: 1, highIntent: 1 });
+  });
+  it("counts merge labels and drop zeros", () => {
+    const rows = countsOf([[{ reason: "busy", count: 2 }, { reason: "", count: 1 }], [{ reason: "busy", count: 3 }, { reason: "x", count: 0 }]], (r) => r.reason, (r) => r.count);
+    expect(rows).toEqual([{ label: "busy", count: 5 }, { label: "Not recorded", count: 1 }]);
+  });
+  it("recent campaigns newest first across programs", () => {
+    const c = (campaignDate: string, totalCalls = 1) => ({ campaignType: "t", campaignDate, language: null, region: null, totalCalls, answered: 0, engaged: 0, highIntent: 0, converted: 0 });
+    const r = recentCampaigns({ kkb: [c("2026-12-01")], dkb: [c("2026-12-03")] });
+    expect(r.map((x) => x.program)).toEqual(["dkb", "kkb"]);
+  });
+  it("moved rows compare each program with its previous period", () => {
+    const rows = movedRows(
+      { kkb: payload({ totalCalls: 100, answeredCalls: 50, applicationsTotal: 5 }), dkb: payload({ totalCalls: 10, answeredCalls: 5, newJobsPosted: 2 }) },
+      { kkb: payload({ totalCalls: 40, answeredCalls: 10, applicationsTotal: 1 }) },
+    );
+    expect(rows[0]).toMatchObject({ label: "KKB", calls: 100, prevCalls: 40, connect: 0.5, prevConnect: 0.25, applied: 5, prevApplied: 1 });
+    expect(rows[1]).toMatchObject({ label: "DKB", prevCalls: 0, prevConnect: null, applied: 2 });
+  });
+});

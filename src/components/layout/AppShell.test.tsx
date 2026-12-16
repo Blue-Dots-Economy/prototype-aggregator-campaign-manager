@@ -27,6 +27,12 @@ describe("shell", () => {
     expect(html).toContain("page");
     expect(html).not.toContain("max-w-[1440px]");
   });
+  it("only the pilot login gets the Results link", () => {
+    const pilot = render("admin", "gaurav.khandelwal@ekstepplus.org", "/results");
+    expect(pilot).toContain('href="/results"');
+    for (const l of ['href="/campaigns"', 'href="/review"', 'href="/launch"', 'href="/settings"', 'href="/user-level-analysis"', 'href="/atlas"']) expect(pilot, l).not.toContain(l);
+    expect(render("admin", "a@b.org", "/")).not.toContain('href="/results"');
+  });
   it("other admin still has the old menu items", () => { const html = render("admin", "a@b.org", "/campaigns"); for (const l of ['href="/campaigns"', 'href="/review"', 'href="/launch"', 'href="/settings"', 'href="/user-level-analysis"']) expect(html, l).toContain(l); expect(html).toContain("Campaign Overview"); });
   it("explanations only inside the pilot context", () => {
     const el = (v: boolean) => renderToString(<ExplainContext.Provider value={v}><MetricCard term="pickup-rate" value={5} /><PageHeader title="T" purpose="PURPOSE" sources={["raya"]} legacy={<h1>OLD</h1>} /><TermLabel id="pickup-rate" /></ExplainContext.Provider>);

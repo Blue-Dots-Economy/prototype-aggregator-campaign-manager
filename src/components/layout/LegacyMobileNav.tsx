@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import {
+  BarChart3,
   LayoutDashboard,
   Megaphone,
   Rocket,
@@ -24,7 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useProgram } from "@/programs/context";
 import { useAuth } from "@/auth/context";
-import { canAccess } from "@/auth/permissions";
+import { canAccess, isResultsPilot } from "@/auth/permissions";
 import { cn } from "@/lib/utils";
 
 type NavItem = {
@@ -54,6 +55,9 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     ],
   },
 ];
+
+// Pilot-only link, shown to the Results pilot login (auth/permissions).
+const RESULTS = { to: "/results", label: "Results", icon: BarChart3 };
 
 const SETTINGS = { to: "/settings", label: "Settings", icon: Settings } as const;
 
@@ -154,7 +158,9 @@ export function LegacyMobileNav() {
   const sourceGroups = role === "ecosystem"
     ? [{ title: "", items: [GROUPS[0].items[3], GROUPS[0].items[0], { to: "/", label: "Campaign Overview", icon: LayoutDashboard }] as NavItem[] }]
     : GROUPS;
-  const groups = sourceGroups.map((g) => ({
+  // The Results pilot login sees only the Results link.
+  const pilotOnly = isResultsPilot(session?.email);
+  const groups = (pilotOnly ? [] : sourceGroups).map((g) => ({
     ...g,
     items: (role === "voicera"
       ? g.items.filter((item) => item.to === "/" || item.to === "/review")
@@ -237,6 +243,12 @@ export function LegacyMobileNav() {
         </div>
 
         <nav className="flex-1 px-3 py-1 space-y-5 overflow-y-auto">
+          {pilotOnly && (
+            <NavLink
+              item={RESULTS}
+              onNavigate={() => setOpen(false)}
+            />
+          )}
           {groups.map((group) => (
             <div key={group.title}>
               <div className="px-3 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
@@ -257,7 +269,7 @@ export function LegacyMobileNav() {
           ))}
         </nav>
 
-        {canAccess(role, SETTINGS.to) && (
+        {!pilotOnly && canAccess(role, SETTINGS.to) && (
           <div className="border-t px-3 py-2">
             {(() => {
               const item = SETTINGS;

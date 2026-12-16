@@ -19,6 +19,7 @@ import { Route as EcosystemViewRouteImport } from './routes/ecosystem-view'
 import { Route as LaunchRouteImport } from './routes/launch'
 import { Route as LiveJobsRouteImport } from './routes/live-jobs'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as ResultsRouteImport } from './routes/results'
 import { Route as ReviewRouteImport } from './routes/review'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as UserLevelAnalysisRouteImport } from './routes/user-level-analysis'
@@ -77,6 +78,11 @@ const LiveJobsRoute = LiveJobsRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResultsRoute = ResultsRouteImport.update({
+  id: '/results',
+  path: '/results',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReviewRoute = ReviewRouteImport.update({
@@ -138,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/launch': typeof LaunchRoute
   '/live-jobs': typeof LiveJobsRoute
   '/login': typeof LoginRoute
+  '/results': typeof ResultsRoute
   '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/user-level-analysis': typeof UserLevelAnalysisRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByTo {
   '/launch': typeof LaunchRoute
   '/live-jobs': typeof LiveJobsRoute
   '/login': typeof LoginRoute
+  '/results': typeof ResultsRoute
   '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/user-level-analysis': typeof UserLevelAnalysisRoute
@@ -181,6 +189,7 @@ export interface FileRoutesById {
   '/launch': typeof LaunchRoute
   '/live-jobs': typeof LiveJobsRoute
   '/login': typeof LoginRoute
+  '/results': typeof ResultsRoute
   '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/user-level-analysis': typeof UserLevelAnalysisRoute
@@ -204,6 +213,7 @@ export interface FileRouteTypes {
     | '/launch'
     | '/live-jobs'
     | '/login'
+    | '/results'
     | '/review'
     | '/settings'
     | '/user-level-analysis'
@@ -225,6 +235,7 @@ export interface FileRouteTypes {
     | '/launch'
     | '/live-jobs'
     | '/login'
+    | '/results'
     | '/review'
     | '/settings'
     | '/user-level-analysis'
@@ -246,6 +257,7 @@ export interface FileRouteTypes {
     | '/launch'
     | '/live-jobs'
     | '/login'
+    | '/results'
     | '/review'
     | '/settings'
     | '/user-level-analysis'
@@ -268,6 +280,7 @@ export interface RootRouteChildren {
   LaunchRoute: typeof LaunchRoute
   LiveJobsRoute: typeof LiveJobsRoute
   LoginRoute: typeof LoginRoute
+  ResultsRoute: typeof ResultsRoute
   ReviewRoute: typeof ReviewRoute
   SettingsRoute: typeof SettingsRoute
   UserLevelAnalysisRoute: typeof UserLevelAnalysisRoute
@@ -351,6 +364,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/results': {
+      id: '/results'
+      path: '/results'
+      fullPath: '/results'
+      preLoaderRoute: typeof ResultsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/review': {
       id: '/review'
       path: '/review'
@@ -428,6 +448,7 @@ const rootRouteChildren: RootRouteChildren = {
   LaunchRoute: LaunchRoute,
   LiveJobsRoute: LiveJobsRoute,
   LoginRoute: LoginRoute,
+  ResultsRoute: ResultsRoute,
   ReviewRoute: ReviewRoute,
   SettingsRoute: SettingsRoute,
   UserLevelAnalysisRoute: UserLevelAnalysisRoute,

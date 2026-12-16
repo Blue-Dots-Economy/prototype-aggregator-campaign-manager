@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import {
+  BarChart3,
   LayoutDashboard,
   Megaphone,
   Rocket,
@@ -17,7 +18,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useProgram } from "@/programs/context";
 import { useAuth } from "@/auth/context";
-import { canAccess, canAccessAtlas } from "@/auth/permissions";
+import { canAccess, canAccessAtlas, isResultsPilot } from "@/auth/permissions";
 import { listConnections } from "@/lib/connections.functions";
 import { cn } from "@/lib/utils";
 
@@ -48,6 +49,9 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     ],
   },
 ];
+
+// Pilot-only link, shown to the Results pilot login (auth/permissions).
+const RESULTS = { to: "/results", label: "Results", icon: BarChart3 };
 
 const SETTINGS = { to: "/settings", label: "Settings", icon: Settings } as const;
 
@@ -138,7 +142,9 @@ export function LegacySidebar() {
   const { config, programId, setProgramId } = useProgram();
   const { session } = useAuth();
   const role = session?.role;
-  const groups = GROUPS.map((g) => ({
+  // The Results pilot login sees only the Results link.
+  const pilotOnly = isResultsPilot(session?.email);
+  const groups = (pilotOnly ? [] : GROUPS).map((g) => ({
     ...g,
     items: (role === "voicera"
       ? g.items.filter((item) => item.to === "/" || item.to === "/review")
@@ -157,7 +163,7 @@ export function LegacySidebar() {
         (item) => canAccess(role, item.to) || (item.children && item.children.length > 0),
       ),
   })).filter((g) => g.items.length > 0);
-  const showSettings = canAccess(role, SETTINGS.to);
+  const showSettings = !pilotOnly && canAccess(role, SETTINGS.to);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const programLocked = pathname === "/user-level-analysis";
 
@@ -227,6 +233,11 @@ export function LegacySidebar() {
       </div>
 
       <nav className="flex-1 px-3 py-2 space-y-5 overflow-y-auto">
+        {pilotOnly && (
+          <NavLink
+            item={RESULTS}
+          />
+        )}
         {groups.map((group) => (
           <div key={group.title}>
             <div className="px-3 py-1.5 text-[11px] font-medium uppercase tracking-wider text-sidebar-foreground/60">
@@ -246,7 +257,7 @@ export function LegacySidebar() {
         ))}
       </nav>
 
-      {canAccessAtlas(role, session?.email) && (
+      {!pilotOnly && canAccessAtlas(role, session?.email) && (
         <div className="border-t border-sidebar-border px-3 py-2">
           <Link
             to="/atlas"
@@ -294,7 +305,7 @@ export function LegacySidebar() {
         <div>
           {enabled.length === 0 ? (
             <>
-              No sheets connected · <Link to="/settings" className="underline">add one</Link>
+              No sheets connected{pilotOnly ? null : <> · <Link to="/settings" className="underline">add one</Link></>}
             </>
           ) : (
             <>
