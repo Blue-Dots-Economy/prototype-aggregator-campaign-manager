@@ -67,3 +67,11 @@ describe("pilot landing and pilot-only redesign pages", () => {
     }
   });
 });
+
+describe("district partner landing", () => {
+  it("opens My Bluedots for JFC and user logins with a district", () => {
+    expect(landingFor("jfc", "x@y.org", "Ghaziabad")).toBe("/user-level-analysis");
+    expect(landingFor("user", "x@y.org", "Ghaziabad")).toBe("/user-level-analysis");
+    expect(landingFor("user", "x@y.org")).toBe("/");
+  });
+});

@@ -25,7 +25,6 @@ import { useAuth } from "@/auth/context";
 import { canAccess, canAccessAtlas } from "@/auth/permissions";
 import { listConnections } from "@/lib/connections.functions";
 import { cn } from "@/lib/utils";
-import { BlueDotsMark } from "./BlueDotsMark";
 
 type NavItem = {
   to: string;
@@ -207,7 +206,7 @@ export function LegacySidebar() {
   return (
     <aside className="hidden min-h-screen w-64 shrink-0 overflow-hidden rounded-r-2xl bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:flex md:h-screen md:flex-col">
       <div className="px-5 pt-6 pb-4">
-        <BlueDotsMark />
+        <div className="text-lg font-semibold tracking-tight">Dashboard</div>
 
         {role !== "voicera" && <div
           role="group"

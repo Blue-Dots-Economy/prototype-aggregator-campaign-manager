@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronDown, ChevronRight, LoaderCircle, MapPin, RefreshCw, Sparkles, Users, AlertTriangle, PauseCircle, X, Download, Info, Search } from "lucide-react";
 import QRCode from "qrcode";
@@ -29,7 +29,7 @@ const SIGNAL: Record<ScopedSeekerRow["profileSignal"], string> = {
   Weak: "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400",
 };
 const fmt = (n: number) => n.toLocaleString("en-IN");
-type Level = "org" | "coord" | "flat";
+type Level = "org" | "coord";
 type Agg = { id: string; name: string; ids: string[]; c?: ArmCounts };
 type View = "seeker" | "provider";
 function Seg<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
@@ -79,7 +79,7 @@ function ProviderRows({ instance, coordId }: { instance: string; coordId: string
     </ProviderTable>
   </td></tr>;
 }
-type Filters = { time: "all" | "last_15_days" | "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month"; signal: "all" | ScopedSeekerRow["profileSignal"]; status: "all" | Status };
+type Filters = { time: "all" | "custom" | "last_15_days" | "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month"; signal: "all" | ScopedSeekerRow["profileSignal"]; status: "all" | Status };
 
 function FilterMenu<T extends string>({ label, value, options, onValueChange, active = value !== "all" }: { label: string; value: T; options: [T, string][]; onValueChange: (v: T) => void; active?: boolean }) {
   const selected = options.find(([v]) => v === value)?.[1] ?? value;
@@ -90,7 +90,7 @@ function FilterMenu<T extends string>({ label, value, options, onValueChange, ac
         <span>{selected}</span><ChevronDown className="h-3 w-3 opacity-60" />
       </Button>
     </DropdownMenuTrigger>
-    <DropdownMenuContent align="start">
+    <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
       <DropdownMenuRadioGroup value={value} onValueChange={v => { const option = options.find(([key]) => key === v); if (option) onValueChange(option[0]); }}>
         {options.map(([v, text]) => <DropdownMenuRadioItem key={v} value={v}>{text}</DropdownMenuRadioItem>)}
       </DropdownMenuRadioGroup>
@@ -152,10 +152,15 @@ function SeekerTable({ rows, children }: { rows: ScopedSeekerRow[]; children?: R
   </div>;
 }
 /** V1 periods use IST calendar boundaries; current periods remain open-ended. */
-function timeRange(key: Filters["time"], now: number): { from: string | null; to: string | null } {
+function timeRange(key: Exclude<Filters["time"], "custom">, now: number): { from: string | null; to: string | null } {
   // Last 15 days = today plus the 14 IST days before it, the same window the district counts and V2 use.
   const range = v2TimeRange(key, now);
   return key === "today" || key === "last_15_days" || key === "this_week" || key === "this_month" ? { ...range, to: null } : range;
+}
+/** Custom period: whole IST days from `from` to `to`, both included. */
+function customRange(from: string, to: string): { from: string | null; to: string | null } {
+  const start = from ? Date.parse(`${from}T00:00:00+05:30`) : NaN, end = to ? Date.parse(`${to}T00:00:00+05:30`) + 86_400_000 : NaN;
+  return { from: Number.isFinite(start) ? new Date(start).toISOString() : null, to: Number.isFinite(end) ? new Date(end).toISOString() : null };
 }
 function useCurrentIstDate() {
   const [date, setDate] = useState(() => istDateKey(Date.now()));
@@ -364,19 +369,6 @@ function SeekerRows({ instance, coordId, filters, from, to, source, fc }: { inst
     </SeekerTable>
   </td></tr>;
 }
-function FlatRows({ instance, coords, filters, from, to, source }: { instance: string; coords: Agg[]; filters: Filters; from: string | null; to: string | null; source: string | null }) {
-  const fn = useServerFn(fetchScopedSeekers);
-  const qs = useQueries({ queries: coords.map(c => ({ queryKey: ["scoped-seekers", instance, c.id, from ?? "", to ?? "", source ?? ""], queryFn: () => fn({ data: { instance, coordinatorId: c.id, from, to, source } }), placeholderData: keepPreviousData, staleTime: 5 * 60_000 })) });
-  const rows = qs.flatMap(q => q.data?.rows ?? []).filter(r => passes(r, filters));
-  const loading = qs.some(q => q.isPending);
-  const hasError = qs.some(q => q.isError);
-  return <SeekerTable rows={rows}>
-    {loading && <tr className="border-t"><td colSpan={9} className="px-3 py-3 text-xs text-muted-foreground"><LoaderCircle className="mr-2 inline h-3.5 w-3.5 animate-spin" />Loading seekers…</td></tr>}
-    {hasError && <tr className="border-t"><td colSpan={9} className="px-3 py-3 text-xs text-muted-foreground">Some coordinators couldn't load. <Button variant="link" size="sm" onClick={() => { for (const q of qs) if (q.isError) void q.refetch(); }}>Retry</Button></td></tr>}
-    {!loading && !hasError && !rows.length && <tr className="border-t"><td colSpan={9} className="px-3 py-3 text-xs text-muted-foreground">No seekers match.</td></tr>}
-    {qs.some(q => q.data?.capped) && <tr className="border-t"><td colSpan={9} className="px-3 py-2 text-xs text-muted-foreground">Showing first 1,000 profiles per capped coordinator.</td></tr>}
-  </SeekerTable>;
-}
 function AggRow({ a, depth, open, onToggle, view }: { a: Agg; depth: number; open: boolean; onToggle: () => void; view: View }) {
   const Icon = open ? ChevronDown : ChevronRight;
   return <tr className="border-t hover:bg-muted/30">
@@ -433,10 +425,7 @@ function Funnel({ title, steps }: { title: string; steps: Step[] }) {
       {steps.map((st, i) => <div key={st.label} className="bg-card p-4">
         <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">{i > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0" />}{st.label}<Tip text={st.help} /></div>
         <div className="mt-1 text-2xl font-bold tabular-nums">{st.value === null ? "…" : fmt(st.value)}</div>
-        {st.note ? <div className="mt-3.5 text-[11px] text-muted-foreground">{st.note}</div> : <>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-blue-500" style={{ width: `${base && st.value !== null ? Math.min(100, st.value / base * 100) : 0}%` }} /></div>
-          <div className="mt-1 text-[11px] text-muted-foreground tabular-nums">{i === 0 ? "Starting point" : base && st.value !== null ? `${Math.round(st.value / base * 100)}% of ${steps[0].label.toLowerCase()}` : "—"}</div>
-        </>}
+        <div className="mt-3.5 text-[11px] text-muted-foreground tabular-nums">{st.note ?? (i === 0 ? "Starting point" : base && st.value !== null ? `${Math.round(st.value / base * 100)}% of ${steps[0].label.toLowerCase()}` : "—")}</div>
       </div>)}
     </div>
   </div>;
@@ -461,19 +450,21 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const instance = INSTANCE[district] ?? "UP";
   const [level, setLevel] = useState<Level>("org");
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [filters, setFilters] = useState<Filters>({ time: "this_week", signal: "all", status: "all" });
+  const [filters, setFilters] = useState<Filters>({ time: "last_15_days", signal: "all", status: "all" });
+  const [custom, setCustom] = useState({ from: "", to: "" });
+  const [qr, setQr] = useState("all");
   const [view, setView] = useState<View>("provider");
   const [source, setSource] = useState<"all" | "voice" | "qr" | "bulk" | "self">("all");
   const [find, setFind] = useState("");
   const currentIstDate = useCurrentIstDate();
-  const scope = useMemo(() => ({ ...timeRange(filters.time, Date.now()), source: source === "all" ? null : source }), [filters.time, source, currentIstDate]);
+  const scope = useMemo(() => ({ ...(filters.time === "custom" ? customRange(custom.from, custom.to) : timeRange(filters.time, Date.now())), source: source === "all" ? null : source, qr: qr === "all" ? null : qr }), [filters.time, custom, source, qr, currentIstDate]);
   // Organisation and coordinator names only; every number comes from the one live read below.
   const live = useLiveRollup(instance);
   const extrasFn = useServerFn(fetchDistrictExtras);
-  const extrasQ = useQuery({ queryKey: ["district-extras", instance, scope.from ?? "", scope.to ?? "", scope.source ?? ""], queryFn: () => extrasFn({ data: { instance, ...scope } }), placeholderData: keepPreviousData, staleTime: 5 * 60_000, retry: 1 });
+  const extrasQ = useQuery({ queryKey: ["district-extras", instance, scope.from ?? "", scope.to ?? "", scope.source ?? "", scope.qr ?? ""], queryFn: () => extrasFn({ data: { instance, ...scope } }), placeholderData: keepPreviousData, staleTime: 5 * 60_000, retry: 1 });
   const extras = extrasQ.data;
   const ev = (n?: number) => n !== undefined ? fmt(n) : extrasQ.isError ? "—" : "…";
-  const windowed = filters.time !== "all" || source !== "all";
+  const windowed = filters.time !== "all" || source !== "all" || qr !== "all";
   const toggle = (id: string) => setOpen(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   // Rows with nothing to show in this view are hidden; organisation rows add up all their coordinators.
   const liveOrgs = useMemo(() => {
@@ -488,6 +479,11 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   useEffect(() => { if (liveOrgs.length) lastOrgs.current = liveOrgs; }, [liveOrgs]);
   const orgs = liveOrgs.length ? liveOrgs : live.loading ? lastOrgs.current : [];
   const coords = useMemo(() => orgs.flatMap(o => o.coords), [orgs]);
+  const qrOptions = useMemo((): [string, string][] => {
+    const names = new Map(live.orgs.flatMap(o => o.coordinators.map(c => [c.id, c.name] as const)));
+    const list = (extras?.qrs ?? []).map(q => [q.id, q.coordinatorId && names.get(q.coordinatorId) ? `${q.title} · ${names.get(q.coordinatorId)}` : q.title] as [string, string]).sort((x, y) => x[1].localeCompare(y[1]));
+    return [["all", "All QR codes"], ...list];
+  }, [extras?.qrs, live.orgs]);
   const total = useMemo(() => extras ? sumArms(Object.values(extras.arms)) : undefined, [extras]);
   const T = total?.seekers, E = total?.employers, P = total?.posts, F = T?.fields;
   const avgComp = F?.total ? Math.round((F.role + F.location + F.experience + F.age + F.education) / (5 * F.total) * 100) : null;
@@ -499,7 +495,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const hit = (name: string) => name.toLowerCase().includes(needle);
   const shownOrgs = needle ? orgs.map(o => hit(o.name) ? o : { ...o, coords: o.coords.filter(c => hit(c.name)) }).filter(o => hit(o.name) || o.coords.length) : orgs;
   const shownCoords = needle ? coords.filter(c => hit(c.name)) : coords;
-  const activeCount = Number(!!needle) + Number(filters.time !== "this_week") + Number(source !== "all") + Number(filters.signal !== "all") + Number(filters.status !== "all");
+  const activeCount = Number(!!needle) + Number(filters.time !== "last_15_days") + Number(source !== "all") + Number(qr !== "all") + Number(filters.signal !== "all") + Number(filters.status !== "all");
   return <TooltipProvider delayDuration={150}><section className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h1 className="text-3xl font-bold">My Blue Dots</h1><p className="text-sm text-muted-foreground">{district} · {fmt(orgs.length)} organisations in this scope</p></div>
@@ -510,16 +506,18 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
       <span className="inline-flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-blue-500" />Scope</span>
       <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1 text-xs font-medium"><MapPin className="h-3.5 w-3.5" />{district}</span>
       <Seg value={view} options={[["seeker", "Seekers"], ["provider", "Providers"]]} onChange={setView} />
-      <FilterMenu label="Level" value={level} options={[["org", "Organisation"], ["coord", "Coordinator"], ["flat", "Seekers (flat)"]]} onValueChange={setLevel} active={false} />
+      <FilterMenu label="Level" value={level} options={[["org", "Organisation"], ["coord", "Coordinator"]]} onValueChange={setLevel} active={false} />
       {view === "seeker" && <FilterMenu label="Source" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Self sign-up"]]} onValueChange={setSource} />}
-      <FilterMenu label="Period" value={filters.time} options={[["today", "Today"], ["yesterday", "Yesterday"], ["this_week", "This week"], ["last_week", "Last week"], ["last_15_days", "Last 15 days"], ["this_month", "This month"], ["last_month", "Last month"], ["all", "All time"]]} onValueChange={v => setFilters(f => ({ ...f, time: v }))} />
+      <FilterMenu label="Period" value={filters.time} options={[["today", "Today"], ["yesterday", "Yesterday"], ["this_week", "This week"], ["last_week", "Last week"], ["last_15_days", "Last 15 days"], ["this_month", "This month"], ["last_month", "Last month"], ["all", "All time"], ["custom", "Custom dates"]]} onValueChange={v => setFilters(f => ({ ...f, time: v }))} active={filters.time !== "last_15_days"} />
+      {filters.time === "custom" && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Input type="date" aria-label="From date" value={custom.from} max={custom.to || undefined} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} className="h-8 w-36 text-xs" />to<Input type="date" aria-label="To date" value={custom.to} min={custom.from || undefined} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} className="h-8 w-36 text-xs" /></span>}
+      {qrOptions.length > 1 && <FilterMenu label="QR" value={qr} options={qrOptions} onValueChange={setQr} />}
       <span className="mx-1 h-5 w-px bg-border" />
       <span className="inline-flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-slate-400/60" />Refine</span><Tip text="Profile strength and Status narrow the seeker list you see when you open a coordinator. The numbers above do not change." />
       {view === "seeker" && <FilterMenu label="Profile strength" value={filters.signal} options={[["all", "All"], ["Strong", "Strong"], ["Moderate", "Moderate"], ["Weak", "Weak"]]} onValueChange={v => setFilters(f => ({ ...f, signal: v }))} />}
       {view === "seeker" && <FilterMenu label="Status" value={filters.status} options={[["all", "All"], ["New", "New"], ["Active", "Active"], ["At Risk", "At Risk"], ["Inactive", "Inactive"]]} onValueChange={v => setFilters(f => ({ ...f, status: v }))} />}
       <label className="relative inline-flex items-center"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder="Search by name" aria-label="Find organisation or coordinator" className="h-8 w-56 pl-7 text-xs" /></label>
       <span className="flex-1" />
-      {activeCount > 0 && <Button variant="ghost" className="inline-flex h-auto items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs text-muted-foreground hover:border-border hover:bg-transparent hover:text-foreground" onClick={() => { setFilters({ time: "this_week", signal: "all", status: "all" }); setSource("all"); setFind(""); }}><X className="h-3 w-3" />{activeCount} active · Clear</Button>}
+      {activeCount > 0 && <Button variant="ghost" className="inline-flex h-auto items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs text-muted-foreground hover:border-border hover:bg-transparent hover:text-foreground" onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setQr("all"); setFind(""); }}><X className="h-3 w-3" />{activeCount} active · Clear</Button>}
     </div>
 
     {view === "provider" ? <>
@@ -559,7 +557,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
     {extrasQ.isError && !extras && <p className="text-xs text-muted-foreground">Couldn't load the counts. Use Refresh to try again.</p>}
 
     <div className={cn("overflow-auto rounded-xl border bg-card", extrasQ.isFetching && "opacity-60 transition-opacity")}>
-      {level === "flat" ? <FlatRows instance={instance} coords={coords.filter(c => (c.c?.seekers.signedUp ?? 1) > 0)} filters={filters} from={scope.from} to={scope.to} source={scope.source} /> : <table className="w-full text-sm">
+      <table className="w-full text-sm">
         <thead className="bg-muted/50 text-xs text-muted-foreground">
           {view === "provider" ? <>
             <tr><th scope="col" rowSpan={2} className="px-3 py-2 text-left align-bottom font-medium">Name</th><Group span={6} label="Employers who joined in this period" /><Group span={3} label="All job posts now (any date)" /><Group span={2} label="Posted in this period" /></tr>
@@ -582,8 +580,8 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
             {open.has(c.id) && (view === "provider" ? <ProviderRows instance={instance} coordId={c.id} /> : <SeekerRows instance={instance} coordId={c.id} filters={filters} from={scope.from} to={scope.to} source={scope.source} fc={c.c?.seekers.fields} />)}
           </Fragment>)}
         </tbody>
-      </table>}
+      </table>
     </div>
-    <p className="text-xs text-muted-foreground">Every number is read live when you open the page or press Refresh. Organisation rows add up their coordinators, and the funnel and cards add up the rows, so every card number has its column in the table. Open a coordinator row to see its QR codes, what each one brought in, and download them.</p>
+    <p className="text-xs text-muted-foreground">Every number is read live when you open the page or press Refresh. Organisation rows add up their coordinators, and the funnel and cards add up the rows, so every card number has its column in the table. Open a coordinator row to see its QR codes, what each one brought in, and download them.{qr !== "all" && " The QR filter changes the counts and rows above; the list inside an open coordinator still shows all its people."}</p>
   </section></TooltipProvider>;
 }

@@ -5,7 +5,6 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/auth/context";
 import { NavList } from "./NavList";
-import { BlueDotsMark } from "./BlueDotsMark";
 
 export function MobileNav() {
   const [open, setOpen] = useState(false);
@@ -25,7 +24,7 @@ export function MobileNav() {
       >
         <SheetHeader className="px-5 pb-2 pt-5">
           <SheetTitle className="sr-only">Menu</SheetTitle>
-          <BlueDotsMark caption={false} className="max-w-[170px]" />
+          <div className="text-lg font-semibold tracking-tight">Dashboard</div>
         </SheetHeader>
         <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-3">
           <NavList onNavigate={() => setOpen(false)} />

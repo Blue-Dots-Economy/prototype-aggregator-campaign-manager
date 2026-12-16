@@ -164,11 +164,11 @@ function AuthGate({ children }: { children: ReactNode }) {
     if (!hydrated) return;
     if (!isAuthenticated && !isLogin && !isPublic) navigate({ to: "/login" });
     // The sign-in page navigates itself once its reveal circle covers the screen.
-    else if (isAuthenticated && isLogin && !signInTransition.active) navigate({ to: landingFor(role, session?.email) });
-    else if (isAuthenticated && !allowed) navigate({ to: landingFor(role, session?.email) });
+    else if (isAuthenticated && isLogin && !signInTransition.active) navigate({ to: landingFor(role, session?.email, session?.district) });
+    else if (isAuthenticated && !allowed) navigate({ to: landingFor(role, session?.email, session?.district) });
     // The pilot's first page is Home; the old overview link is already hidden for him.
     else if (isAuthenticated && pathname === "/" && landingFor(role, session?.email) === "/home") navigate({ to: "/home" });
-  }, [hydrated, isAuthenticated, isPublic, isLogin, allowed, role, navigate, pathname, session?.email]);
+  }, [hydrated, isAuthenticated, isPublic, isLogin, allowed, role, navigate, pathname, session?.email, session?.district]);
 
   if (!hydrated) return null;
   if (isPublic || isLogin) return <>{children}</>;

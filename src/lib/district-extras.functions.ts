@@ -1,16 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
-import type { DistrictExtras } from "./district-extras.model";
+import type { DistrictExtras, DistrictQr } from "./district-extras.model";
 export type { DistrictExtras } from "./district-extras.model";
 
 /** District-wide counts for My Blue Dots. Same signed credential and registry scope as the rollup; district roles only. */
 export const fetchDistrictExtras = createServerFn({ method: "POST" })
-  .inputValidator((d: { instance: string; from?: string | null; to?: string | null; source?: string | null }) => {
+  .inputValidator((d: { instance: string; from?: string | null; to?: string | null; source?: string | null; qr?: string | null }) => {
     if (!["UP", "KA"].includes(d.instance)) throw new Error("Invalid scope");
     for (const value of [d.from, d.to]) if (value != null && (typeof value !== "string" || value.length > 40 || !Number.isFinite(Date.parse(value)))) throw new Error("Invalid date");
     if (d.source != null && !["voice", "qr", "bulk", "self"].includes(d.source)) throw new Error("Invalid source");
-    return { instance: d.instance, from: d.from ?? null, to: d.to ?? null, source: d.source ?? null };
+    if (d.qr != null && (typeof d.qr !== "string" || !d.qr || d.qr.length > 150)) throw new Error("Invalid QR");
+    return { instance: d.instance, from: d.from ?? null, to: d.to ?? null, source: d.source ?? null, qr: d.qr ?? null };
   })
-  .handler(async ({ data }): Promise<DistrictExtras> => {
+  .handler(async ({ data }): Promise<DistrictExtras & { qrs: DistrictQr[] }> => {
     const { blueDotsScope } = await import("./blue-dots-auth.server");
     const scoped = await blueDotsScope({ instance: data.instance });
     // Owner and coordinator logins are narrowed to their own arm; these counts are district-wide.

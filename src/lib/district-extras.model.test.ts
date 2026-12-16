@@ -64,3 +64,16 @@ describe("districtExtras employers and posts", () => {
     expect(t.seekers.fields.total).toBe(1);
   });
 });
+
+describe("districtExtras QR filter", () => {
+  it("keeps only the seekers and employers who came through the chosen QR", () => {
+    const users = [{ ...u("a"), onboarded_source_id: "qr1" }, { ...u("b"), onboarded_source_id: "qr2" }];
+    const providers = [{ id: "p1", onboarded_by_org_id: "c1", onboarded_source_id: "qr1" }, { id: "p2", onboarded_by_org_id: "c1", onboarded_source_id: null }];
+    const postings = [{ created_by: "p1", created_at: null, lifecycle_status: "live", positions: 2 }, { created_by: "p2", created_at: null, lifecycle_status: "live", positions: 5 }];
+    const r = districtExtras(users, [], [], postings, providers, ["c1"], { qr: "qr1" }, NOW);
+    expect(r.arms.c1.seekers.signedUp).toBe(1);
+    expect(r.arms.c1.employers.joined).toBe(1);
+    expect(r.arms.c1.posts.live).toBe(1);
+    expect(r.arms.c1.posts.openings).toBe(2);
+  });
+});

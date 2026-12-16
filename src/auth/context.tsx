@@ -36,7 +36,7 @@ type AuthContextValue = {
   isAuthenticated: boolean;
   isAdmin: boolean;
   hydrated: boolean;
-  login: (email: string, password: string) => Promise<Role | null>;
+  login: (email: string, password: string) => Promise<Session | null>;
   loginCoordinator: (identity: { email: string; name?: string | null; org_id?: string | null; aggregator_id?: string | null; district?: string | null }) => Session;
   logout: () => Promise<void>;
 };
@@ -118,7 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       expiryHandledRef.current = false;
       setSession(s);
       queryClient.clear();
-      return s.role;
+      return s;
     }
     return null;
   };

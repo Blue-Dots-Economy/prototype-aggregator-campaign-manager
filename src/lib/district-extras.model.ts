@@ -19,12 +19,15 @@ export type DistrictExtras = {
   /** Live job posts created in the period, and their openings. */
   listings: number; vacancies: number;
 };
-export type ExtrasUser = { id: string; created_at: string; onboarded_by_org_id: string | null; onboarded_via: string | null };
+/** A QR registration link in the district, for the QR filter. */
+export type DistrictQr = { id: string; title: string; coordinatorId: string | null };
+export type ExtrasUser = { id: string; created_at: string; onboarded_by_org_id: string | null; onboarded_via: string | null; onboarded_source_id?: string | null };
 export type ExtrasProfile = Omit<V2Profile, "item_id" | "created_at">;
 export type ExtrasApply = { source_item_owner: string; created_at: string };
 export type ExtrasPosting = { created_by: string; created_at: string | null; lifecycle_status: string | null; positions: number | null };
-export type ExtrasProvider = { id: string; onboarded_by_org_id: string | null; created_at?: string | null };
-type Scope = { from?: string | null; to?: string | null; source?: string | null };
+export type ExtrasProvider = { id: string; onboarded_by_org_id: string | null; created_at?: string | null; onboarded_source_id?: string | null };
+/** `qr` keeps only the seekers and employers who signed up through that QR link. */
+type Scope = { from?: string | null; to?: string | null; source?: string | null; qr?: string | null };
 
 const DAY = 86_400_000;
 const sourceOf = (s: string | null) => s === "link" ? "qr" : s === "jobstack_migration" ? "bulk" : s;
@@ -60,6 +63,7 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
     const arm = arms[armKey(u.onboarded_by_org_id)];
     if (!arm || !v2DateInScope(u.created_at, scope)) continue;
     if (scope.source && sourceOf(u.onboarded_via) !== scope.source) continue;
+    if (scope.qr && u.onboarded_source_id !== scope.qr) continue;
     const s = arm.seekers;
     s.signedUp++;
     const ps = byUser.get(u.id) ?? [];
@@ -73,9 +77,10 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
     for (const p of live) addV2Profile(s.fields, p);
   }
 
-  const armOf = new Map(providers.map(p => [p.id, armKey(p.onboarded_by_org_id)]));
+  const provs = scope.qr ? providers.filter(p => p.onboarded_source_id === scope.qr) : providers;
+  const armOf = new Map(provs.map(p => [p.id, armKey(p.onboarded_by_org_id)]));
   const joined = new Set<string>();
-  for (const p of providers) {
+  for (const p of provs) {
     const arm = arms[armKey(p.onboarded_by_org_id)];
     if (!arm || !v2DateInScope(p.created_at ?? null, scope)) continue;
     joined.add(p.id);

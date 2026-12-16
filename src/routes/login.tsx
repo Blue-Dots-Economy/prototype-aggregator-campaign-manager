@@ -6,7 +6,6 @@ import { useAuth } from "@/auth/context";
 import { landingFor } from "@/auth/permissions";
 import { AuroraFlow } from "@/components/AuroraFlow";
 import { PILOT_SESSION_NOTICE, PILOT_SESSION_NOTICE_KEY } from "@/auth/pilot-session";
-import { BlueDotsMark } from "@/components/layout/BlueDotsMark";
 import { setForcedDark } from "@/lib/theme";
 
 
@@ -52,8 +51,8 @@ function LoginPage() {
     setSessionExpired(false);
     setPending(true);
     try {
-      const role = await login(email, password);
-      if (role) navigate({ to: landingFor(role, email.trim().toLowerCase()) });
+      const s = await login(email, password);
+      if (s) navigate({ to: landingFor(s.role, s.email, s.district) });
       else setError(true);
     } catch {
       // Network or server failure: show the error instead of failing silently.
@@ -75,9 +74,8 @@ function LoginPage() {
       <div className="relative z-10 w-full max-w-sm rounded-2xl border border-border bg-card/90 backdrop-blur-sm p-8 shadow-sm">
 
         <div className="flex flex-col items-center text-center">
-          <BlueDotsMark caption={false} className="mx-auto w-auto max-w-[220px]" />
-          <h1 className="mt-4 text-lg font-semibold text-foreground">Operation Rozgar</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Sign in to Mission Control</p>
+          <h1 className="text-2xl font-semibold text-foreground">Dashboard</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Sign in to continue</p>
         </div>
 
         <form onSubmit={onSubmit} className="mt-6 space-y-4">

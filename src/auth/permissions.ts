@@ -23,8 +23,10 @@ export const DEFAULT_LANDING: Record<Role, string> = {
   user: "/",
 };
 
-export function landingFor(role: Role | undefined, email?: string | null): string {
+export function landingFor(role: Role | undefined, email?: string | null, district?: string | null): string {
   if (role && isBlueDotsV2Pilot(email) && canAccess(role, "/home", email)) return "/home";
+  // JFC and user logins with a district (partners such as HHH and Samadhan) open My Bluedots first.
+  if ((role === "jfc" || role === "user") && district) return "/user-level-analysis";
   return role ? DEFAULT_LANDING[role] ?? "/user-level-analysis" : "/login";
 }
 
