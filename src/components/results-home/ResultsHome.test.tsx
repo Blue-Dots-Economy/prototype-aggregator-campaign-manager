@@ -24,7 +24,7 @@ import { ResultsHome } from "./ResultsHome";
 describe("ResultsHome", () => {
   it("renders every section from the campaign data", () => {
     const html = renderToString(<ResultsHome />);
-    for (const t of ["Results", "Total calls", "Answered calls", "Connect rate", "Intent score (KKB)", "Call outcomes (KKB)", "Daily trend", "What moved", "Recent campaigns", "Mela Push", "By city", "Job seeker bots (KKB)", "Job provider bots (DKB)", "Why calls ended", "Hung up", "Job applications on calls (KKB)", "Applications per call", "Blue Dotted profiles", "Joined through a bot call", "Profiles with a location", "Location captured", "Jobs posted (DKB)"]) expect(html, t).toContain(t);
+    for (const t of ["Results", "Total calls", "Answered calls", "Connect rate", "Intent score (KKB)", "Call outcomes (KKB)", "Daily trend", "What moved", "Recent campaigns", "Mela Push", "By city", "Job seeker funnel (KKB)", "Job provider funnel (DKB)", "This period at a glance", "Step 8 · Campaigns", "people clearly want a job now", "Why calls ended", "Hung up", "Job applications on calls (KKB)", "Applications per call", "Blue Dotted profiles", "Joined through a bot call", "Profiles with a location", "Location captured", "Jobs posted (DKB)"]) expect(html, t).toContain(t);
     expect(html).toContain("1,100"); // calls, both programs
     expect(html).toContain("80"); // joined: UP + KA reads, 40 each
     expect(html).toMatch(/vs \d+ \w+ – \d+ \w+/); // change label names the previous dates

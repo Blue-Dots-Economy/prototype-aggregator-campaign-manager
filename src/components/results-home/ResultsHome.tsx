@@ -7,7 +7,7 @@ import { useQueries } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { KpiStrip, KpiTile, Section } from "./KpiStrip";
+import { KpiStrip, KpiTile, Section, Step } from "./KpiStrip";
 import { InfoTip } from "@/components/explain/InfoTip";
 import { OverviewFilters, type OverviewFilterValue } from "@/components/metrics/OverviewFilters";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -18,7 +18,7 @@ import { useCampaignList, useProgramAggregates, type OverviewFilters as Filters 
 import type { AggregatePayload } from "@/lib/snapshot.functions";
 import { fetchDistrictExtras } from "@/lib/district-extras.functions";
 import {
-  countsOf, dailyOf, instancesFor, istInstants, profileTotals, lastDays, movedRows, num, pctChange, pointsChange, previousRange, ratio, recentCampaigns,
+  storySummary, countsOf, dailyOf, instancesFor, istInstants, profileTotals, lastDays, movedRows, num, pctChange, pointsChange, previousRange, ratio, recentCampaigns,
   type DayPoint, type Program, type Range,
 } from "@/lib/results-home";
 
@@ -58,6 +58,7 @@ export function ResultsHome() {
   const kkbList = useCampaignList(registry.kkb, listFilters);
   const dkbList = useCampaignList(registry.dkb, listFilters);
 
+  const profiles = useProfiles(value.state, range);
   const loading = !now.kkb.data || !now.dkb.data;
   const failed = [now.kkb, now.dkb].find((q) => q.isError || q.data?.error);
   const updating = [now.kkb, now.dkb, before.kkb, before.dkb].some((q) => q.isFetching);
@@ -108,38 +109,131 @@ export function ResultsHome() {
         </div>
       ) : (
         <>
-          <KpiRow now={now.data} prev={before.data} daily={dailyOf([now.data.kkb, now.data.dkb])} deltaLabel={`vs ${fmtDate(prev.from)} – ${fmtDate(prev.to)}`} />
-          <DailyChart daily={dailyOf([now.data.kkb, now.data.dkb])} />
-          <Applications kkb={now.data.kkb} />
-          <Profiles state={value.state} range={range} />
-          <WhatMoved now={now.data} prev={before.data} ready={!!before.kkb.data && !!before.dkb.data} />
-          <RecentCampaigns rows={recentCampaigns({ kkb: kkbList.data, dkb: dkbList.data })} loading={kkbList.isLoading || dkbList.isLoading} />
-          {allCities ? <CitySplit gzb={gzb.data} ka={ka.data} loading={!gzb.kkb.data || !ka.kkb.data} onPick={(state) => setValue({ ...value, state })} /> : null}
-          <LocationCaptured />
-          <BotResults kkb={now.data.kkb} dkb={now.data.dkb} />
-          <CountList
-            title="Why calls ended"
-            description="Drop reasons on calls that did not finish, both programs."
-            rows={countsOf([now.data.kkb?.aggregates.drops ?? [], now.data.dkb?.aggregates.drops ?? []], (r) => r.reason, (r) => r.count)}
-            info="The reason recorded when a call ended early. % is the share of all calls with a reason."
-          />
-          <div className="grid gap-3 lg:grid-cols-3">
-            <CountList title="Intent score (KKB)" description="How keen people were to get a job, scored on the call."
-              rows={countsOf([now.data.kkb?.aggregates.intents ?? []], (r) => `Score ${r.score}`, (r) => r.count)}
-              info="Intent score the bot gave each answered job seeker call. 5 or more = high intent." />
-            <CountList title="Job status (KKB)" description="What people said about their work today."
-              rows={countsOf([now.data.kkb?.aggregates.jobStatus ?? []], (r) => r.status, (r) => r.count)}
-              info="Current job status people told the job seeker bot, for example unemployed or working." />
-            <CountList title="Calls by region" description="Where the calls went, both programs."
-              rows={countsOf([now.data.kkb?.aggregates.regions ?? [], now.data.dkb?.aggregates.regions ?? []], (r) => r.region, (r) => r.count)}
-              info="Calls grouped by the region recorded on the contact." />
-          </div>
-          <CountList title="Call outcomes (KKB)" description="How each answered job seeker call ended."
-            rows={countsOf([now.data.kkb?.aggregates.outcomes ?? []], (r) => r.outcome, (r) => r.count)}
-            info="The final outcome the bot recorded on each KKB call, for example applied, not interested, call back." />
+          <Story now={now.data} prev={before.data} deltaLabel={`vs ${fmtDate(prev.from)} – ${fmtDate(prev.to)}`} profiles={profiles}
+            prevReady={!!before.kkb.data && !!before.dkb.data}
+            cities={allCities ? <CitySplit gzb={gzb.data} ka={ka.data} loading={!gzb.kkb.data || !ka.kkb.data} onPick={(state) => setValue({ ...value, state })} /> : null}
+            campaigns={<RecentCampaigns rows={recentCampaigns({ kkb: kkbList.data, dkb: dkbList.data })} loading={kkbList.isLoading || dkbList.isLoading} />} />
         </>
       )}
     </div>
+  );
+}
+
+const STEPS = [
+  { id: "reach", label: "Reach" }, { id: "conversation", label: "Conversation" }, { id: "intent", label: "Intent" },
+  { id: "applications", label: "Applications" }, { id: "profiles", label: "Blue Dots profiles" }, { id: "employers", label: "Employers" },
+  { id: "changes", label: "What changed" }, { id: "campaigns", label: "Campaigns" },
+];
+
+/** The page as one story: what happened in the period, then each step of a person's path, then what changed and why. */
+function Story({ now, prev, deltaLabel, profiles, prevReady, cities, campaigns }: {
+  now: Partial<Record<Program, AggregatePayload>>; prev: Partial<Record<Program, AggregatePayload>>; deltaLabel: string;
+  profiles: ProfilesRead; prevReady: boolean; cities: React.ReactNode; campaigns: React.ReactNode;
+}) {
+  const kkb = now.kkb; const dkb = now.dkb;
+  const k = kkb?.metrics; const d = dkb?.metrics;
+  const daily = dailyOf([kkb, dkb]);
+  const calls = num(k, "totalCalls") + num(d, "totalCalls");
+  const answered = num(k, "answeredCalls") + num(d, "answeredCalls");
+  const apps = num(k, "totalApplications"); const callsWithApp = num(k, "applicationsTotal");
+  const appsKnown = typeof k?.totalApplications === "number" && !(apps === 0 && callsWithApp > 0);
+  const profilesReady = !profiles.loading && !profiles.failed;
+  const lines = storySummary({
+    calls, answered, people: num(k, "seekers"), engagedCalls: num(k, "engagedCalls"), kkbAnswered: num(k, "answeredCalls"),
+    highIntent: num(k, "highIntentSeekers"), appliedPeople: num(k, "appliedSeekers"), applications: apps, applicationsKnown: appsKnown,
+    joined: profilesReady ? profiles.t.joined : null, joinedByCall: profilesReady ? profiles.v.joined : null,
+    jobsPosted: num(d, "newJobsPosted"), openings: num(d, "newOpenings"),
+  });
+  const drops = countsOf([kkb?.aggregates.drops ?? [], dkb?.aggregates.drops ?? []], (r) => r.reason, (r) => r.count);
+  const topDrop = drops[0];
+  const engagedRate = ratio(num(k, "engagedCalls"), num(k, "answeredCalls"));
+  const conv = ratio(num(k, "appliedSeekers"), num(k, "answeredSeekers"));
+  return (
+    <>
+      <section aria-labelledby="glance-title" className="space-y-4">
+        <div className="rounded-xl border bg-card p-4 sm:p-5">
+          <h2 id="glance-title" className="font-display text-base font-semibold text-brand-navy">This period at a glance</h2>
+          <ul className="mt-2 space-y-1.5 text-sm leading-relaxed">
+            {lines.map((l) => <li key={l} className="flex gap-2"><span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-brand-navy" />{l}</li>)}
+          </ul>
+          <nav aria-label="Steps on this page" className="mt-4 flex flex-wrap gap-1.5 border-t pt-3">
+            {STEPS.map((s, i) => (
+              <a key={s.id} href={`#${s.id}`} className="rounded-full border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground">
+                {i + 1}. {s.label}
+              </a>
+            ))}
+          </nav>
+        </div>
+        <KpiRow now={now} prev={prev} daily={daily} deltaLabel={deltaLabel} />
+      </section>
+
+      <div className="pt-4">
+        <Step n={1} id="reach" eyebrow="Step 1 · Reach"
+          title={`${fmtInt(calls)} calls, ${fmtPct(ratio(answered, calls))} answered`}
+          lede="Everything starts with a call. How many went out, how many people picked up, and how that moved day by day.">
+          <DailyChart daily={daily} />
+        </Step>
+
+        <Step n={2} id="conversation" eyebrow="Step 2 · Conversation"
+          title={engagedRate == null ? "No job seeker calls were answered" : `${fmtPct(engagedRate)} of answered job seeker calls became a real conversation`}
+          lede={topDrop ? `Most calls that ended early ended with "${topDrop.label}" (${fmtInt(topDrop.count)} calls). Fixing the top reason is the quickest way to more conversations.` : "Once someone answers, does the bot keep them talking? And when a call ends early, why?"}>
+          <CountList title="Why calls ended" description="Drop reasons on calls that did not finish, both programs." rows={drops}
+            info="The reason recorded when a call ended early. % is the share of all calls with a reason." />
+          <CountList title="Call outcomes (KKB)" description="How each answered job seeker call ended."
+            rows={countsOf([kkb?.aggregates.outcomes ?? []], (r) => r.outcome, (r) => r.count)}
+            info="The final outcome the bot recorded on each KKB call, for example applied, not interested, call back." />
+        </Step>
+
+        <Step n={3} id="intent" eyebrow="Step 3 · Intent"
+          title={`${fmtInt(num(k, "highIntentSeekers"))} people clearly want a job now`}
+          lede="The bot scores how keen each person is and asks about their work today. High intent (score 5 or more) is who to help first.">
+          <div className="grid gap-3 lg:grid-cols-2">
+            <CountList title="Intent score (KKB)" description="How keen people were to get a job, scored on the call."
+              rows={countsOf([kkb?.aggregates.intents ?? []], (r) => `Score ${r.score}`, (r) => r.count)}
+              info="Intent score the bot gave each answered job seeker call. 5 or more = high intent." />
+            <CountList title="Job status (KKB)" description="What people said about their work today."
+              rows={countsOf([kkb?.aggregates.jobStatus ?? []], (r) => r.status, (r) => r.count)}
+              info="Current job status people told the job seeker bot, for example unemployed or working." />
+          </div>
+        </Step>
+
+        <Step n={4} id="applications" eyebrow="Step 4 · Applications"
+          title={appsKnown ? `${fmtInt(num(k, "appliedSeekers"))} people applied to ${fmtInt(apps)} jobs on a call` : `${fmtInt(num(k, "appliedSeekers"))} people applied to a job on a call`}
+          lede={conv == null ? "The goal of every job seeker call: an application." : `That is ${fmtPct(conv)} of the people who answered. The funnel shows where the rest dropped off.`}>
+          <Applications kkb={kkb} />
+          <SeekerFunnel kkb={kkb} />
+        </Step>
+
+        <Step n={5} id="profiles" eyebrow="Step 5 · Blue Dots profiles"
+          title={profilesReady ? `${fmtInt(profiles.t.joined)} people joined Blue Dots` : "People who joined Blue Dots"}
+          lede="A Blue Dots profile lets employers find a person even after the call. A real location is what matches them to nearby jobs.">
+          <Profiles p={profiles} />
+          <LocationCaptured />
+        </Step>
+
+        <Step n={6} id="employers" eyebrow="Step 6 · Employers"
+          title={`Employers posted ${fmtInt(num(d, "newJobsPosted"))} new jobs with ${fmtInt(num(d, "newOpenings"))} openings`}
+          lede="The other side of the market: job provider (DKB) bots call employers to confirm and collect jobs for seekers to apply to.">
+          <ProviderFunnel dkb={dkb} />
+        </Step>
+
+        <Step n={7} id="changes" eyebrow="Step 7 · What changed"
+          title="Against the previous period, and by city"
+          lede="Which program moved the numbers since the same number of days just before, and how the two cities compare.">
+          <WhatMoved now={now} prev={prev} ready={prevReady} />
+          {cities}
+          <CountList title="Calls by region" description="Where the calls went, both programs."
+            rows={countsOf([kkb?.aggregates.regions ?? [], dkb?.aggregates.regions ?? []], (r) => r.region, (r) => r.count)}
+            info="Calls grouped by the region recorded on the contact." />
+        </Step>
+
+        <Step n={8} id="campaigns" eyebrow="Step 8 · Campaigns" last
+          title="The campaigns behind these numbers"
+          lede="Every campaign and day in the range, newest first. Open one for its own funnel and drop-offs.">
+          {campaigns}
+        </Step>
+      </div>
+    </>
   );
 }
 
@@ -388,37 +482,34 @@ function Stages({ rows }: { rows: { label: string; value: number }[] }) {
   );
 }
 
-function BotResults({ kkb, dkb }: { kkb?: AggregatePayload; dkb?: AggregatePayload }) {
-  const k = kkb?.metrics; const d = dkb?.metrics;
-  const outcomes = countsOf([kkb?.aggregates.outcomes ?? []], (r) => r.outcome, (r) => r.count).slice(0, 6);
+function SeekerFunnel({ kkb }: { kkb?: AggregatePayload }) {
+  const k = kkb?.metrics;
   return (
-    <div className="grid gap-3 lg:grid-cols-2">
-      <Section title="Job seeker bots (KKB)" info="Each step counts different people. The % is the share of people called who reached that step." description="People at each step; share of people called.">
-        <Stages rows={[
-          { label: "Called", value: num(k, "seekers") },
-          { label: "Answered", value: num(k, "answeredSeekers") },
-          { label: "Engaged", value: num(k, "engagedSeekers") },
-          { label: "Shown jobs", value: num(k, "jobsShownSeekers") },
-          { label: "High intent", value: num(k, "highIntentSeekers") },
-          { label: "Applied", value: num(k, "appliedSeekers") },
-        ]} />
-        {outcomes.length ? (
-          <div className="mt-4 pt-3 border-t">
-            <p className="text-xs font-medium text-muted-foreground mb-2">Top call outcomes</p>
-            <ul className="space-y-1 text-sm">{outcomes.map((o) => <li key={o.label} className="flex justify-between"><span>{o.label}</span><span className="tabular-nums">{fmtInt(o.count)}</span></li>)}</ul>
-          </div>
-        ) : null}
-      </Section>
-      <Section title="Job provider bots (DKB)" info="Each step counts calls. The % is the share of DKB calls that reached that step." description="Calls at each step; share of calls made.">
-        <Stages rows={[
-          { label: "Called", value: num(d, "totalCalls") },
-          { label: "Answered", value: num(d, "answeredCalls") },
-          { label: "Productive", value: num(d, "productiveCalls") },
-          { label: "Jobs posted", value: num(d, "newJobsPosted") },
-        ]} />
-        <p className="mt-4 pt-3 border-t text-sm flex justify-between"><span className="text-muted-foreground">New openings</span><span className="tabular-nums">{fmtInt(num(d, "newOpenings"))}</span></p>
-      </Section>
-    </div>
+    <Section title="Job seeker funnel (KKB)" info="Each step counts different people. The % is the share of people called who reached that step." description="People at each step; share of people called.">
+      <Stages rows={[
+        { label: "Called", value: num(k, "seekers") },
+        { label: "Answered", value: num(k, "answeredSeekers") },
+        { label: "Engaged", value: num(k, "engagedSeekers") },
+        { label: "Shown jobs", value: num(k, "jobsShownSeekers") },
+        { label: "High intent", value: num(k, "highIntentSeekers") },
+        { label: "Applied", value: num(k, "appliedSeekers") },
+      ]} />
+    </Section>
+  );
+}
+
+function ProviderFunnel({ dkb }: { dkb?: AggregatePayload }) {
+  const d = dkb?.metrics;
+  return (
+    <Section title="Job provider funnel (DKB)" info="Each step counts calls. The % is the share of DKB calls that reached that step." description="Calls at each step; share of calls made.">
+      <Stages rows={[
+        { label: "Called", value: num(d, "totalCalls") },
+        { label: "Answered", value: num(d, "answeredCalls") },
+        { label: "Productive", value: num(d, "productiveCalls") },
+        { label: "Jobs posted", value: num(d, "newJobsPosted") },
+      ]} />
+      <p className="mt-4 pt-3 border-t text-sm flex justify-between"><span className="text-muted-foreground">New openings in those posts</span><span className="tabular-nums">{fmtInt(num(d, "newOpenings"))}</span></p>
+    </Section>
   );
 }
 
@@ -471,7 +562,7 @@ function Applications({ kkb }: { kkb?: AggregatePayload }) {
   );
 }
 
-function Profiles({ state, range }: { state: string; range: Range }) {
+function useProfiles(state: string, range: Range) {
   const fn = useServerFn(fetchDistrictExtras);
   const instances = instancesFor(state);
   const span = istInstants(range);
@@ -489,6 +580,12 @@ function Profiles({ state, range }: { state: string; range: Range }) {
   const t = profileTotals(all.map((q) => q.data));
   const v = profileTotals(voice.map((q) => q.data));
   const where = instances.map((i) => (i === "UP" ? "Uttar Pradesh" : "Karnataka")).join(" + ");
+  return { loading, failed, t, v, where };
+}
+type ProfilesRead = ReturnType<typeof useProfiles>;
+
+function Profiles({ p }: { p: ProfilesRead }) {
+  const { loading, failed, t, v, where } = p;
   return (
     <Section title="Blue Dotted profiles" info="Counts from the Blue Dots app, the same read as My Bluedots, for people who joined in the selected dates." description={`Job seekers who joined Blue Dots in this range, ${where}. Same counts as My Bluedots.`}>
       {failed ? <p className="text-sm text-muted-foreground">Profiles could not load: {(failed.error as Error | null)?.message ?? "unknown error"}</p> : loading ? <Skeleton className="h-24" /> : (

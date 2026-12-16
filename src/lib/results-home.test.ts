@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countsOf, dailyOf, instancesFor, istInstants, profileTotals, lastDays, movedRows, num, pctChange, pointsChange, previousRange, ratio, recentCampaigns, todayIst } from "./results-home";
+import { storySummary, countsOf, dailyOf, instancesFor, istInstants, profileTotals, lastDays, movedRows, num, pctChange, pointsChange, previousRange, ratio, recentCampaigns, todayIst } from "./results-home";
 import type { AggregatePayload } from "./snapshot.functions";
 
 const payload = (metrics: Record<string, number>, perDay: Array<Record<string, unknown>> = []) =>
@@ -71,5 +71,25 @@ describe("results-home Blue Dots helpers", () => {
     const arm = (n: number) => ({ seekers: { signedUp: n, started: n - 1, live: n - 2, applied: 1, fields: { total: n - 2, location: 1 } } });
     expect(profileTotals([{ arms: { a: arm(5), b: arm(3) } }, undefined, { arms: { c: arm(4) } }]))
       .toEqual({ joined: 12, profiles: 9, live: 6, appliedInApp: 3, withLocation: 3, liveCounted: 6 });
+  });
+});
+
+describe("storySummary", () => {
+  const base = { calls: 1100, answered: 450, people: 900, engagedCalls: 200, kkbAnswered: 400, highIntent: 60, appliedPeople: 30, applications: 45, applicationsKnown: true, joined: 80, joinedByCall: 50, jobsPosted: 7, openings: 15 };
+  it("tells the period as one plain story", () => {
+    const s = storySummary(base);
+    expect(s).toEqual([
+      "The bots made 1,100 calls and 450 (40.9%) were answered; job seeker bots reached 900 different people.",
+      "200 job seeker calls became a real conversation, and 60 people clearly want a job now.",
+      "30 people applied to 45 jobs on a call.",
+      "80 people joined Blue Dots, 50 of them through a bot call.",
+      "Employers posted 7 new jobs with 15 openings.",
+    ]);
+  });
+  it("leaves out what is not known or is zero", () => {
+    const s = storySummary({ ...base, applicationsKnown: false, joined: null, jobsPosted: 0, openings: 0 });
+    expect(s[2]).toBe("30 people applied to a job on a call.");
+    expect(s.join(" ")).not.toContain("joined Blue Dots");
+    expect(s.join(" ")).not.toContain("Employers posted");
   });
 });
