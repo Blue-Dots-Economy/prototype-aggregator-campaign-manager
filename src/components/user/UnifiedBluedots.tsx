@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronDown, ChevronRight, LoaderCircle, MapPin, RefreshCw, Sparkles, Users, AlertTriangle, PauseCircle, X, Gauge, CircleCheck, FileText, Download, Send, UserX, Briefcase, Info, Search, ArrowRight } from "lucide-react";
+import { ChevronDown, ChevronRight, LoaderCircle, MapPin, RefreshCw, Sparkles, Users, AlertTriangle, PauseCircle, X, Download, Info, Search } from "lucide-react";
 import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -407,35 +407,34 @@ function Head({ label, help }: { label: string; help: string }) {
   return <th scope="col" className="px-3 py-2 text-right font-medium tabular-nums"><span className="inline-flex items-center gap-1">{label}<Tip text={help} /></span></th>;
 }
 type Step = { label: string; value: number | null; help: string };
-/** Left-to-right funnel; each step shows its share of the first step. */
+/** One card, steps left to right; each step shows its share of the first step. */
 function Funnel({ title, steps }: { title: string; steps: Step[] }) {
   const base = steps[0]?.value ?? 0;
-  return <div className="space-y-2">
-    <h2 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{title}</h2>
-    <div className="flex flex-col gap-2 md:flex-row md:items-stretch">
-      {steps.map((st, i) => <Fragment key={st.label}>
-        {i > 0 && <ArrowRight className="mx-auto h-4 w-4 shrink-0 rotate-90 self-center text-muted-foreground md:rotate-0" />}
-        <div className="flex-1 rounded-xl border bg-card p-3">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">{st.label}<Tip text={st.help} /></div>
-          <div className="mt-1 text-xl font-bold tabular-nums">{st.value === null ? "…" : fmt(st.value)}</div>
-          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-blue-500" style={{ width: `${base && st.value !== null ? Math.min(100, st.value / base * 100) : 0}%` }} /></div>
-          <div className="mt-1 text-[11px] text-muted-foreground tabular-nums">{i === 0 ? "Starting point" : base && st.value !== null ? `${Math.round(st.value / base * 100)}% of ${steps[0].label.toLowerCase()}` : "—"}</div>
-        </div>
-      </Fragment>)}
+  return <div className="overflow-hidden rounded-xl border bg-card">
+    <h2 className="border-b px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{title}</h2>
+    <div className="grid grid-cols-2 gap-px bg-border md:grid-cols-4">
+      {steps.map((st, i) => <div key={st.label} className="bg-card p-4">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">{i > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0" />}{st.label}<Tip text={st.help} /></div>
+        <div className="mt-1 text-2xl font-bold tabular-nums">{st.value === null ? "…" : fmt(st.value)}</div>
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-blue-500" style={{ width: `${base && st.value !== null ? Math.min(100, st.value / base * 100) : 0}%` }} /></div>
+        <div className="mt-1 text-[11px] text-muted-foreground tabular-nums">{i === 0 ? "Starting point" : base && st.value !== null ? `${Math.round(st.value / base * 100)}% of ${steps[0].label.toLowerCase()}` : "—"}</div>
+      </div>)}
     </div>
   </div>;
 }
-function Stat({ label, value, sub, Icon, c, help }: { label: string; value: string; sub: string; Icon: typeof Users; c: string; help?: string }) {
-  return <div className="rounded-xl border bg-card p-4">
-    <div className="flex items-center gap-2 text-muted-foreground"><Icon className={cn("h-4 w-4", c)} /><span className="text-sm font-medium">{label}</span>{help && <Tip text={help} />}</div>
-    <div className={cn("mt-2 text-2xl font-bold tabular-nums", c)}>{value}</div>
-    <div className="mt-1 text-xs text-muted-foreground">{sub}</div>
-  </div>;
-}
-function Group({ title, cols, children }: { title: string; cols: string; children: ReactNode }) {
-  return <div className="space-y-2">
-    <h2 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{title}</h2>
-    <div className={cn("grid grid-cols-2 gap-3", cols)}>{children}</div>
+type Fact = { label: string; value: string; help: string; dot?: string };
+/** One card of label/value lists, side by side on wide screens. */
+function Facts({ groups }: { groups: { title: string; rows: Fact[] }[] }) {
+  return <div className="grid gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-2">
+    {groups.map(g => <div key={g.title} className="bg-card px-4 py-3">
+      <h2 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{g.title}</h2>
+      <dl className="mt-1 divide-y">
+        {g.rows.map(r => <div key={r.label} className="flex items-center justify-between gap-3 py-2 text-sm">
+          <dt className="flex items-center gap-1.5 text-muted-foreground">{r.dot && <span className={cn("h-2 w-2 rounded-full", r.dot)} />}{r.label}<Tip text={r.help} /></dt>
+          <dd className="font-semibold tabular-nums">{r.value}</dd>
+        </div>)}
+      </dl>
+    </div>)}
   </div>;
 }
 
@@ -520,14 +519,16 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
         { label: "Live job posts", value: pcFor(live.orgs.flatMap(o => o.coordinators.map(c => c.id)))?.live ?? null, help: HELP.livePostings },
         { label: "Openings", value: pcFor(live.orgs.flatMap(o => o.coordinators.map(c => c.id)))?.openings ?? null, help: HELP.openings },
       ]} />
-      <Group title="Providers and jobs" cols="lg:grid-cols-3">
-        <Stat label="Providers" value={fmt(providerTotals.dots)} sub="In this scope" Icon={Users} c="text-violet-600 dark:text-violet-400" help={HELP.providers} />
-        <Stat label="New" value={fmt(providerTotals.new7d)} sub="Joined within the last 7 days" Icon={Sparkles} c="text-emerald-600 dark:text-emerald-400" help={HELP.providerNew} />
-        <Stat label="Active" value={fmt(providerTotals.active)} sub="Has a live job posting" Icon={CircleCheck} c="text-blue-600 dark:text-blue-400" help={HELP.providerActive} />
-        <Stat label="Inactive" value={fmt(providerTotals.inactive)} sub="No live postings" Icon={PauseCircle} c="text-rose-600 dark:text-rose-400" help={HELP.providerInactive} />
-        <Stat label="Live postings" value={fmt(pcFor(live.orgs.flatMap(o => o.coordinators.map(c => c.id)))?.live ?? providerTotals.lp)} sub="Open now across providers, any date" Icon={FileText} c="text-amber-600 dark:text-amber-400" help={HELP.livePostings} />
-        <Stat label="Vacancies" value={ev(extras?.vacancies)} sub={extras ? `Openings across ${fmt(extras.listings)} live postings created in this period` : "Openings on live postings"} Icon={Briefcase} c="text-emerald-600 dark:text-emerald-400" help={HELP.vacancies} />
-      </Group>
+      <Facts groups={[
+        { title: "Employers", rows: [
+          { label: "New (last 7 days)", value: fmt(providerTotals.new7d), help: HELP.providerNew, dot: "bg-emerald-500" },
+          { label: "No live job", value: fmt(providerTotals.inactive), help: HELP.providerInactive, dot: "bg-rose-500" },
+        ] },
+        { title: "Jobs", rows: [
+          { label: "Draft job posts", value: ev(pcFor(live.orgs.flatMap(o => o.coordinators.map(c => c.id)))?.draft), help: HELP.draftPostings },
+          { label: extras ? `Openings on ${fmt(extras.listings)} posts made this period` : "Openings on posts made this period", value: ev(extras?.vacancies), help: HELP.vacancies },
+        ] },
+      ]} />
     </> : <>
       <Funnel title="Seeker funnel" steps={[
         { label: "Signed up", value: extras ? extras.accounts : null, help: HELP.seekers },
@@ -535,21 +536,15 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
         { label: "Profile live", value: extras ? extras.accounts - extras.noLiveProfile : null, help: HELP.live },
         { label: "Applied to a job", value: totals.applied, help: HELP.applied },
       ]} />
-      <Group title="Seekers and profiles" cols="lg:grid-cols-5">
-        <Stat label="Seekers" value={fmt(totals.dots)} sub="In this scope" Icon={Users} c="text-foreground" help={HELP.seekers} />
-        <Stat label="Unique people" value={ev(extras?.people)} sub={extras ? `${fmt(extras.profiles)} profiles · one person can have several` : "People with a live or draft profile"} Icon={Users} c="text-blue-600 dark:text-blue-400" help={HELP.people} />
-        <Stat label="Live" value={fmt(totals.live)} sub="Seekers with a published profile" Icon={CircleCheck} c="text-emerald-600 dark:text-emerald-400" help={HELP.live} />
-        <Stat label="Draft" value={fmt(totals.draft)} sub="Only draft, not yet published" Icon={FileText} c="text-amber-600 dark:text-amber-400" help={HELP.draft} />
-        <Stat label="Applied" value={fmt(totals.applied)} sub="Applied at least once · an action, not added to Live or Draft" Icon={Send} c="text-violet-600 dark:text-violet-400" help={HELP.applied} />
-      </Group>
-      <Group title="Activity" cols="lg:grid-cols-4">
-        {LIFE.map(l => <Stat key={l.status} label={l.status} value={fmt(totals[l.key])} sub={l.desc} Icon={l.Icon} c={l.c} help={HELP[l.status]} />)}
-      </Group>
-      <Group title="Needs follow-up" cols="lg:grid-cols-3">
-        <Stat label="No live profile" value={ev(extras?.noLiveProfile)} sub={extras ? `Of ${fmt(extras.accounts)} seeker accounts · call list for outbound` : "Seeker accounts without a published profile"} Icon={UserX} c="text-rose-600 dark:text-rose-400" help={HELP.noLive} />
-        <Stat label="Missing location" value={ev(extras?.missingLocation)} sub={extras ? `Of ${fmt(extras.profiles)} live or draft profiles` : "Profiles still on the default location"} Icon={MapPin} c="text-amber-600 dark:text-amber-400" help={HELP.location} />
-        <Stat label="Average completeness" value={avgComp === null ? "—" : `${avgComp}%`} sub="Participant-weighted" Icon={Gauge} c="text-cyan-600 dark:text-cyan-400" help={HELP.completeness} />
-      </Group>
+      <Facts groups={[
+        { title: "Activity", rows: LIFE.map(l => ({ label: l.status, value: fmt(totals[l.key]), help: HELP[l.status], dot: l.dot })) },
+        { title: "Needs follow-up", rows: [
+          { label: "No live profile", value: ev(extras?.noLiveProfile), help: HELP.noLive },
+          { label: "Draft only", value: fmt(totals.draft), help: HELP.draft },
+          { label: "Missing location", value: ev(extras?.missingLocation), help: HELP.location },
+          { label: "Average completeness", value: avgComp === null ? "—" : `${avgComp}%`, help: HELP.completeness },
+        ] },
+      ]} />
     </>}
     {extrasQ.isError && !extras && <p className="text-xs text-muted-foreground">Couldn't load the district counts (unique people, no live profile, missing location, vacancies). The rest of the page is unaffected; use Refresh to try again.</p>}
 
