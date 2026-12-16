@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { useLiveRollup, Freshness, LiveState } from "./live-rollup";
 import { fetchScopedSeekers, fetchCoordinatorQrs, fetchProviderFieldCompletion, fetchScopedProviders, type ScopedSeekerRow, type FieldCompletion, type QrRow, type ProviderFieldCompletion, type ProviderRow, type ScopedProviders } from "@/lib/scoped-seekers.functions";
 import { fetchDistrictExtras } from "@/lib/district-extras.functions";
-import { isGzbPlace, sumArms, type ArmCounts, type ArmSeekers, type QrFields } from "@/lib/district-extras.model";
+import { isGzbPlace, NO_QR, sumArms, type ArmCounts, type ArmSeekers, type QrFields } from "@/lib/district-extras.model";
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
 
 const INSTANCE: Record<string, string> = { Ghaziabad: "UP", "Hubli-Dharwad": "KA", GZB: "UP", Dharwad: "KA", Karnataka: "KA", UP: "UP", KA: "KA" };
@@ -23,7 +23,7 @@ const SIGNAL: Record<ScopedSeekerRow["profileSignal"], string> = {
   Weak: "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400",
 };
 const fmt = (n: number) => n.toLocaleString("en-IN");
-type Level = "org" | "coord";
+type Level = "org" | "coord" | "qr";
 type Agg = { id: string; name: string; ids: string[]; c?: ArmCounts };
 type View = "seeker" | "provider";
 function Seg<T extends string>({ value, options, onChange, size = "sm" }: { value: T; options: [T, string][]; onChange: (v: T) => void; size?: "sm" | "lg" }) {
@@ -122,11 +122,11 @@ function AggCells({ c }: { c?: ArmCounts }) {
   </>;
 }
 /** Phone layout: one card per organisation or coordinator, numbers in two columns. */
-function MobileCard({ a, depth, open, onToggle, view, children }: { a: Agg; depth: number; open: boolean; onToggle: () => void; view: View; children?: ReactNode }) {
+function MobileCard({ a, depth, open, onToggle, view, expandable = true, children }: { a: Agg; depth: number; open: boolean; onToggle: () => void; view: View; expandable?: boolean; children?: ReactNode }) {
   const Icon = open ? ChevronDown : ChevronRight;
   const vals = view === "provider" ? providerVals(a.c) : seekerVals(a.c);
   return <div className={cn("overflow-hidden rounded-xl border bg-card", depth > 0 && "ml-4")}>
-    <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-11 w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-semibold"><Icon className="h-4 w-4 shrink-0 text-muted-foreground" />{a.name}</button>
+    {expandable ? <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-11 w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-semibold"><Icon className="h-4 w-4 shrink-0 text-muted-foreground" />{a.name}</button> : <p className="px-3 py-2.5 text-sm font-semibold">{a.name}</p>}
     <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t px-3 py-2.5 text-xs">
       {vals.map(v => <div key={v.label} className="flex items-baseline justify-between gap-2"><dt className="text-muted-foreground">{v.label}</dt><dd className={cn("font-semibold tabular-nums", v.n ? v.tone : "text-muted-foreground")}>{v.n === undefined ? "…" : fmt(v.n)}</dd></div>)}
       {view === "seeker" && <div className="col-span-2 flex items-baseline justify-between gap-2"><dt className="text-muted-foreground">Field completion</dt><dd><FieldCell fc={a.c?.seekers.fields} /></dd></div>}
@@ -379,11 +379,11 @@ function SeekerRows({ instance, coordId, filters, from, to, source, fc }: { inst
     </SeekerTable>
   </td></tr>;
 }
-function AggRow({ a, depth, open, onToggle, view }: { a: Agg; depth: number; open: boolean; onToggle: () => void; view: View }) {
+function AggRow({ a, depth, open, onToggle, view, expandable = true }: { a: Agg; depth: number; open: boolean; onToggle: () => void; view: View; expandable?: boolean }) {
   const Icon = open ? ChevronDown : ChevronRight;
   return <tr className="border-t hover:bg-muted/30">
     <td className="sticky left-0 z-10 min-w-[12rem] bg-card px-3 py-2.5" style={{ paddingLeft: 12 + depth * 24 }}>
-      <Button variant="ghost" onClick={onToggle} className="h-auto justify-start gap-1.5 whitespace-normal p-0 text-left font-semibold hover:bg-transparent" aria-expanded={open}><Icon className="h-4 w-4 shrink-0 text-muted-foreground" />{a.name}</Button>
+      {!expandable ? <span className="font-semibold">{a.name}</span> : <Button variant="ghost" onClick={onToggle} className="h-auto justify-start gap-1.5 whitespace-normal p-0 text-left font-semibold hover:bg-transparent" aria-expanded={open}><Icon className="h-4 w-4 shrink-0 text-muted-foreground" />{a.name}</Button>}
     </td>
     {view === "provider" ? <ProviderCells c={a.c} /> : <AggCells c={a.c} />}
   </tr>;
@@ -470,20 +470,19 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState<Filters>({ time: "last_15_days", signal: "all", status: "all" });
   const [custom, setCustom] = useState({ from: "", to: "" });
-  const [qr, setQr] = useState("all");
   const [area, setArea] = useState<Area>("all");
   const [view, setView] = useState<View>("provider");
   const [source, setSource] = useState<"all" | "voice" | "qr" | "bulk" | "self">("all");
   const [find, setFind] = useState("");
   const currentIstDate = useCurrentIstDate();
-  const scope = useMemo(() => ({ ...(filters.time === "custom" ? customRange(custom.from, custom.to) : timeRange(filters.time, Date.now())), source: source === "all" ? null : source, qr: qr === "all" ? null : qr }), [filters.time, custom, source, qr, currentIstDate]);
+  const scope = useMemo(() => ({ ...(filters.time === "custom" ? customRange(custom.from, custom.to) : timeRange(filters.time, Date.now())), source: source === "all" ? null : source }), [filters.time, custom, source, currentIstDate]);
   // Organisation and coordinator names only; every number comes from the one live read below.
   const live = useLiveRollup(instance);
   const extrasFn = useServerFn(fetchDistrictExtras);
-  const extrasQ = useQuery({ queryKey: ["district-extras", instance, scope.from ?? "", scope.to ?? "", scope.source ?? "", scope.qr ?? ""], queryFn: () => extrasFn({ data: { instance, ...scope } }), placeholderData: keepPreviousData, staleTime: 5 * 60_000, retry: 1 });
+  const extrasQ = useQuery({ queryKey: ["district-extras", instance, scope.from ?? "", scope.to ?? "", scope.source ?? ""], queryFn: () => extrasFn({ data: { instance, ...scope } }), placeholderData: keepPreviousData, staleTime: 5 * 60_000, retry: 1 });
   const extras = extrasQ.data;
   const ev = (n?: number) => n !== undefined ? fmt(n) : extrasQ.isError ? "—" : "…";
-  const windowed = filters.time !== "all" || source !== "all" || qr !== "all";
+  const windowed = filters.time !== "all" || source !== "all";
   const gzbCoords = useMemo(() => new Set(extras?.gzbCoords ?? []), [extras?.gzbCoords]);
   const toggle = (id: string) => setOpen(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   // Rows with nothing to show in this view are hidden; organisation rows add up all their coordinators.
@@ -499,11 +498,15 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   useEffect(() => { if (liveOrgs.length) lastOrgs.current = liveOrgs; }, [liveOrgs]);
   const orgs = liveOrgs.length ? liveOrgs : live.loading ? lastOrgs.current : [];
   const coords = useMemo(() => orgs.flatMap(o => o.coords), [orgs]);
-  const qrOptions = useMemo((): [string, string][] => {
-    const names = new Map(live.orgs.flatMap(o => o.coordinators.map(c => [c.id, c.name] as const)));
-    const list = (extras?.qrs ?? []).map(q => [q.id, q.coordinatorId && names.get(q.coordinatorId) ? `${q.title} · ${names.get(q.coordinatorId)}` : q.title] as [string, string]).sort((x, y) => x[1].localeCompare(y[1]));
-    return [["all", "All QR codes"], ...list];
-  }, [extras?.qrs, live.orgs]);
+  // QR level: one row per QR link of the coordinators in the chosen area, plus everyone who joined without a QR link.
+  const qrRows = useMemo((): Agg[] => {
+    if (!extras) return [];
+    const names = new Map(coords.map(c => [c.id, c.name] as const));
+    const shows = (c?: ArmCounts) => !!c && (view === "provider" ? (windowed ? c.employers.joined + c.posts.periodLive > 0 : c.employers.joined + c.posts.live + c.posts.draft > 0) : (windowed ? c.seekers.signedUp > 0 : c.seekers.signedUp + c.seekers.live > 0));
+    const rows = extras.qrs.filter(q => q.coordinatorId && names.has(q.coordinatorId)).map(q => ({ id: q.id, name: `${q.title} · ${names.get(q.coordinatorId!)}`, ids: [q.id], c: extras.qrArms[q.id] })).filter(r => shows(r.c)).sort((x, y) => x.name.localeCompare(y.name));
+    const none = extras.qrArms[NO_QR];
+    return area === "all" && shows(none) ? [...rows, { id: NO_QR, name: "Not from a QR code", ids: [NO_QR], c: none }] : rows;
+  }, [extras, coords, view, windowed, area]);
   // Totals add up every coordinator of the organisations in the chosen area, shown or not.
   const total = useMemo(() => extras ? (area === "all" ? sumArms(Object.values(extras.arms)) : sumArms(live.orgs.filter(o => isGzb(o, gzbCoords) === (area === "gzb")).flatMap(o => o.coordinators.map(c => extras.arms[c.id])))) : undefined, [extras, area, live.orgs, gzbCoords]);
   const periodLabel = filters.time === "custom" ? (custom.from && custom.to ? `${custom.from} to ${custom.to}` : custom.from ? `from ${custom.from}` : custom.to ? `until ${custom.to}` : "All time") : PERIODS.find(([k]) => k === filters.time)?.[1] ?? "";
@@ -519,13 +522,15 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const hit = (name: string) => name.toLowerCase().includes(needle);
   const shownOrgs = needle ? orgs.map(o => hit(o.name) ? o : { ...o, coords: o.coords.filter(c => hit(c.name)) }).filter(o => hit(o.name) || o.coords.length) : orgs;
   const shownCoords = needle ? coords.filter(c => hit(c.name)) : coords;
-  type Entry = { key: string; a: Agg; depth: number; openId: string; drillOf?: Agg };
-  const entries: Entry[] = level === "org"
+  type Entry = { key: string; a: Agg; depth: number; openId: string; drillOf?: Agg; flat?: boolean };
+  const entries: Entry[] = level === "qr"
+    ? qrRows.filter(r => !needle || hit(r.name)).map(r => ({ key: r.id, a: r, depth: 0, openId: r.id, flat: true }))
+    : level === "org"
     ? shownOrgs.flatMap((o): Entry[] => o.coords.length === 1 && o.coords[0]
       ? [{ key: o.id, a: { ...o, name: `${o.name} · ${o.coords[0].name}` }, depth: 0, openId: o.coords[0].id, drillOf: o.coords[0] }]
       : [{ key: o.id, a: o, depth: 0, openId: o.id }, ...(open.has(o.id) || (!!needle && !hit(o.name)) ? o.coords.map(c => ({ key: c.id, a: c, depth: 1, openId: c.id, drillOf: c })) : [])])
     : shownCoords.map(c => ({ key: c.id, a: c, depth: 0, openId: c.id, drillOf: c }));
-  const activeCount = Number(!!needle) + Number(filters.time !== "last_15_days") + Number(source !== "all") + Number(qr !== "all") + Number(area !== "all") ;
+  const activeCount = Number(!!needle) + Number(filters.time !== "last_15_days") + Number(source !== "all") + Number(area !== "all") ;
   return <TooltipProvider delayDuration={150}><QrFieldsCtx.Provider value={extras?.qrFields}><section className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h1 className="text-2xl font-bold sm:text-3xl">My Blue Dots</h1><p className="text-sm text-muted-foreground">{areaLabel} · {fmt(orgs.length)} organisations in this scope</p></div>
@@ -543,12 +548,11 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
 
     <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card px-3 py-2.5">
       {instance === "UP" ? <FilterMenu label="District" value={area} options={[["all", "All UP"], ["gzb", "Ghaziabad"], ["tpa", "UP TPA"]]} onValueChange={setArea} /> : <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1 text-xs font-medium"><MapPin className="h-3.5 w-3.5" />{district}</span>}
-      <FilterMenu label="Level" value={level} options={[["org", "Organisation"], ["coord", "Coordinator"]]} onValueChange={setLevel} active={false} />
+      <FilterMenu label="Level" value={level} options={[["org", "Organisation"], ["coord", "Coordinator"], ["qr", "QR code"]]} onValueChange={setLevel} active={false} />
       {view === "seeker" && <FilterMenu label="Source" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Self sign-up"]]} onValueChange={setSource} />}
-      {qrOptions.length > 1 && <FilterMenu label="QR" value={qr} options={qrOptions} onValueChange={setQr} />}
       <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder="Find an organisation or coordinator" aria-label="Find an organisation or coordinator" className="h-8 w-full pl-7 text-xs sm:w-56" /></label>
       <span className="flex-1" />
-      {activeCount > 0 && <Button variant="ghost" className="inline-flex h-auto items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs text-muted-foreground hover:border-border hover:bg-transparent hover:text-foreground" onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setQr("all"); setArea("all"); setFind(""); }}><X className="h-3 w-3" />{activeCount} active · Clear</Button>}
+      {activeCount > 0 && <Button variant="ghost" className="inline-flex h-auto items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs text-muted-foreground hover:border-border hover:bg-transparent hover:text-foreground" onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); }}><X className="h-3 w-3" />{activeCount} active · Clear</Button>}
     </div>
 
     {view === "provider" ? <>
@@ -569,7 +573,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
     {extrasQ.isError && !extras && <p className="text-xs text-muted-foreground">Couldn't load the counts. Use Refresh to try again.</p>}
 
     <div className={cn("space-y-2 md:hidden", extrasQ.isFetching && "opacity-60 transition-opacity")}>
-      {entries.map(e => <MobileCard key={e.key} a={e.a} depth={e.depth} open={open.has(e.openId)} onToggle={() => toggle(e.openId)} view={view}>
+      {entries.map(e => <MobileCard key={e.key} a={e.a} depth={e.depth} open={open.has(e.openId)} onToggle={() => toggle(e.openId)} view={view} expandable={!e.flat}>
         {e.drillOf && open.has(e.openId) && <div className="overflow-x-auto border-t"><table className="w-full text-sm"><tbody>{drill(e.drillOf)}</tbody></table></div>}
       </MobileCard>)}
     </div>
@@ -586,12 +590,12 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
         </thead>
         <tbody>
           {entries.map(e => <Fragment key={e.key}>
-            <AggRow a={e.a} depth={e.depth} open={open.has(e.openId)} onToggle={() => toggle(e.openId)} view={view} />
+            <AggRow a={e.a} depth={e.depth} open={open.has(e.openId)} onToggle={() => toggle(e.openId)} view={view} expandable={!e.flat} />
             {e.drillOf && open.has(e.openId) && drill(e.drillOf)}
           </Fragment>)}
         </tbody>
       </table>
     </div>
-    <p className="text-xs text-muted-foreground">Numbers are live for the chosen period, and the rows add up to the cards. Open a row to see its QR codes and people.{qr !== "all" && " The QR filter changes the counts and rows above; the list inside an open coordinator still shows all its people."}</p>
+    <p className="text-xs text-muted-foreground">Numbers are live for the chosen period, and the rows add up to the cards. {level === "qr" ? "QR rows count the people and MSMEs who signed up through each QR link." : "Open a row to see its QR codes and people."}</p>
   </section></QrFieldsCtx.Provider></TooltipProvider>;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { districtExtras, isGzbPlace, qrFieldStats, sumArms } from "./district-extras.model";
+import { districtExtras, isGzbPlace, NO_QR, qrFieldStats, sumArms } from "./district-extras.model";
 
 const NOW = Date.parse("2026-12-16T00:00:00Z");
 const u = (id: string, arm = "c1", created_at = "2026-12-01T00:00:00Z", via: string | null = "link") => ({ id, created_at, onboarded_by_org_id: arm, onboarded_via: via });
@@ -108,5 +108,18 @@ describe("isGzbPlace", () => {
   });
   it("does not match other UP places or empty values", () => {
     for (const t of ["Lucknow", "Noida Sector 62", "Kanpur", "Glonibad", "", null, undefined]) expect(isGzbPlace(t)).toBe(false);
+  });
+});
+
+describe("districtExtras by QR", () => {
+  it("keys seekers and MSMEs by their QR link, with everyone else under NO_QR", () => {
+    const users = [{ ...u("a"), onboarded_source_id: "q1" }, { ...u("b", "c2"), onboarded_source_id: "q1" }, { ...u("c"), onboarded_source_id: null }];
+    const providers = [{ id: "p1", onboarded_by_org_id: "c1", created_at: "2026-12-12T00:00:00Z", onboarded_source_id: "q2" }];
+    const postings = [{ created_by: "p1", created_at: "2026-12-12T00:00:00Z", lifecycle_status: "live", positions: 5 }];
+    const r = districtExtras(users, [], [], postings, providers, ["q1", "q2", NO_QR], {}, NOW, "qr");
+    expect(r.arms.q1.seekers.signedUp).toBe(2);
+    expect(r.arms[NO_QR].seekers.signedUp).toBe(1);
+    expect(r.arms.q2.employers).toMatchObject({ joined: 1, withLiveJob: 1, livePosts: 1, openings: 5 });
+    expect(r.arms[NO_QR].employers.joined).toBe(0);
   });
 });

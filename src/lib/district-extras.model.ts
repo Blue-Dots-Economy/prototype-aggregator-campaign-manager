@@ -37,6 +37,8 @@ type Scope = { from?: string | null; to?: string | null; source?: string | null;
 const DAY = 86_400_000;
 const sourceOf = (s: string | null) => s === "link" ? "qr" : s === "jobstack_migration" ? "bulk" : s;
 const armKey = (id: string | null) => id || "unattributed";
+/** QR-level key for people and MSMEs that did not sign up through a QR link. */
+export const NO_QR = "no-qr";
 
 export const emptyArm = (): ArmCounts => ({
   seekers: { signedUp: 0, started: 0, live: 0, applied: 0, new7d: 0, active: 0, atRisk: 0, inactive: 0, fields: emptyV2Fields() },
@@ -57,7 +59,9 @@ export function sumArms(list: (ArmCounts | undefined)[]): ArmCounts {
   return t;
 }
 
-export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], applies: ExtrasApply[], postings: ExtrasPosting[], providers: ExtrasProvider[], coordIds: string[], scope: Scope, now = Date.now()): DistrictExtras {
+export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], applies: ExtrasApply[], postings: ExtrasPosting[], providers: ExtrasProvider[], coordIds: string[], scope: Scope, now = Date.now(), by: "coord" | "qr" = "coord"): DistrictExtras {
+  // `by: "qr"` keys the arms by QR link (ids passed in `coordIds`) instead of by coordinator.
+  const keyOf = (orgId: string | null, sourceId?: string | null) => by === "qr" ? sourceId || NO_QR : armKey(orgId);
   const arms: Record<string, ArmCounts> = Object.fromEntries(coordIds.map(id => [id, emptyArm()]));
   const byUser = new Map<string, ExtrasProfile[]>();
   for (const p of profiles) { const l = byUser.get(p.created_by) ?? []; l.push(p); byUser.set(p.created_by, l); }
@@ -65,7 +69,7 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
   for (const a of applies) latest.set(a.source_item_owner, Math.max(latest.get(a.source_item_owner) ?? 0, Date.parse(a.created_at) || 0));
 
   for (const u of users) {
-    const arm = arms[armKey(u.onboarded_by_org_id)];
+    const arm = arms[keyOf(u.onboarded_by_org_id, u.onboarded_source_id)];
     if (!arm || !v2DateInScope(u.created_at, scope)) continue;
     if (scope.source && sourceOf(u.onboarded_via) !== scope.source) continue;
     if (scope.qr && u.onboarded_source_id !== scope.qr) continue;
@@ -83,10 +87,10 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
   }
 
   const provs = scope.qr ? providers.filter(p => p.onboarded_source_id === scope.qr) : providers;
-  const armOf = new Map(provs.map(p => [p.id, armKey(p.onboarded_by_org_id)]));
+  const armOf = new Map(provs.map(p => [p.id, keyOf(p.onboarded_by_org_id, p.onboarded_source_id)]));
   const joined = new Set<string>();
   for (const p of provs) {
-    const arm = arms[armKey(p.onboarded_by_org_id)];
+    const arm = arms[keyOf(p.onboarded_by_org_id, p.onboarded_source_id)];
     if (!arm || !v2DateInScope(p.created_at ?? null, scope)) continue;
     joined.add(p.id);
     arm.employers.joined++;
