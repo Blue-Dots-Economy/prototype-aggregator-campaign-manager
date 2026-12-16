@@ -1,5 +1,6 @@
 import { blueDotsClient } from "./blue-dots-auth.server";
 import { readAll } from "./bluedots-v2.server";
+import { loadCoordinatorQrs } from "./scoped-seekers.server";
 import { districtExtras, qrFieldStats, type DistrictExtras, type DistrictQr, type QrFields, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
 
 export async function loadDistrictExtras(instance: string, scope: { from?: string | null; to?: string | null; source?: string | null; qr?: string | null }): Promise<DistrictExtras & { qrs: DistrictQr[]; qrFields: Record<string, QrFields> }> {
@@ -39,6 +40,17 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
   const [users, profiles, applies, providers, postings, links, arms] = await Promise.all([usersP, profilesP, appliesP, providersP, postingsP, linksP, armsP]);
   if (arms.error) throw new Error("Couldn't load district hierarchy");
   const coordIds = ((arms.data ?? []) as { coordinator_org_id: string }[]).map(a => a.coordinator_org_id);
-  const qrs = links.map(l => ({ id: l.link_id, title: (l.title ?? l.name ?? "").trim() || "Untitled QR", coordinatorId: l.coordinator_org_id }));
+  // QR names come from the same RPC as the QR dialog; a coordinator whose RPC fails keeps the raw column as a fallback.
+  const titles = new Map<string, string>();
+  const qrCoords = [...new Set(links.map(l => l.coordinator_org_id).filter((c): c is string => !!c))];
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(5, qrCoords.length) }, async () => {
+    while (next < qrCoords.length) {
+      const c = qrCoords[next++];
+      try { for (const q of await loadCoordinatorQrs(instance, c)) titles.set(q.linkId, q.title); }
+      catch (error) { console.error("Couldn't load QR names", { instance, coordinatorId: c, error }); }
+    }
+  }));
+  const qrs = links.map(l => ({ id: l.link_id, title: titles.get(l.link_id) ?? ((l.title ?? l.name ?? "").trim() || "Untitled QR"), coordinatorId: l.coordinator_org_id }));
   return { ...districtExtras(users, profiles, applies, postings, providers, coordIds, scope), qrs, qrFields: qrFieldStats(users, profiles, postings, providers) };
 }
