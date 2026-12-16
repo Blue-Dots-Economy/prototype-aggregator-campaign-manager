@@ -25,7 +25,10 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as UserLevelAnalysisRouteImport } from './routes/user-level-analysis'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as CampaignsCampaignRouteImport } from './routes/campaigns_.$campaign'
+import { Route as ResultsCalendarRouteImport } from './routes/results_.calendar'
+import { Route as ResultsCampaignsRouteImport } from './routes/results_.campaigns'
 import { Route as ReviewCallIdRouteImport } from './routes/review_.$callId'
+import { Route as ResultsCampaignsCampaignRouteImport } from './routes/results_.campaigns_.$campaign'
 import { Route as ApiPublicHooksRayaSyncRouteImport } from './routes/api/public/hooks/raya-sync'
 import { Route as ApiPublicHooksSyncSnapshotsRouteImport } from './routes/api/public/hooks/sync-snapshots'
 import { Route as ApiPublicHooksZeffyWebhookRouteImport } from './routes/api.public/hooks.zeffy-webhook'
@@ -110,11 +113,27 @@ const CampaignsCampaignRoute = CampaignsCampaignRouteImport.update({
   path: '/campaigns/$campaign',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResultsCalendarRoute = ResultsCalendarRouteImport.update({
+  id: '/results_/calendar',
+  path: '/results/calendar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResultsCampaignsRoute = ResultsCampaignsRouteImport.update({
+  id: '/results_/campaigns',
+  path: '/results/campaigns',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReviewCallIdRoute = ReviewCallIdRouteImport.update({
   id: '/review_/$callId',
   path: '/review/$callId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResultsCampaignsCampaignRoute =
+  ResultsCampaignsCampaignRouteImport.update({
+    id: '/results_/campaigns_/$campaign',
+    path: '/results/campaigns/$campaign',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRayaSyncRoute = ApiPublicHooksRayaSyncRouteImport.update({
   id: '/api/public/hooks/raya-sync',
   path: '/api/public/hooks/raya-sync',
@@ -150,7 +169,10 @@ export interface FileRoutesByFullPath {
   '/user-level-analysis': typeof UserLevelAnalysisRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/campaigns/$campaign': typeof CampaignsCampaignRoute
+  '/results/calendar': typeof ResultsCalendarRoute
+  '/results/campaigns': typeof ResultsCampaignsRoute
   '/review/$callId': typeof ReviewCallIdRoute
+  '/results/campaigns/$campaign': typeof ResultsCampaignsCampaignRoute
   '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
   '/api/public/hooks/sync-snapshots': typeof ApiPublicHooksSyncSnapshotsRoute
   '/api/public/hooks/zeffy-webhook': typeof ApiPublicHooksZeffyWebhookRoute
@@ -172,7 +194,10 @@ export interface FileRoutesByTo {
   '/user-level-analysis': typeof UserLevelAnalysisRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/campaigns/$campaign': typeof CampaignsCampaignRoute
+  '/results/calendar': typeof ResultsCalendarRoute
+  '/results/campaigns': typeof ResultsCampaignsRoute
   '/review/$callId': typeof ReviewCallIdRoute
+  '/results/campaigns/$campaign': typeof ResultsCampaignsCampaignRoute
   '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
   '/api/public/hooks/sync-snapshots': typeof ApiPublicHooksSyncSnapshotsRoute
   '/api/public/hooks/zeffy-webhook': typeof ApiPublicHooksZeffyWebhookRoute
@@ -195,7 +220,10 @@ export interface FileRoutesById {
   '/user-level-analysis': typeof UserLevelAnalysisRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/campaigns_/$campaign': typeof CampaignsCampaignRoute
+  '/results_/calendar': typeof ResultsCalendarRoute
+  '/results_/campaigns': typeof ResultsCampaignsRoute
   '/review_/$callId': typeof ReviewCallIdRoute
+  '/results_/campaigns_/$campaign': typeof ResultsCampaignsCampaignRoute
   '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
   '/api/public/hooks/sync-snapshots': typeof ApiPublicHooksSyncSnapshotsRoute
   '/api/public/hooks/zeffy-webhook': typeof ApiPublicHooksZeffyWebhookRoute
@@ -219,7 +247,10 @@ export interface FileRouteTypes {
     | '/user-level-analysis'
     | '/auth/callback'
     | '/campaigns/$campaign'
+    | '/results/calendar'
+    | '/results/campaigns'
     | '/review/$callId'
+    | '/results/campaigns/$campaign'
     | '/api/public/hooks/raya-sync'
     | '/api/public/hooks/sync-snapshots'
     | '/api/public/hooks/zeffy-webhook'
@@ -241,7 +272,10 @@ export interface FileRouteTypes {
     | '/user-level-analysis'
     | '/auth/callback'
     | '/campaigns/$campaign'
+    | '/results/calendar'
+    | '/results/campaigns'
     | '/review/$callId'
+    | '/results/campaigns/$campaign'
     | '/api/public/hooks/raya-sync'
     | '/api/public/hooks/sync-snapshots'
     | '/api/public/hooks/zeffy-webhook'
@@ -263,7 +297,10 @@ export interface FileRouteTypes {
     | '/user-level-analysis'
     | '/auth/callback'
     | '/campaigns_/$campaign'
+    | '/results_/calendar'
+    | '/results_/campaigns'
     | '/review_/$callId'
+    | '/results_/campaigns_/$campaign'
     | '/api/public/hooks/raya-sync'
     | '/api/public/hooks/sync-snapshots'
     | '/api/public/hooks/zeffy-webhook'
@@ -286,7 +323,10 @@ export interface RootRouteChildren {
   UserLevelAnalysisRoute: typeof UserLevelAnalysisRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   CampaignsCampaignRoute: typeof CampaignsCampaignRoute
+  ResultsCalendarRoute: typeof ResultsCalendarRoute
+  ResultsCampaignsRoute: typeof ResultsCampaignsRoute
   ReviewCallIdRoute: typeof ReviewCallIdRoute
+  ResultsCampaignsCampaignRoute: typeof ResultsCampaignsCampaignRoute
   ApiPublicHooksRayaSyncRoute: typeof ApiPublicHooksRayaSyncRoute
   ApiPublicHooksSyncSnapshotsRoute: typeof ApiPublicHooksSyncSnapshotsRoute
   ApiPublicHooksZeffyWebhookRoute: typeof ApiPublicHooksZeffyWebhookRoute
@@ -406,11 +446,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CampaignsCampaignRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/results_/calendar': {
+      id: '/results_/calendar'
+      path: '/results/calendar'
+      fullPath: '/results/calendar'
+      preLoaderRoute: typeof ResultsCalendarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/results_/campaigns': {
+      id: '/results_/campaigns'
+      path: '/results/campaigns'
+      fullPath: '/results/campaigns'
+      preLoaderRoute: typeof ResultsCampaignsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/review_/$callId': {
       id: '/review_/$callId'
       path: '/review/$callId'
       fullPath: '/review/$callId'
       preLoaderRoute: typeof ReviewCallIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/results_/campaigns_/$campaign': {
+      id: '/results_/campaigns_/$campaign'
+      path: '/results/campaigns/$campaign'
+      fullPath: '/results/campaigns/$campaign'
+      preLoaderRoute: typeof ResultsCampaignsCampaignRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/raya-sync': {
@@ -454,7 +515,10 @@ const rootRouteChildren: RootRouteChildren = {
   UserLevelAnalysisRoute: UserLevelAnalysisRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   CampaignsCampaignRoute: CampaignsCampaignRoute,
+  ResultsCalendarRoute: ResultsCalendarRoute,
+  ResultsCampaignsRoute: ResultsCampaignsRoute,
   ReviewCallIdRoute: ReviewCallIdRoute,
+  ResultsCampaignsCampaignRoute: ResultsCampaignsCampaignRoute,
   ApiPublicHooksRayaSyncRoute: ApiPublicHooksRayaSyncRoute,
   ApiPublicHooksSyncSnapshotsRoute: ApiPublicHooksSyncSnapshotsRoute,
   ApiPublicHooksZeffyWebhookRoute: ApiPublicHooksZeffyWebhookRoute,

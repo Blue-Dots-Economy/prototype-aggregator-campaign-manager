@@ -101,3 +101,30 @@ export function movedRows(now: Partial<Record<Program, AggregatePayload>>, prev:
   }
   return rows.sort((a, b) => Math.abs(b.calls - b.prevCalls) - Math.abs(a.calls - a.prevCalls));
 }
+
+/** Whole IST days `from`..`to` (both included) as ISO instants, the form the Blue Dots reads take. */
+export function istInstants(r: Range): { from: string; to: string } {
+  return {
+    from: new Date(Date.parse(`${r.from}T00:00:00+05:30`)).toISOString(),
+    to: new Date(Date.parse(`${r.to}T00:00:00+05:30`) + DAY).toISOString(),
+  };
+}
+
+/** Blue Dots instances in scope for a state filter: UP holds Ghaziabad, KA holds Hubli-Dharwad. */
+export function instancesFor(state: string): ("UP" | "KA")[] {
+  return state === "GZB" ? ["UP"] : state === "KA" ? ["KA"] : ["UP", "KA"];
+}
+
+export interface ProfileTotals { joined: number; profiles: number; live: number; appliedInApp: number; withLocation: number; liveCounted: number }
+
+type SeekerCounts = { signedUp: number; started: number; live: number; applied: number; fields: { total: number; location: number } };
+
+/** Sums the seeker side of every arm of one or more district reads. */
+export function profileTotals(reads: ({ arms: Record<string, { seekers: SeekerCounts }> } | undefined)[]): ProfileTotals {
+  const t: ProfileTotals = { joined: 0, profiles: 0, live: 0, appliedInApp: 0, withLocation: 0, liveCounted: 0 };
+  for (const r of reads) for (const a of Object.values(r?.arms ?? {})) {
+    t.joined += a.seekers.signedUp; t.profiles += a.seekers.started; t.live += a.seekers.live;
+    t.appliedInApp += a.seekers.applied; t.withLocation += a.seekers.fields.location; t.liveCounted += a.seekers.fields.total;
+  }
+  return t;
+}

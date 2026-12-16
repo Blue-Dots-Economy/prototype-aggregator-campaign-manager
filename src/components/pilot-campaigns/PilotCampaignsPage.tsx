@@ -1,0 +1,147 @@
+// Pilot Campaigns list: bluedotsdashboard's Campaigns page (header, stage tabs with counts,
+// search, table) on this app's campaign requests, live Raya batches and finished campaign list.
+// Read-only: rows only link to the campaign page.
+import { useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { Search } from "lucide-react";
+import { PageHeader } from "@/components/explain/PageHeader";
+import { Panel } from "@/components/Panel";
+import { ErrorState, LoadingState } from "@/components/EmptyState";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
+import { TABS, campaignParam, countTabs, filterRows, type CampaignRow, type Tab, fmtDay, fmtInt, fmtPct } from "@/lib/pilot-campaigns";
+import { useProgram } from "@/programs/context";
+import { registry, type ProgramId } from "@/programs/registry";
+import { usePilotCampaignRows } from "./hooks";
+import { StageBadge } from "./parts";
+
+export function PilotCampaignsPage() {
+  const { programId, setProgramId } = useProgram();
+  const config = registry[programId];
+  const { rows, loading, error, refetch, requestsError, liveError } = usePilotCampaignRows(config);
+  const [tab, setTab] = useState<Tab>("all");
+  const [text, setText] = useState("");
+  const counts = useMemo(() => countTabs(rows), [rows]);
+  const shown = useMemo(() => filterRows(rows, tab, text), [rows, tab, text]);
+
+  return (
+    <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="space-y-4">
+      <PageHeader
+        title="Campaigns"
+        purpose="Every campaign from plan to results. Open one to see its plan and how it did."
+        sources={["snapshot", "raya"]}
+        actions={
+          <div className="inline-flex rounded-md border border-border bg-card p-0.5 text-xs" role="group" aria-label="Program">
+            {(["kkb", "dkb"] as ProgramId[]).map((id) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={programId === id}
+                onClick={() => setProgramId(id)}
+                className={cn("px-3 py-1.5 rounded transition-colors", programId === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+              >
+                {id.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        }
+        toolbar={
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <Input
+                type="search"
+                aria-label="Search campaigns by name, agent or region"
+                placeholder="Name, agent or region"
+                className="h-9 pl-8"
+                maxLength={100}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
+            </div>
+            <TabsList className="h-auto max-w-full flex-wrap justify-start gap-0.5 p-0.5">
+              {TABS.map(([t, label]) => (
+                <TabsTrigger key={t} value={t} className="px-2.5 py-1 text-xs sm:text-sm">
+                  {label}
+                  {!loading ? <span className="ml-1.5 tabular-nums text-muted-foreground">{fmtInt(counts[t])}</span> : null}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+        }
+      />
+      {requestsError ? (
+        <Alert><AlertDescription>Planned and scheduled requests could not load ({requestsError}), so those tabs may be empty.</AlertDescription></Alert>
+      ) : null}
+      {liveError ? (
+        <Alert><AlertDescription>Live Raya batches could not load ({liveError}), so Running may be incomplete.</AlertDescription></Alert>
+      ) : null}
+      <TabsContent value={tab} className="mt-0">
+        {loading ? <LoadingState /> : error ? (
+          <ErrorState title="Campaigns could not be loaded" message="The campaign list is unavailable. Please try again." onRetry={refetch} />
+        ) : (
+          <Panel className="p-0 overflow-hidden">
+            {shown.length === 0 ? (
+              <div className="py-10 text-center">
+                <p className="text-sm font-medium">{text.trim() ? "No campaign matches" : "No campaigns here"}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{text.trim() ? "Try another name, agent or region, or clear the search." : "Nothing at this stage yet."}</p>
+              </div>
+            ) : (
+              <Table>
+                <caption className="sr-only">Campaigns with their stage, contacts and calls</caption>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Campaign</TableHead>
+                    <TableHead className="hidden sm:table-cell">Stage</TableHead>
+                    <TableHead className="hidden lg:table-cell">Day</TableHead>
+                    <TableHead className="hidden lg:table-cell text-right">Contacts</TableHead>
+                    <TableHead className="hidden sm:table-cell text-right">Calls</TableHead>
+                    <TableHead className="hidden sm:table-cell text-right">Connect rate</TableHead>
+                    <TableHead className="hidden sm:table-cell">Last activity</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {shown.map((c) => <Row key={c.key} c={c} program={programId} />)}
+                </TableBody>
+              </Table>
+            )}
+          </Panel>
+        )}
+      </TabsContent>
+    </Tabs>
+  );
+}
+
+function Row({ c, program }: { c: CampaignRow; program: ProgramId }) {
+  return (
+    <TableRow>
+      <TableCell>
+        <div className="min-w-32 max-w-64 lg:max-w-80">
+          <Link
+            to="/results/campaigns/$campaign"
+            params={{ campaign: campaignParam(c) }}
+            search={{ date: c.day ?? undefined, program }}
+            className="rounded-sm font-medium text-foreground hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <span className="line-clamp-2 break-words" title={c.name}>{c.name}</span>
+          </Link>
+          <p className="truncate text-xs text-muted-foreground">{c.sub ?? "—"}</p>
+          {c.day ? <p className="text-xs text-muted-foreground lg:hidden">{fmtDay(c.day)}</p> : null}
+          <StageBadge stage={c.stage} className="mt-1 sm:hidden" />
+          {c.stage === "declined" && c.request?.decline_reason ? (
+            <p className="truncate text-xs text-destructive" title={c.request.decline_reason}>{c.request.decline_reason}</p>
+          ) : null}
+        </div>
+      </TableCell>
+      <TableCell className="hidden sm:table-cell"><StageBadge stage={c.stage} /></TableCell>
+      <TableCell className="hidden lg:table-cell whitespace-nowrap">{fmtDay(c.day)}</TableCell>
+      <TableCell className="hidden lg:table-cell text-right tabular-nums">{fmtInt(c.contacts)}</TableCell>
+      <TableCell className="hidden sm:table-cell text-right tabular-nums">{fmtInt(c.calls)}</TableCell>
+      <TableCell className="hidden sm:table-cell text-right tabular-nums">{c.calls && c.connected != null ? fmtPct(c.connected, c.calls) : "—"}</TableCell>
+      <TableCell className="hidden sm:table-cell whitespace-nowrap">{fmtDay(c.lastActivity)}</TableCell>
+    </TableRow>
+  );
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countsOf, dailyOf, lastDays, movedRows, num, pctChange, pointsChange, previousRange, ratio, recentCampaigns, todayIst } from "./results-home";
+import { countsOf, dailyOf, instancesFor, istInstants, profileTotals, lastDays, movedRows, num, pctChange, pointsChange, previousRange, ratio, recentCampaigns, todayIst } from "./results-home";
 import type { AggregatePayload } from "./snapshot.functions";
 
 const payload = (metrics: Record<string, number>, perDay: Array<Record<string, unknown>> = []) =>
@@ -55,5 +55,21 @@ describe("results-home numbers", () => {
     );
     expect(rows[0]).toMatchObject({ label: "KKB", calls: 100, prevCalls: 40, connect: 0.5, prevConnect: 0.25, applied: 5, prevApplied: 1 });
     expect(rows[1]).toMatchObject({ label: "DKB", prevCalls: 0, prevConnect: null, applied: 2 });
+  });
+});
+
+describe("results-home Blue Dots helpers", () => {
+  it("IST whole days as instants", () => {
+    expect(istInstants({ from: "2026-12-01", to: "2026-12-01" })).toEqual({ from: "2026-11-30T18:30:00.000Z", to: "2026-12-01T18:30:00.000Z" });
+  });
+  it("instances per state", () => {
+    expect(instancesFor("GZB")).toEqual(["UP"]);
+    expect(instancesFor("KA")).toEqual(["KA"]);
+    expect(instancesFor("all")).toEqual(["UP", "KA"]);
+  });
+  it("sums seekers across arms and reads", () => {
+    const arm = (n: number) => ({ seekers: { signedUp: n, started: n - 1, live: n - 2, applied: 1, fields: { total: n - 2, location: 1 } } });
+    expect(profileTotals([{ arms: { a: arm(5), b: arm(3) } }, undefined, { arms: { c: arm(4) } }]))
+      .toEqual({ joined: 12, profiles: 9, live: 6, appliedInApp: 3, withLocation: 3, liveCounted: 6 });
   });
 });

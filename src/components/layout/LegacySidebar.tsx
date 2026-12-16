@@ -3,6 +3,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import {
   BarChart3,
+  CalendarDays,
   LayoutDashboard,
   Megaphone,
   Rocket,
@@ -51,7 +52,11 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
 ];
 
 // Pilot-only link, shown to the Results pilot login (auth/permissions).
-const RESULTS = { to: "/results", label: "Results", icon: BarChart3 };
+const PILOT_LINKS = [
+  { to: "/results", label: "Results", icon: BarChart3 },
+  { to: "/results/calendar", label: "Calendar", icon: CalendarDays },
+  { to: "/results/campaigns", label: "Campaigns", icon: Megaphone },
+];
 
 const SETTINGS = { to: "/settings", label: "Settings", icon: Settings } as const;
 
@@ -65,7 +70,8 @@ function NavLink({
   onToggle?: () => void;
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const active = item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
+  // "/" and "/results" match exactly: other pages sit under them.
+  const active = item.to === "/" || item.to === "/results" ? pathname === item.to : pathname.startsWith(item.to);
   const hasChildren = (item.children?.length ?? 0) > 0;
   const groupActive =
     hasChildren &&
@@ -203,7 +209,12 @@ export function LegacySidebar() {
   return (
     <aside className="hidden min-h-screen w-52 shrink-0 overflow-hidden rounded-r-2xl bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:flex md:h-screen md:flex-col">
       <div className="px-5 pt-6 pb-4">
-        <div className="text-lg font-semibold tracking-tight">Dashboard</div>
+        {pilotOnly ? (
+          // The sidebar is dark in both themes, so the white-text logo.
+          <img src="/brand/blue-dots-logo-dark.png" alt="Blue Dots" width={885} height={284} className="block h-auto w-36" />
+        ) : (
+          <div className="text-lg font-semibold tracking-tight">Dashboard</div>
+        )}
 
         {role !== "voicera" && <div
           role="group"
@@ -234,9 +245,7 @@ export function LegacySidebar() {
 
       <nav className="flex-1 px-3 py-2 space-y-5 overflow-y-auto">
         {pilotOnly && (
-          <NavLink
-            item={RESULTS}
-          />
+          <div className="space-y-0.5">{PILOT_LINKS.map((item) => <NavLink key={item.to} item={item} />)}</div>
         )}
         {groups.map((group) => (
           <div key={group.title}>

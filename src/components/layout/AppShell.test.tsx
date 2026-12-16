@@ -32,6 +32,8 @@ describe("shell", () => {
     expect(pilot).toContain('href="/results"');
     for (const l of ['href="/campaigns"', 'href="/review"', 'href="/launch"', 'href="/settings"', 'href="/user-level-analysis"', 'href="/atlas"']) expect(pilot, l).not.toContain(l);
     expect(render("admin", "a@b.org", "/")).not.toContain('href="/results"');
+    expect(pilot).toContain("/brand/blue-dots-logo-dark.png");
+    expect(render("admin", "a@b.org", "/")).not.toContain("blue-dots-logo");
   });
   it("other admin still has the old menu items", () => { const html = render("admin", "a@b.org", "/campaigns"); for (const l of ['href="/campaigns"', 'href="/review"', 'href="/launch"', 'href="/settings"', 'href="/user-level-analysis"']) expect(html, l).toContain(l); expect(html).toContain("Campaign Overview"); });
   it("explanations only inside the pilot context", () => {

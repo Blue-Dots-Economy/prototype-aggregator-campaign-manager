@@ -3,6 +3,7 @@ import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import {
   BarChart3,
+  CalendarDays,
   LayoutDashboard,
   Megaphone,
   Rocket,
@@ -27,6 +28,7 @@ import { useProgram } from "@/programs/context";
 import { useAuth } from "@/auth/context";
 import { canAccess, isResultsPilot } from "@/auth/permissions";
 import { cn } from "@/lib/utils";
+import { BlueDotsMark } from "./BlueDotsMark";
 
 type NavItem = {
   to: string;
@@ -57,7 +59,11 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
 ];
 
 // Pilot-only link, shown to the Results pilot login (auth/permissions).
-const RESULTS = { to: "/results", label: "Results", icon: BarChart3 };
+const PILOT_LINKS = [
+  { to: "/results", label: "Results", icon: BarChart3 },
+  { to: "/results/calendar", label: "Calendar", icon: CalendarDays },
+  { to: "/results/campaigns", label: "Campaigns", icon: Megaphone },
+];
 
 const SETTINGS = { to: "/settings", label: "Settings", icon: Settings } as const;
 
@@ -73,7 +79,8 @@ function NavLink({
   onNavigate?: () => void;
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const active = item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
+  // "/" and "/results" match exactly: other pages sit under them.
+  const active = item.to === "/" || item.to === "/results" ? pathname === item.to : pathname.startsWith(item.to);
   const hasChildren = (item.children?.length ?? 0) > 0;
   const groupActive =
     hasChildren &&
@@ -215,6 +222,7 @@ export function LegacyMobileNav() {
       <SheetContent side="left" className="w-72 p-0 flex flex-col">
         <SheetHeader className="px-5 pt-5 pb-3">
           <SheetTitle className="sr-only">Menu</SheetTitle>
+          {pilotOnly ? <BlueDotsMark caption={false} className="w-36 items-start" /> : null}
         </SheetHeader>
 
         <div className="px-5 pb-4">
@@ -244,10 +252,7 @@ export function LegacyMobileNav() {
 
         <nav className="flex-1 px-3 py-1 space-y-5 overflow-y-auto">
           {pilotOnly && (
-            <NavLink
-              item={RESULTS}
-              onNavigate={() => setOpen(false)}
-            />
+            <div className="space-y-0.5">{PILOT_LINKS.map((item) => <NavLink key={item.to} item={item} onNavigate={() => setOpen(false)} />)}</div>
           )}
           {groups.map((group) => (
             <div key={group.title}>

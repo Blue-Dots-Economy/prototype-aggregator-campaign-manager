@@ -2,6 +2,7 @@ import * as React from "react";
 import { SOURCE_LABEL, termOf } from "@/lib/glossary";
 import { TermInfo } from "@/components/explain/TermInfo";
 import { useExplain } from "@/components/explain/ExplainContext";
+import { InfoTip } from "@/components/explain/InfoTip";
 
 export interface MetricCardProps {
   /** Glossary id (src/lib/glossary.ts): adds the meaning line, the source and the (i) definition. */
@@ -28,6 +29,8 @@ export interface MetricCardProps {
   /** Override the "(prev period)" parenthetical in the auto-generated sub line. */
   comparisonLabel?: string;
   className?: string;
+  /** Plain-words meaning shown on hover of an (i) icon next to the label. */
+  info?: React.ReactNode;
 }
 
 const fmtNum = (n: number) => Math.round(n).toLocaleString();
@@ -54,6 +57,7 @@ export function MetricCard({
   trend,
   comparisonLabel,
   className,
+  info,
 }: MetricCardProps) {
   const term = termId ? termOf(termId) : undefined;
   const explain = useExplain();
@@ -92,6 +96,7 @@ export function MetricCard({
           <div className="flex items-center gap-1">
             <p className="text-sm font-medium text-foreground">{label}</p>
             {term && <TermInfo term={term} />}
+            {info ? <InfoTip label={label}>{info}</InfoTip> : null}
           </div>
           <div className="mt-2 flex items-center gap-2 flex-wrap">
             <p className="text-3xl font-semibold tracking-tight text-foreground tabular-nums">
