@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 export type Theme = "light" | "dark" | "system";
 const KEY = "rozgar-theme";
@@ -42,11 +42,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     mq.addEventListener?.("change", handler);
     return () => mq.removeEventListener?.("change", handler);
   }, []);
-  const setTheme = (t: Theme) => {
+  // Stable, so effects that depend on it (AppShell) run only when their inputs change.
+  const setTheme = useCallback((t: Theme) => {
     try { window.localStorage.setItem(KEY, t); } catch { /* ignore */ }
     setThemeState(t);
-  };
-  return <ThemeContext.Provider value={{ theme, setTheme }}>{children}</ThemeContext.Provider>;
+  }, []);
+  const value = useMemo(() => ({ theme, setTheme }), [theme, setTheme]);
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme(): Ctx {
@@ -54,3 +56,4 @@ export function useTheme(): Ctx {
   if (!c) throw new Error("useTheme must be used within ThemeProvider");
   return c;
 }
+

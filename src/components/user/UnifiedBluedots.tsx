@@ -464,7 +464,7 @@ function Stats({ label, period, items }: { label: string; period: string; items:
   </div>;
 }
 
-export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { district: string; readOnly?: boolean }) {
+export function UnifiedBluedots({ district, readOnly: _readOnly = false, title = "My Blue Dots" }: { district: string; readOnly?: boolean; title?: string }) {
   const instance = INSTANCE[district] ?? "UP";
   const [level, setLevel] = useState<Level>("org");
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -533,7 +533,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const activeCount = Number(!!needle) + Number(filters.time !== "last_15_days") + Number(source !== "all") + Number(area !== "all") ;
   return <TooltipProvider delayDuration={150}><QrFieldsCtx.Provider value={extras?.qrFields}><section className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-2xl font-bold sm:text-3xl">My Blue Dots</h1><p className="text-sm text-muted-foreground">{areaLabel} · {fmt(orgs.length)} organisations in this scope</p></div>
+      <div><h1 className="text-2xl font-bold sm:text-3xl">{title}</h1><p className="text-sm text-muted-foreground">{areaLabel} · {fmt(orgs.length)} organisations in this scope</p></div>
       <div className="flex items-center gap-3"><Freshness updatedAt={extrasQ.dataUpdatedAt ? new Date(extrasQ.dataUpdatedAt).toISOString() : null} error={live.refreshError} /><Button variant="outline" size="sm" onClick={() => { live.refresh(); void extrasQ.refetch(); }} disabled={extrasQ.isFetching}><RefreshCw className={cn("mr-2 h-4 w-4", extrasQ.isFetching && "animate-spin")} />Refresh</Button></div>
     </div>
 

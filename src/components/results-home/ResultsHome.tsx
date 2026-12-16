@@ -50,10 +50,13 @@ export function ResultsHome() {
   const prev = previousRange(range);
   const base = { state: value.state, channel: value.channel, campaignType: "all" };
   const now = useScope({ ...base, dateFrom: range.from, dateTo: range.to });
-  const before = useScope({ ...base, dateFrom: prev.from, dateTo: prev.to });
+  // The comparison and city splits wait for the headline numbers: firing all of them at once
+  // made the database cancel the slowest ("canceling statement due to statement timeout").
+  const nowSettled = !now.kkb.isFetching && !now.dkb.isFetching && !!now.kkb.data && !!now.dkb.data;
+  const before = useScope({ ...base, dateFrom: prev.from, dateTo: prev.to }, nowSettled);
   const allCities = value.state === "all";
-  const gzb = useScope({ ...base, state: "GZB", dateFrom: range.from, dateTo: range.to }, allCities);
-  const ka = useScope({ ...base, state: "KA", dateFrom: range.from, dateTo: range.to }, allCities);
+  const gzb = useScope({ ...base, state: "GZB", dateFrom: range.from, dateTo: range.to }, allCities && nowSettled);
+  const ka = useScope({ ...base, state: "KA", dateFrom: range.from, dateTo: range.to }, allCities && nowSettled);
   const listFilters = { state: value.state, channel: value.channel, dateFrom: range.from, dateTo: range.to };
   const kkbList = useCampaignList(registry.kkb, listFilters);
   const dkbList = useCampaignList(registry.dkb, listFilters);

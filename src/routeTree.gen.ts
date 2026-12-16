@@ -25,8 +25,11 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as UserLevelAnalysisRouteImport } from './routes/user-level-analysis'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as CampaignsCampaignRouteImport } from './routes/campaigns_.$campaign'
+import { Route as ResultsBotDoctorRouteImport } from './routes/results_.bot-doctor'
 import { Route as ResultsCalendarRouteImport } from './routes/results_.calendar'
+import { Route as ResultsCallsRouteImport } from './routes/results_.calls'
 import { Route as ResultsCampaignsRouteImport } from './routes/results_.campaigns'
+import { Route as ResultsQrAttributionRouteImport } from './routes/results_.qr-attribution'
 import { Route as ReviewCallIdRouteImport } from './routes/review_.$callId'
 import { Route as ResultsCampaignsCampaignRouteImport } from './routes/results_.campaigns_.$campaign'
 import { Route as ApiPublicHooksRayaSyncRouteImport } from './routes/api/public/hooks/raya-sync'
@@ -113,14 +116,29 @@ const CampaignsCampaignRoute = CampaignsCampaignRouteImport.update({
   path: '/campaigns/$campaign',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResultsBotDoctorRoute = ResultsBotDoctorRouteImport.update({
+  id: '/results_/bot-doctor',
+  path: '/results/bot-doctor',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResultsCalendarRoute = ResultsCalendarRouteImport.update({
   id: '/results_/calendar',
   path: '/results/calendar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResultsCallsRoute = ResultsCallsRouteImport.update({
+  id: '/results_/calls',
+  path: '/results/calls',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResultsCampaignsRoute = ResultsCampaignsRouteImport.update({
   id: '/results_/campaigns',
   path: '/results/campaigns',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResultsQrAttributionRoute = ResultsQrAttributionRouteImport.update({
+  id: '/results_/qr-attribution',
+  path: '/results/qr-attribution',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReviewCallIdRoute = ReviewCallIdRouteImport.update({
@@ -169,8 +187,11 @@ export interface FileRoutesByFullPath {
   '/user-level-analysis': typeof UserLevelAnalysisRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/campaigns/$campaign': typeof CampaignsCampaignRoute
+  '/results/bot-doctor': typeof ResultsBotDoctorRoute
   '/results/calendar': typeof ResultsCalendarRoute
+  '/results/calls': typeof ResultsCallsRoute
   '/results/campaigns': typeof ResultsCampaignsRoute
+  '/results/qr-attribution': typeof ResultsQrAttributionRoute
   '/review/$callId': typeof ReviewCallIdRoute
   '/results/campaigns/$campaign': typeof ResultsCampaignsCampaignRoute
   '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
@@ -194,8 +215,11 @@ export interface FileRoutesByTo {
   '/user-level-analysis': typeof UserLevelAnalysisRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/campaigns/$campaign': typeof CampaignsCampaignRoute
+  '/results/bot-doctor': typeof ResultsBotDoctorRoute
   '/results/calendar': typeof ResultsCalendarRoute
+  '/results/calls': typeof ResultsCallsRoute
   '/results/campaigns': typeof ResultsCampaignsRoute
+  '/results/qr-attribution': typeof ResultsQrAttributionRoute
   '/review/$callId': typeof ReviewCallIdRoute
   '/results/campaigns/$campaign': typeof ResultsCampaignsCampaignRoute
   '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
@@ -220,8 +244,11 @@ export interface FileRoutesById {
   '/user-level-analysis': typeof UserLevelAnalysisRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/campaigns_/$campaign': typeof CampaignsCampaignRoute
+  '/results_/bot-doctor': typeof ResultsBotDoctorRoute
   '/results_/calendar': typeof ResultsCalendarRoute
+  '/results_/calls': typeof ResultsCallsRoute
   '/results_/campaigns': typeof ResultsCampaignsRoute
+  '/results_/qr-attribution': typeof ResultsQrAttributionRoute
   '/review_/$callId': typeof ReviewCallIdRoute
   '/results_/campaigns_/$campaign': typeof ResultsCampaignsCampaignRoute
   '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
@@ -247,8 +274,11 @@ export interface FileRouteTypes {
     | '/user-level-analysis'
     | '/auth/callback'
     | '/campaigns/$campaign'
+    | '/results/bot-doctor'
     | '/results/calendar'
+    | '/results/calls'
     | '/results/campaigns'
+    | '/results/qr-attribution'
     | '/review/$callId'
     | '/results/campaigns/$campaign'
     | '/api/public/hooks/raya-sync'
@@ -272,8 +302,11 @@ export interface FileRouteTypes {
     | '/user-level-analysis'
     | '/auth/callback'
     | '/campaigns/$campaign'
+    | '/results/bot-doctor'
     | '/results/calendar'
+    | '/results/calls'
     | '/results/campaigns'
+    | '/results/qr-attribution'
     | '/review/$callId'
     | '/results/campaigns/$campaign'
     | '/api/public/hooks/raya-sync'
@@ -297,8 +330,11 @@ export interface FileRouteTypes {
     | '/user-level-analysis'
     | '/auth/callback'
     | '/campaigns_/$campaign'
+    | '/results_/bot-doctor'
     | '/results_/calendar'
+    | '/results_/calls'
     | '/results_/campaigns'
+    | '/results_/qr-attribution'
     | '/review_/$callId'
     | '/results_/campaigns_/$campaign'
     | '/api/public/hooks/raya-sync'
@@ -323,8 +359,11 @@ export interface RootRouteChildren {
   UserLevelAnalysisRoute: typeof UserLevelAnalysisRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   CampaignsCampaignRoute: typeof CampaignsCampaignRoute
+  ResultsBotDoctorRoute: typeof ResultsBotDoctorRoute
   ResultsCalendarRoute: typeof ResultsCalendarRoute
+  ResultsCallsRoute: typeof ResultsCallsRoute
   ResultsCampaignsRoute: typeof ResultsCampaignsRoute
+  ResultsQrAttributionRoute: typeof ResultsQrAttributionRoute
   ReviewCallIdRoute: typeof ReviewCallIdRoute
   ResultsCampaignsCampaignRoute: typeof ResultsCampaignsCampaignRoute
   ApiPublicHooksRayaSyncRoute: typeof ApiPublicHooksRayaSyncRoute
@@ -446,6 +485,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CampaignsCampaignRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/results_/bot-doctor': {
+      id: '/results_/bot-doctor'
+      path: '/results/bot-doctor'
+      fullPath: '/results/bot-doctor'
+      preLoaderRoute: typeof ResultsBotDoctorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/results_/calendar': {
       id: '/results_/calendar'
       path: '/results/calendar'
@@ -453,11 +499,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResultsCalendarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/results_/calls': {
+      id: '/results_/calls'
+      path: '/results/calls'
+      fullPath: '/results/calls'
+      preLoaderRoute: typeof ResultsCallsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/results_/campaigns': {
       id: '/results_/campaigns'
       path: '/results/campaigns'
       fullPath: '/results/campaigns'
       preLoaderRoute: typeof ResultsCampaignsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/results_/qr-attribution': {
+      id: '/results_/qr-attribution'
+      path: '/results/qr-attribution'
+      fullPath: '/results/qr-attribution'
+      preLoaderRoute: typeof ResultsQrAttributionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/review_/$callId': {
@@ -515,8 +575,11 @@ const rootRouteChildren: RootRouteChildren = {
   UserLevelAnalysisRoute: UserLevelAnalysisRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   CampaignsCampaignRoute: CampaignsCampaignRoute,
+  ResultsBotDoctorRoute: ResultsBotDoctorRoute,
   ResultsCalendarRoute: ResultsCalendarRoute,
+  ResultsCallsRoute: ResultsCallsRoute,
   ResultsCampaignsRoute: ResultsCampaignsRoute,
+  ResultsQrAttributionRoute: ResultsQrAttributionRoute,
   ReviewCallIdRoute: ReviewCallIdRoute,
   ResultsCampaignsCampaignRoute: ResultsCampaignsCampaignRoute,
   ApiPublicHooksRayaSyncRoute: ApiPublicHooksRayaSyncRoute,
