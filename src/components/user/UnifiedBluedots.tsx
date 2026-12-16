@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronDown, ChevronRight, LoaderCircle, MapPin, RefreshCw, Sparkles, Users, AlertTriangle, PauseCircle, X, Gauge, CircleCheck, FileText, Download, Send, UserX, Briefcase } from "lucide-react";
+import { ChevronDown, ChevronRight, LoaderCircle, MapPin, RefreshCw, Sparkles, Users, AlertTriangle, PauseCircle, X, Gauge, CircleCheck, FileText, Download, Send, UserX, Briefcase, Info, Search, ArrowRight } from "lucide-react";
 import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -374,9 +375,59 @@ function AggRow({ a, depth, open, onToggle, view, fc, pc }: { a: Agg; depth: num
   </tr>;
 }
 
-function Stat({ label, value, sub, Icon, c }: { label: string; value: string; sub: string; Icon: typeof Users; c: string }) {
+/** Plain-language meaning of every number on the page, shown on hover. */
+const HELP = {
+  seekers: "Job seekers who signed up in the selected period, by any route: bot call, QR scan, bulk upload or self sign-up.",
+  people: "Different people with at least one profile (live or draft). One person can make more than one profile.",
+  live: "Live = the seeker's job profile is published. Employers can see it and the seeker can be matched to jobs. It is about the profile, not about students.",
+  draft: "The seeker started a profile but has not published it yet, so employers cannot see it.",
+  applied: "Seekers who applied to at least one job. A seeker can be live and have applied, so this is not added to Live or Draft.",
+  applyRate: "Applied ÷ Seekers in the same row.",
+  fields: "Of the live profiles, the share that have each field filled: job role, location, experience, age, education. Low numbers show what to ask seekers for.",
+  New: "Live seekers who joined in the last 7 days.",
+  Active: "Live seekers who applied to a job in the last 30 days.",
+  "At Risk": "Live seekers whose last application was 30 to 90 days ago.",
+  Inactive: "Live seekers with no application in the last 90 days.",
+  noLive: "Seeker accounts with no published profile yet. Use this as the call list to help them finish.",
+  location: "Profiles still on the default location, so job matching by area will not work well for them.",
+  completeness: "Average share of profile fields filled, across live and draft profiles.",
+  providers: "Employers (shops, MSMEs, companies) who signed up in the selected period.",
+  providerNew: "Employers who joined in the last 7 days.",
+  providerActive: "Employers with at least one job posting that is live right now.",
+  providerInactive: "Employers with no live job posting right now.",
+  livePostings: "Job posts that are published right now and visible to seekers, whatever date they were created.",
+  draftPostings: "Job posts that are saved but not published, so seekers cannot see them yet.",
+  openings: "Number of people wanted across live job posts. One post can ask for several people.",
+  vacancies: "Openings on live job posts created in the selected period.",
+} as const;
+function Tip({ text }: { text: string }) {
+  return <Tooltip><TooltipTrigger asChild><button type="button" aria-label={text} className="inline-flex shrink-0 align-middle text-muted-foreground/70 hover:text-foreground"><Info className="h-3.5 w-3.5" /></button></TooltipTrigger><TooltipContent className="max-w-xs text-xs leading-relaxed">{text}</TooltipContent></Tooltip>;
+}
+function Head({ label, help }: { label: string; help: string }) {
+  return <th scope="col" className="px-3 py-2 text-right font-medium tabular-nums"><span className="inline-flex items-center gap-1">{label}<Tip text={help} /></span></th>;
+}
+type Step = { label: string; value: number | null; help: string };
+/** Left-to-right funnel; each step shows its share of the first step. */
+function Funnel({ title, steps }: { title: string; steps: Step[] }) {
+  const base = steps[0]?.value ?? 0;
+  return <div className="space-y-2">
+    <h2 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{title}</h2>
+    <div className="flex flex-col gap-2 md:flex-row md:items-stretch">
+      {steps.map((st, i) => <Fragment key={st.label}>
+        {i > 0 && <ArrowRight className="mx-auto h-4 w-4 shrink-0 rotate-90 self-center text-muted-foreground md:rotate-0" />}
+        <div className="flex-1 rounded-xl border bg-card p-3">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">{st.label}<Tip text={st.help} /></div>
+          <div className="mt-1 text-xl font-bold tabular-nums">{st.value === null ? "…" : fmt(st.value)}</div>
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-blue-500" style={{ width: `${base && st.value !== null ? Math.min(100, st.value / base * 100) : 0}%` }} /></div>
+          <div className="mt-1 text-[11px] text-muted-foreground tabular-nums">{i === 0 ? "Starting point" : base && st.value !== null ? `${Math.round(st.value / base * 100)}% of ${steps[0].label.toLowerCase()}` : "—"}</div>
+        </div>
+      </Fragment>)}
+    </div>
+  </div>;
+}
+function Stat({ label, value, sub, Icon, c, help }: { label: string; value: string; sub: string; Icon: typeof Users; c: string; help?: string }) {
   return <div className="rounded-xl border bg-card p-4">
-    <div className="flex items-center gap-2 text-muted-foreground"><Icon className={cn("h-4 w-4", c)} /><span className="text-sm font-medium">{label}</span></div>
+    <div className="flex items-center gap-2 text-muted-foreground"><Icon className={cn("h-4 w-4", c)} /><span className="text-sm font-medium">{label}</span>{help && <Tip text={help} />}</div>
     <div className={cn("mt-2 text-2xl font-bold tabular-nums", c)}>{value}</div>
     <div className="mt-1 text-xs text-muted-foreground">{sub}</div>
   </div>;
@@ -395,6 +446,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const [filters, setFilters] = useState<Filters>({ time: "this_week", signal: "all", status: "all" });
   const [view, setView] = useState<View>("provider");
   const [source, setSource] = useState<"all" | "voice" | "qr" | "bulk" | "self">("all");
+  const [find, setFind] = useState("");
   const currentIstDate = useCurrentIstDate();
   const scope = useMemo(() => ({ ...timeRange(filters.time, Date.now()), source: source === "all" ? null : source }), [filters.time, source, currentIstDate]);
   const live = useLiveRollup(instance, undefined, undefined, scope);
@@ -434,9 +486,12 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   if (live.loading && !orgs.length) return <LiveState loading retry={live.retry} />;
   if (live.isError || !live.available) return <LiveState loading={false} retry={live.retry} />;
 
-  const activeCount = Number(filters.time !== "this_week") + Number(source !== "all") + Number(filters.signal !== "all") + Number(filters.status !== "all");
-  const th = "px-3 py-2 font-medium text-right";
-  return <section className="space-y-6">
+  const needle = find.trim().toLowerCase();
+  const hit = (name: string) => name.toLowerCase().includes(needle);
+  const shownOrgs = needle ? orgs.map(o => hit(o.name) ? o : { ...o, coords: o.coords.filter(c => hit(c.name)) }).filter(o => hit(o.name) || o.coords.length) : orgs;
+  const shownCoords = needle ? coords.filter(c => hit(c.name)) : coords;
+  const activeCount = Number(!!needle) + Number(filters.time !== "this_week") + Number(source !== "all") + Number(filters.signal !== "all") + Number(filters.status !== "all");
+  return <TooltipProvider delayDuration={150}><section className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h1 className="text-3xl font-bold">My Blue Dots</h1><p className="text-sm text-muted-foreground">{district} · {fmt(view === "provider" ? orgs.length : orgCount)} organisations in this scope</p></div>
       <div className="flex items-center gap-3"><Freshness updatedAt={live.updatedAt} error={live.refreshError} /><Button variant="outline" size="sm" onClick={() => { live.refresh(); void extrasQ.refetch(); }} disabled={live.refreshing}><RefreshCw className={cn("mr-2 h-4 w-4", live.refreshing && "animate-spin")} />Refresh</Button></div>
@@ -447,40 +502,53 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
       <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1 text-xs font-medium"><MapPin className="h-3.5 w-3.5" />{district}</span>
       <Seg value={view} options={[["seeker", "Seekers"], ["provider", "Providers"]]} onChange={setView} />
       <FilterMenu label="Level" value={level} options={[["org", "Organisation"], ["coord", "Coordinator"], ["flat", "Seekers (flat)"]]} onValueChange={setLevel} active={false} />
-      {view === "seeker" && <FilterMenu label="Source" value={source} options={[["all", "All"], ["voice", "Voice"], ["qr", "QR"], ["bulk", "Bulk"], ["self", "Self"]]} onValueChange={setSource} />}
-      <FilterMenu label="Period" value={filters.time} options={[["last_15_days", "Last 15 days"], ["all", "All time"], ["today", "Today"], ["yesterday", "Yesterday"], ["this_week", "This week"], ["last_week", "Last week"], ["this_month", "This month"], ["last_month", "Last month"]]} onValueChange={v => setFilters(f => ({ ...f, time: v }))} />
+      {view === "seeker" && <FilterMenu label="Source" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Self sign-up"]]} onValueChange={setSource} />}
+      <FilterMenu label="Period" value={filters.time} options={[["today", "Today"], ["yesterday", "Yesterday"], ["this_week", "This week"], ["last_week", "Last week"], ["last_15_days", "Last 15 days"], ["this_month", "This month"], ["last_month", "Last month"], ["all", "All time"]]} onValueChange={v => setFilters(f => ({ ...f, time: v }))} />
       <span className="mx-1 h-5 w-px bg-border" />
-      <span className="inline-flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-slate-400/60" />Refine</span>
-      {view === "seeker" && <FilterMenu label="Signal" value={filters.signal} options={[["all", "All"], ["Strong", "Strong"], ["Moderate", "Moderate"], ["Weak", "Weak"]]} onValueChange={v => setFilters(f => ({ ...f, signal: v }))} />}
-      <FilterMenu label="Status" value={filters.status} options={[["all", "All"], ["New", "New"], ["Active", "Active"], ["At Risk", "At Risk"], ["Inactive", "Inactive"]]} onValueChange={v => setFilters(f => ({ ...f, status: v }))} />
+      <span className="inline-flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-slate-400/60" />Refine</span><Tip text="Profile strength and Status narrow the seeker list you see when you open a coordinator. The tiles above stay district-wide." />
+      {view === "seeker" && <FilterMenu label="Profile strength" value={filters.signal} options={[["all", "All"], ["Strong", "Strong"], ["Moderate", "Moderate"], ["Weak", "Weak"]]} onValueChange={v => setFilters(f => ({ ...f, signal: v }))} />}
+      {view === "seeker" && <FilterMenu label="Status" value={filters.status} options={[["all", "All"], ["New", "New"], ["Active", "Active"], ["At Risk", "At Risk"], ["Inactive", "Inactive"]]} onValueChange={v => setFilters(f => ({ ...f, status: v }))} />}
+      <label className="relative inline-flex items-center"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder="Find organisation or coordinator" aria-label="Find organisation or coordinator" className="h-8 w-56 pl-7 text-xs" /></label>
       <span className="flex-1" />
-      {activeCount > 0 && <Button variant="ghost" className="inline-flex h-auto items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs text-muted-foreground hover:border-border hover:bg-transparent hover:text-foreground" onClick={() => { setFilters({ time: "this_week", signal: "all", status: "all" }); setSource("all"); }}><X className="h-3 w-3" />{activeCount} active · Clear</Button>}
+      {activeCount > 0 && <Button variant="ghost" className="inline-flex h-auto items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs text-muted-foreground hover:border-border hover:bg-transparent hover:text-foreground" onClick={() => { setFilters({ time: "this_week", signal: "all", status: "all" }); setSource("all"); setFind(""); }}><X className="h-3 w-3" />{activeCount} active · Clear</Button>}
     </div>
 
     {view === "provider" ? <>
+      <Funnel title="Employer funnel" steps={[
+        { label: "Employers", value: providerTotals.dots, help: HELP.providers },
+        { label: "With a live job", value: providerTotals.active, help: HELP.providerActive },
+        { label: "Live job posts", value: pcFor(live.orgs.flatMap(o => o.coordinators.map(c => c.id)))?.live ?? null, help: HELP.livePostings },
+        { label: "Openings", value: pcFor(live.orgs.flatMap(o => o.coordinators.map(c => c.id)))?.openings ?? null, help: HELP.openings },
+      ]} />
       <Group title="Providers and jobs" cols="lg:grid-cols-3">
-        <Stat label="Providers" value={fmt(providerTotals.dots)} sub="In this scope" Icon={Users} c="text-violet-600 dark:text-violet-400" />
-        <Stat label="New" value={fmt(providerTotals.new7d)} sub="Joined within the last 7 days" Icon={Sparkles} c="text-emerald-600 dark:text-emerald-400" />
-        <Stat label="Active" value={fmt(providerTotals.active)} sub="Has a live job posting" Icon={CircleCheck} c="text-blue-600 dark:text-blue-400" />
-        <Stat label="Inactive" value={fmt(providerTotals.inactive)} sub="No live postings" Icon={PauseCircle} c="text-rose-600 dark:text-rose-400" />
-        <Stat label="Live postings" value={fmt(pcFor(live.orgs.flatMap(o => o.coordinators.map(c => c.id)))?.live ?? providerTotals.lp)} sub="Open now across providers, any date" Icon={FileText} c="text-amber-600 dark:text-amber-400" />
-        <Stat label="Vacancies" value={ev(extras?.vacancies)} sub={extras ? `Openings across ${fmt(extras.listings)} live postings created in this period` : "Openings on live postings"} Icon={Briefcase} c="text-emerald-600 dark:text-emerald-400" />
+        <Stat label="Providers" value={fmt(providerTotals.dots)} sub="In this scope" Icon={Users} c="text-violet-600 dark:text-violet-400" help={HELP.providers} />
+        <Stat label="New" value={fmt(providerTotals.new7d)} sub="Joined within the last 7 days" Icon={Sparkles} c="text-emerald-600 dark:text-emerald-400" help={HELP.providerNew} />
+        <Stat label="Active" value={fmt(providerTotals.active)} sub="Has a live job posting" Icon={CircleCheck} c="text-blue-600 dark:text-blue-400" help={HELP.providerActive} />
+        <Stat label="Inactive" value={fmt(providerTotals.inactive)} sub="No live postings" Icon={PauseCircle} c="text-rose-600 dark:text-rose-400" help={HELP.providerInactive} />
+        <Stat label="Live postings" value={fmt(pcFor(live.orgs.flatMap(o => o.coordinators.map(c => c.id)))?.live ?? providerTotals.lp)} sub="Open now across providers, any date" Icon={FileText} c="text-amber-600 dark:text-amber-400" help={HELP.livePostings} />
+        <Stat label="Vacancies" value={ev(extras?.vacancies)} sub={extras ? `Openings across ${fmt(extras.listings)} live postings created in this period` : "Openings on live postings"} Icon={Briefcase} c="text-emerald-600 dark:text-emerald-400" help={HELP.vacancies} />
       </Group>
     </> : <>
+      <Funnel title="Seeker funnel" steps={[
+        { label: "Signed up", value: extras ? extras.accounts : null, help: HELP.seekers },
+        { label: "Started a profile", value: extras ? extras.people : null, help: HELP.people },
+        { label: "Profile live", value: extras ? extras.accounts - extras.noLiveProfile : null, help: HELP.live },
+        { label: "Applied to a job", value: totals.applied, help: HELP.applied },
+      ]} />
       <Group title="Seekers and profiles" cols="lg:grid-cols-5">
-        <Stat label="Seekers" value={fmt(totals.dots)} sub="In this scope" Icon={Users} c="text-foreground" />
-        <Stat label="Unique people" value={ev(extras?.people)} sub={extras ? `${fmt(extras.profiles)} profiles · one person can have several` : "People with a live or draft profile"} Icon={Users} c="text-blue-600 dark:text-blue-400" />
-        <Stat label="Live" value={fmt(totals.live)} sub="Seekers with a published profile" Icon={CircleCheck} c="text-emerald-600 dark:text-emerald-400" />
-        <Stat label="Draft" value={fmt(totals.draft)} sub="Only draft, not yet published" Icon={FileText} c="text-amber-600 dark:text-amber-400" />
-        <Stat label="Applied" value={fmt(totals.applied)} sub="Applied at least once · an action, not added to Live or Draft" Icon={Send} c="text-violet-600 dark:text-violet-400" />
+        <Stat label="Seekers" value={fmt(totals.dots)} sub="In this scope" Icon={Users} c="text-foreground" help={HELP.seekers} />
+        <Stat label="Unique people" value={ev(extras?.people)} sub={extras ? `${fmt(extras.profiles)} profiles · one person can have several` : "People with a live or draft profile"} Icon={Users} c="text-blue-600 dark:text-blue-400" help={HELP.people} />
+        <Stat label="Live" value={fmt(totals.live)} sub="Seekers with a published profile" Icon={CircleCheck} c="text-emerald-600 dark:text-emerald-400" help={HELP.live} />
+        <Stat label="Draft" value={fmt(totals.draft)} sub="Only draft, not yet published" Icon={FileText} c="text-amber-600 dark:text-amber-400" help={HELP.draft} />
+        <Stat label="Applied" value={fmt(totals.applied)} sub="Applied at least once · an action, not added to Live or Draft" Icon={Send} c="text-violet-600 dark:text-violet-400" help={HELP.applied} />
       </Group>
       <Group title="Activity" cols="lg:grid-cols-4">
-        {LIFE.map(l => <Stat key={l.status} label={l.status} value={fmt(totals[l.key])} sub={l.desc} Icon={l.Icon} c={l.c} />)}
+        {LIFE.map(l => <Stat key={l.status} label={l.status} value={fmt(totals[l.key])} sub={l.desc} Icon={l.Icon} c={l.c} help={HELP[l.status]} />)}
       </Group>
       <Group title="Needs follow-up" cols="lg:grid-cols-3">
-        <Stat label="No live profile" value={ev(extras?.noLiveProfile)} sub={extras ? `Of ${fmt(extras.accounts)} seeker accounts · call list for outbound` : "Seeker accounts without a published profile"} Icon={UserX} c="text-rose-600 dark:text-rose-400" />
-        <Stat label="Missing location" value={ev(extras?.missingLocation)} sub={extras ? `Of ${fmt(extras.profiles)} live or draft profiles` : "Profiles still on the default location"} Icon={MapPin} c="text-amber-600 dark:text-amber-400" />
-        <Stat label="Average completeness" value={avgComp === null ? "—" : `${avgComp}%`} sub="Participant-weighted" Icon={Gauge} c="text-cyan-600 dark:text-cyan-400" />
+        <Stat label="No live profile" value={ev(extras?.noLiveProfile)} sub={extras ? `Of ${fmt(extras.accounts)} seeker accounts · call list for outbound` : "Seeker accounts without a published profile"} Icon={UserX} c="text-rose-600 dark:text-rose-400" help={HELP.noLive} />
+        <Stat label="Missing location" value={ev(extras?.missingLocation)} sub={extras ? `Of ${fmt(extras.profiles)} live or draft profiles` : "Profiles still on the default location"} Icon={MapPin} c="text-amber-600 dark:text-amber-400" help={HELP.location} />
+        <Stat label="Average completeness" value={avgComp === null ? "—" : `${avgComp}%`} sub="Participant-weighted" Icon={Gauge} c="text-cyan-600 dark:text-cyan-400" help={HELP.completeness} />
       </Group>
     </>}
     {extrasQ.isError && !extras && <p className="text-xs text-muted-foreground">Couldn't load the district counts (unique people, no live profile, missing location, vacancies). The rest of the page is unaffected; use Refresh to try again.</p>}
@@ -488,23 +556,23 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
     <div className={cn("overflow-auto rounded-xl border bg-card", live.fetching && "opacity-60 transition-opacity")}>
       {level === "flat" ? <FlatRows instance={instance} coords={coords.filter(c => c.s.dots > 0)} filters={filters} from={scope.from} to={scope.to} source={scope.source} /> : <table className="w-full text-sm">
         <thead className="bg-muted/50 text-xs text-muted-foreground">
-          {view === "provider" ? <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th>{["Providers", "New", "Active", "Inactive", "Live postings", "Draft postings", "Openings"].map(h => <th key={h} scope="col" className={cn(th, "tabular-nums")}>{h}</th>)}</tr> : <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th><th scope="col" className={cn(th, "tabular-nums")}>Seekers</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with ≥1 published profile">Live</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with only draft profiles">Draft</th><th scope="col" className={cn(th, "tabular-nums")} title="Share of live profiles with each field filled">Field completion</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with ≥1 application">Applied</th><th scope="col" className={cn(th, "tabular-nums")}>Apply rate</th></tr>}
+          {view === "provider" ? <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th><Head label="Providers" help={HELP.providers} /><Head label="New" help={HELP.providerNew} /><Head label="Active" help={HELP.providerActive} /><Head label="Inactive" help={HELP.providerInactive} /><Head label="Live postings" help={HELP.livePostings} /><Head label="Draft postings" help={HELP.draftPostings} /><Head label="Openings" help={HELP.openings} /></tr> : <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th><Head label="Seekers" help={HELP.seekers} /><Head label="Live" help={HELP.live} /><Head label="Draft" help={HELP.draft} /><Head label="Field completion" help={HELP.fields} /><Head label="Applied" help={HELP.applied} /><Head label="Apply rate" help={HELP.applyRate} /></tr>}
         </thead>
         <tbody>
-          {level === "org" && orgs.map(o => <Fragment key={o.id}>
+          {level === "org" && shownOrgs.map(o => <Fragment key={o.id}>
             <AggRow a={o} depth={0} open={open.has(o.id)} onToggle={() => toggle(o.id)} view={view} fc={fcOrg(o)} pc={pcFor(o.ids)} />
-            {open.has(o.id) && o.coords.map(c => <Fragment key={c.id}>
+            {(open.has(o.id) || (!!needle && !hit(o.name))) && o.coords.map(c => <Fragment key={c.id}>
               <AggRow a={c} depth={1} open={open.has(c.id)} onToggle={() => toggle(c.id)} view={view} fc={fcById.get(c.id)} pc={pcFor(c.ids)} />
               {open.has(c.id) && (view === "provider" ? <ProviderRows instance={instance} coordId={c.id} /> : <SeekerRows instance={instance} coordId={c.id} filters={filters} from={scope.from} to={scope.to} source={scope.source} />)}
             </Fragment>)}
           </Fragment>)}
-          {level === "coord" && coords.map(c => <Fragment key={c.id}>
+          {level === "coord" && shownCoords.map(c => <Fragment key={c.id}>
             <AggRow a={c} depth={0} open={open.has(c.id)} onToggle={() => toggle(c.id)} view={view} fc={fcById.get(c.id)} pc={pcFor(c.ids)} />
             {open.has(c.id) && (view === "provider" ? <ProviderRows instance={instance} coordId={c.id} /> : <SeekerRows instance={instance} coordId={c.id} filters={filters} from={scope.from} to={scope.to} source={scope.source} />)}
           </Fragment>)}
         </tbody>
       </table>}
     </div>
-    <p className="text-xs text-muted-foreground">{view === "provider" ? "Aggregate rows show provider counts; drill a coordinator to list its providers." : "Aggregate rows show seeker counts from the district rollup; per-outcome splits appear on seeker rows."}</p>
-  </section>;
+    <p className="text-xs text-muted-foreground">{view === "provider" ? "Aggregate rows show provider counts; drill a coordinator to list its providers." : "Aggregate rows show seeker counts from the district rollup; per-outcome splits appear on seeker rows."} Open a coordinator row to see its QR codes, what each one brought in, and download them.</p>
+  </section></TooltipProvider>;
 }
