@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeAggregates, mergeDropAnalysis, mergeMetrics } from "./aggregate-merge";
+import { mergeAggregates, mergeCallIds, mergeDropAnalysis, mergeDurations, mergeMetrics, pickDropCauses } from "./aggregate-merge";
 import type { ProgramAggregates } from "./snapshot.functions";
 
 const agg = (over: Partial<ProgramAggregates>): ProgramAggregates => ({
@@ -42,5 +42,26 @@ describe("mergeDropAnalysis", () => {
     expect(out.buckets[0]).toEqual({ bucket: "x", byStage: { a: 5, b: 1 }, total: 6, raw: [{ reason: "r", count: 5 }, { reason: "s", count: 1 }] });
     expect(out.maxCell).toBe(9);
     expect(out.grandTotal).toBe(15);
+  });
+});
+
+describe("mergeDurations", () => {
+  it("weights each stage by that stage's calls and ignores a side with none", () => {
+    expect(mergeDurations({ picked: 60, engaged: 90, jobs: 0 }, { picked: 30, engaged: 0, jobs: 40 }, { answeredCalls: 1, engagedCalls: 5 }, { answeredCalls: 2 }))
+      .toEqual({ picked: 40, engaged: 90, jobs: 40 });
+  });
+  it("falls back to an even average without weights", () => {
+    expect(mergeDurations({ picked: 60 }, { picked: 30 }, {}, {})).toEqual({ picked: 45 });
+  });
+});
+
+describe("mergeCallIds and pickDropCauses", () => {
+  it("joins ids and adds counts", () => {
+    expect(mergeCallIds({ count: 3, ids: ["a"] }, { count: 2, ids: ["b"] })).toEqual({ count: 5, ids: ["a", "b"] });
+  });
+  it("uses the project holding the campaign's calls", () => {
+    const p = (sampleCalls: number) => ({ sampleCalls, region: null, highIntentNonApply: { segment: 0, top: [] }, phaseShare: [] });
+    expect(pickDropCauses(p(0), p(40)).sampleCalls).toBe(40);
+    expect(pickDropCauses(p(10), p(0)).sampleCalls).toBe(10);
   });
 });

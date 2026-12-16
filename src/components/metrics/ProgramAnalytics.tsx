@@ -189,7 +189,8 @@ export function ProgramAnalytics({
         channel: filters.channel,
       }
     : { state: "all", dateFrom: null, dateTo: null, campaignType: "all", channel: filters.channel };
-  const stateAvgQuery = useProgramAggregates(config, stateAvgFilters);
+  // Only needed for a Campaign Review comparison; otherwise it is never read.
+  const stateAvgQuery = useProgramAggregates(config, stateAvgFilters, !!comparison);
 
   const prevMetrics = comparison
     ? stateAvgQuery.data?.metrics

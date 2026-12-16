@@ -42,7 +42,7 @@ export function keepPreviousForKey<T>(previous: T | undefined, previousQuery: { 
   return previousQuery?.queryKey[1] === key ? previous : undefined;
 }
 
-export function useProgramAggregates(config: ProgramConfig, filters?: OverviewFilters) {
+export function useProgramAggregates(config: ProgramConfig, filters?: OverviewFilters, enabled = true) {
   const { session } = useAuth();
   const fn = useServerFn(fetchProgramAggregates);
   const state = filters?.state ?? "all";
@@ -63,6 +63,7 @@ export function useProgramAggregates(config: ProgramConfig, filters?: OverviewFi
     refetchInterval: false,
     retry: 1,
     retryDelay: 1500,
+    enabled,
   });
   return query;
 }

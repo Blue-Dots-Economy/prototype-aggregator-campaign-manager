@@ -1,7 +1,7 @@
 // Pure merge of two program aggregate payloads that cover different rows (e.g. the
 // Ghaziabad project and the Karnataka/Hubli project). Counts add up; the one average
 // (avgDuration, over answered calls) is weighted by answered calls.
-import type { AggregatePayload, KkbDropAnalysisPayload, ProgramAggregates, ProgramMetricsRaw } from "./snapshot.functions";
+import type { AggregatePayload, CampaignDropCausesPayload, KkbDropAnalysisPayload, ProgramAggregates, ProgramMetricsRaw } from "./snapshot.functions";
 
 type Counted = { count: number };
 
@@ -114,4 +114,34 @@ export function mergeDropAnalysis(a: KkbDropAnalysisPayload, b: KkbDropAnalysisP
   const list = [...buckets.values()];
   const maxCell = Math.max(0, ...list.flatMap((bk) => Object.values(bk.byStage).map(Number)));
   return { stages, buckets: list, maxCell, grandTotal: (a.grandTotal || 0) + (b.grandTotal || 0) };
+}
+
+/** Funnel stage click: both projects' call ids, counts added. */
+export function mergeCallIds(a: { count: number; ids: string[] }, b: { count: number; ids: string[] }) {
+  return { count: a.count + b.count, ids: [...a.ids, ...b.ids] };
+}
+
+// Which call count each KKB stage's average duration is taken over (get_funnel_durations).
+const DURATION_WEIGHT: Record<string, string> = {
+  calls: "answeredCalls", picked: "answeredCalls", engaged: "engagedCalls",
+  jobs: "jobsShownCalls", intent: "highIntentCalls", apps: "applicationsTotal",
+};
+
+/** Average durations per stage, weighted by each project's calls at that stage. A side with no
+ *  calls at a stage (0) does not pull the average down; without weights both sides count equally. */
+export function mergeDurations(a: Record<string, number>, b: Record<string, number>, wa: ProgramMetricsRaw, wb: ProgramMetricsRaw): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const va = a[k] ?? 0, vb = b[k] ?? 0;
+    if (!va || !vb) { out[k] = va || vb; continue; }
+    const key = DURATION_WEIGHT[k];
+    const xa = key ? Number(wa[key]) || 0 : 0, xb = key ? Number(wb[key]) || 0 : 0;
+    out[k] = Math.round(xa + xb > 0 ? (va * xa + vb * xb) / (xa + xb) : (va + vb) / 2);
+  }
+  return out;
+}
+
+/** Campaign drop causes hold percentages, so they cannot be added: use the project with more of the campaign's calls. */
+export function pickDropCauses(a: CampaignDropCausesPayload, b: CampaignDropCausesPayload): CampaignDropCausesPayload {
+  return b.sampleCalls > a.sampleCalls ? b : a;
 }

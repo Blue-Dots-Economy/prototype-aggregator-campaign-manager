@@ -1,7 +1,7 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { CallRow } from "@/programs/data";
 import type { ProgramId } from "@/programs/registry";
-import { mergeDropAnalysis, mergePayloads } from "./aggregate-merge";
+import { mergeCallIds, mergeDropAnalysis, mergeDurations, mergePayloads, pickDropCauses } from "./aggregate-merge";
 
 
 // `region` is the verified scope value ("KA"/"GZB"/"all") from campaignReadScope. KA-scoped
@@ -967,11 +967,12 @@ export const fetchCampaignDropCauses = createServerFn({ method: "GET" })
       highIntentNonApply: { segment: 0, top: [] },
       phaseShare: [],
     };
-    try {
-      const client = await sb("kkb", data.state && data.state !== "all" ? data.state : "all");
+    const state = data.state && data.state !== "all" ? data.state : "all";
+    const load = async (region: string): Promise<CampaignDropCausesPayload> => {
+      const client = await sb("kkb", region);
       const { data: rpcData, error } = await client.rpc("get_campaign_drop_causes", {
         _campaign: data.campaign,
-        _state: data.state && data.state !== "all" ? data.state : "all",
+        _state: region,
         _date_from: data.dateFrom ?? null,
         _date_to: data.dateTo ?? null,
         _channel: data.channel ?? "all",
@@ -988,9 +989,11 @@ export const fetchCampaignDropCauses = createServerFn({ method: "GET" })
         },
         phaseShare: Array.isArray(p.phaseShare) ? p.phaseShare : [],
       };
-    } catch (e) {
-      throw e;
-    }
+    };
+    if (!(await addsKaToAll("kkb", state))) return load(state);
+    // A campaign runs in one city, so its causes come from whichever project holds its calls.
+    const [main, ka] = await Promise.all([load(state), load("KA").catch(() => null)]);
+    return ka ? pickDropCauses(main, ka) : main;
   });
 
 export interface DkbCampaignCausesPayload {
@@ -1053,11 +1056,12 @@ export const fetchFunnelCallIds = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<{ count: number; ids: string[] }> => {
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     data = await campaignReadScope(data);
-    try {
-      const client = await sb(data.program, data.state && data.state !== "all" ? data.state : "all");
+    const state = data.state && data.state !== "all" ? data.state : "all";
+    const load = async (region: string): Promise<{ count: number; ids: string[] }> => {
+      const client = await sb(data.program, region);
       const { data: rpcData, error } = await client.rpc("get_funnel_call_ids", {
         _program: data.program,
-        _state: data.state && data.state !== "all" ? data.state : "all",
+        _state: region,
         _date_from: data.dateFrom ?? null,
         _date_to: data.dateTo ?? null,
         _campaign_type: data.campaignType ?? "all",
@@ -1072,6 +1076,11 @@ export const fetchFunnelCallIds = createServerFn({ method: "GET" })
       };
       const ids = Array.isArray(p.ids) ? p.ids.map((x) => String(x)) : [];
       return { count: Number(p.count ?? ids.length) || ids.length, ids };
+    };
+    try {
+      if (!(await addsKaToAll(data.program, state))) return await load(state);
+      const [main, ka] = await Promise.all([load(state), load("KA").catch(() => null)]);
+      return ka ? mergeCallIds(main, ka) : main;
     } catch {
       return { count: 0, ids: [] };
     }
@@ -1092,11 +1101,23 @@ export const fetchFunnelDurations = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<Record<string, number>> => {
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     data = await campaignReadScope(data);
-    try {
-      const client = await sb(data.program, data.state && data.state !== "all" ? data.state : "all");
+    const state = data.state && data.state !== "all" ? data.state : "all";
+    const args = (region: string) => ({
+      _program: data.program, _state: region, _date_from: data.dateFrom ?? null, _date_to: data.dateTo ?? null,
+      _campaign_type: data.campaignType ?? "all", _campaign: data.campaign ?? null, _channel: data.channel ?? "all",
+    });
+    // Per-stage call counts weight each project's averages when Hubli is added in.
+    const weights = async (region: string): Promise<ProgramMetricsRaw> => {
+      const client = await sb(data.program, region);
+      const { data: m, error } = await client.rpc("get_program_metrics_raw", args(region));
+      if (error) throw new Error(error.message);
+      return normalizeMetricsRaw(m);
+    };
+    const load = async (region: string): Promise<Record<string, number>> => {
+      const client = await sb(data.program, region);
       const { data: rpcData, error } = await client.rpc("get_funnel_durations", {
         _program: data.program,
-        _state: data.state && data.state !== "all" ? data.state : "all",
+        _state: region,
         _date_from: data.dateFrom ?? null,
         _date_to: data.dateTo ?? null,
         _campaign_type: data.campaignType ?? "all",
@@ -1111,6 +1132,13 @@ export const fetchFunnelDurations = createServerFn({ method: "GET" })
         if (Number.isFinite(n)) out[k] = n;
       }
       return out;
+    };
+    try {
+      if (!(await addsKaToAll(data.program, state))) return await load(state);
+      const [main, ka, wMain, wKa] = await Promise.all([
+        load(state), load("KA").catch(() => null), weights(state).catch(() => ({})), weights("KA").catch(() => ({})),
+      ]);
+      return ka ? mergeDurations(main, ka, wMain, wKa) : main;
     } catch {
       return {};
     }

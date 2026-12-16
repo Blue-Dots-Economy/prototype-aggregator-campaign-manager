@@ -21,7 +21,7 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ from: mocks.mas
 
 import { campaignReadScope } from "./blue-dots-auth.server";
 import { fetchReviewCalls, fetchReviewCallsByIds, fetchReviewCall, fetchCallDetail, fetchExistingReviews, fetchAllReviewedCallIds, fetchReviewedCallIds } from "./review.functions";
-import { fetchProgramAggregates, fetchKkbDropAnalysis, fetchFunnelDurations, fetchKkbCallOutcomes, fetchCampaignList, fetchCampaignDropCauses, fetchDkbDropAnalysis, fetchDkbCampaignCauses, syncProgramSnapshot } from "./snapshot.functions";
+import { fetchProgramAggregates, fetchFunnelCallIds, fetchKkbDropAnalysis, fetchFunnelDurations, fetchKkbCallOutcomes, fetchCampaignList, fetchCampaignDropCauses, fetchDkbDropAnalysis, fetchDkbCampaignCauses, syncProgramSnapshot } from "./snapshot.functions";
 import { saveNorthStar, fetchNorthStar } from "./north-star.functions";
 
 const secret = "voicera-test-only-signing-secret";
@@ -257,6 +257,15 @@ describe("VoiceEra server scope", () => {
     const partial = await fetchProgramAggregates({ data: { program: "kkb" } });
     expect(partial.totalRows).toBe(68050);
     expect(partial.missingSource).toBe("Hubli-Dharwad");
+    // Stage call ids and durations add Hubli too.
+    mocks.rpc.mockImplementation(async (name: string) => name === "get_funnel_call_ids" ? { data: { count: 1, ids: ["g1"] }, error: null }
+      : name === "get_funnel_durations" ? { data: { picked: 60 }, error: null } : { data: { answeredCalls: 1 }, error: null });
+    mocks.kaRpc.mockImplementation(async (name: string) => name === "get_funnel_call_ids" ? { data: { count: 2, ids: ["k1", "k2"] }, error: null }
+      : name === "get_funnel_durations" ? { data: { picked: 30 }, error: null } : { data: { answeredCalls: 2 }, error: null });
+    expect(await fetchFunnelCallIds({ data: { program: "kkb", stage: "picked" } })).toEqual({ count: 3, ids: ["g1", "k1", "k2"] });
+    expect(await fetchFunnelDurations({ data: { program: "kkb" } })).toEqual({ picked: 40 });
+    mocks.rpc.mockReset();
+    mocks.kaRpc.mockReset();
     // Main failure: stays a failure, never Hubli-only totals.
     mocks.rpc.mockResolvedValue({ data: null, error: { message: "main down" } });
     mocks.kaRpc.mockResolvedValue(payload(63079, 300, 20));
