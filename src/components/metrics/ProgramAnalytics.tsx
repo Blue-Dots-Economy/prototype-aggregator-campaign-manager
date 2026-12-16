@@ -316,6 +316,7 @@ export function ProgramAnalytics({
 
   return (
     <div className="space-y-6">
+      {data.missingSource && <div role="alert" className="rounded-md border border-amber-500/30 px-3 py-2 text-sm text-muted-foreground">{data.missingSource} calls could not be loaded, so these totals leave them out. Refresh to try again.</div>}
       {comparisonQuery && (comparisonQuery.isError || comparisonQuery.data?.error) && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 px-3 py-2 text-sm text-muted-foreground"><span>The comparison period could not be loaded; current results are still shown.</span><Button size="sm" variant="outline" onClick={() => void comparisonQuery.refetch()}>Retry</Button></div>}
       {campaign && config.id === "kkb" && (
         <div className="flex justify-end">

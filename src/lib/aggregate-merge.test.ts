@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { mergeAggregates, mergeDropAnalysis, mergeMetrics } from "./aggregate-merge";
+import type { ProgramAggregates } from "./snapshot.functions";
+
+const agg = (over: Partial<ProgramAggregates>): ProgramAggregates => ({
+  kpis: {}, perDay: [], drops: [], intents: [], regions: [], phases: [], jobStatus: [], outcomes: [], dkbIntents: [], dropAnalysis: [], ...over,
+});
+
+describe("mergeMetrics", () => {
+  it("adds counts and weights avgDuration by answered calls", () => {
+    expect(mergeMetrics({ program: "kkb", totalCalls: 10, answeredCalls: 1, avgDuration: 40 }, { program: "kkb", totalCalls: 5, answeredCalls: 3, avgDuration: 20 }))
+      .toEqual({ program: "kkb", totalCalls: 15, answeredCalls: 4, avgDuration: 25 });
+  });
+  it("gives avgDuration 0 when nobody answered", () => {
+    expect(mergeMetrics({ answeredCalls: 0, avgDuration: 0 }, { answeredCalls: 0, avgDuration: 0 }).avgDuration).toBe(0);
+  });
+});
+
+describe("mergeAggregates", () => {
+  it("sums matching labels, keeps distinct ones and recomputes answered_pct", () => {
+    const day = (rows: number, answered: number, language = "hi", date = "2026-12-01") => ({ day: "1", date, type: "t", language, rows, answered, engaged: 1, converted: 0, new_jobs: 0, answered_pct: 0, high_intent: 1 });
+    const out = mergeAggregates(
+      agg({ kpis: { total_rows: 4 }, perDay: [day(4, 1)], drops: [{ reason: "x", count: 2 }], regions: [{ region: "GZB", count: 4 }], dropAnalysis: [{ stage: "s", reason: "r", gzb: 2, ka: 0, total: 2 }] }),
+      agg({ kpis: { total_rows: 6 }, perDay: [day(6, 4, "kn"), day(1, 1, "kn", "2026-12-02")], drops: [{ reason: "x", count: 1 }, { reason: "y", count: 5 }], regions: [{ region: "KA", count: 6 }], dropAnalysis: [{ stage: "s", reason: "r", gzb: 0, ka: 3, total: 3 }] }),
+    );
+    expect(out.kpis.total_rows).toBe(10);
+    // Same date from Hindi and Kannada projects is one row.
+    expect(out.perDay).toEqual([{ ...day(10, 5), engaged: 2, high_intent: 2, answered_pct: 50 }, { ...day(1, 1, "kn", "2026-12-02"), answered_pct: 100 }]);
+    expect(out.drops).toEqual([{ reason: "x", count: 3 }, { reason: "y", count: 5 }]);
+    expect(out.regions).toEqual([{ region: "GZB", count: 4 }, { region: "KA", count: 6 }]);
+    expect(out.dropAnalysis).toEqual([{ stage: "s", reason: "r", gzb: 2, ka: 3, total: 5 }]);
+  });
+});
+
+describe("mergeDropAnalysis", () => {
+  it("adds matching buckets and reasons and recomputes totals", () => {
+    const out = mergeDropAnalysis(
+      { stages: [{ key: "a", label: "A" }], buckets: [{ bucket: "x", byStage: { a: 2 }, total: 2, raw: [{ reason: "r", count: 2 }] }], maxCell: 2, grandTotal: 2 },
+      { stages: [{ key: "a", label: "A" }, { key: "b", label: "B" }], buckets: [{ bucket: "x", byStage: { a: 3, b: 1 }, total: 4, raw: [{ reason: "r", count: 3 }, { reason: "s", count: 1 }] }, { bucket: "y", byStage: { b: 9 }, total: 9, raw: [] }], maxCell: 9, grandTotal: 13 },
+    );
+    expect(out.stages.map((st) => st.key)).toEqual(["a", "b"]);
+    expect(out.buckets[0]).toEqual({ bucket: "x", byStage: { a: 5, b: 1 }, total: 6, raw: [{ reason: "r", count: 5 }, { reason: "s", count: 1 }] });
+    expect(out.maxCell).toBe(9);
+    expect(out.grandTotal).toBe(15);
+  });
+});

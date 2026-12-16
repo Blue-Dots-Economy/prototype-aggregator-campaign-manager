@@ -1,6 +1,7 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { CallRow } from "@/programs/data";
 import type { ProgramId } from "@/programs/registry";
+import { mergeDropAnalysis, mergePayloads } from "./aggregate-merge";
 
 
 // `region` is the verified scope value ("KA"/"GZB"/"all") from campaignReadScope. KA-scoped
@@ -607,6 +608,8 @@ export interface AggregatePayload {
   /** Why a payload is empty — UI uses this to pick the right empty-state copy. */
   emptyReason?: "no_connections" | "no_snapshot" | "no_results";
   error?: string;
+  /** Set when one source of a merged view failed; the totals leave that source out. */
+  missingSource?: string;
 }
 
 function emptyPayload(
@@ -707,10 +710,31 @@ export const fetchProgramAggregates = createServerFn({ method: "GET" })
     const dateTo = data.dateTo ?? null;
     const campaignType = data.campaignType ?? "all";
     const campaign = data.campaign ?? null;
+    const channel = data.channel ?? "all";
+    // Region "KA" reads the KA project, filtered to its KA rows so nothing else in it is counted twice.
+    const load = (region: string) => loadAggregatePayload(program, region, region, dateFrom, dateTo, campaignType, campaign, channel);
+    // KKB "All states": the routed project holds Ghaziabad only; Hubli lives in the KA project. Add it in.
+    if (!(await addsKaToAll(program, state))) return load(state);
+    const [main, ka] = await Promise.all([load(state), load("KA")]);
+    return mergePayloads(main, ka);
+  });
+
+/** KKB "All states" also needs the KA project's Hubli rows, but only under cutover/pilot routing:
+ *  the legacy project already holds KA rows, so adding them there would double count. */
+const addsKaToAll = createServerOnlyFn(async (program: string, state: string): Promise<boolean> => {
+  if (program !== "kkb" || state !== "all" || !process.env.KA_SUPABASE_SERVICE_ROLE_KEY) return false;
+  const { usesSecondProject } = await import("@/lib/db.server");
+  return usesSecondProject(program);
+});
+
+const loadAggregatePayload = createServerOnlyFn(async (
+  program: ProgramId, region: string, state: string, dateFrom: string | null, dateTo: string | null,
+  campaignType: string, campaign: string | null, channel: string,
+): Promise<AggregatePayload> => {
     try {
       let payload: AggregateRpcPayload;
       try {
-        const client = await sb(program, state);
+        const client = await sb(program, region);
         const { data: rpcData, error } = await client.rpc("get_program_aggregate_payload", {
           _program: program,
           _state: state,
@@ -718,7 +742,7 @@ export const fetchProgramAggregates = createServerFn({ method: "GET" })
           _date_to: dateTo,
           _campaign_type: campaignType,
           _campaign: campaign,
-          _channel: data.channel ?? "all",
+          _channel: channel,
         });
         if (error) throw new Error(error.message);
         payload = (rpcData && typeof rpcData === "object" ? rpcData : {}) as AggregateRpcPayload;
@@ -762,7 +786,7 @@ export const fetchProgramAggregates = createServerFn({ method: "GET" })
     } catch (e) {
       return emptyPayload(0, null, e instanceof Error ? e.message : String(e));
     }
-  });
+});
 
 
 export interface KkbDropAnalysisPayload {
@@ -785,10 +809,11 @@ export const fetchKkbDropAnalysis = createServerFn({ method: "GET" })
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     data = await campaignReadScope(data);
     const empty: KkbDropAnalysisPayload = { stages: [], buckets: [], maxCell: 0, grandTotal: 0 };
-    try {
-      const client = await sb("kkb", data.state && data.state !== "all" ? data.state : "all");
+    const state = data.state && data.state !== "all" ? data.state : "all";
+    const load = async (region: string): Promise<KkbDropAnalysisPayload> => {
+      const client = await sb("kkb", region);
       const { data: rpcData, error } = await client.rpc("get_kkb_drop_analysis", {
-        _state: data.state && data.state !== "all" ? data.state : "all",
+        _state: region,
         _date_from: data.dateFrom ?? null,
         _date_to: data.dateTo ?? null,
         _campaign_type: data.campaignType ?? "all",
@@ -804,9 +829,11 @@ export const fetchKkbDropAnalysis = createServerFn({ method: "GET" })
         maxCell: Number(p.maxCell ?? 0) || 0,
         grandTotal: Number(p.grandTotal ?? 0) || 0,
       };
-    } catch (e) {
-      throw e;
-    }
+    };
+    if (!(await addsKaToAll("kkb", state))) return load(state);
+    // A failed Hubli read leaves the Ghaziabad heatmap; a failed main read still throws as before.
+    const [main, ka] = await Promise.all([load(state), load("KA").catch(() => null)]);
+    return ka ? mergeDropAnalysis(main, ka) : main;
   });
 
 export const fetchDkbDropAnalysis = createServerFn({ method: "GET" })
@@ -1099,22 +1126,28 @@ export const fetchKkbCallOutcomes = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<CallOutcomeCount[]> => {
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     data = await campaignReadScope(data);
-    try {
-      const client = await sb("kkb", data.state && data.state !== "all" ? data.state : "all");
-      const { data: rpcData, error } = await client.rpc("get_kkb_call_outcomes", {
-        _state: data.state && data.state !== "all" ? data.state : "all",
-        _date_from: data.dateFrom ?? null,
-        _date_to: data.dateTo ?? null,
-        _campaign_type: data.campaignType ?? "all",
-        _campaign: data.campaign ?? null,
-        _channel: data.channel ?? "all",
-      });
-      if (error) throw new Error(error.message);
-      if (!Array.isArray(rpcData)) return [];
-      return (rpcData as Array<Record<string, unknown>>)
-        .map((r) => ({ outcome: String(r.outcome ?? "Unknown"), n: Number(r.n ?? 0) || 0 }))
-        .sort((a, b) => b.n - a.n);
-    } catch {
-      return [];
-    }
+    const state = data.state && data.state !== "all" ? data.state : "all";
+    const load = async (region: string): Promise<CallOutcomeCount[]> => {
+      try {
+        const client = await sb("kkb", region);
+        const { data: rpcData, error } = await client.rpc("get_kkb_call_outcomes", {
+          _state: region,
+          _date_from: data.dateFrom ?? null,
+          _date_to: data.dateTo ?? null,
+          _campaign_type: data.campaignType ?? "all",
+          _campaign: data.campaign ?? null,
+          _channel: data.channel ?? "all",
+        });
+        if (error) throw new Error(error.message);
+        if (!Array.isArray(rpcData)) return [];
+        return (rpcData as Array<Record<string, unknown>>)
+          .map((r) => ({ outcome: String(r.outcome ?? "Unknown"), n: Number(r.n ?? 0) || 0 }));
+      } catch {
+        return [];
+      }
+    };
+    const rows = (await addsKaToAll("kkb", state)) ? (await Promise.all([load(state), load("KA")])).flat() : await load(state);
+    const byOutcome = new Map<string, number>();
+    for (const r of rows) byOutcome.set(r.outcome, (byOutcome.get(r.outcome) ?? 0) + r.n);
+    return [...byOutcome].map(([outcome, n]) => ({ outcome, n })).sort((a, b) => b.n - a.n);
   });

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SignJWT } from "jose";
 
-const mocks = vi.hoisted(() => ({ cookie: vi.fn(), actor: vi.fn(), reviewer: vi.fn(), rpc: vi.fn(), query: vi.fn(), sheet: vi.fn(), master: vi.fn() }));
+const mocks = vi.hoisted(() => ({ cookie: vi.fn(), actor: vi.fn(), reviewer: vi.fn(), rpc: vi.fn(), query: vi.fn(), sheet: vi.fn(), master: vi.fn(), second: vi.fn(() => false), kaRpc: vi.fn() }));
 vi.mock("@tanstack/react-start/server", () => ({ getCookie: mocks.cookie, setCookie: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({
   createServerOnlyFn: (fn: unknown) => fn,
@@ -13,7 +13,8 @@ vi.mock("@tanstack/react-start", () => ({
 vi.mock("./db.server", () => ({
   sbForAuth: () => ({ from: (table: string) => ({ select: () => ({ eq: () => ({ maybeSingle: table === "app_users" ? mocks.actor : mocks.reviewer }) }) }) }),
   sbFor: () => ({ from: mocks.query, rpc: mocks.rpc }),
-  sbForRead: () => ({ from: mocks.query, rpc: mocks.rpc }),
+  sbForRead: (_program?: string, region?: string) => (region === "KA" && mocks.kaRpc.getMockImplementation() ? { from: mocks.query, rpc: mocks.kaRpc } : { from: mocks.query, rpc: mocks.rpc }),
+  usesSecondProject: mocks.second,
 }));
 vi.mock("./sheets.server", () => ({ getCallDetail: mocks.sheet }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ from: mocks.master }) }));
@@ -219,5 +220,48 @@ describe("VoiceEra server scope", () => {
       const mixed = await fetchCampaignList({ data: { program: "kkb" } });
       expect(mixed.map((c) => [c.campaignType, c.totalCalls])).toEqual([["mixed", 5]]);
     }
+  });
+  it("KKB all adds the KA project's Hubli totals only under cutover routing, and keeps main if KA fails", async () => {
+    await signed("admin");
+    vi.stubEnv("KA_SUPABASE_SERVICE_ROLE_KEY", "test");
+    const payload = (calls: number, answered: number, avg: number) => ({ data: {
+      stateRowCount: calls, connectionCount: 1,
+      aggregates: { kpis: { total_rows: calls }, perDay: [{ day: "1", date: "2026-12-01", type: "t", language: "hi", rows: calls, answered, engaged: 0, converted: 0, new_jobs: 0, answered_pct: 0, high_intent: 0 }], regions: [] },
+      metrics: { program: "kkb", totalCalls: calls, answeredCalls: answered, avgDuration: avg },
+    }, error: null });
+    mocks.rpc.mockResolvedValue(payload(68050, 100, 60));
+    mocks.kaRpc.mockResolvedValue(payload(63079, 300, 20));
+    // Legacy routing: the routed project already holds KA rows, so no merge.
+    mocks.second.mockReturnValue(false);
+    expect((await fetchProgramAggregates({ data: { program: "kkb" } })).totalRows).toBe(68050);
+    expect(mocks.kaRpc).not.toHaveBeenCalled();
+    // Cutover routing: Ghaziabad + Hubli.
+    mocks.second.mockReturnValue(true);
+    const merged = await fetchProgramAggregates({ data: { program: "kkb" } });
+    expect(merged.totalRows).toBe(131129);
+    expect(merged.metrics.totalCalls).toBe(131129);
+    expect(merged.metrics.avgDuration).toBe(30);
+    expect(merged.aggregates.perDay).toHaveLength(1);
+    expect(mocks.kaRpc).toHaveBeenCalledWith("get_program_aggregate_payload", expect.objectContaining({ _program: "kkb", _state: "KA" }));
+    // A state filter never merges.
+    mocks.kaRpc.mockClear();
+    await fetchProgramAggregates({ data: { program: "kkb", state: "GZB" } });
+    expect(mocks.kaRpc).not.toHaveBeenCalled();
+    // Call outcomes ("uploaded / not dialled") add up the same way.
+    mocks.rpc.mockResolvedValue({ data: [{ outcome: "pending", n: 2 }, { outcome: "answered", n: 5 }], error: null });
+    mocks.kaRpc.mockResolvedValue({ data: [{ outcome: "answered", n: 7 }], error: null });
+    expect(await fetchKkbCallOutcomes({ data: {} })).toEqual([{ outcome: "answered", n: 12 }, { outcome: "pending", n: 2 }]);
+    mocks.rpc.mockResolvedValue(payload(68050, 100, 60));
+    // KA failure: main numbers unchanged.
+    mocks.kaRpc.mockResolvedValue({ data: null, error: { message: "KA down" } });
+    const partial = await fetchProgramAggregates({ data: { program: "kkb" } });
+    expect(partial.totalRows).toBe(68050);
+    expect(partial.missingSource).toBe("Hubli-Dharwad");
+    // Main failure: stays a failure, never Hubli-only totals.
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: "main down" } });
+    mocks.kaRpc.mockResolvedValue(payload(63079, 300, 20));
+    const failed = await fetchProgramAggregates({ data: { program: "kkb" } });
+    expect(failed.error).toBe("main down");
+    expect(failed.totalRows).toBe(0);
   });
 });
