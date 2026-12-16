@@ -12,6 +12,7 @@ import { useLiveRollup, Freshness, LiveState } from "./live-rollup";
 import { fetchScopedSeekers, fetchFieldCompletion, fetchCoordinatorQrs, fetchProviderFieldCompletion, fetchScopedProviders, type ScopedSeekerRow, type FieldCompletion, type QrRow, type ProviderFieldCompletion, type ProviderRow, type ScopedProviders } from "@/lib/scoped-seekers.functions";
 import type { RollupStats } from "@/lib/rollup.functions";
 import { fetchDistrictExtras } from "@/lib/district-extras.functions";
+import type { CoordPostings } from "@/lib/district-extras.model";
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
 
 const INSTANCE: Record<string, string> = { Ghaziabad: "UP", "Hubli-Dharwad": "KA", GZB: "UP", Dharwad: "KA", Karnataka: "KA", UP: "UP", KA: "KA" };
@@ -29,18 +30,20 @@ const SIGNAL: Record<ScopedSeekerRow["profileSignal"], string> = {
 };
 const fmt = (n: number) => n.toLocaleString("en-IN");
 type Level = "org" | "coord" | "flat";
-type Agg = { id: string; name: string; s: RollupStats; lp: number };
+type Agg = { id: string; name: string; s: RollupStats; lp: number; ids: string[] };
 type View = "seeker" | "provider";
 function Seg<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return <div className="inline-flex rounded-lg border bg-muted/40 p-0.5" role="group">{options.map(([v, t]) => <Button key={v} variant="ghost" aria-pressed={value === v} onClick={() => onChange(v)} className={cn("h-auto rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-transparent", value === v && "bg-background text-foreground shadow-sm hover:bg-background")}>{t}</Button>)}</div>;
 }
-function ProviderCells({ s, lp }: { s: RollupStats; lp: number }) {
+function ProviderCells({ s, lp, pc }: { s: RollupStats; lp: number; pc?: CoordPostings }) {
   return <>
     <td className={cn(td, s.dots ? "" : "text-muted-foreground")}>{fmt(s.dots)}</td>
     <td className={cn(td, s.new7d ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>{fmt(s.new7d)}</td>
     <td className={cn(td, s.active ? "text-blue-600 dark:text-blue-400" : "text-muted-foreground")}>{fmt(s.active)}</td>
     <td className={cn(td, s.inactive ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground")}>{fmt(s.inactive)}</td>
-    <td className={cn(td, lp ? "text-violet-400" : "text-muted-foreground")}>{fmt(lp)}</td>
+    <td className={cn(td, (pc?.live ?? lp) ? "text-violet-400" : "text-muted-foreground")}>{fmt(pc?.live ?? lp)}</td>
+    <td className={cn(td, pc?.draft ? "" : "text-muted-foreground")}>{pc ? fmt(pc.draft) : "…"}</td>
+    <td className={cn(td, pc?.openings ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>{pc ? fmt(pc.openings) : "…"}</td>
   </>;
 }
 function ProviderRows({ instance, coordId }: { instance: string; coordId: string }) {
@@ -50,12 +53,12 @@ function ProviderRows({ instance, coordId }: { instance: string; coordId: string
   const pfq = useQuery({ queryKey: ["provider-fields", instance, coordId], queryFn: () => pfFn({ data: { instance, coordinatorId: coordId } }), staleTime: 5 * 60_000 });
   const qrFn = useServerFn(fetchCoordinatorQrs);
   const qrq = useQuery({ queryKey: ["coord-qrs", instance, coordId], queryFn: () => qrFn({ data: { instance, coordinatorId: coordId } }), staleTime: 5 * 60_000 });
-  if (q.isPending) return <tr className="border-t bg-muted/20"><td colSpan={6} className="px-3 py-3 text-xs text-muted-foreground"><LoaderCircle className="mr-2 inline h-3.5 w-3.5 animate-spin" />Loading providers…</td></tr>;
-  if (q.isError) return <tr className="border-t bg-muted/20"><td colSpan={6} className="px-3 py-3 text-xs text-muted-foreground">Couldn't load providers. <Button variant="link" size="sm" onClick={() => void q.refetch()}>Retry</Button></td></tr>;
+  if (q.isPending) return <tr className="border-t bg-muted/20"><td colSpan={8} className="px-3 py-3 text-xs text-muted-foreground"><LoaderCircle className="mr-2 inline h-3.5 w-3.5 animate-spin" />Loading providers…</td></tr>;
+  if (q.isError) return <tr className="border-t bg-muted/20"><td colSpan={8} className="px-3 py-3 text-xs text-muted-foreground">Couldn't load providers. <Button variant="link" size="sm" onClick={() => void q.refetch()}>Retry</Button></td></tr>;
   const rows = q.data.rows;
   const hasPf = !!pfq.data && pfq.data.total > 0;
   const qrReady = !!qrq.data;
-  return <tr className="border-t"><td colSpan={6} className="p-0">
+  return <tr className="border-t"><td colSpan={8} className="p-0">
     {pfq.isError && <div className="border-t px-3 py-2 text-xs text-muted-foreground">Couldn't load provider field completion. <Button variant="link" size="sm" onClick={() => void pfq.refetch()}>Retry</Button></div>}
     {qrq.isError && <div className="border-t px-3 py-2 text-xs text-muted-foreground">Couldn't load coordinator QR codes. <Button variant="link" size="sm" onClick={() => void qrq.refetch()}>Retry</Button></div>}
     {(hasPf || qrReady) && <div className="grid border-t divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0">
@@ -361,13 +364,13 @@ function FlatRows({ instance, coords, filters, from, to, source }: { instance: s
     {qs.some(q => q.data?.capped) && <tr className="border-t"><td colSpan={9} className="px-3 py-2 text-xs text-muted-foreground">Showing first 1,000 profiles per capped coordinator.</td></tr>}
   </SeekerTable>;
 }
-function AggRow({ a, depth, open, onToggle, view, fc }: { a: Agg; depth: number; open: boolean; onToggle: () => void; view: View; fc?: FieldCompletion | null }) {
+function AggRow({ a, depth, open, onToggle, view, fc, pc }: { a: Agg; depth: number; open: boolean; onToggle: () => void; view: View; fc?: FieldCompletion | null; pc?: CoordPostings }) {
   const Icon = open ? ChevronDown : ChevronRight;
   return <tr className="border-t hover:bg-muted/30">
     <td className="px-3 py-2.5" style={{ paddingLeft: 12 + depth * 24 }}>
       <Button variant="ghost" onClick={onToggle} className="h-auto justify-start gap-1.5 whitespace-normal p-0 text-left font-semibold hover:bg-transparent" aria-expanded={open}><Icon className="h-4 w-4 shrink-0 text-muted-foreground" />{a.name}</Button>
     </td>
-    {view === "provider" ? <ProviderCells s={a.s} lp={a.lp} /> : <AggCells s={a.s} fc={fc} />}
+    {view === "provider" ? <ProviderCells s={a.s} lp={a.lp} pc={pc} /> : <AggCells s={a.s} fc={fc} />}
   </tr>;
 }
 
@@ -401,7 +404,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const ev = (n?: number) => extras ? fmt(n ?? 0) : extrasQ.isLoading ? "…" : "—";
   const windowed = filters.time !== "all" || source !== "all";
   const toggle = (id: string) => setOpen(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
-  const liveOrgs = useMemo(() => { const hide = windowed || view === "provider"; return live.orgs.map(o => ({ id: o.id, name: o.name, s: view === "provider" ? o.providers : o.seekers, lp: o.livePostings, coords: o.coordinators.map(c => ({ id: c.id, name: c.name, s: view === "provider" ? c.providers : c.seekers, lp: c.livePostings })).filter(c => !hide || c.s.dots > 0) })).filter(o => !hide || o.s.dots > 0); }, [live.orgs, windowed, view]);
+  const liveOrgs = useMemo(() => { const hide = windowed || view === "provider"; return live.orgs.map(o => ({ id: o.id, name: o.name, s: view === "provider" ? o.providers : o.seekers, lp: o.livePostings, ids: o.coordinators.map(c => c.id), coords: o.coordinators.map(c => ({ id: c.id, name: c.name, s: view === "provider" ? c.providers : c.seekers, lp: c.livePostings, ids: [c.id] })).filter(c => !hide || c.s.dots > 0) })).filter(o => !hide || o.s.dots > 0); }, [live.orgs, windowed, view]);
   const liveSeekerOrgs = useMemo(() => live.orgs.map(o => o.seekers).filter(s => !windowed || s.dots > 0), [live.orgs, windowed]);
   const lastSeekerOrgs = useRef<RollupStats[]>([]);
   useEffect(() => { if (liveSeekerOrgs.length) lastSeekerOrgs.current = liveSeekerOrgs; }, [liveSeekerOrgs]);
@@ -424,6 +427,8 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
     if (!ok.length) return null;
     return ok.reduce((t, p) => ({ total: t.total + p.total, role: t.role + p.role, location: t.location + p.location, experience: t.experience + p.experience, age: t.age + p.age, education: t.education + p.education }), { total: 0, role: 0, location: 0, experience: 0, age: 0, education: 0 });
   };
+  // Postings per arm, counted from the postings table; replaces the rollup figure once loaded.
+  const pcFor = (ids: string[]): CoordPostings | undefined => extras ? ids.reduce((t, id) => { const c = extras.byCoord[id]; return c ? { live: t.live + c.live, draft: t.draft + c.draft, openings: t.openings + c.openings } : t; }, { live: 0, draft: 0, openings: 0 }) : undefined;
   const providerTotals = useMemo(() => orgs.reduce((t, o) => ({ dots: t.dots + o.s.dots, new7d: t.new7d + o.s.new7d, active: t.active + o.s.active, inactive: t.inactive + o.s.inactive, lp: t.lp + o.lp }), { dots: 0, new7d: 0, active: 0, inactive: 0, lp: 0 }), [orgs]);
 
   if (live.loading && !orgs.length) return <LiveState loading retry={live.retry} />;
@@ -458,7 +463,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
         <Stat label="New" value={fmt(providerTotals.new7d)} sub="Joined within the last 7 days" Icon={Sparkles} c="text-emerald-600 dark:text-emerald-400" />
         <Stat label="Active" value={fmt(providerTotals.active)} sub="Has a live job posting" Icon={CircleCheck} c="text-blue-600 dark:text-blue-400" />
         <Stat label="Inactive" value={fmt(providerTotals.inactive)} sub="No live postings" Icon={PauseCircle} c="text-rose-600 dark:text-rose-400" />
-        <Stat label="Live postings" value={fmt(providerTotals.lp)} sub="Open across providers" Icon={FileText} c="text-amber-600 dark:text-amber-400" />
+        <Stat label="Live postings" value={fmt(pcFor(live.orgs.flatMap(o => o.coordinators.map(c => c.id)))?.live ?? providerTotals.lp)} sub="Open now across providers, any date" Icon={FileText} c="text-amber-600 dark:text-amber-400" />
         <Stat label="Vacancies" value={ev(extras?.vacancies)} sub={extras ? `Openings across ${fmt(extras.listings)} live postings created in this period` : "Openings on live postings"} Icon={Briefcase} c="text-emerald-600 dark:text-emerald-400" />
       </Group>
     </> : <>
@@ -483,18 +488,18 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
     <div className={cn("overflow-auto rounded-xl border bg-card", live.fetching && "opacity-60 transition-opacity")}>
       {level === "flat" ? <FlatRows instance={instance} coords={coords.filter(c => c.s.dots > 0)} filters={filters} from={scope.from} to={scope.to} source={scope.source} /> : <table className="w-full text-sm">
         <thead className="bg-muted/50 text-xs text-muted-foreground">
-          {view === "provider" ? <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th>{["Providers", "New", "Active", "Inactive", "Live postings"].map(h => <th key={h} scope="col" className={cn(th, "tabular-nums")}>{h}</th>)}</tr> : <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th><th scope="col" className={cn(th, "tabular-nums")}>Seekers</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with ≥1 published profile">Live</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with only draft profiles">Draft</th><th scope="col" className={cn(th, "tabular-nums")} title="Share of live profiles with each field filled">Field completion</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with ≥1 application">Applied</th><th scope="col" className={cn(th, "tabular-nums")}>Apply rate</th></tr>}
+          {view === "provider" ? <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th>{["Providers", "New", "Active", "Inactive", "Live postings", "Draft postings", "Openings"].map(h => <th key={h} scope="col" className={cn(th, "tabular-nums")}>{h}</th>)}</tr> : <tr><th scope="col" className="px-3 py-2 text-left font-medium">Name</th><th scope="col" className={cn(th, "tabular-nums")}>Seekers</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with ≥1 published profile">Live</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with only draft profiles">Draft</th><th scope="col" className={cn(th, "tabular-nums")} title="Share of live profiles with each field filled">Field completion</th><th scope="col" className={cn(th, "tabular-nums")} title="Seekers with ≥1 application">Applied</th><th scope="col" className={cn(th, "tabular-nums")}>Apply rate</th></tr>}
         </thead>
         <tbody>
           {level === "org" && orgs.map(o => <Fragment key={o.id}>
-            <AggRow a={o} depth={0} open={open.has(o.id)} onToggle={() => toggle(o.id)} view={view} fc={fcOrg(o)} />
+            <AggRow a={o} depth={0} open={open.has(o.id)} onToggle={() => toggle(o.id)} view={view} fc={fcOrg(o)} pc={pcFor(o.ids)} />
             {open.has(o.id) && o.coords.map(c => <Fragment key={c.id}>
-              <AggRow a={c} depth={1} open={open.has(c.id)} onToggle={() => toggle(c.id)} view={view} fc={fcById.get(c.id)} />
+              <AggRow a={c} depth={1} open={open.has(c.id)} onToggle={() => toggle(c.id)} view={view} fc={fcById.get(c.id)} pc={pcFor(c.ids)} />
               {open.has(c.id) && (view === "provider" ? <ProviderRows instance={instance} coordId={c.id} /> : <SeekerRows instance={instance} coordId={c.id} filters={filters} from={scope.from} to={scope.to} source={scope.source} />)}
             </Fragment>)}
           </Fragment>)}
           {level === "coord" && coords.map(c => <Fragment key={c.id}>
-            <AggRow a={c} depth={0} open={open.has(c.id)} onToggle={() => toggle(c.id)} view={view} fc={fcById.get(c.id)} />
+            <AggRow a={c} depth={0} open={open.has(c.id)} onToggle={() => toggle(c.id)} view={view} fc={fcById.get(c.id)} pc={pcFor(c.ids)} />
             {open.has(c.id) && (view === "provider" ? <ProviderRows instance={instance} coordId={c.id} /> : <SeekerRows instance={instance} coordId={c.id} filters={filters} from={scope.from} to={scope.to} source={scope.source} />)}
           </Fragment>)}
         </tbody>

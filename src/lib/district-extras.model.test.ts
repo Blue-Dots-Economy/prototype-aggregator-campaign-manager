@@ -22,6 +22,7 @@ describe("districtExtras", () => {
     ];
     expect(districtExtras(users, profiles, postings, providers, ["c1"], {})).toEqual({
       accounts: 3, people: 2, noLiveProfile: 2, profiles: 3, missingLocation: 2, listings: 2, vacancies: 5,
+      byCoord: { c1: { live: 2, draft: 1, openings: 5 } },
     });
   });
 
@@ -30,5 +31,13 @@ describe("districtExtras", () => {
     const r = districtExtras(users, [], [], [], ["c1"], { from: "2026-12-10T00:00:00Z", to: null, source: "bulk" });
     expect(r.accounts).toBe(1);
     expect(r.noLiveProfile).toBe(1);
+  });
+
+  it("counts open postings per coordinator outside the date window", () => {
+    const providers = [{ id: "p1", onboarded_by_org_id: "c1" }];
+    const postings = [{ created_by: "p1", created_at: "2026-11-01T00:00:00Z", lifecycle_status: "live", positions: 4 }];
+    const r = districtExtras([], [], postings, providers, ["c1"], { from: "2026-12-10T00:00:00Z", to: null });
+    expect(r.listings).toBe(0);
+    expect(r.byCoord.c1).toEqual({ live: 1, draft: 0, openings: 4 });
   });
 });
