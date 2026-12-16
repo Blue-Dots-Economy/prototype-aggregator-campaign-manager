@@ -170,7 +170,7 @@ function customRange(from: string, to: string): { from: string | null; to: strin
 }
 const PERIODS: [Filters["time"], string][] = [["today", "Today"], ["yesterday", "Yesterday"], ["this_week", "This week"], ["last_week", "Last week"], ["last_15_days", "Last 15 days"], ["this_month", "This month"], ["last_month", "Last month"], ["all", "All time"], ["custom", "Custom dates"]];
 type Area = "all" | "gzb" | "tpa";
-// Ghaziabad = an organisation with a coordinator whose QR codes are placed in Ghaziabad (server: gzbCoords), or with Ghaziabad in a name; everything else in UP is UP TPA.
+// Ghaziabad = an organisation with a coordinator whose QR codes have district Ghaziabad, or QR location in Ghaziabad (server: gzbCoords), or with Ghaziabad in a name; everything else in UP is UP TPA.
 const isGzb = (o: { name: string; coordinators: { id: string; name: string }[] }, gzbCoords: Set<string>) => o.coordinators.some(c => gzbCoords.has(c.id)) || [o.name, ...o.coordinators.map(c => c.name)].some(isGzbPlace);
 function useCurrentIstDate() {
   const [date, setDate] = useState(() => istDateKey(Date.now()));

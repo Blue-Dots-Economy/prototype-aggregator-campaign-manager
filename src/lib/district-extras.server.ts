@@ -31,7 +31,7 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
     return q.order("item_id").limit(size);
   });
   // select("*"): the title column name is only known from the QR RPC output, so map it here.
-  const linksP = readAll<{ link_id: string; coordinator_org_id: string | null; title?: string | null; name?: string | null }>("link_id", (lastKey, size) => {
+  const linksP = readAll<{ link_id: string; coordinator_org_id: string | null; title?: string | null; name?: string | null; district?: string | null }>("link_id", (lastKey, size) => {
     let q = db.from("bluedot_registration_links").select("*").eq("instance", instance);
     if (lastKey) q = q.gt("link_id", lastKey);
     return q.order("link_id").limit(size);
@@ -42,7 +42,8 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
   const coordIds = ((arms.data ?? []) as { coordinator_org_id: string }[]).map(a => a.coordinator_org_id);
   // QR names come from the same RPC as the QR dialog; a coordinator whose RPC fails keeps the raw column as a fallback.
   const titles = new Map<string, string>();
-  const gzb = new Set<string>();
+  // Ghaziabad coordinators: a QR code whose district field says Ghaziabad; QR location (from the RPC below) is the fallback.
+  const gzb = new Set<string>(links.filter(l => l.coordinator_org_id && isGzbPlace(l.district)).map(l => l.coordinator_org_id as string));
   const qrCoords = [...new Set(links.map(l => l.coordinator_org_id).filter((c): c is string => !!c))];
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(5, qrCoords.length) }, async () => {
