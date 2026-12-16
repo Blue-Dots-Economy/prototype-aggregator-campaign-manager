@@ -387,17 +387,20 @@ const HELP = {
   Active: "Live seekers who applied to a job in the last 30 days.",
   "At Risk": "Live seekers whose last application was 30 to 90 days ago.",
   Inactive: "Live seekers with no application in the last 90 days.",
-  noLive: "Seeker accounts with no published profile yet. Use this as the call list to help them finish.",
   location: "Profiles still on the default location, so job matching by area will not work well for them.",
   completeness: "Average share of profile fields filled, across live and draft profiles.",
   providers: "Employers (shops, MSMEs, companies) who signed up in the selected period.",
   providerNew: "Employers who joined in the last 7 days.",
-  providerActive: "Employers with at least one job posting that is live right now.",
-  providerInactive: "Employers with no live job posting right now.",
+  providerActive: "Employers who joined more than 7 days ago and have a job post live right now. Employers from the last 7 days are counted under New.",
+  providerInactive: "Employers who joined more than 7 days ago and have no job post live right now.",
+  employersLive: "Employers from the first step who have at least one job post live right now.",
+  employerPosts: "Job posts live right now from the employers who joined in this period.",
+  employerOpenings: "People wanted on those live job posts. One post can ask for several people.",
   livePostings: "Job posts that are published right now and visible to seekers, whatever date they were created.",
   draftPostings: "Job posts that are saved but not published, so seekers cannot see them yet.",
   openings: "Number of people wanted across live job posts. One post can ask for several people.",
   vacancies: "Openings on live job posts created in the selected period.",
+  periodPosts: "Job posts created in the selected period that are live right now.",
 } as const;
 function Tip({ text }: { text: string }) {
   return <Tooltip><TooltipTrigger asChild><button type="button" aria-label={text} className="inline-flex shrink-0 align-middle text-muted-foreground/70 hover:text-foreground"><Info className="h-3.5 w-3.5" /></button></TooltipTrigger><TooltipContent className="max-w-xs text-xs leading-relaxed">{text}</TooltipContent></Tooltip>;
@@ -405,7 +408,7 @@ function Tip({ text }: { text: string }) {
 function Head({ label, help }: { label: string; help: string }) {
   return <th scope="col" className="px-3 py-2 text-right font-medium tabular-nums"><span className="inline-flex items-center gap-1">{label}<Tip text={help} /></span></th>;
 }
-type Step = { label: string; value: number | null; help: string };
+type Step = { label: string; value: number | null; help: string; note?: string };
 /** One card, steps left to right; each step shows its share of the first step. */
 function Funnel({ title, steps }: { title: string; steps: Step[] }) {
   const base = steps[0]?.value ?? 0;
@@ -415,8 +418,10 @@ function Funnel({ title, steps }: { title: string; steps: Step[] }) {
       {steps.map((st, i) => <div key={st.label} className="bg-card p-4">
         <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">{i > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0" />}{st.label}<Tip text={st.help} /></div>
         <div className="mt-1 text-2xl font-bold tabular-nums">{st.value === null ? "…" : fmt(st.value)}</div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-blue-500" style={{ width: `${base && st.value !== null ? Math.min(100, st.value / base * 100) : 0}%` }} /></div>
-        <div className="mt-1 text-[11px] text-muted-foreground tabular-nums">{i === 0 ? "Starting point" : base && st.value !== null ? `${Math.round(st.value / base * 100)}% of ${steps[0].label.toLowerCase()}` : "—"}</div>
+        {st.note ? <div className="mt-3.5 text-[11px] text-muted-foreground">{st.note}</div> : <>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-blue-500" style={{ width: `${base && st.value !== null ? Math.min(100, st.value / base * 100) : 0}%` }} /></div>
+          <div className="mt-1 text-[11px] text-muted-foreground tabular-nums">{i === 0 ? "Starting point" : base && st.value !== null ? `${Math.round(st.value / base * 100)}% of ${steps[0].label.toLowerCase()}` : "—"}</div>
+        </>}
       </div>)}
     </div>
   </div>;
@@ -454,7 +459,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   const ev = (n?: number) => extras ? fmt(n ?? 0) : extrasQ.isLoading ? "…" : "—";
   const windowed = filters.time !== "all" || source !== "all";
   const toggle = (id: string) => setOpen(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
-  const liveOrgs = useMemo(() => { const hide = windowed || view === "provider"; return live.orgs.map(o => ({ id: o.id, name: o.name, s: view === "provider" ? o.providers : o.seekers, lp: o.livePostings, ids: o.coordinators.map(c => c.id), coords: o.coordinators.map(c => ({ id: c.id, name: c.name, s: view === "provider" ? c.providers : c.seekers, lp: c.livePostings, ids: [c.id] })).filter(c => !hide || c.s.dots > 0) })).filter(o => !hide || o.s.dots > 0); }, [live.orgs, windowed, view]);
+  const liveOrgs = useMemo(() => { const hide = windowed || view === "provider"; const posts = (ids: string[]) => view === "provider" && ids.some(id => { const p = extras?.byCoord[id]; return !!p && p.live + p.draft > 0; }); return live.orgs.map(o => ({ id: o.id, name: o.name, s: view === "provider" ? o.providers : o.seekers, lp: o.livePostings, ids: o.coordinators.map(c => c.id), coords: o.coordinators.map(c => ({ id: c.id, name: c.name, s: view === "provider" ? c.providers : c.seekers, lp: c.livePostings, ids: [c.id] })).filter(c => !hide || c.s.dots > 0 || posts(c.ids)) })).filter(o => !hide || o.s.dots > 0 || o.coords.length > 0); }, [live.orgs, windowed, view, extras]);
   const liveSeekerOrgs = useMemo(() => live.orgs.map(o => o.seekers).filter(s => !windowed || s.dots > 0), [live.orgs, windowed]);
   const lastSeekerOrgs = useRef<RollupStats[]>([]);
   useEffect(() => { if (liveSeekerOrgs.length) lastSeekerOrgs.current = liveSeekerOrgs; }, [liveSeekerOrgs]);
@@ -479,9 +484,9 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
   };
   // Postings per arm, counted from the postings table; replaces the rollup figure once loaded.
   const pcFor = (ids: string[]): CoordPostings | undefined => extras ? ids.reduce((t, id) => { const c = extras.byCoord[id]; return c ? { live: t.live + c.live, draft: t.draft + c.draft, openings: t.openings + c.openings } : t; }, { live: 0, draft: 0, openings: 0 }) : undefined;
-  const providerTotals = useMemo(() => orgs.reduce((t, o) => ({ dots: t.dots + o.s.dots, new7d: t.new7d + o.s.new7d, active: t.active + o.s.active, inactive: t.inactive + o.s.inactive, applied: t.applied + o.s.applied, lp: t.lp + o.lp }), { dots: 0, new7d: 0, active: 0, inactive: 0, applied: 0, lp: 0 }), [orgs]);
   // Seekers, Live and Draft read the same district counts as the funnel, so the tiles and funnel agree; rollup until they load.
   const people = extras ? { dots: extras.accounts, live: extras.accounts - extras.noLiveProfile, draft: extras.people - (extras.accounts - extras.noLiveProfile) } : { dots: totals.dots, live: totals.live, draft: totals.draft };
+  const allPosts = pcFor(live.orgs.flatMap(o => o.coordinators.map(c => c.id)));
 
   if (live.loading && !orgs.length) return <LiveState loading retry={live.retry} />;
   if (live.isError || !live.available) return <LiveState loading={false} retry={live.retry} />;
@@ -508,26 +513,27 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
       <span className="inline-flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-slate-400/60" />Refine</span><Tip text="Profile strength and Status narrow the seeker list you see when you open a coordinator. The tiles above stay district-wide." />
       {view === "seeker" && <FilterMenu label="Profile strength" value={filters.signal} options={[["all", "All"], ["Strong", "Strong"], ["Moderate", "Moderate"], ["Weak", "Weak"]]} onValueChange={v => setFilters(f => ({ ...f, signal: v }))} />}
       {view === "seeker" && <FilterMenu label="Status" value={filters.status} options={[["all", "All"], ["New", "New"], ["Active", "Active"], ["At Risk", "At Risk"], ["Inactive", "Inactive"]]} onValueChange={v => setFilters(f => ({ ...f, status: v }))} />}
-      <label className="relative inline-flex items-center"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder="Find organisation or coordinator" aria-label="Find organisation or coordinator" className="h-8 w-56 pl-7 text-xs" /></label>
+      <label className="relative inline-flex items-center"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder="Search by name" aria-label="Find organisation or coordinator" className="h-8 w-56 pl-7 text-xs" /></label>
       <span className="flex-1" />
       {activeCount > 0 && <Button variant="ghost" className="inline-flex h-auto items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs text-muted-foreground hover:border-border hover:bg-transparent hover:text-foreground" onClick={() => { setFilters({ time: "this_week", signal: "all", status: "all" }); setSource("all"); setFind(""); }}><X className="h-3 w-3" />{activeCount} active · Clear</Button>}
     </div>
 
     {view === "provider" ? <>
       <Funnel title="Employer funnel" steps={[
-        { label: "Employers", value: providerTotals.dots, help: HELP.providers },
-        { label: "With a live job", value: providerTotals.applied, help: HELP.providerActive },
-        { label: "Live job posts", value: pcFor(live.orgs.flatMap(o => o.coordinators.map(c => c.id)))?.live ?? null, help: HELP.livePostings },
-        { label: "Openings", value: pcFor(live.orgs.flatMap(o => o.coordinators.map(c => c.id)))?.openings ?? null, help: HELP.openings },
+        { label: "Employers who joined", value: extras ? extras.employers.total : null, help: HELP.providers },
+        { label: "With a live job", value: extras ? extras.employers.withLiveJob : null, help: HELP.employersLive },
+        { label: "Their live job posts", value: extras ? extras.employers.livePosts : null, help: HELP.employerPosts, note: "Posts by the employers with a live job" },
+        { label: "Openings on those posts", value: extras ? extras.employers.openings : null, help: HELP.employerOpenings, note: "People wanted" },
       ]} />
       <Facts groups={[
-        { title: "Employers", rows: [
-          { label: "New (last 7 days)", value: fmt(providerTotals.new7d), help: HELP.providerNew, dot: "bg-emerald-500" },
-          { label: "No live job", value: fmt(providerTotals.inactive), help: HELP.providerInactive, dot: "bg-rose-500" },
+        { title: "All jobs open now (any date)", rows: [
+          { label: "Live job posts", value: ev(allPosts?.live), help: HELP.livePostings },
+          { label: "Draft job posts", value: ev(allPosts?.draft), help: HELP.draftPostings },
+          { label: "Openings", value: ev(allPosts?.openings), help: HELP.openings },
         ] },
-        { title: "Jobs", rows: [
-          { label: "Draft job posts", value: ev(pcFor(live.orgs.flatMap(o => o.coordinators.map(c => c.id)))?.draft), help: HELP.draftPostings },
-          { label: extras ? `Openings on ${fmt(extras.listings)} posts made this period` : "Openings on posts made this period", value: ev(extras?.vacancies), help: HELP.vacancies },
+        { title: "Jobs posted in this period", rows: [
+          { label: "Live job posts", value: ev(extras?.listings), help: HELP.periodPosts },
+          { label: "Openings", value: ev(extras?.vacancies), help: HELP.vacancies },
         ] },
       ]} />
     </> : <>
@@ -540,14 +546,13 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
       <Facts groups={[
         { title: "Activity", rows: LIFE.map(l => ({ label: l.status, value: fmt(totals[l.key]), help: HELP[l.status], dot: l.dot })) },
         { title: "Needs follow-up", rows: [
-          { label: "No live profile", value: ev(extras?.noLiveProfile), help: HELP.noLive },
           { label: "Draft only", value: fmt(people.draft), help: HELP.draft },
           { label: "Missing location", value: ev(extras?.missingLocation), help: HELP.location },
           { label: "Average completeness", value: avgComp === null ? "—" : `${avgComp}%`, help: HELP.completeness },
         ] },
       ]} />
     </>}
-    {extrasQ.isError && !extras && <p className="text-xs text-muted-foreground">Couldn't load the district counts (unique people, no live profile, missing location, vacancies). The rest of the page is unaffected; use Refresh to try again.</p>}
+    {extrasQ.isError && !extras && <p className="text-xs text-muted-foreground">Couldn't load the district counts (funnels, missing location, job posts). The rest of the page is unaffected; use Refresh to try again.</p>}
 
     <div className={cn("overflow-auto rounded-xl border bg-card", live.fetching && "opacity-60 transition-opacity")}>
       {level === "flat" ? <FlatRows instance={instance} coords={coords.filter(c => c.s.dots > 0)} filters={filters} from={scope.from} to={scope.to} source={scope.source} /> : <table className="w-full text-sm">

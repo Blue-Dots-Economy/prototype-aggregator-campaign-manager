@@ -23,6 +23,7 @@ describe("districtExtras", () => {
     expect(districtExtras(users, profiles, postings, providers, ["c1"], {})).toEqual({
       accounts: 3, people: 2, noLiveProfile: 2, profiles: 3, missingLocation: 2, listings: 2, vacancies: 5,
       byCoord: { c1: { live: 2, draft: 1, openings: 5 } },
+      employers: { total: 1, withLiveJob: 1, livePosts: 2, openings: 5 },
     });
   });
 
@@ -39,5 +40,16 @@ describe("districtExtras", () => {
     const r = districtExtras([], [], postings, providers, ["c1"], { from: "2026-12-10T00:00:00Z", to: null });
     expect(r.listings).toBe(0);
     expect(r.byCoord.c1).toEqual({ live: 1, draft: 0, openings: 4 });
+  });
+
+  it("builds the employer funnel from employers who joined in the period", () => {
+    const providers = [{ id: "new", onboarded_by_org_id: "c1", created_at: "2026-12-12T00:00:00Z" }, { id: "old", onboarded_by_org_id: "c1", created_at: "2026-11-01T00:00:00Z" }, { id: "idle", onboarded_by_org_id: "c1", created_at: "2026-12-13T00:00:00Z" }];
+    const postings = [
+      { created_by: "new", created_at: "2026-12-12T00:00:00Z", lifecycle_status: "live", positions: 3 },
+      { created_by: "new", created_at: "2026-12-12T00:00:00Z", lifecycle_status: "live", positions: 2 },
+      { created_by: "old", created_at: "2026-12-12T00:00:00Z", lifecycle_status: "live", positions: 9 },
+    ];
+    const r = districtExtras([], [], postings, providers, ["c1"], { from: "2026-12-10T00:00:00Z", to: null });
+    expect(r.employers).toEqual({ total: 2, withLiveJob: 1, livePosts: 2, openings: 5 });
   });
 });

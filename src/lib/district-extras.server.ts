@@ -15,7 +15,7 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
     return q.order("item_id").limit(size);
   });
   const providersP = readAll<ExtrasProvider>("id", (lastKey, size) => {
-    let q = db.from("bluedot_users").select("id,onboarded_by_org_id").eq("instance", instance).contains("domains", ["provider"]);
+    let q = db.from("bluedot_users").select("id,created_at,onboarded_by_org_id").eq("instance", instance).contains("domains", ["provider"]);
     if (lastKey) q = q.gt("id", lastKey);
     return q.order("id").limit(size);
   });
