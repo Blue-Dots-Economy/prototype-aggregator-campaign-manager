@@ -18,6 +18,8 @@ export interface SheetRow {
   raw_js: string | null;
   drop_reason: string | null;
   call_dt: string | null;
+  /** data->jobs_applied: the sheet's list of jobs applied to (KKB). */
+  jobs_applied?: unknown;
 }
 
 export interface Totals { uploaded: number; dialled: number; answered: number; voicemail: number; outcome: number; failed: number }
@@ -53,13 +55,29 @@ export function isDialled(program: Program, outcome: string | null): boolean {
 
 export const isVoicemail = (outcome: string | null) => /voice\s*mail/.test(lower(outcome));
 
+/**
+ * The campaign day of a row, same rule as get_campaign_list: an Excel serial or ISO campaign_date,
+ * else the IST call date. Rows the sync stored with an empty or display-format date are kept this way.
+ */
+export function rowDate(r: Pick<SheetRow, "campaign_date" | "call_dt">): string | null {
+  const s = r.campaign_date ?? ""; // untrimmed, exactly as get_campaign_list tests it
+  if (/^[0-9]{4,6}$/.test(s)) return new Date(Date.UTC(1899, 11, 30) + Number(s) * 86_400_000).toISOString().slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const dt = r.call_dt ?? "";
+  return /^\d{4}-\d{2}-\d{2}/.test(dt) ? dt.slice(0, 10) : null;
+}
+
+/** KKB applied, same rule as get_campaign_list: applied_to_job, or a non-empty jobs_applied list. */
+export const appliedKkb = (r: Pick<SheetRow, "applied_to_job" | "jobs_applied">) =>
+  r.applied_to_job === true || (Array.isArray(r.jobs_applied) && r.jobs_applied.length > 0);
+
 const emptyTotals = (): Totals => ({ uploaded: 0, dialled: 0, answered: 0, voicemail: 0, outcome: 0, failed: 0 });
 
 export function aggregateCampaigns(program: Program, rows: SheetRow[]): CampaignAgg[] {
   const groups = new Map<string, CampaignAgg & { cities: Set<City | null>; hourMap: Map<number, { dialled: number; answered: number }>; reasonMap: Map<string, number> }>();
   for (const r of rows) {
     const type = (r.campaign_type ?? "").trim();
-    const date = (r.campaign_date ?? "").slice(0, 10);
+    const date = rowDate(r) ?? "";
     if (!type || !date) continue;
     const key = `${type}|${date}`;
     let g = groups.get(key);
@@ -84,7 +102,7 @@ export function aggregateCampaigns(program: Program, rows: SheetRow[]): Campaign
     if (!answered) continue;
     g.answered++;
     const reached = program === "kkb"
-      ? r.applied_to_job === true
+      ? appliedKkb(r)
       : ["active", "closed"].includes(lower(r.job_status) || lower(r.raw_js));
     if (reached) g.outcome++;
     else {

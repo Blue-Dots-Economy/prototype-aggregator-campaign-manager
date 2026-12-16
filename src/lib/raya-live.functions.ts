@@ -136,6 +136,8 @@ export const listProgramLiveBatches = createServerFn({ method: "GET" })
       return { ok: false as const, batches: [] as LiveBatch[], error: error.message };
     }
     const all: LiveBatch[] = [];
+    // Bots whose batch list Raya refused: their live batches are missing, so the page says so.
+    const failedAgents: string[] = [];
     for (const a of agents ?? []) {
       try {
         const qs = new URLSearchParams({ agent_id: a.agent_id, page_size: "50" });
@@ -147,6 +149,7 @@ export const listProgramLiveBatches = createServerFn({ method: "GET" })
           if (b.batchId) all.push(b);
         }
       } catch (e) {
+        failedAgents.push(a.name ?? a.agent_id);
         console.warn("[raya-live] listProgramLiveBatches agent failed", {
           agentId: a.agent_id,
           error: e instanceof Error ? e.message : String(e),
@@ -162,7 +165,7 @@ export const listProgramLiveBatches = createServerFn({ method: "GET" })
       const cy = y.createdAt ? Date.parse(y.createdAt) : 0;
       return cy - cx;
     });
-    return { ok: true as const, batches: all, error: null };
+    return { ok: true as const, batches: all, error: null, failedAgents };
   });
 
 export interface BatchContactLite {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregateCampaigns, campaignFamily, mergeProjectRows, previousSameType, sameDayOtherCity, sortCampaigns, type SheetRow } from "./campaigns-model";
+import { aggregateCampaigns, appliedKkb, campaignFamily, rowDate, mergeProjectRows, previousSameType, sameDayOtherCity, sortCampaigns, type SheetRow } from "./campaigns-model";
 
 const row = (o: Partial<SheetRow>): SheetRow => ({
   campaign_type: "KKB_Hindi_Day3",
@@ -104,5 +104,32 @@ describe("mergeProjectRows", () => {
   });
   it("keeps the main project rows as they are when the KA project was not read", () => {
     expect(mergeProjectRows([gzb, kaOld], null)).toEqual([gzb, kaOld]);
+  });
+});
+
+describe("rowDate (same fallback as get_campaign_list)", () => {
+  it("reads ISO and Excel serial campaign dates, else the IST call date, else nothing", () => {
+    expect(rowDate({ campaign_date: "2026-12-10", call_dt: "" })).toBe("2026-12-10");
+    expect(rowDate({ campaign_date: "2026-12-10T05:00:00Z", call_dt: "" })).toBe("2026-12-10");
+    expect(rowDate({ campaign_date: "46366", call_dt: "" })).toBe("2026-12-10");
+    expect(rowDate({ campaign_date: "10/12/2026", call_dt: "2026-12-11 10:15:00" })).toBe("2026-12-11");
+    expect(rowDate({ campaign_date: "", call_dt: "2026-12-09 18:00" })).toBe("2026-12-09");
+    expect(rowDate({ campaign_date: null, call_dt: null })).toBeNull();
+  });
+  it("puts rows with an empty campaign date into their call day instead of dropping them", () => {
+    const list = aggregateCampaigns("kkb", [row({}), row({ campaign_date: "", call_dt: "2026-12-10 11:00" })]);
+    expect(list).toHaveLength(1);
+    expect(list[0].uploaded).toBe(2);
+  });
+});
+
+describe("appliedKkb (same rule as get_campaign_list)", () => {
+  it("counts applied_to_job or a non-empty jobs_applied list", () => {
+    expect(appliedKkb({ applied_to_job: true, jobs_applied: [] })).toBe(true);
+    expect(appliedKkb({ applied_to_job: false, jobs_applied: ["job-1"] })).toBe(true);
+    expect(appliedKkb({ applied_to_job: false, jobs_applied: [] })).toBe(false);
+    expect(appliedKkb({ applied_to_job: null, jobs_applied: null })).toBe(false);
+    const [c] = aggregateCampaigns("kkb", [row({ call_answered: true, jobs_applied: ["job-1"] })]);
+    expect(c.outcome).toBe(1);
   });
 });

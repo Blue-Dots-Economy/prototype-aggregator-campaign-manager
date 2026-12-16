@@ -94,7 +94,7 @@ export function CampaignsV2({ period, city, onPeriod, onCity }: {
         {query.isPending ? <LoadingState /> : query.isError ? (
           <ErrorState title="Campaigns could not load" message={query.error.message} onRetry={() => void query.refetch()} />
         ) : (
-          <CampaignTable all={query.data.campaigns} from={range.from} to={range.to} outcomeTerm={outcomeTerm} truncated={query.data.truncated} />
+          <CampaignTable all={query.data.campaigns} from={range.from} to={range.to} outcomeTerm={outcomeTerm} truncated={query.data.truncated} noType={query.data.noType ?? 0} noDate={query.data.noDate ?? 0} />
         )}
       </section>
     </div>
@@ -114,6 +114,7 @@ function LiveBatches({ program }: { program: ProgramId }) {
   });
   const live = (query.data?.ok ? query.data.batches : []).filter((b) => LIVE.has(b.status));
   const error = query.data && !query.data.ok ? query.data.error : null;
+  const failedAgents = query.data?.ok ? query.data.failedAgents : [];
 
   return (
     <Panel title="Live now" description="Batches Raya is running or has scheduled, read from Raya every 30 seconds.">
@@ -143,6 +144,7 @@ function LiveBatches({ program }: { program: ProgramId }) {
             })}
           </ul>
         )}
+      {failedAgents.length > 0 && <p role="alert" className="mt-2 text-xs text-amber-700 dark:text-amber-400">{`Raya did not answer for ${failedAgents.join(", ")}, so their batches are not shown.`}</p>}
       <AlertDialog open={!!stopping} onOpenChange={(o) => { if (!o) setStopping(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -159,7 +161,7 @@ function LiveBatches({ program }: { program: ProgramId }) {
   );
 }
 
-function CampaignTable({ all, from, to, outcomeTerm, truncated }: { all: CampaignAgg[]; from: string; to: string; outcomeTerm: typeof CAMPAIGN_TERMS.applied; truncated: boolean }) {
+function CampaignTable({ all, from, to, outcomeTerm, truncated, noType, noDate }: { all: CampaignAgg[]; from: string; to: string; outcomeTerm: typeof CAMPAIGN_TERMS.applied; truncated: boolean; noType: number; noDate: number }) {
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "date", dir: "desc" });
   const rows = useMemo(() => {
     const inPeriod = all.filter((c) => c.date >= from && c.date <= to);
@@ -168,7 +170,12 @@ function CampaignTable({ all, from, to, outcomeTerm, truncated }: { all: Campaig
   const T = CAMPAIGN_TERMS;
   const outcomeLabel = outcomeTerm.label;
 
-  if (rows.length === 0) return <Panel><p className="py-6 text-center text-sm text-muted-foreground">The call sheet has no campaigns in this period.</p></Panel>;
+  const unplaced = (noType > 0 || noDate > 0) && (
+    <p className="text-xs text-muted-foreground">
+      {[noType > 0 && `${num(noType)} call rows in this period have no campaign type`, noDate > 0 && `${num(noDate)} call rows (any date) have no usable campaign or call date`].filter(Boolean).join("; ")}, so they are not in the table.
+    </p>
+  );
+  if (rows.length === 0) return <Panel><p className="py-6 text-center text-sm text-muted-foreground">The call sheet has no campaigns in this period.</p>{unplaced}</Panel>;
 
   const head = (key: SortKey, label: string, term?: typeof T.uploaded, right = true) => {
     const active = sort.key === key;
@@ -188,7 +195,8 @@ function CampaignTable({ all, from, to, outcomeTerm, truncated }: { all: Campaig
 
   return (
     <>
-      {truncated && <p role="alert" className="text-xs text-amber-700 dark:text-amber-400">Too many rows to read at once; older campaigns may be missing. Pick a shorter period.</p>}
+      {unplaced}
+      {truncated && <p role="alert" className="text-xs text-amber-700 dark:text-amber-400">Too many rows to read at once, so some rows are missing (not only older ones). Pick a shorter period.</p>}
       <div className="hidden overflow-x-auto rounded-xl border bg-card md:block">
         <Table>
           <TableHeader>
