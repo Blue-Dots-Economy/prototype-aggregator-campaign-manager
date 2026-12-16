@@ -10,11 +10,9 @@ import { CampaignVerdict } from "@/components/campaigns/CampaignVerdict";
 import { CampaignSuccess } from "@/components/campaigns/CampaignSuccess";
 import { CampaignVerdictDkb } from "@/components/campaigns/CampaignVerdictDkb";
 import { CampaignSuccessDkb } from "@/components/campaigns/CampaignSuccessDkb";
-import { CampaignDeepPanel } from "@/components/campaigns/BatchDeepDive";
 import { humanizeCampaignType } from "@/lib/campaign-name";
 import { PageHeader } from "@/components/explain/PageHeader";
 import { useExplain } from "@/components/explain/ExplainContext";
-import { CampaignDetailV2 } from "@/components/v2/campaigns/CampaignDetailV2";
 import { LoadingState, NoDataState, ErrorState } from "@/components/EmptyState";
 import {
   Select,
@@ -44,14 +42,6 @@ function parseDate(s: string | null): Date | null {
 }
 
 function CampaignReviewDetail() {
-  // The pilot gets the story-order page; every other login keeps the page below unchanged.
-  const { campaign } = Route.useParams();
-  const { date } = Route.useSearch();
-  if (useExplain()) return <CampaignDetailV2 campaign={campaign} date={date} />;
-  return <LegacyCampaignReviewDetail />;
-}
-
-function LegacyCampaignReviewDetail() {
   const { campaign: rawCampaign } = Route.useParams();
   const { date, channel } = Route.useSearch();
   const channelFilter = (channel ?? "all") as ChannelValue;
@@ -215,7 +205,6 @@ function LegacyCampaignReviewDetail() {
         comparison={{ mode: "state-average", region, label }}
       />
 
-      {explain && <CampaignDeepPanel program={config.id} campaignType={current.campaignType} date={current.campaignDate ?? null} />}
 
     </div>
   );

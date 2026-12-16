@@ -32,46 +32,21 @@ describe("VoiceEra access", () => {
   it("cannot submit or modify content", () => expect(() => assertWritableRole("voicera")).toThrow("read-only"));
 });
 
-const PILOT = "gaurav.khandelwal@ekstepplus.org";
-const OTHER = "other.admin@example.invalid";
-const PILOT_PAGES = ["/results", "/calls", "/bot-doctor", "/tonight", "/tonight/gzb", "/autopilot", "/autopilot/12", "/settings/autopilot", "/data", "/glossary", "/campaigns/batch/b1"];
-
-describe("Pilot-only pages", () => {
-  for (const path of PILOT_PAGES) {
-    it(`the pilot admin can open ${path}`, () => expect(canAccess("admin", path, PILOT)).toBe(true));
-    for (const role of ["admin", "voicera", "jfc", "jfc_readonly", "coordinator", "owner", "ecosystem", "user"] as const) {
-      it(`${role} without the pilot email cannot open ${path}`, () => { expect(canAccess(role, path, OTHER)).toBe(false); expect(canAccess(role, path)).toBe(false); });
+describe("removed pilot pages", () => {
+  it("no role opens the old pilot pages", () => {
+    for (const path of ["/home", "/results", "/bot-doctor", "/tonight", "/autopilot", "/data", "/glossary"]) {
+      for (const role of ["voicera", "jfc", "jfc_readonly", "coordinator", "owner", "ecosystem", "user"] as const) expect(canAccess(role, path)).toBe(false);
     }
-  }
-  it("matches the pilot email regardless of case", () => expect(canAccess("admin", "/results", `  ${PILOT.toUpperCase()} `)).toBe(true));
-  it("other admins keep every page that existed before", () => {
-    for (const path of ["/", "/user-level-analysis", "/campaigns", "/campaigns/x", "/review", "/launch", "/settings", "/ecosystem-view", "/cm-test"]) expect(canAccess("admin", path, OTHER)).toBe(true);
   });
-  it("role rules still apply to the pilot email", () => {
-    expect(canAccess("voicera", "/tonight", PILOT)).toBe(false);
-    expect(canAccess("coordinator", "/bot-doctor", PILOT)).toBe(false);
-  });
-});
-
-describe("pilot landing and pilot-only redesign pages", () => {
-  const pilot = "gaurav.khandelwal@ekstepplus.org";
-  it("sends the pilot to Home and everyone else where they went before", () => {
-    expect(landingFor("admin", pilot)).toBe("/home");
-    expect(landingFor("admin")).toBe(landingFor("admin", "someone@else.org"));
-    expect(landingFor("jfc", pilot)).toBe(landingFor("jfc"));
-  });
-  it("keeps Home, city and bot pages for the pilot only", () => {
-    for (const p of ["/home", "/city/ghaziabad", "/bots", "/bots/abc"]) {
-      expect(canAccess("admin", p, pilot)).toBe(true);
-      expect(canAccess("admin", p, "someone@else.org")).toBe(false);
-    }
+  it("admin keeps every page", () => {
+    for (const path of ["/", "/user-level-analysis", "/campaigns", "/campaigns/x", "/review", "/launch", "/settings", "/ecosystem-view", "/cm-test"]) expect(canAccess("admin", path)).toBe(true);
   });
 });
 
 describe("district partner landing", () => {
   it("opens My Bluedots for JFC and user logins with a district", () => {
-    expect(landingFor("jfc", "x@y.org", "Ghaziabad")).toBe("/user-level-analysis");
-    expect(landingFor("user", "x@y.org", "Ghaziabad")).toBe("/user-level-analysis");
-    expect(landingFor("user", "x@y.org")).toBe("/");
+    expect(landingFor("jfc", "Ghaziabad")).toBe("/user-level-analysis");
+    expect(landingFor("user", "Ghaziabad")).toBe("/user-level-analysis");
+    expect(landingFor("user")).toBe("/");
   });
 });

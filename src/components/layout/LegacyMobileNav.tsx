@@ -1,4 +1,3 @@
-// The layout every login except the pilot sees: restored as it was before the pilot navigation (cf0cff4).
 import { useState } from "react";
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
@@ -14,10 +13,6 @@ import {
   LogOut,
   ChevronDown,
   ChevronRight,
-  Database,
-  BarChart3,
-  Stethoscope,
-  CalendarClock,
 } from "lucide-react";
 import {
   Sheet,
@@ -51,15 +46,11 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
         icon: LayoutDashboard,
         children: [
           { to: "/campaigns", label: "Campaign Level Analysis", icon: Megaphone },
-          { to: "/results", label: "Results", icon: BarChart3 },
           { to: "/review", label: "Transcripts & Call Review", icon: Headphones },
-          { to: "/bot-doctor", label: "Bot Doctor", icon: Stethoscope },
         ],
       },
       { to: "/launch", label: "Launch A Campaign", icon: Rocket },
-      { to: "/tonight", label: "Autopilot", icon: CalendarClock },
       { to: "/ecosystem-view", label: "Ecosystem View", icon: Briefcase, sub: "Coming soon" },
-      { to: "/data", label: "Data & sync", icon: Database },
     ],
   },
 ];
@@ -161,7 +152,7 @@ export function LegacyMobileNav() {
   const { logout, session } = useAuth();
   const role = session?.role;
   const sourceGroups = role === "ecosystem"
-    ? [{ title: "", items: [GROUPS[0].items[3], GROUPS[0].items[0], { to: "/", label: "Campaign Overview", icon: LayoutDashboard, children: [{ to: "/results", label: "Results", icon: BarChart3 }] }] as NavItem[] }]
+    ? [{ title: "", items: [GROUPS[0].items[3], GROUPS[0].items[0], { to: "/", label: "Campaign Overview", icon: LayoutDashboard }] as NavItem[] }]
     : GROUPS;
   const groups = sourceGroups.map((g) => ({
     ...g,
@@ -176,10 +167,10 @@ export function LegacyMobileNav() {
       })
       .map((item) => ({
         ...item,
-        children: item.children?.filter((c) => canAccess(role, c.to, session?.email)),
+        children: item.children?.filter((c) => canAccess(role, c.to)),
       }))
       .filter(
-        (item) => canAccess(role, item.to, session?.email) || (item.children && item.children.length > 0),
+        (item) => canAccess(role, item.to) || (item.children && item.children.length > 0),
       ),
   })).filter((g) => g.items.length > 0);
 
@@ -266,7 +257,7 @@ export function LegacyMobileNav() {
           ))}
         </nav>
 
-        {canAccess(role, SETTINGS.to, session?.email) && (
+        {canAccess(role, SETTINGS.to) && (
           <div className="border-t px-3 py-2">
             {(() => {
               const item = SETTINGS;

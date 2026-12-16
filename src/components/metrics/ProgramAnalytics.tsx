@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
@@ -33,8 +32,7 @@ import { NoDataState, LoadingState, ErrorState } from "@/components/EmptyState";
 import { DropAnalysisHeatmap } from "@/components/metrics/DropAnalysisHeatmap";
 import { NorthStarMetrics } from "@/components/metrics/NorthStarMetrics";
 import { NorthStarTrend } from "@/components/metrics/NorthStarTrend";
-import { fetchFunnelCallIds, type AggregatePayload } from "@/lib/snapshot.functions";
-import { fetchV2SyncStatus } from "@/lib/campaign-v2.functions";
+import { fetchFunnelCallIds } from "@/lib/snapshot.functions";
 import { fetchAllReviewedCallIds } from "@/lib/review.functions";
 import { useAuth } from "@/auth/context";
 import type { OverviewFilterValue } from "@/components/metrics/OverviewFilters";
@@ -85,33 +83,6 @@ const tooltipStyle = {
   },
 } as const;
 
-function PilotEmptyState({ config, data, filters, campaign, onClearFilters }: { config: ProgramConfig; data?: AggregatePayload; filters: OverviewFilterValue; campaign?: string | null; onClearFilters?: () => void }) {
-  const fn = useServerFn(fetchV2SyncStatus);
-  const sync = useQuery({ queryKey: ["v2-sync-status", config.id], queryFn: () => fn({ data: { program: config.id } }), staleTime: 60_000, retry: 1 });
-  const filtered = filters.state !== "all" || !!filters.dateFrom || !!filters.dateTo || filters.channel !== "all" || !!campaign || (config.id !== "dkb" && filters.campaignType !== "all");
-  const last = sync.data?.lastSyncedAt ?? data?.lastSyncedAt ?? null;
-  const incomplete = !!sync.data?.syncIncomplete || sync.data?.status === "partial" || sync.data?.status === "error" || data?.syncStatus === "partial" || data?.syncStatus === "error";
-  const readFailed = !!data?.error || sync.isError;
-  const title = readFailed ? "Call data could not be loaded" : filtered ? "No calls match these filters" : incomplete ? "The latest sync is incomplete" : last ? "No call rows in this source" : "No sync has completed";
-  const body = readFailed
-    ? "The campaign source did not return usable data. Use Refresh to try again; this is a read/sync issue, not a concurrency limit."
-    : filtered
-      ? "No calls match the selected date, district, campaign, or channel. Clear filters to check the wider dataset."
-      : incomplete
-        ? "Some source rows could not be imported, so this view can be empty or incomplete. The source pipeline must complete successfully before those rows can appear."
-        : last
-          ? "The source has synced, but it currently contains no call rows for this program."
-          : "There is no completed pipeline sync timestamp for this program yet, so no campaign rows are available here.";
-  return <Panel title={title}>
-    <div className="space-y-3 py-4 text-sm text-muted-foreground">
-      <p>{body}</p>
-      {filtered && incomplete && <p className="text-amber-600 dark:text-amber-400">The latest sync is also incomplete, so missing source rows may be contributing.</p>}
-      <p className="text-xs">{last ? `Last recorded sync: ${new Date(last).toLocaleString()}.` : "No pipeline sync timestamp is recorded."} Concurrency only allocates calling capacity; it does not create or filter Overview rows.</p>
-      {filtered && onClearFilters && <Button variant="outline" size="sm" onClick={onClearFilters}>Clear filters</Button>}
-    </div>
-  </Panel>;
-}
-
 export interface ProgramAnalyticsProps {
   config: ProgramConfig;
   filters: OverviewFilterValue;
@@ -124,8 +95,6 @@ export interface ProgramAnalyticsProps {
     region: string | null;          // 'GZB' | 'KA' | null = all
     label: string;                  // e.g. "vs GZB avg"
   };
-  /** Campaign Overview V2 pilot wording (gated by the caller). */
-  pilot?: boolean;
 }
 
 export function ProgramAnalytics({
@@ -134,7 +103,6 @@ export function ProgramAnalytics({
   onClearFilters,
   campaign,
   comparison,
-  pilot,
 }: ProgramAnalyticsProps) {
   const isDkb = config.id === "dkb";
   const navigate = useNavigate();
@@ -231,7 +199,6 @@ export function ProgramAnalytics({
   if (isEmpty) {
     const reason =
       data?.emptyReason ?? (hasActiveFilters ? "no_results" : "no_connections");
-    if (pilot) return <PilotEmptyState config={config} data={data} filters={filters} campaign={campaign} onClearFilters={onClearFilters} />;
     return (
       <NoDataState
         reason={reason}
@@ -344,7 +311,6 @@ export function ProgramAnalytics({
             comparisonLabel={comparisonLabel}
             onFunnelStageClick={handleStageClick}
             stageDurations={stageDurations}
-            pilot={pilot}
           />
         ) : (
           <KkbOverviewMetrics

@@ -69,11 +69,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/auth/context";
 import { UnifiedBluedots } from "@/components/user/UnifiedBluedots";
-import { UnifiedBluedotsV2 } from "@/components/user/UnifiedBluedotsV2";
-import { isBlueDotsV2Pilot } from "@/auth/permissions";
 import { AggregatorBluedots } from "@/components/user/AggregatorBluedots";
 import { CoordinatorBluedots } from "@/components/user/CoordinatorBluedots";
-import { RegistryPage } from "@/components/v2/registry/RegistryPage";
 
 export const Route = createFileRoute("/user-level-analysis")({
   head: () => ({ meta: [
@@ -126,8 +123,7 @@ function MetricTile({
 
 function UserLevelAnalysis() {
   const { session } = useAuth();
-  if (isBlueDotsV2Pilot(session?.email)) return <RegistryPage />;
-  if (session?.role === "admin") return <AdminDistrictBluedots email={session.email} district={session.district} />;
+  if (session?.role === "admin") return <AdminDistrictBluedots district={session.district} />;
   if (session?.role === "owner" && session.district) {
     return <AggregatorBluedots orgName={session.nodeName ?? "Your organisation"} district={session.district} />;
   }
@@ -135,22 +131,19 @@ function UserLevelAnalysis() {
     return <CoordinatorBluedots coordName={session.nodeName ?? "My list"} district={session.district} />;
   }
   if ((session?.role === "jfc" || session?.role === "jfc_readonly" || session?.role === "user") && session.district) {
-    if (isBlueDotsV2Pilot(session.email)) return <UnifiedBluedotsV2 district={session.district} readOnly={session.role === "jfc_readonly"} />;
     return <UnifiedBluedots district={session.district} readOnly={session.role !== "jfc"} />;
   }
-  // The V2 pilot email keeps the district V2 page in any role (e.g. admin); LiveBluedots returns the whole instance in one response and fails.
-  if (session?.district && isBlueDotsV2Pilot(session.email)) return <UnifiedBluedotsV2 district={session.district} readOnly={session.role === "jfc_readonly"} />;
   return <LiveBluedots />;
 }
 
-function AdminDistrictBluedots({ email, district }: { email: string; district?: string | null }) {
+function AdminDistrictBluedots({ district }: { district?: string | null }) {
   const [selected, setSelected] = useState(() => /hubli|dharwad|karnataka|^ka$/i.test(district ?? "") ? "Hubli-Dharwad" : "Ghaziabad");
   return <div className="space-y-4">
     <div className="max-w-xs"><Select value={selected} onValueChange={setSelected}>
       <SelectTrigger aria-label="District"><SelectValue /></SelectTrigger>
       <SelectContent><SelectItem value="Ghaziabad">Ghaziabad</SelectItem><SelectItem value="Hubli-Dharwad">Hubli-Dharwad</SelectItem></SelectContent>
     </Select></div>
-    {isBlueDotsV2Pilot(email) ? <UnifiedBluedotsV2 district={selected} /> : <UnifiedBluedots district={selected} />}
+    <UnifiedBluedots district={selected} />
   </div>;
 }
 

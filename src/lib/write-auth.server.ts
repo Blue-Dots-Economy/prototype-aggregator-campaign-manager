@@ -1,7 +1,6 @@
 import { getCookie } from "@tanstack/react-start/server";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { assertWritableRole } from "@/auth/write-policy";
-import { isBlueDotsV2Pilot } from "@/auth/permissions";
 
 const LEGACY_EMAILS = ["admin@bluedots.com", "sanketika@bluedots.com", "aggregator-coordinator@bluedots.com", "aggregator-owner@bluedots.com", "ecosystem@bluedots.com"];
 const COORDINATOR_ISSUER = "https://auth-bluedots.bluedotseconomy.org/auth/realms/bluedots";
@@ -100,15 +99,5 @@ export async function requireLaunch(): Promise<string> {
   try { email = await verifySessionEmail(); } catch { throw new Error("Unauthorized"); }
   const { data: actor, error } = await findActor(email);
   if (error || !actor || actor.active !== true || !["admin", "jfc"].includes(actor.role)) throw new Error("Unauthorized");
-  return email;
-}
-
-/**
- * Features added for Gaurav's pilot (Raya results, Calls overview, Bot Doctor, Autopilot, Data & sync)
- * are his login only, whatever the role: other admins and roles are refused here, on the server.
- */
-export async function requirePilot(): Promise<string> {
-  const email = await requireSessionRead();
-  if (!isBlueDotsV2Pilot(email)) throw new Error("Unauthorized");
   return email;
 }

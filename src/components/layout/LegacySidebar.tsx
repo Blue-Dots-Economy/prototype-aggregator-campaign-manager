@@ -1,4 +1,3 @@
-// The layout every login except the pilot sees: restored as it was before the pilot navigation (cf0cff4).
 import { useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
@@ -13,10 +12,6 @@ import {
   ChevronDown,
   ChevronRight,
   Radar,
-  Database,
-  BarChart3,
-  Stethoscope,
-  CalendarClock,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -45,15 +40,11 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
         icon: LayoutDashboard,
         children: [
           { to: "/campaigns", label: "Campaign Level Analysis", icon: Megaphone },
-          { to: "/results", label: "Results", icon: BarChart3 },
           { to: "/review", label: "Transcripts & Call Review", icon: Headphones },
-          { to: "/bot-doctor", label: "Bot Doctor", icon: Stethoscope },
         ],
       },
       { to: "/launch", label: "Launch A Campaign", icon: Rocket },
-      { to: "/tonight", label: "Autopilot", icon: CalendarClock },
       { to: "/ecosystem-view", label: "Ecosystem View", icon: Briefcase, sub: "Coming soon" },
-      { to: "/data", label: "Data & sync", icon: Database },
     ],
   },
 ];
@@ -160,13 +151,13 @@ export function LegacySidebar() {
       })
       .map((item) => ({
         ...item,
-        children: item.children?.filter((c) => canAccess(role, c.to, session?.email)),
+        children: item.children?.filter((c) => canAccess(role, c.to)),
       }))
       .filter(
-        (item) => canAccess(role, item.to, session?.email) || (item.children && item.children.length > 0),
+        (item) => canAccess(role, item.to) || (item.children && item.children.length > 0),
       ),
   })).filter((g) => g.items.length > 0);
-  const showSettings = canAccess(role, SETTINGS.to, session?.email);
+  const showSettings = canAccess(role, SETTINGS.to);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const programLocked = pathname === "/user-level-analysis";
 

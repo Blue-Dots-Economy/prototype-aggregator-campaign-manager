@@ -1,4 +1,3 @@
-// The layout every login except the pilot sees: restored as it was before the pilot navigation (cf0cff4).
 import { Upload, Rocket, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProgram } from "@/programs/context";
@@ -12,15 +11,12 @@ import {
   useAutoFreshness,
 } from "@/programs/useProgramAggregates";
 import { ConcurrencyChip } from "@/components/ConcurrencyChip";
-import { isBlueDotsV2Pilot } from "@/auth/permissions";
-import { PilotSyncLabel } from "@/components/layout/PilotSyncLabel";
 
 export function LegacyTopBar() {
   const { config } = useProgram();
   const { session } = useAuth();
   const canDirectLaunch = session?.role === "admin" || session?.role === "jfc";
   const readOnly = session?.role === "jfc_readonly" || session?.role === "voicera";
-  const pilot = isBlueDotsV2Pilot(session?.email);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isUserOverview = pathname === "/user-level-analysis";
   const sync = useSyncProgram(config.id);
@@ -48,12 +44,11 @@ export function LegacyTopBar() {
       <div className="flex items-center gap-2 ml-auto">
         {!isUserOverview && (
           <>
-            <ConcurrencyChip explain={pilot} />
+            <ConcurrencyChip />
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft text-brand px-3 py-1 text-xs font-medium">
               <span className="h-1.5 w-1.5 rounded-full bg-brand" />
               {config.label} program
             </span>
-            {pilot ? <PilotSyncLabel programId={config.id} syncing={isSyncing} /> : (
             <span
               className={`text-xs ${
                 isSyncing
@@ -66,7 +61,6 @@ export function LegacyTopBar() {
             >
               {isSyncing ? "Updating…" : `Updated ${ago}`}
             </span>
-            )}
             {session?.role !== "voicera" && <Button
               variant="outline"
               size="sm"

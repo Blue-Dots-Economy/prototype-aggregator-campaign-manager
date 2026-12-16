@@ -13,9 +13,6 @@ import { fetchEcosystemData } from "@/lib/ecosystem.functions";
 import { PageHeader } from "@/components/explain/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { relativeAge } from "@/components/ecosystem/ecosystemHelpers";
-import { useAuth } from "@/auth/context";
-import { isBlueDotsV2Pilot } from "@/auth/permissions";
-import { SupplyDemandPage } from "@/components/v2/registry/SupplyDemandPage";
 
 export const Route = createFileRoute("/ecosystem-view")({
   component: EcosystemView,
@@ -32,11 +29,6 @@ export const Route = createFileRoute("/ecosystem-view")({
 });
 
 function EcosystemView() {
-  const { session } = useAuth();
-  return isBlueDotsV2Pilot(session?.email) ? <SupplyDemandPage /> : <LegacyEcosystemView />;
-}
-
-function LegacyEcosystemView() {
   const [region, setRegion] = useState<RegionValue>({
     state: REGION_TREE[0].state,
     district: REGION_TREE[0].districts[0],

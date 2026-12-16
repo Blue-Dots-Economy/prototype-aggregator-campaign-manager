@@ -63,9 +63,6 @@ import { previewMasterCohort, createMasterBatch, type MasterFilters } from "@/li
 import { detectRegionFromFilename, languageMismatch, languageOf, parseCsv } from "@/lib/launch-safety";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useExplain } from "@/components/explain/ExplainContext";
-import { BatchSizeChoice, RetriesTimeline, SafetyChecklist, SplitLaunch, WindowPresets } from "@/components/v2/launch/LaunchPilot";
-import { evaluateChecklist } from "@/lib/v2/launch-plan";
 import { hasHubliLaunchMarker, rayaLaunchRefusal } from "@/lib/raya-launch-policy";
 
 export const Route = createFileRoute("/launch")({
@@ -152,11 +149,6 @@ function LaunchWizard() {
   const [stopped, setStopped] = useState(false);
   const [leaveOutRepeats, setLeaveOutRepeats] = useState(true);
   const [scheduleNote, setScheduleNote] = useState<string | null>(null);
-  const [splitLocked, setSplitLocked] = useState(false);
-  const [splitRunning, setSplitRunning] = useState(false);
-  // Pilot only: safety checklist, window presets, retries timeline and batch split.
-  const explain = useExplain();
-  const [batchSize, setBatchSize] = useState<number | null>(null);
   const WINDOW_ENDED = "Today's calling window has ended. Go back to Schedule and pick a new time.";
   const windowEnded = scheduleNote === WINDOW_ENDED;
   const { session } = useAuth();
@@ -200,29 +192,6 @@ function LaunchWizard() {
     return `${program.toUpperCase()}_${lang}_${intentTag ? intentTag + "_" : ""}Day${dayNum}`;
   }, [program, regionInfo.language, region, campaignDay, source, cohortIntent]);
 
-  const batchCount = explain && source === "upload" && batchSize ? Math.max(1, Math.ceil(uploadRows.length / batchSize)) : 1;
-  const checks = evaluateChecklist({
-    source,
-    calledBeforeCount: report?.calledBeforeCount ?? 0,
-    calledBeforeError: report?.calledBeforeError ?? null,
-    leaveOutRepeats,
-    wrongLanguage,
-    languageNote: regionUnknownForPick ? `All regions picked: check that every person speaks ${botLang}.` : null,
-    invalidRows: report?.invalid ?? 0,
-    repeatsLeftOut: (report?.valid ?? 0) - uploadRows.length,
-    missingCols: report?.missingCols.length ?? 0,
-    proceedInvalid,
-    lines: concurrency,
-    batches: batchCount,
-    available,
-    usageUnknown,
-    cap,
-    startTime: schedule.startTime,
-    endTime: schedule.endTime,
-    days: schedule.days,
-    windowEnded,
-  });
-  const checksOk = !explain || checks.every((c) => c.ok);
 
   useEffect(() => {
     if (source === "cohort" && !seekers && !seekersLoading && !seekersError) {
@@ -306,7 +275,6 @@ function LaunchWizard() {
     }
     if (step === 3) return schedule.startTime < schedule.endTime && schedule.days.length > 0;
     if (step === 5 && windowEnded) return false;
-    if (step === 5 && !checksOk) return false;
     if (step === 4) {
       if (!(concurrency > 0 && maxRetries >= 0 && retryAfterHrs > 0)) return false;
       if (usageUnknown) return false;
@@ -314,7 +282,7 @@ function LaunchWizard() {
       return true;
     }
     return true;
-  }, [step, program, agentId, launchAgents, report, validating, proceedInvalid, schedule, concurrency, maxRetries, retryAfterHrs, available, usageUnknown, source, seekers, seekersLoading, seekersError, cohortContacts.length, pickCount, region, windowEnded, checksOk]);
+  }, [step, program, agentId, launchAgents, report, validating, proceedInvalid, schedule, concurrency, maxRetries, retryAfterHrs, available, usageUnknown, source, seekers, seekersLoading, seekersError, cohortContacts.length, pickCount, region, windowEnded]);
 
   const pickFilters = (): MasterFilters => ({
     program,
@@ -801,7 +769,6 @@ function LaunchWizard() {
 
       {step === 3 && (
         <Panel title="Step 4 · Schedule" description="Days, time window, and timezone for the call window">
-          {explain && <div className="max-w-xl"><WindowPresets value={schedule} onChange={setSchedule} /></div>}
           <div className="max-w-xl"><ScheduleEditor value={schedule} onChange={setSchedule} /></div>
         </Panel>
       )}
@@ -884,15 +851,12 @@ function LaunchWizard() {
               Pending = new / not-yet-called contacts. Add Unanswered or Failed to also re-call those from a previous run.
             </p>
           </div>
-          {explain && <RetriesTimeline schedule={schedule} maxRetries={maxRetries} retryAfterHrs={retryAfterHrs} />}
-          {explain && source === "upload" && <BatchSizeChoice value={batchSize} onChange={setBatchSize} people={uploadRows.length} lines={concurrency} />}
 
         </Panel>
       )}
 
       {step === 5 && (
         <Panel title="Step 6 · Review" description="Confirm everything before sending to Raya">
-          {explain && <SafetyChecklist items={checks} />}
           <div className="grid gap-3 sm:grid-cols-2 text-sm max-w-3xl">
             <Field label="Program" value={config.label} />
             <Field label="Agent" value={agentName || agentId} mono />
@@ -970,7 +934,6 @@ function LaunchWizard() {
           <div className="space-y-4 max-w-xl">
             {!requested && !batchId && !launching && (
               <div className="space-y-3">
-                {!splitLocked && (
                 <Button
                   onClick={requestCampaign}
                   className="bg-brand text-brand-foreground hover:bg-brand/90 gap-1.5"
@@ -979,24 +942,9 @@ function LaunchWizard() {
                 >
                   {requesting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Rocket className="h-4 w-4" />} Request campaign
                 </Button>
-                )}
-                {canDirectLaunch && batchCount > 1 ? (
-                  <SplitLaunch
-                    contacts={buildContacts()}
-                    size={batchSize ?? uploadRows.length}
-                    base={batchName}
-                    agentId={agentId}
-                    start={{ schedule: { timezone: schedule.timezone, start_time: schedule.startTime, end_time: schedule.endTime, days: schedule.days }, maxRetries, retryAfterHrs, concurrency, selectedStatuses: selectedStatuses.length ? selectedStatuses : ["Pending"] }}
-                    record={{ program, agentName, campaignDay, campaignDate, campaignType, language: regionInfo.language, cityCampaign: regionInfo.city, region }}
-                    disabled={createUncertain || requesting || wrongLanguage || windowEnded || !checksOk}
-                    beforeLaunch={() => { const ok = checkPassedStart(); if (!ok) toast.error("The start time had passed. Check the new time and launch again."); return ok; }}
-                    onUsageChange={refreshUsage}
-                    onLock={() => setSplitLocked(true)}
-                    onRunningChange={setSplitRunning}
-                  />
-                ) : canDirectLaunch && (
+                {canDirectLaunch && (
                   <div className="space-y-1">
-                    <Button onClick={() => setConfirmOpen(true)} variant="outline" className="gap-1.5" disabled={createUncertain || requesting || wrongLanguage || windowEnded || !checksOk}>
+                    <Button onClick={() => setConfirmOpen(true)} variant="outline" className="gap-1.5" disabled={createUncertain || requesting || wrongLanguage || windowEnded}>
                       <Rocket className="h-4 w-4" /> Launch campaign
                     </Button>
                     <p className="text-xs text-muted-foreground">Launch now (skips the request queue)</p>
@@ -1087,7 +1035,7 @@ function LaunchWizard() {
       )}
 
       <div className="flex items-center justify-between">
-        <Button variant="outline" onClick={back} disabled={step === 0 || launching || splitLocked}>
+        <Button variant="outline" onClick={back} disabled={step === 0 || launching}>
           <ChevronLeft className="mr-1 h-4 w-4" /> Back
         </Button>
         {step < STEPS.length - 1 ? (
@@ -1095,7 +1043,7 @@ function LaunchWizard() {
             Next <ChevronRight className="ml-1 h-4 w-4" />
           </Button>
         ) : (
-          <Button variant="outline" disabled={splitRunning} onClick={() => { fileValidationRef.current++; setStep(0); setBatchId(null); setStartStatus(null); setStartPending(false); setCreateUncertain(false); setValidating(false); setFile(null); setParsed(null); setReport(null); setRequested(false); setLaunchError(null); setSource("upload"); setStopped(false); setLeaveOutRepeats(true); setScheduleNote(null); setSplitLocked(false); }}>
+          <Button variant="outline" onClick={() => { fileValidationRef.current++; setStep(0); setBatchId(null); setStartStatus(null); setStartPending(false); setCreateUncertain(false); setValidating(false); setFile(null); setParsed(null); setReport(null); setRequested(false); setLaunchError(null); setSource("upload"); setStopped(false); setLeaveOutRepeats(true); setScheduleNote(null); }}>
             Start over
           </Button>
         )}

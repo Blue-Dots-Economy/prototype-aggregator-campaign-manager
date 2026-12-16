@@ -10,7 +10,6 @@ import { getBatchLiveDetail } from "./raya-live.functions";
 import * as master from "./master-cohort.functions";
 import { recordLaunchedBatch } from "./launched-batches.functions";
 import { setExportTarget } from "./raya-export.functions";
-import { requireAutopilotRead } from "./autopilot/access.server";
 beforeEach(() => { vi.resetAllMocks(); auth.launch.mockRejectedValue(new Error("Unauthorized")); auth.admin.mockRejectedValue(new Error("Unauthorized")); });
 describe("audit endpoint access", () => {
   for (const [name, fn, data] of [
@@ -30,10 +29,6 @@ describe("audit endpoint access", () => {
   it("export target settings require admin", async () => {
     await expect(setExportTarget({ data: { program: "kkb", sheetUrlOrId: "invalid" } })).rejects.toThrow("Unauthorized");
     expect(auth.admin).toHaveBeenCalledOnce();
-  });
-  it("Autopilot read denies non-admin before any registry read", async () => {
-    await expect(requireAutopilotRead()).rejects.toThrow("Unauthorized");
-    expect(auth.admin).toHaveBeenCalledOnce(); expect(auth.read).not.toHaveBeenCalled();
   });
   it("no longer exposes the unbounded private master resolver", () => {
     expect(master).not.toHaveProperty("resolveMasterCohort");

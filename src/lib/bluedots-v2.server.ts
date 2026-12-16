@@ -1,9 +1,6 @@
 // My Blue Dots V2 pilot: additive, read-only district extras. Never returns participant rows.
-import { jwtVerify } from "jose";
-import { getCookie } from "@tanstack/react-start/server";
-import { blueDotsClient, blueDotsScope } from "./blue-dots-auth.server";
+import { blueDotsClient } from "./blue-dots-auth.server";
 import { loadCoordinatorQrs, type QrRow } from "./scoped-seekers.server";
-import { isBlueDotsV2Pilot } from "@/auth/permissions";
 import { maskCoordinatorName } from "./mask-name";
 
 import { aggregateV2Seekers, v2DateInScope, type V2User, type V2Profile, type V2Apply, type V2Modes } from "./bluedots-v2.model";
@@ -20,18 +17,6 @@ export type V2District = {
   qrsCapped: boolean;
   qrsFailed: boolean;
 };
-
-/** Same signed credential + registry scope as every Blue Dots read, plus the pilot allow-list. */
-export async function requireV2Pilot(instance: string) {
-  const scoped = await blueDotsScope({ instance });
-  if (scoped.aggregatorId || scoped.coordinatorId) throw new Error("Unauthorized");
-  const secret = process.env.BD_SESSION_SECRET;
-  const token = getCookie("bd_session");
-  if (!secret || !token) throw new Error("Unauthorized");
-  const { payload } = await jwtVerify(token, new TextEncoder().encode(secret), { algorithms: ["HS256"] });
-  if (typeof payload.email !== "string" || !isBlueDotsV2Pilot(payload.email)) throw new Error("Unauthorized");
-  return scoped.instance;
-}
 
 type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 /** Bounded keyset paging: steps from the last row returned, so concurrent inserts cannot shift pages. */

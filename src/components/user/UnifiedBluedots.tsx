@@ -1,7 +1,7 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronDown, ChevronRight, LoaderCircle, MapPin, RefreshCw, Sparkles, Users, AlertTriangle, PauseCircle, X, Download, Info, Search } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronRight, LoaderCircle, MapPin, RefreshCw, Sparkles, Users, AlertTriangle, PauseCircle, X, Download, Info, Search } from "lucide-react";
 import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,8 +26,8 @@ const fmt = (n: number) => n.toLocaleString("en-IN");
 type Level = "org" | "coord";
 type Agg = { id: string; name: string; ids: string[]; c?: ArmCounts };
 type View = "seeker" | "provider";
-function Seg<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
-  return <div className="inline-flex rounded-lg border bg-muted/40 p-0.5" role="group">{options.map(([v, t]) => <Button key={v} variant="ghost" aria-pressed={value === v} onClick={() => onChange(v)} className={cn("h-auto rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-transparent", value === v && "bg-background text-foreground shadow-sm hover:bg-background")}>{t}</Button>)}</div>;
+function Seg<T extends string>({ value, options, onChange, size = "sm" }: { value: T; options: [T, string][]; onChange: (v: T) => void; size?: "sm" | "lg" }) {
+  return <div className="inline-flex rounded-lg border bg-muted/40 p-0.5" role="group">{options.map(([v, t]) => <Button key={v} variant="ghost" aria-pressed={value === v} onClick={() => onChange(v)} className={cn("h-auto rounded-md font-medium text-muted-foreground hover:bg-transparent", size === "lg" ? "px-4 py-1.5 text-sm font-semibold" : "px-2.5 py-1 text-xs", value === v && "bg-background text-foreground shadow-sm hover:bg-background")}>{t}</Button>)}</div>;
 }
 function Num({ n, tone = "" }: { n?: number; tone?: string }) {
   return <td className={cn(td, n ? tone : "text-muted-foreground")}>{n === undefined ? "…" : fmt(n)}</td>;
@@ -85,13 +85,14 @@ function ProviderRows({ instance, coordId, loc }: { instance: string; coordId: s
 }
 type Filters = { time: "all" | "custom" | "last_15_days" | "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month"; signal: "all" | ScopedSeekerRow["profileSignal"]; status: "all" | Status };
 
-function FilterMenu<T extends string>({ label, value, options, onValueChange, active = value !== "all" }: { label: string; value: T; options: [T, string][]; onValueChange: (v: T) => void; active?: boolean }) {
+function FilterMenu<T extends string>({ label, value, options, onValueChange, active = value !== "all", size = "sm" }: { label: string; value: T; options: [T, string][]; onValueChange: (v: T) => void; active?: boolean; size?: "sm" | "lg" }) {
   const selected = options.find(([v]) => v === value)?.[1] ?? value;
+  const lg = size === "lg";
   return <DropdownMenu>
     <DropdownMenuTrigger asChild>
-      <Button variant="outline" className={cn("inline-flex h-auto items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 text-[13px] shadow-none", active && "border-primary/30 bg-primary/10 text-foreground")}>
-        <span className={cn("text-xs text-muted-foreground", active && "text-primary/80")}>{label}</span>
-        <span>{selected}</span><ChevronDown className="h-3 w-3 opacity-60" />
+      <Button variant="outline" aria-label={`${label}: ${selected}`} className={cn("inline-flex h-auto items-center gap-1.5 rounded-lg border bg-muted/40 shadow-none", lg ? "gap-2 border-primary/40 bg-primary/10 px-3.5 py-2 text-base font-extrabold text-foreground" : "px-2.5 py-1.5 text-[13px]", !lg && active && "border-primary/30 bg-primary/10 text-foreground")}>
+        {lg ? <CalendarDays className="h-4 w-4 text-primary" /> : <span className={cn("text-xs text-muted-foreground", active && "text-primary/80")}>{label}</span>}
+        <span>{selected}</span><ChevronDown className={cn("opacity-60", lg ? "h-4 w-4" : "h-3 w-3")} />
       </Button>
     </DropdownMenuTrigger>
     <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
@@ -406,6 +407,7 @@ const HELP = {
   providers: "MSMEs (shops, small businesses, companies) who signed up in the selected period. Each business is counted once.",
   providerActive: "New MSMEs from this period with at least one live job posting right now.",
   providerInactive: "New MSMEs from this period with no live job posting yet. With a live job + No live job yet = New MSMEs.",
+  providerPosts: "Job postings that are live right now from the new MSMEs of this period.",
   employerOpenings: "People wanted on the live postings of the new MSMEs from this period. One posting can ask for several people.",
   msmes: "MSMEs with at least one live job posting right now, whenever they joined. Each business is counted once.",
   periodMsmes: "MSMEs with at least one live job posting created in the selected period. Each business is counted once.",
@@ -424,25 +426,34 @@ function Head({ label, help }: { label: string; help: string }) {
   return <th scope="col" className="px-3 py-2 text-right font-medium tabular-nums"><span className="inline-flex items-center gap-1">{label}<Tip text={help} /></span></th>;
 }
 type Step = { label: string; value: number | null; help: string; note?: string };
-/** One card, steps left to right; each step shows its share of the first step. */
-function Funnel({ title, steps }: { title: string; steps: Step[] }) {
-  const base = steps[0]?.value ?? 0;
+/** Card title: what the card counts, then the period as a bold chip so nobody misreads the window. */
+function CardTitle({ label, period }: { label: string; period: string }) {
+  return <h2 className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{label}<span className="rounded-md bg-primary/15 px-2 py-0.5 text-sm font-extrabold normal-case tracking-normal text-foreground">{period}</span></h2>;
+}
+const FUNNEL_TONES = ["bg-primary/20", "bg-primary/15", "bg-primary/10", "bg-primary/[0.06]"];
+// Chevron segments on wide screens: every step but the first has a notch on its left, every step but the last a point on its right.
+const CHEVRON = "md:[clip-path:polygon(0_0,calc(100%-16px)_0,100%_50%,calc(100%-16px)_100%,0_100%,16px_50%)]";
+const CHEVRON_FIRST = "md:[clip-path:polygon(0_0,calc(100%-16px)_0,100%_50%,calc(100%-16px)_100%,0_100%)]";
+const CHEVRON_LAST = "md:[clip-path:polygon(0_0,100%_0,100%_100%,0_100%,16px_50%)]";
+/** Horizontal funnel, steps left to right; each step says how it follows from the one before. */
+function Funnel({ label, period, steps, footnote }: { label: string; period: string; steps: Step[]; footnote?: ReactNode }) {
   return <div className="overflow-hidden rounded-xl border bg-card">
-    <h2 className="border-b px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{title}</h2>
-    <div className="grid grid-cols-2 gap-px bg-border md:grid-cols-4">
-      {steps.map((st, i) => <div key={st.label} className="bg-card p-4">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">{i > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0" />}{st.label}<Tip text={st.help} /></div>
-        <div className="mt-1 text-2xl font-bold tabular-nums">{st.value === null ? "…" : fmt(st.value)}</div>
-        <div className="mt-3.5 text-[11px] text-muted-foreground tabular-nums">{st.note ?? (i === 0 ? "Starting point" : base && st.value !== null ? `${Math.round(st.value / base * 100)}% of ${steps[0].label.toLowerCase()}` : "—")}</div>
-      </div>)}
-    </div>
+    <CardTitle label={label} period={period} />
+    <ol className="flex flex-col gap-1 p-3 md:flex-row md:gap-0">
+      {steps.map((st, i) => <li key={st.label} className={cn("min-w-0 flex-1 rounded-lg px-4 py-3 md:rounded-none md:py-4", i > 0 && "md:-ml-2 md:pl-8", i < steps.length - 1 && "md:pr-8", FUNNEL_TONES[i] ?? FUNNEL_TONES[FUNNEL_TONES.length - 1], i === 0 ? CHEVRON_FIRST : i === steps.length - 1 ? CHEVRON_LAST : CHEVRON)}>
+        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">{st.label}<Tip text={st.help} /></div>
+        <div className="mt-1 text-3xl font-bold tabular-nums">{st.value === null ? "…" : fmt(st.value)}</div>
+        {st.note && <div className="mt-1.5 text-[11px] leading-snug text-muted-foreground tabular-nums">{st.note}</div>}
+      </li>)}
+    </ol>
+    {footnote && <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">{footnote}</p>}
   </div>;
 }
 
 /** One card of headline numbers, side by side. */
-function Stats({ title, items }: { title: string; items: { label: string; value: string; help: string; note?: string }[] }) {
+function Stats({ label, period, items }: { label: string; period: string; items: { label: string; value: string; help: string; note?: string }[] }) {
   return <div className="overflow-hidden rounded-xl border bg-card">
-    <h2 className="border-b px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{title}</h2>
+    <CardTitle label={label} period={period} />
     <div className={cn("grid grid-cols-2 gap-px bg-border", items.length > 3 ? "md:grid-cols-4" : "md:grid-cols-3")}>
       {items.map(it => <div key={it.label} className="bg-card p-4">
         <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">{it.label}<Tip text={it.help} /></div>
@@ -521,13 +532,19 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
       <div className="flex items-center gap-3"><Freshness updatedAt={extrasQ.dataUpdatedAt ? new Date(extrasQ.dataUpdatedAt).toISOString() : null} error={live.refreshError} /><Button variant="outline" size="sm" onClick={() => { live.refresh(); void extrasQ.refetch(); }} disabled={extrasQ.isFetching}><RefreshCw className={cn("mr-2 h-4 w-4", extrasQ.isFetching && "animate-spin")} />Refresh</Button></div>
     </div>
 
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-3 py-3">
+      <Seg value={view} options={[["seeker", "Seekers"], ["provider", "MSMEs"]]} onChange={setView} size="lg" />
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Showing</span>
+        <FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} size="lg" />
+        {filters.time === "custom" && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Input type="date" aria-label="From date" value={custom.from} max={custom.to || undefined} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} className="h-9 w-36 text-xs" />to<Input type="date" aria-label="To date" value={custom.to} min={custom.from || undefined} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} className="h-9 w-36 text-xs" /></span>}
+      </div>
+    </div>
+
     <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card px-3 py-2.5">
       {instance === "UP" ? <FilterMenu label="District" value={area} options={[["all", "All UP"], ["gzb", "Ghaziabad"], ["tpa", "UP TPA"]]} onValueChange={setArea} /> : <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1 text-xs font-medium"><MapPin className="h-3.5 w-3.5" />{district}</span>}
-      <Seg value={view} options={[["seeker", "Seekers"], ["provider", "MSMEs"]]} onChange={setView} />
       <FilterMenu label="Level" value={level} options={[["org", "Organisation"], ["coord", "Coordinator"]]} onValueChange={setLevel} active={false} />
       {view === "seeker" && <FilterMenu label="Source" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Self sign-up"]]} onValueChange={setSource} />}
-      <FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} active={filters.time !== "last_15_days"} />
-      {filters.time === "custom" && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Input type="date" aria-label="From date" value={custom.from} max={custom.to || undefined} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} className="h-8 w-36 text-xs" />to<Input type="date" aria-label="To date" value={custom.to} min={custom.from || undefined} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} className="h-8 w-36 text-xs" /></span>}
       {qrOptions.length > 1 && <FilterMenu label="QR" value={qr} options={qrOptions} onValueChange={setQr} />}
       <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder="Find an organisation or coordinator" aria-label="Find an organisation or coordinator" className="h-8 w-full pl-7 text-xs sm:w-56" /></label>
       <span className="flex-1" />
@@ -535,19 +552,14 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false }: { dis
     </div>
 
     {view === "provider" ? <>
-      <Funnel title={`New MSMEs · ${periodLabel}`} steps={[
+      <Funnel label="MSME funnel" period={periodLabel} steps={[
         { label: "New MSMEs", value: E?.joined ?? null, help: HELP.providers, note: "Each business counted once" },
-        { label: "With a live job", value: E?.withLiveJob ?? null, help: HELP.providerActive, note: E ? `${fmt(E.withLiveJob)} of ${fmt(E.joined)} new MSMEs posted a live job` : undefined },
-        { label: "No live job yet", value: E ? E.joined - E.withLiveJob : null, help: HELP.providerInactive, note: E ? `${fmt(E.joined - E.withLiveJob)} of ${fmt(E.joined)} new MSMEs have no live job` : undefined },
-        { label: "Live vacancies", value: E?.openings ?? null, help: HELP.employerOpenings, note: E ? `On ${fmt(E.livePosts)} live postings by these MSMEs` : undefined },
-      ]} />
-      <Stats title={`Jobs posted · ${periodLabel}`} items={[
-        { label: "Unique MSMEs", value: ev(P?.periodMsmes), help: HELP.periodMsmes },
-        { label: "Live postings", value: ev(P?.periodLive), help: HELP.periodPosts },
-        { label: "Live vacancies", value: ev(P?.periodOpenings), help: HELP.vacancies },
-      ]} />
+        { label: "Posted a live job", value: E?.withLiveJob ?? null, help: HELP.providerActive, note: E ? `${E.joined ? Math.round(E.withLiveJob / E.joined * 100) : 0}% of new MSMEs · ${fmt(E.joined - E.withLiveJob)} have no live job yet` : undefined },
+        { label: "Live postings", value: E?.livePosts ?? null, help: HELP.providerPosts, note: E?.withLiveJob ? `${(E.livePosts / E.withLiveJob).toFixed(1)} per MSME with a live job` : undefined },
+        { label: "Live vacancies", value: E?.openings ?? null, help: HELP.employerOpenings, note: E?.livePosts ? `${(E.openings / E.livePosts).toFixed(1)} people wanted per posting` : undefined },
+      ]} footnote={E && P && (P.periodMsmes !== E.withLiveJob || P.periodLive !== E.livePosts || P.periodOpenings !== E.openings) ? `Counting MSMEs that joined earlier too, ${fmt(P.periodMsmes)} MSMEs have ${fmt(P.periodLive)} live postings created in this period, with ${fmt(P.periodOpenings)} vacancies.` : undefined} />
     </> : <>
-      <Stats title={`Seekers · ${periodLabel}`} items={[
+      <Stats label="Seekers" period={periodLabel} items={[
         { label: "Unique seekers joined", value: ev(T?.signedUp), help: HELP.seekers },
         { label: "Profiles created (unique)", value: ev(T?.started), help: HELP.people, note: T ? `${fmt(T.live)} live · ${fmt(T.started - T.live)} draft (not published yet)` : undefined },
         { label: "Live profiles missing location", value: ev(F && F.total - F.location), help: HELP.location },

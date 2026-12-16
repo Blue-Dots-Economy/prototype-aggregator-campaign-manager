@@ -1,4 +1,4 @@
-// Every login except the pilot must get the previous layout and no links to pilot-only pages.
+// Every login gets the legacy layout and no links to removed pages.
 import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -21,14 +21,13 @@ import { TermLabel } from "@/components/explain/TermLabel";
 const render = (role: string, email: string, p: string) => { auth.session = { role, email }; path.p = p; return renderToString(<QueryClientProvider client={new QueryClient()}><ThemeProvider><AppShell><div>page</div></AppShell></ThemeProvider></QueryClientProvider>); };
 const PILOT_LINKS = ['href="/results"', 'href="/calls"', 'href="/bot-doctor"', 'href="/tonight"', 'href="/data"', 'href="/glossary"'];
 describe("shell", () => {
-  for (const role of ["admin", "jfc", "jfc_readonly", "coordinator", "owner", "ecosystem", "user", "voicera"]) for (const p of ["/", "/campaigns", "/review", "/user-level-analysis", "/launch"]) it(`${role} ${p} other email: old layout, no pilot links`, () => {
+  for (const role of ["admin", "jfc", "jfc_readonly", "coordinator", "owner", "ecosystem", "user", "voicera"]) for (const p of ["/", "/campaigns", "/review", "/user-level-analysis", "/launch"]) it(`${role} ${p} old layout, no links to removed pages`, () => {
     const html = render(role, "someone@example.org", p);
     for (const l of PILOT_LINKS) expect(html, l).not.toContain(l);
     expect(html).toContain("page");
     expect(html).not.toContain("max-w-[1440px]");
   });
   it("other admin still has the old menu items", () => { const html = render("admin", "a@b.org", "/campaigns"); for (const l of ['href="/campaigns"', 'href="/review"', 'href="/launch"', 'href="/settings"', 'href="/user-level-analysis"']) expect(html, l).toContain(l); expect(html).toContain("Campaign Overview"); });
-  it("pilot gets the new layout with Calls overview and no Campaign overview", () => { const html = render("admin", "gaurav.khandelwal@ekstepplus.org", "/calls"); expect(html).toContain("max-w-[1440px]"); expect(html).toContain('href="/calls"'); expect(html).toContain("Full call report"); expect(html).not.toContain("Campaign overview"); });
   it("explanations only inside the pilot context", () => {
     const el = (v: boolean) => renderToString(<ExplainContext.Provider value={v}><MetricCard term="pickup-rate" value={5} /><PageHeader title="T" purpose="PURPOSE" sources={["raya"]} legacy={<h1>OLD</h1>} /><TermLabel id="pickup-rate" /></ExplainContext.Provider>);
     const off = el(false), on = el(true);

@@ -52,7 +52,7 @@ function LoginPage() {
     setPending(true);
     try {
       const s = await login(email, password);
-      if (s) navigate({ to: landingFor(s.role, s.email, s.district) });
+      if (s) navigate({ to: landingFor(s.role, s.district) });
       else setError(true);
     } catch {
       // Network or server failure: show the error instead of failing silently.

@@ -3,10 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
 import { resolveLogin } from "@/lib/reviewers.functions";
-import { fetchPilotSession } from "@/lib/pilot-session.functions";
 import { endSession, fetchSessionAlive } from "@/lib/session.functions";
-import { isBlueDotsV2Pilot } from "@/auth/permissions";
-import { isPilotSessionError, pilotSessionLost, PILOT_SESSION_NOTICE_KEY, resolvePilotHydration } from "@/auth/pilot-session";
+import { isPilotSessionError, pilotSessionLost, PILOT_SESSION_NOTICE_KEY } from "@/auth/pilot-session";
 
 const STORAGE_KEY = "rozgar-auth";
 const COOKIE_KEY = "rozgar_auth";
@@ -49,7 +47,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const resolve = useServerFn(resolveLogin);
-  const fetchPilot = useServerFn(fetchPilotSession);
   const endServerSession = useServerFn(endSession);
   const sessionRef = useRef<Session | null>(null);
   const logoutRef = useRef<() => Promise<void>>(async () => {});
@@ -81,14 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!raw) raw = readCookie(COOKIE_KEY);
           if (raw) {
             const parsed = JSON.parse(raw);
-            if (parsed?.email && isBlueDotsV2Pilot(parsed.email)) {
-              // A pilot's browser role is only a hint; the signed cookie and active registry row decide.
-              let verified: Session | null = null;
-              try { verified = await resolvePilotHydration(parsed, () => fetchPilot()); } catch { /* clear below */ }
-              if (cancelled) return;
-              if (verified) restore(verified, JSON.stringify(verified));
-              else clearStored();
-            } else if (parsed?.email && (parsed.role === "user" || parsed.role === "coordinator" || parsed.role === "jfc_readonly" || parsed.role === "voicera")) {
+            if (parsed?.email && (parsed.role === "user" || parsed.role === "coordinator" || parsed.role === "jfc_readonly" || parsed.role === "voicera")) {
               // Existing low-risk roles restore exactly as before.
               restore(parsed, raw);
             } else {

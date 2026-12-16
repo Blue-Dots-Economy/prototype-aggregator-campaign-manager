@@ -8,8 +8,6 @@ import {
   type OverviewFilterValue,
 } from "@/components/metrics/OverviewFilters";
 import { useAuth } from "@/auth/context";
-import { isBlueDotsV2Pilot } from "@/auth/permissions";
-import { pilotFilters } from "@/lib/campaign-v2-filters";
 import { registry } from "@/programs/registry";
 import { PageHeader } from "@/components/explain/PageHeader";
 
@@ -38,11 +36,9 @@ function Overview() {
     campaignType: "all",
     channel: "all",
   });
-  const pilot = isBlueDotsV2Pilot(session?.email);
-  const pf = pilot ? pilotFilters(config.id, filters) : null;
   const effectiveFilters: OverviewFilterValue = voicera
     ? { state: "KA", dateFrom: "2026-12-02", dateTo: null, campaignType: "all", channel: "all" }
-    : pf ? pf.filters : filters;
+    : filters;
   const query = useProgramAggregates(config, effectiveFilters);
 
   const filterRow = (
@@ -63,15 +59,9 @@ function Overview() {
         toolbar={filterRow}
         legacy={filterRow}
       />
-      {pf?.note && <p className="-mt-3 text-xs text-muted-foreground">{pf.note}</p>}
-      {pilot && isDkb && filters.channel === "inbound" && (
-        <p className="-mt-3 text-xs text-muted-foreground">Inbound shows provider call records from the DKB inbound line, using available city or language tags. These are not QR-registration totals.</p>
-      )}
       <ProgramAnalytics
         config={config}
         filters={effectiveFilters}
-        campaign={pf?.filters.campaign ?? undefined}
-        pilot={pilot}
         onClearFilters={voicera ? undefined : () =>
           setFilters({
             state: "all",

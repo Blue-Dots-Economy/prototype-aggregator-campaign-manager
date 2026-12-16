@@ -138,7 +138,7 @@ import { AppShell } from "../components/layout/AppShell";
 import { AuthProvider, useAuth } from "../auth/context";
 import { ThemeProvider } from "../lib/theme";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { canAccess, landingFor, canAccessAtlas, isBlueDotsV2Pilot } from "../auth/permissions";
+import { canAccess, landingFor, canAccessAtlas } from "../auth/permissions";
 import { signInTransition } from "../lib/reveal";
 
 
@@ -151,24 +151,15 @@ function AuthGate({ children }: { children: ReactNode }) {
   const isLogin = pathname === "/login" || pathname === "/auth/callback" || pathname === "/coordinator-login";
   const role = session?.role;
   const isAtlas = pathname === "/atlas" || pathname.startsWith("/atlas/");
-  const allowed = isPublic || isLogin || (isAtlas ? canAccessAtlas(role, session?.email) : canAccess(role, pathname, session?.email));
-
-  // Blue Dots look (styles.css html[data-ui="bd"]) only for the V2 pilot login.
-  const bdUi = isAuthenticated && isBlueDotsV2Pilot(session?.email);
-  useEffect(() => {
-    if (bdUi) document.documentElement.dataset.ui = "bd";
-    else delete document.documentElement.dataset.ui;
-  }, [bdUi]);
+  const allowed = isPublic || isLogin || (isAtlas ? canAccessAtlas(role, session?.email) : canAccess(role, pathname));
 
   useEffect(() => {
     if (!hydrated) return;
     if (!isAuthenticated && !isLogin && !isPublic) navigate({ to: "/login" });
     // The sign-in page navigates itself once its reveal circle covers the screen.
-    else if (isAuthenticated && isLogin && !signInTransition.active) navigate({ to: landingFor(role, session?.email, session?.district) });
-    else if (isAuthenticated && !allowed) navigate({ to: landingFor(role, session?.email, session?.district) });
-    // The pilot's first page is Home; the old overview link is already hidden for him.
-    else if (isAuthenticated && pathname === "/" && landingFor(role, session?.email) === "/home") navigate({ to: "/home" });
-  }, [hydrated, isAuthenticated, isPublic, isLogin, allowed, role, navigate, pathname, session?.email, session?.district]);
+    else if (isAuthenticated && isLogin && !signInTransition.active) navigate({ to: landingFor(role, session?.district) });
+    else if (isAuthenticated && !allowed) navigate({ to: landingFor(role, session?.district) });
+  }, [hydrated, isAuthenticated, isPublic, isLogin, allowed, role, navigate, session?.district]);
 
   if (!hydrated) return null;
   if (isPublic || isLogin) return <>{children}</>;

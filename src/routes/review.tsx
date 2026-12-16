@@ -13,7 +13,6 @@ import { useExplain } from "@/components/explain/ExplainContext";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { CallCheckerQueue } from "@/components/v2/review/CallCheckerQueue";
 
 export const Route = createFileRoute("/review")({
   head: () => ({ meta: [
@@ -25,15 +24,9 @@ export const Route = createFileRoute("/review")({
     { name: "twitter:card", content: "summary" },
   ] }),
   validateSearch: (s: Record<string, unknown>) => ({ prefill: typeof s.prefill === "string" ? s.prefill : undefined }),
-  component: ReviewRoute,
+  component: ReviewHub,
 });
 
-// Pilot: the one-call queue. A pasted list of call IDs (?prefill=) still opens the full hub.
-function ReviewRoute() {
-  const pilot = useExplain();
-  const { prefill } = Route.useSearch();
-  return pilot && !prefill ? <CallCheckerQueue /> : <ReviewHub />;
-}
 
 const NON_REVIEWABLE_OUTCOMES = new Set([
   "unanswered", "no answer", "pending", "failure", "not dialled (batch incomplete)", "dialing",

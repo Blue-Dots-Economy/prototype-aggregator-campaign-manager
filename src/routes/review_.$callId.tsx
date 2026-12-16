@@ -20,7 +20,6 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { cn } from "@/lib/utils";
 import { playSwoosh } from "@/lib/sfx";
 import { useExplain } from "@/components/explain/ExplainContext";
-import { CallPagePilot } from "@/components/v2/review/CallPagePilot";
 
 export const Route = createFileRoute("/review_/$callId")({
   head: () => ({ meta: [
@@ -32,16 +31,9 @@ export const Route = createFileRoute("/review_/$callId")({
     { name: "twitter:card", content: "summary" },
   ] }),
   validateSearch: (s: Record<string, unknown>) => ({ bulk: typeof s.bulk === "string" ? s.bulk : undefined }),
-  component: CallRoute,
+  component: TranscriptReview,
 });
 
-// Pilot: the keyboard review screen. A bulk-queue link (?bulk=1) keeps the old page.
-function CallRoute() {
-  const pilot = useExplain();
-  const { callId } = Route.useParams();
-  const { bulk } = Route.useSearch();
-  return pilot && bulk !== "1" ? <CallPagePilot callId={callId} /> : <TranscriptReview />;
-}
 
 type TurnFlag = { turn: number; note: string };
 type Turn = { speaker: string; content: string; no_audio?: boolean };

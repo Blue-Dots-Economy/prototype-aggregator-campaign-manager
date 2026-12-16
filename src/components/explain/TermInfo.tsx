@@ -1,5 +1,4 @@
 import { Info } from "lucide-react";
-import { Link } from "@tanstack/react-router";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SOURCE_LABEL, type Term } from "@/lib/glossary";
 import { cn } from "@/lib/utils";
@@ -37,12 +36,7 @@ export function TermInfo({ term, className }: { term: Term; className?: string }
             {term.excludes}
           </p>
         )}
-        <p className="text-xs text-muted-foreground">
-          Source: {SOURCE_LABEL[term.source]} ·{" "}
-          <Link to="/glossary" hash={term.id} className="underline underline-offset-2">
-            All definitions
-          </Link>
-        </p>
+        <p className="text-xs text-muted-foreground">Source: {SOURCE_LABEL[term.source]}</p>
       </PopoverContent>
     </Popover>
   );
