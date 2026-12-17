@@ -12,7 +12,7 @@ const CITY = { GZB: "Ghaziabad", KA: "Hubli-Dharwad" } as const;
 
 /**
  * Fixed-rule findings on the latest answered calls in the range, from call_rows (campaign data).
- * Read only: nothing is stored. Results pilot login or admins only.
+ * Read only: nothing is stored. Results pilot login only.
  */
 export const fetchBotDoctor = createServerFn({ method: "GET" })
   .inputValidator((d: BotDoctorInput): BotDoctorInput => {
@@ -22,10 +22,10 @@ export const fetchBotDoctor = createServerFn({ method: "GET" })
     return { from: d.from, to: d.to, state: d.state ?? "all", program: d.program ?? "all" };
   })
   .handler(async ({ data }): Promise<BotDoctorResult> => {
-    const { requireSessionRead, requireAdmin } = await import("./write-auth.server");
+    const { requireSessionRead } = await import("./write-auth.server");
     const { isResultsPilot } = await import("@/auth/permissions");
     const email = await requireSessionRead();
-    if (!isResultsPilot(email)) await requireAdmin();
+    if (!isResultsPilot(email)) throw new Error("Unauthorized");
 
     const { sbForRead } = await import("./db.server");
     const { summarise } = await import("./bot-doctor/campaign");

@@ -29,6 +29,9 @@ export function validateCallsInput(d: CallsListInput): CallsListInput {
 export const fetchCallsList = createServerFn({ method: "GET" })
   .inputValidator(validateCallsInput)
   .handler(async ({ data }): Promise<{ rows: CallRow[]; hasMore: boolean }> => {
+    const { requireSessionRead } = await import("./write-auth.server");
+    const { isResultsPilot } = await import("@/auth/permissions");
+    if (!isResultsPilot(await requireSessionRead())) throw new Error("Unauthorized");
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     // Voicera logins are narrowed to Hubli-Dharwad KKB here, as on every campaign read.
     const scope = await campaignReadScope({ ...data, dataset: data.program as string, cityCampaign: data.city as string, dateFrom: data.from as string | null });
