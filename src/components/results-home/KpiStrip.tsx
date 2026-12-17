@@ -123,32 +123,3 @@ export function Section({
   );
 }
 
-/** One chapter of the Results story: numbered marker on a rail, eyebrow, a title that states the result, then its evidence. */
-export function Step({
-  n,
-  id,
-  eyebrow,
-  title,
-  lede,
-  last,
-  children,
-}: {
-  n: number;
-  id: string;
-  eyebrow: string;
-  title: ReactNode;
-  lede?: ReactNode;
-  last?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <section id={id} aria-labelledby={`${id}-title`} className="relative scroll-mt-20 pl-11 sm:pl-14">
-      <span aria-hidden className="absolute left-0 top-0 grid size-8 place-items-center rounded-full bg-brand-navy font-display text-sm font-bold text-background sm:size-9">{n}</span>
-      {last ? null : <span aria-hidden className="absolute bottom-0 left-4 top-10 w-px bg-border sm:left-[18px]" />}
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{eyebrow}</p>
-      <h2 id={`${id}-title`} className="mt-0.5 font-display text-xl font-semibold text-brand-navy sm:text-2xl">{title}</h2>
-      {lede ? <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{lede}</p> : null}
-      <div className="mt-4 space-y-3 pb-10">{children}</div>
-    </section>
-  );
-}
