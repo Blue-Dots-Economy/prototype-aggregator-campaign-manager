@@ -155,6 +155,7 @@ function CallOutcomeBreakdown({ outcomes }: { outcomes: CallOutcomeCount[] }) {
 export function KkbOverviewMetrics({
   m,
   previous,
+  compareCounts = true,
   perDay,
   comparisonLabel,
   onFunnelStageClick,
@@ -163,6 +164,8 @@ export function KkbOverviewMetrics({
 }: {
   m: KkbMetrics;
   previous?: KkbMetrics;
+  /** False when `previous` is a region all-time baseline: only rates/averages compare fairly. */
+  compareCounts?: boolean;
   perDay?: DailyPoint[];
   comparisonLabel?: string;
   onFunnelStageClick?: (key: string, action: "copy" | "review") => void;
@@ -170,6 +173,7 @@ export function KkbOverviewMetrics({
   callOutcomes?: CallOutcomeCount[];
 }) {
   const explain = useExplain();
+  const countPrev = compareCounts ? previous : undefined;
   const appRate = m.answeredSeekers > 0 ? (m.appliedSeekers / m.answeredSeekers) * 100 : 0;
   const productivePct = m.totalCalls > 0 ? (m.productiveCalls / m.totalCalls) * 100 : 0;
   const prevAppRate =
@@ -264,14 +268,13 @@ export function KkbOverviewMetrics({
                 sub={previous ? undefined : `${m.productiveCalls.toLocaleString()} calls — answered + > 30s`}
                 previous={prevProductivePct}
                 comparisonLabel={comparisonLabel}
-                trend={series(perDay, (p) => safeDiv(p.engaged, p.rows) * 100)}
               />
               <MetricCard
                 term="kkb-high-intent"
                 legacyLabel="High Intent Seekers"
                 value={m.highIntentSeekers}
                 sub={previous ? undefined : "Seekers with intent score ≥ 5"}
-                previous={prev(previous, "highIntentSeekers")}
+                previous={prev(countPrev, "highIntentSeekers")}
                 comparisonLabel={comparisonLabel}
               />
               <MetricCard
@@ -296,6 +299,7 @@ export function KkbOverviewMetrics({
 export function DkbOverviewMetrics({
   m,
   previous,
+  compareCounts = true,
   perDay,
   comparisonLabel,
   onFunnelStageClick,
@@ -303,12 +307,15 @@ export function DkbOverviewMetrics({
 }: {
   m: DkbMetrics;
   previous?: DkbMetrics;
+  /** False when `previous` is a region all-time baseline: only rates/averages compare fairly. */
+  compareCounts?: boolean;
   perDay?: DailyPoint[];
   comparisonLabel?: string;
   onFunnelStageClick?: (key: string, action: "copy" | "review") => void;
   stageDurations?: Record<string, number>;
 }) {
   const explain = useExplain();
+  const countPrev = compareCounts ? previous : undefined;
   const pickupPct = m.totalCalls > 0 ? (m.answeredCalls / m.totalCalls) * 100 : 0;
   const productiveDenom = m.totalCalls;
   const productivePct = productiveDenom > 0 ? (m.productiveCalls / productiveDenom) * 100 : 0;
@@ -382,7 +389,6 @@ export function DkbOverviewMetrics({
                 sub={previous ? undefined : `${m.productiveCalls.toLocaleString()} calls — answered + > 30s`}
                 previous={prevProductivePct}
                 comparisonLabel={comparisonLabel}
-                trend={series(perDay, (p) => safeDiv(p.engaged, p.rows) * 100)}
               />
               <MetricCard
                 term="dkb-high-intent"
@@ -409,7 +415,7 @@ export function DkbOverviewMetrics({
             label="Active Openings"
             value={m.activeOpenings}
             sub="Vacancies currently hiring (post-campaign)"
-            previous={prev(previous, "activeOpenings")}
+            previous={prev(countPrev, "activeOpenings")}
             comparisonLabel={comparisonLabel}
           />
           <MetricCard
@@ -417,14 +423,14 @@ export function DkbOverviewMetrics({
             label="Active Providers"
             value={m.jobsActive}
             sub="Companies actively hiring"
-            previous={prev(previous, "jobsActive")}
+            previous={prev(countPrev, "jobsActive")}
             comparisonLabel={comparisonLabel}
           />
           <MetricCard
             term="dkb-new-jobs"
             value={m.newJobsPosted}
             sub="Companies that posted new roles"
-            previous={prev(previous, "newJobsPosted")}
+            previous={prev(countPrev, "newJobsPosted")}
             comparisonLabel={comparisonLabel}
           />
           <MetricCard
@@ -432,7 +438,7 @@ export function DkbOverviewMetrics({
             label="New job openings"
             value={m.newOpenings}
             sub="New vacancies posted during calls"
-            previous={prev(previous, "newOpenings")}
+            previous={prev(countPrev, "newOpenings")}
             comparisonLabel={comparisonLabel}
           />
 
@@ -446,7 +452,7 @@ export function DkbOverviewMetrics({
             label="Total calls"
             value={m.totalCalls}
             sub={previous ? undefined : explain ? "All calls in the sheet" : "All dialled attempts"}
-            previous={prev(previous, "totalCalls")}
+            previous={prev(countPrev, "totalCalls")}
             comparisonLabel={comparisonLabel}
             trend={series(perDay, (p) => p.rows)}
           />
@@ -455,7 +461,7 @@ export function DkbOverviewMetrics({
             label="Answered"
             value={m.answeredCalls}
             sub={previous ? `${pickupPct.toFixed(1)}% pickup` : `${pickupPct.toFixed(1)}% pickup rate`}
-            previous={prev(previous, "answeredCalls")}
+            previous={prev(countPrev, "answeredCalls")}
             comparisonLabel={comparisonLabel}
             trend={series(perDay, (p) => p.answered)}
           />
@@ -463,7 +469,7 @@ export function DkbOverviewMetrics({
             label="Unanswered"
             value={m.unansweredCalls}
             sub={previous ? undefined : "No pickup"}
-            previous={prev(previous, "unansweredCalls")}
+            previous={prev(countPrev, "unansweredCalls")}
             comparisonLabel={comparisonLabel}
           />
           <MetricCard
@@ -473,7 +479,6 @@ export function DkbOverviewMetrics({
             sub={previous ? undefined : `${m.productiveCalls.toLocaleString()} calls — answered + > 30s`}
             previous={prevProductivePct}
             comparisonLabel={comparisonLabel}
-            trend={series(perDay, (p) => safeDiv(p.engaged, p.rows) * 100)}
           />
           <MetricCard
             term="avg-call-duration"

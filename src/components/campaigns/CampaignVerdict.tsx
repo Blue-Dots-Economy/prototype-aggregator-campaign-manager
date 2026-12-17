@@ -5,6 +5,7 @@ import { useProgramAggregates, type OverviewFilters } from "@/programs/useProgra
 import { useCampaignInsights } from "@/programs/useCampaignInsights";
 import type { ProgramMetricsRaw } from "@/lib/snapshot.functions";
 import { ErrorState } from "@/components/EmptyState";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TermLabel } from "@/components/explain/TermLabel";
 import { useExplain } from "@/components/explain/ExplainContext";
 
@@ -114,7 +115,7 @@ export function CampaignVerdict({ campaign, region, filters }: Props) {
     campaignType: "all",
     channel,
   });
-  const causes = useCampaignInsights(campaign, { dateFrom, dateTo });
+  const causes = useCampaignInsights(campaign, { dateFrom, dateTo, channel });
 
 
   const { worked, didnt, phaseShare, hiTop, sampleCalls } = useMemo(() => {
@@ -148,6 +149,8 @@ export function CampaignVerdict({ campaign, region, filters }: Props) {
 
   if (!region) return null;
   if (causes.isError) return <ErrorState title="Campaign insights could not be loaded" message="Drop causes are unavailable, so this verdict is not shown as complete." onRetry={() => void causes.refetch()} />;
+  if (regionAgg.isError || regionAgg.data?.error) return <ErrorState title="Campaign insights could not be loaded" message="The baseline data is unavailable, so no verdict is shown." onRetry={() => void regionAgg.refetch()} />;
+  if (campaignAgg.isLoading || regionAgg.isLoading || causes.isLoading) return <Skeleton className="h-40 rounded-xl" />;
   if (!campaignAgg.data || !regionAgg.data) return null;
 
   const worstPhaseGap = (): { label: string; camp: number; reg: number } | null => {

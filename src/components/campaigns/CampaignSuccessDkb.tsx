@@ -9,6 +9,7 @@ import {
 import type { DkbMetrics } from "@/components/metrics/program-overviews";
 import { humanizeCampaignType } from "@/lib/campaign-name";
 import { ErrorState } from "@/components/EmptyState";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TermLabel } from "@/components/explain/TermLabel";
 import { useExplain } from "@/components/explain/ExplainContext";
 
@@ -104,6 +105,10 @@ export function CampaignSuccessDkb({
   const prevM = prevEntry ? (prevAgg.data?.metrics as Partial<DkbMetrics> | undefined) : undefined;
 
   if (list.isError) return <ErrorState title="Campaign comparison could not be loaded" message="The earlier-campaign list is unavailable. Retry before calculating this verdict." onRetry={() => void list.refetch()} />;
+  // Never judge against a baseline that is still loading or failed to load.
+  const baselines = prevEntry ? [regionAgg, prevAgg] : [regionAgg];
+  if (baselines.some((q) => q.isError || q.data?.error)) return <ErrorState title="Campaign comparison could not be loaded" message="The baseline data is unavailable. Retry before calculating this verdict." onRetry={() => baselines.forEach((q) => void q.refetch())} />;
+  if (list.isLoading || thisAgg.isLoading || baselines.some((q) => q.isLoading)) return <Skeleton className="h-40 rounded-xl" />;
   if (!thisM || !thisM.totalCalls) return null;
 
   const thisScore = score(thisM);

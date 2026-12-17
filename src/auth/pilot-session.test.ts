@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { canRestoreStoredSession, isPilotSessionError, pilotSessionLost } from "./pilot-session";
+import { canRestoreStoredSession, isPilotSessionError, pilotSessionLost, postLoginPath } from "./pilot-session";
 
 describe("pilot session expiry detection", () => {
   it.each([
@@ -36,8 +36,8 @@ describe("canRestoreStoredSession", () => {
   it("does not restore when the cookie belongs to someone else", async () => {
     await expect(canRestoreStoredSession(admin, async () => ({ alive: true, email: "b@x.org" }))).resolves.toBe(false);
   });
-  it("does not restore when the check fails", async () => {
-    await expect(canRestoreStoredSession(admin, async () => { throw new Error("offline"); })).resolves.toBe(false);
+  it("keeps the stored session when the check itself fails (server re-checks every call)", async () => {
+    await expect(canRestoreStoredSession(admin, async () => { throw new Error("offline"); })).resolves.toBe(true);
   });
   it("restores low-risk roles without a server check, as before", async () => {
     const check = vi.fn();
@@ -46,5 +46,20 @@ describe("canRestoreStoredSession", () => {
   });
   it("rejects malformed stored values", async () => {
     await expect(canRestoreStoredSession({ role: "admin" }, async () => ({ alive: true, email: "a@x.org" }))).resolves.toBe(false);
+  });
+});
+
+describe("postLoginPath", () => {
+  const user = { role: "user" as const, email: "u@x.org", district: null };
+  const admin = { role: "admin" as const, email: "a@x.org" };
+  it("returns to an allowed deep link", () => expect(postLoginPath(user, "/campaigns")).toBe("/campaigns"));
+  it("falls back to the landing page for a route the role cannot open", () => expect(postLoginPath(user, "/settings")).toBe("/"));
+  it.each(["//evil.com", "/\\evil.com", "https://evil.com", "/login", undefined, 42])("ignores unsafe redirect %s", (r) =>
+    expect(postLoginPath(admin, r)).toBe("/user-level-analysis"));
+  it("keeps pilot-only routes from non-pilot logins", () => expect(postLoginPath(admin, "/results")).toBe("/user-level-analysis"));
+  it("keeps the Results pilot login on pilot routes", () => {
+    const pilot = { role: "admin" as const, email: "gaurav.khandelwal@ekstepplus.org" };
+    expect(postLoginPath(pilot, "/settings")).toBe("/results");
+    expect(postLoginPath(pilot, "/results")).toBe("/results");
   });
 });

@@ -140,10 +140,12 @@ import { ThemeProvider } from "../lib/theme";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { canAccess, landingFor, canAccessAtlas, isResultsPilot, isResultsPilotRoute } from "../auth/permissions";
 import { signInTransition } from "../lib/reveal";
+import { postLoginPath } from "../auth/pilot-session";
 
 
 function AuthGate({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const redirect = useRouterState({ select: (s) => (s.location.search as { redirect?: unknown }).redirect });
   const { isAuthenticated, hydrated, session } = useAuth();
   const navigate = useNavigate();
   // shortcut: /live-jobs is public (owner decision); remove to put it behind login.
@@ -155,11 +157,12 @@ function AuthGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!hydrated) return;
-    if (!isAuthenticated && !isLogin && !isPublic) navigate({ to: "/login" });
+    // Keep the deep link so sign-in can return to it (internal paths only).
+    if (!isAuthenticated && !isLogin && !isPublic) navigate({ to: "/login", search: pathname.startsWith("/") && !pathname.startsWith("//") ? { redirect: pathname } : {} });
     // The sign-in page navigates itself once its reveal circle covers the screen.
-    else if (isAuthenticated && isLogin && !signInTransition.active) navigate({ to: landingFor(role, session?.district, session?.email) });
+    else if (isAuthenticated && isLogin && !signInTransition.active && session) navigate({ to: postLoginPath(session, redirect) });
     else if (isAuthenticated && !allowed) navigate({ to: landingFor(role, session?.district, session?.email) });
-  }, [hydrated, isAuthenticated, isPublic, isLogin, allowed, role, navigate, session?.district, session?.email]);
+  }, [hydrated, isAuthenticated, isPublic, isLogin, allowed, role, navigate, session, redirect, pathname]);
 
   if (!hydrated) return null;
   if (isPublic || isLogin) return <>{children}</>;

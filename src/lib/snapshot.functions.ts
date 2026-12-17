@@ -1116,13 +1116,10 @@ export const fetchFunnelCallIds = createServerFn({ method: "GET" })
       const ids = Array.isArray(p.ids) ? p.ids.map((x) => String(x)) : [];
       return { count: Number(p.count ?? ids.length) || ids.length, ids };
     };
-    try {
-      if (!(await addsKaToAll(data.program, state))) return await load(state);
-      const [main, ka] = await Promise.all([load(state), load("KA").catch(() => null)]);
-      return ka ? mergeCallIds(main, ka) : main;
-    } catch {
-      return { count: 0, ids: [] };
-    }
+    // Main read errors reach the caller; only the optional Hubli (KA) read may fail quietly.
+    if (!(await addsKaToAll(data.program, state))) return await load(state);
+    const [main, ka] = await Promise.all([load(state), load("KA").catch(() => null)]);
+    return ka ? mergeCallIds(main, ka) : main;
   });
 
 export const fetchFunnelDurations = createServerFn({ method: "GET" })
@@ -1195,25 +1192,22 @@ export const fetchKkbCallOutcomes = createServerFn({ method: "GET" })
     data = await campaignReadScope(data);
     const state = data.state && data.state !== "all" ? data.state : "all";
     const load = async (region: string): Promise<CallOutcomeCount[]> => {
-      try {
-        const client = await sb("kkb", region);
-        const { data: rpcData, error } = await client.rpc("get_kkb_call_outcomes", {
-          _state: region,
-          _date_from: data.dateFrom ?? null,
-          _date_to: data.dateTo ?? null,
-          _campaign_type: data.campaignType ?? "all",
-          _campaign: data.campaign ?? null,
-          _channel: data.channel ?? "all",
-        });
-        if (error) throw new Error(error.message);
-        if (!Array.isArray(rpcData)) return [];
-        return (rpcData as Array<Record<string, unknown>>)
-          .map((r) => ({ outcome: String(r.outcome ?? "Unknown"), n: Number(r.n ?? 0) || 0 }));
-      } catch {
-        return [];
-      }
+      const client = await sb("kkb", region);
+      const { data: rpcData, error } = await client.rpc("get_kkb_call_outcomes", {
+        _state: region,
+        _date_from: data.dateFrom ?? null,
+        _date_to: data.dateTo ?? null,
+        _campaign_type: data.campaignType ?? "all",
+        _campaign: data.campaign ?? null,
+        _channel: data.channel ?? "all",
+      });
+      if (error) throw new Error(error.message);
+      if (!Array.isArray(rpcData)) return [];
+      return (rpcData as Array<Record<string, unknown>>)
+        .map((r) => ({ outcome: String(r.outcome ?? "Unknown"), n: Number(r.n ?? 0) || 0 }));
     };
-    const rows = (await addsKaToAll("kkb", state)) ? (await Promise.all([load(state), load("KA")])).flat() : await load(state);
+    // Main read errors reach the UI alert; only the optional Hubli (KA) read may fail quietly.
+    const rows = (await addsKaToAll("kkb", state)) ? (await Promise.all([load(state), load("KA").catch(() => [])])).flat() : await load(state);
     const byOutcome = new Map<string, number>();
     for (const r of rows) byOutcome.set(r.outcome, (byOutcome.get(r.outcome) ?? 0) + r.n);
     return [...byOutcome].map(([outcome, n]) => ({ outcome, n })).sort((a, b) => b.n - a.n);

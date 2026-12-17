@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { setCookie, getCookie } from "@tanstack/react-start/server";
+import { setCookie, getCookie, deleteCookie } from "@tanstack/react-start/server";
 
 // Sanketika Campaign Manager API — UAT (bluedots) instance config. Non-secret URLs;
 // only the client_secret is a secret (env CM_UAT_CLIENT_SECRET).
@@ -113,6 +113,8 @@ export const exchangeCoordinatorCode = createServerFn({ method: "POST" })
       org_id: orgId,
       aggregator_id: aggregatorId,
     });
+    // A leftover bd_session would win over cm_tokens in verifySessionIdentity, so drop it.
+    try { deleteCookie("bd_session", { path: "/" }); } catch (e) { console.error("deleteCookie bd_session failed", e); }
     try {
       setCookie("cm_tokens", sessionVal, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 8 });
     } catch (e) { console.error("setCookie cm_tokens failed", e); }

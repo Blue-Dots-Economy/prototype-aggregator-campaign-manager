@@ -5,6 +5,7 @@ import { useProgramAggregates, type OverviewFilters } from "@/programs/useProgra
 import { useDkbCampaignInsights } from "@/programs/useDkbCampaignInsights";
 import type { DkbMetrics } from "@/components/metrics/program-overviews";
 import { ErrorState } from "@/components/EmptyState";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TermLabel } from "@/components/explain/TermLabel";
 import { useExplain } from "@/components/explain/ExplainContext";
 
@@ -96,7 +97,7 @@ export function CampaignVerdictDkb({ campaign, region, filters }: Props) {
     channel,
   });
 
-  const causes = useDkbCampaignInsights(campaign, { dateFrom, dateTo });
+  const causes = useDkbCampaignInsights(campaign, { dateFrom, dateTo, channel });
 
   const { worked, didnt, phaseShare, sampleCalls } = useMemo(() => {
     const cm = (campaignAgg.data?.metrics ?? {}) as Metrics;
@@ -127,6 +128,8 @@ export function CampaignVerdictDkb({ campaign, region, filters }: Props) {
   }, [campaignAgg.data, regionAgg.data, causes.data]);
 
   if (causes.isError) return <ErrorState title="Campaign insights could not be loaded" message="Drop causes are unavailable, so this verdict is not shown as complete." onRetry={() => void causes.refetch()} />;
+  if (regionAgg.isError || regionAgg.data?.error) return <ErrorState title="Campaign insights could not be loaded" message="The baseline data is unavailable, so no verdict is shown." onRetry={() => void regionAgg.refetch()} />;
+  if (campaignAgg.isLoading || regionAgg.isLoading || causes.isLoading) return <Skeleton className="h-40 rounded-xl" />;
   if (!campaignAgg.data || !regionAgg.data) return null;
 
   const worstPhaseGap = (): { label: string; camp: number; reg: number } | null => {

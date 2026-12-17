@@ -1,3 +1,6 @@
+import type { Role } from "@/auth/context";
+import { canAccess, canAccessAtlas, isResultsPilot, isResultsPilotRoute, landingFor } from "@/auth/permissions";
+
 export const PILOT_SESSION_NOTICE_KEY = "rozgar-pilot-session-expired";
 export const PILOT_SESSION_NOTICE = "Your session expired, please sign in again.";
 
@@ -23,9 +26,9 @@ export async function pilotSessionLost(fetchServer: () => Promise<object | null>
 const LOW_RISK_ROLES = ["user", "coordinator", "jfc_readonly", "voicera"];
 
 /**
- * Should a session found in browser storage be restored on refresh? Admin and other roles restore
- * only when the server confirms the signed bd_session cookie (12h) is valid for the same email,
- * so a refresh keeps you signed in but a stale or shared browser does not.
+ * Should a session found in browser storage be restored on refresh? Admin and other roles are cleared
+ * only when the server answers that the signed bd_session cookie (12h) is gone or belongs to another
+ * email. A failed check (network blip) keeps the session: every server call re-checks the cookie.
  */
 export async function canRestoreStoredSession(
   stored: { email?: unknown; role?: unknown } | null,
@@ -37,6 +40,25 @@ export async function canRestoreStoredSession(
     const res = await checkServer();
     return res.alive && res.email === stored.email.trim().toLowerCase();
   } catch {
-    return false;
+    return true;
   }
+}
+
+/** Where to go after sign-in: the deep link the user was sent away from, if their login may open it, else their landing page. */
+export function postLoginPath(
+  session: { role: Role; district?: string | null; email: string },
+  redirect?: unknown,
+): string {
+  const landing = landingFor(session.role, session.district, session.email);
+  // Internal paths only: no "//host", no backslash tricks, no bouncing back to a sign-in page.
+  if (typeof redirect !== "string" || !redirect.startsWith("/") || redirect.startsWith("//") || redirect.includes("\\")) return landing;
+  if (redirect === "/login" || redirect === "/auth/callback" || redirect === "/coordinator-login") return landing;
+  // Same rule as AuthGate in __root.tsx.
+  const isAtlas = redirect === "/atlas" || redirect.startsWith("/atlas/");
+  const allowed = isAtlas
+    ? canAccessAtlas(session.role, session.email)
+    : isResultsPilot(session.email)
+      ? isResultsPilotRoute(redirect)
+      : !isResultsPilotRoute(redirect) && canAccess(session.role, redirect);
+  return allowed ? redirect : landing;
 }

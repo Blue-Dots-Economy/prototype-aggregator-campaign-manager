@@ -249,6 +249,7 @@ function LiveBatchesSection({ program, onOpen }: { program: "kkb" | "dkb"; onOpe
   const query = useQuery({ queryKey: ["live-batches", program], queryFn: () => listFn({ data: { program } }), staleTime: 20_000, refetchInterval: visible ? 30_000 : false, refetchOnWindowFocus: false });
   const batches = query.data?.ok ? query.data.batches : [];
   const error = query.data && !query.data.ok ? query.data.error : null;
+  const failedAgents = query.data?.ok ? query.data.failedAgents : [];
   const [showInactive, setShowInactive] = useState(false);
   const [search, setSearch] = useState("");
   const searchedBatches = useMemo(() => {
@@ -289,12 +290,15 @@ function LiveBatchesSection({ program, onOpen }: { program: "kkb" | "dkb"; onOpe
         ) : null
       }
     >
+      {failedAgents.length > 0 && (
+        <p role="alert" className="mb-3 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">Could not load batches for: {failedAgents.join(", ")}</p>
+      )}
       {query.isLoading && !query.data ? (
         <p className="text-sm text-muted-foreground">Loading batches…</p>
       ) : error ? (
         <p className="text-sm text-destructive">Failed to load: {error}</p>
       ) : batches.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No batches yet for this program. Launch one from the Launch wizard.</p>
+        failedAgents.length > 0 ? null : <p className="text-sm text-muted-foreground">No batches yet for this program. Launch one from the Launch wizard.</p>
       ) : (
         <div className="space-y-5">
           {active.length > 0 ? (
@@ -369,16 +373,18 @@ function LiveBatchDetailDialog({ batch, program, onClose }: { batch: LiveBatch |
   const estimated = d?.estimated ?? batch?.estimated ?? true;
   const p = total > 0 ? Math.round((dialed / total) * 100) : 0;
   const agoSec = Math.max(0, Math.floor((now - updatedAt) / 1000));
-  const isRunning = d ? RUNNING_STATUSES.has(d.status) : batch ? RUNNING_STATUSES.has(batch.status) : false;
+  // Detail status is "" when Raya omits it: fall back to the list status so Stop stays available.
+  const status = d?.status || batch?.status || "";
+  const isRunning = RUNNING_STATUSES.has(status);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-3xl">
-        <DialogHeader><DialogTitle className="flex items-center gap-3"><span>{batch?.batchName || "Batch"}</span>{batch && <Badge variant="outline" className={statusBadgeClass(d?.status || batch.status)}>{isRunning ? "● Live" : d?.status || batch.status || "—"}</Badge>}<span className="ml-auto text-[11px] font-normal text-muted-foreground">{query.isFetching ? "Refreshing…" : `Updated ${agoSec}s ago`}</span></DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle className="flex items-center gap-3"><span>{batch?.batchName || "Batch"}</span>{batch && <Badge variant="outline" className={statusBadgeClass(status)}>{isRunning ? "● Live" : status || "—"}</Badge>}<span className="ml-auto text-[11px] font-normal text-muted-foreground">{query.isFetching ? "Refreshing…" : `Updated ${agoSec}s ago`}</span></DialogTitle></DialogHeader>
         {!batch ? null : (
           <div className="space-y-5">
             <div><div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground tabular-nums"><span>{estimated && dialed === 0 ? "No counts from Raya yet" : `${estimated ? "≈" : ""}${dialed} / ${total || "?"} dialed`}</span><span>{estimated ? "≈" : ""}{p}%</span></div><Progress value={p} className="h-2" /></div>
             <div><div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6"><StatusTile label="Pending" value={d?.pending ?? 0} accent="muted" /><StatusTile label="Calling" value={d?.inProgress ?? 0} accent="amber" /><StatusTile label="Picked up" value={d?.pickedUp ?? 0} accent="brand" /><StatusTile label="Completed" value={d?.completed ?? 0} accent="brand" /><StatusTile label="Unanswered" value={d?.unanswered ?? 0} accent="muted" /><StatusTile label="Failed" value={d?.failed ?? 0} accent="rose" /></div></div>
-            <div className="grid gap-2 rounded-lg border bg-muted/20 p-3 text-xs sm:grid-cols-2"><Meta label="Agent" value={d?.agentName || batch.agentName} /><Meta label="Schedule" value={formatSchedule(d?.schedule ?? batch.schedule)} /><Meta label={<TermLabel id="batch-settings">Concurrency</TermLabel>} value={String(d?.concurrency ?? batch.concurrency ?? "—")} /><Meta label={<TermLabel id="batch-settings">Max retries</TermLabel>} value={String(d?.maxRetries ?? batch.maxRetries ?? "—")} /><Meta label="Batch ID" value={batch.batchId} mono /><Meta label="Created" value={d?.createdAt ? new Date(d.createdAt).toLocaleString() : batch.createdAt ? new Date(batch.createdAt).toLocaleString() : "—"} /></div>
+            <div className="grid gap-2 rounded-lg border bg-muted/20 p-3 text-xs sm:grid-cols-2"><Meta label="Agent" value={d?.agentName || batch.agentName} /><Meta label="Schedule" value={formatSchedule(d?.schedule ?? batch.schedule)} /><Meta label={<TermLabel id="batch-settings">Concurrency</TermLabel>} value={String(d?.concurrency || batch.concurrency || "—")} /><Meta label={<TermLabel id="batch-settings">Max retries</TermLabel>} value={String(d?.maxRetries ?? batch.maxRetries ?? "—")} /><Meta label="Batch ID" value={batch.batchId} mono /><Meta label="Created" value={d?.createdAt ? new Date(d.createdAt).toLocaleString() : batch.createdAt ? new Date(batch.createdAt).toLocaleString() : "—"} /></div>
             <div><h4 className="mb-2 text-sm font-semibold">Recent calls</h4>{!d || d.recent.length === 0 ? <p className="text-xs text-muted-foreground">No recent calls yet.</p> : (<div className="overflow-hidden rounded-md border"><Table><TableHeader><TableRow><TableHead>Phone</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Duration</TableHead></TableRow></TableHeader><TableBody>{d.recent.map((c, i) => <TableRow key={`${c.phone}-${i}`}><TableCell className="font-mono text-xs">{maskPhone(c.phone)}</TableCell><TableCell className="text-xs">{c.status}</TableCell><TableCell className="text-right tabular-nums text-xs">{c.duration > 0 ? `${c.duration}s` : "—"}</TableCell></TableRow>)}</TableBody></Table></div>)}</div>
           </div>
         )}

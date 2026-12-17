@@ -63,6 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
       clearCookie(COOKIE_KEY);
       queryClient.clear();
+      void endServerSession().catch(() => { /* local clear already done */ });
     };
     const restore = (next: Session, raw: string) => {
       expiryHandledRef.current = false;
@@ -78,8 +79,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!raw) raw = readCookie(COOKIE_KEY);
           if (raw) {
             const parsed = JSON.parse(raw);
-            // Admin and other roles restore only while the server's signed cookie is valid for the
-            // same email; otherwise the stale stored session is cleared (shared-browser safety).
+            // Admin and other roles restore unless the server says its signed cookie is gone or is for
+            // another email; then the stale stored session is cleared (shared-browser safety).
             const ok = await canRestoreStoredSession(parsed, () => fetchAliveRef.current());
             if (cancelled) return;
             if (ok) restore(parsed, raw);

@@ -28,13 +28,34 @@ export interface UpsertAppUserInput {
   password?: string; active?: boolean;
 }
 
+/** Blocks changes that would lock admins out: self-demotion/deactivation, or zero active admins left. */
+export function assertAdminChangeAllowed(
+  callerEmail: string,
+  users: Pick<AppUser, "email" | "role" | "active">[],
+  target: { email: string; role?: string; active: boolean },
+): void {
+  const email = target.email.trim().toLowerCase();
+  const stillAdmin = target.active && (target.role ?? users.find((u) => u.email === email)?.role) === "admin";
+  if (stillAdmin) return;
+  if (email === callerEmail.trim().toLowerCase()) throw new Error("You cannot remove your own admin access or deactivate yourself.");
+  const remaining = users.filter((u) => u.email !== email && u.role === "admin" && u.active).length;
+  if (remaining === 0) throw new Error("This would leave no active admin. Make someone else admin first.");
+}
+
+async function loadAdminGuardUsers() {
+  const { data, error } = await (await sb()).from("app_users").select("email,role,active");
+  if (error) throw new Error(error.message);
+  return (data ?? []) as Pick<AppUser, "email" | "role" | "active">[];
+}
+
 export const upsertAppUser = createServerFn({ method: "POST" })
   .inputValidator((d: { user: UpsertAppUserInput }) => d)
   .handler(async ({ data }): Promise<{ ok: boolean }> => {
     const { requireAdmin } = await import("./write-auth.server");
-    await requireAdmin();
+    const caller = await requireAdmin();
     const u = data.user;
     if (!u.email || !u.role) throw new Error("Email and role are required.");
+    assertAdminChangeAllowed(caller, await loadAdminGuardUsers(), { email: u.email, role: u.role, active: u.active ?? true });
     const { error } = await (await sb()).rpc("upsert_app_user", {
       _email: u.email, _name: u.name ?? "", _role: u.role,
       _district: u.district ?? "", _program: u.program ?? "",
@@ -49,7 +70,8 @@ export const setAppUserActive = createServerFn({ method: "POST" })
   .inputValidator((d: { email: string; active: boolean }) => d)
   .handler(async ({ data }): Promise<{ ok: boolean }> => {
     const { requireAdmin } = await import("./write-auth.server");
-    await requireAdmin();
+    const caller = await requireAdmin();
+    if (!data.active) assertAdminChangeAllowed(caller, await loadAdminGuardUsers(), { email: data.email, active: false });
     const { error } = await (await sb()).from("app_users")
       .update({ active: data.active, updated_at: new Date().toISOString() })
       .eq("email", data.email.trim().toLowerCase());

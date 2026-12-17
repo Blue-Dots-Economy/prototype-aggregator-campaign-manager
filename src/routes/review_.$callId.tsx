@@ -10,6 +10,7 @@ import { useAuth } from "@/auth/context";
 import { useReviewCall, useExistingReviews } from "@/programs/useProgramAggregates";
 import { fetchCallDetail, submitReview } from "@/lib/review.functions";
 import { AudioPlayer } from "@/components/review/AudioPlayer";
+import { ErrorState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -268,7 +269,15 @@ function TranscriptReview() {
   if (!call) return (
     <div className="space-y-4">
       <button onClick={() => navigate({ to: "/review", search: { prefill: undefined } })} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Back to review</button>
-      <div className="rounded-2xl border border-dashed border-border bg-muted/20 p-10 text-center text-sm text-muted-foreground">Call not found.</div>
+      {callQuery.isError ? (
+        <ErrorState
+          title="Call"
+          message={`Couldn't load this call: ${callQuery.error instanceof Error ? callQuery.error.message : "unknown error"}`}
+          onRetry={() => void callQuery.refetch()}
+        />
+      ) : (
+        <div className="rounded-2xl border border-dashed border-border bg-muted/20 p-10 text-center text-sm text-muted-foreground">Call not found.</div>
+      )}
     </div>
   );
 

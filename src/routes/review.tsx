@@ -7,6 +7,7 @@ import { useAuth } from "@/auth/context";
 import { useReviewCalls, useReviewCallsByIds, useReviewMap } from "@/programs/useProgramAggregates";
 import { buildStatusMap, getReviewKey, type ReviewCall } from "@/lib/review-ui";
 import { CallCard } from "@/components/review/CallCard";
+import { ErrorState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/explain/PageHeader";
 import { TermLabel } from "@/components/explain/TermLabel";
 import { useExplain } from "@/components/explain/ExplainContext";
@@ -52,7 +53,8 @@ const DEFAULT_FILTERS: Filters = {
 function parseIst(s: string): number {
   if (!s) return 0;
   const m = String(s).replace(/\s*IST\s*$/i, "").trim();
-  const d = new Date(m.includes("T") ? m + "+05:30" : m.replace(" ", "T") + "+05:30");
+  // A date-only value (list rows fall back to campaign_date) means start of day IST.
+  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(m) ? m + "T00:00:00+05:30" : m.includes("T") ? m + "+05:30" : m.replace(" ", "T") + "+05:30");
   const t = d.getTime();
   return isFinite(t) ? t : 0;
 }
@@ -73,7 +75,7 @@ function durationBucket(sec: number, bucket: string): boolean {
   return true;
 }
 
-function StatCard({ label, value, tone }: { label: React.ReactNode; value: number; tone?: string }) {
+function StatCard({ label, value, tone }: { label: React.ReactNode; value: number | string; tone?: string }) {
   return (
     <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
       <div className="text-xs font-medium text-muted-foreground">{label}</div>
@@ -269,6 +271,17 @@ function ReviewHub() {
     navigate({ to: "/review/$callId", params: { callId: ids[0] }, search: { bulk: "1" } });
   };
 
+  const callsQuery = useTargeted ? targetedQuery : fullQuery;
+  if (calls === null && callsQuery.isError) {
+    return (
+      <ErrorState
+        title="Review hub"
+        message={`Couldn't load calls: ${callsQuery.error instanceof Error ? callsQuery.error.message : "unknown error"}`}
+        onRetry={() => void callsQuery.refetch()}
+      />
+    );
+  }
+
   if (calls === null) {
     return (
       <div className="flex items-center justify-center py-24">
@@ -310,10 +323,18 @@ function ReviewHub() {
         </div>
       } />
 
+      {mapQuery.isError && !mapQuery.data && (
+        <ErrorState
+          title="Review status"
+          message="Couldn't load which calls are already reviewed, so Pending and Reviewed counts are unavailable."
+          onRetry={() => void mapQuery.refetch()}
+        />
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <StatCard label={explain ? <TermLabel id="review-total" /> : "Total Call Recordings"} value={stats.total} />
-        <StatCard label={explain ? <TermLabel id="review-pending" /> : "Pending"} value={stats.pending} tone="text-amber-600" />
-        <StatCard label={explain ? <TermLabel id="review-reviewed" /> : "Reviewed"} value={stats.reviewed} tone="text-emerald-600" />
+        <StatCard label={explain ? <TermLabel id="review-pending" /> : "Pending"} value={statusMap ? stats.pending : "—"} tone="text-amber-600" />
+        <StatCard label={explain ? <TermLabel id="review-reviewed" /> : "Reviewed"} value={statusMap ? stats.reviewed : "—"} tone="text-emerald-600" />
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-4">
@@ -369,7 +390,9 @@ function ReviewHub() {
       <div className="space-y-3">
         {filtered.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-muted/20 py-12 text-center text-sm text-muted-foreground">
-            No calls match these filters.
+            {filters.tab !== "all" && !statusMap && mapQuery.isError
+              ? "Review status couldn't load. Retry above, or switch to the All tab."
+              : "No calls match these filters."}
           </div>
         ) : (
           <>

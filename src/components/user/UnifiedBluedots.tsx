@@ -58,11 +58,11 @@ function seekerVals(c?: ArmCounts): Val[] {
 function ProviderCells({ c }: { c?: ArmCounts }) {
   return <>{providerVals(c).map(v => <Num key={v.label} n={v.n} tone={v.tone} />)}</>;
 }
-function ProviderRows({ instance, coordId, loc }: { instance: string; coordId: string; loc?: { total: number; located: number } }) {
+function ProviderRows({ instance, coordId, from, to, loc }: { instance: string; coordId: string; from: string | null; to: string | null; loc?: { total: number; located: number } }) {
   const fn = useServerFn(fetchScopedProviders);
-  const q = useQuery({ queryKey: ["scoped-providers", instance, coordId], queryFn: () => fn({ data: { instance, coordinatorId: coordId } }), placeholderData: keepPreviousData, staleTime: 5 * 60_000 });
+  const q = useQuery({ queryKey: ["scoped-providers", instance, coordId, from ?? "", to ?? ""], queryFn: () => fn({ data: { instance, coordinatorId: coordId, from, to } }), placeholderData: keepPreviousData, staleTime: 5 * 60_000 });
   const pfFn = useServerFn(fetchProviderFieldCompletion);
-  const pfq = useQuery({ queryKey: ["provider-fields", instance, coordId], queryFn: () => pfFn({ data: { instance, coordinatorId: coordId } }), staleTime: 5 * 60_000 });
+  const pfq = useQuery({ queryKey: ["provider-fields", instance, coordId, from ?? "", to ?? ""], queryFn: () => pfFn({ data: { instance, coordinatorId: coordId, from, to } }), staleTime: 5 * 60_000 });
   const qrFn = useServerFn(fetchCoordinatorQrs);
   const qrq = useQuery({ queryKey: ["coord-qrs", instance, coordId], queryFn: () => qrFn({ data: { instance, coordinatorId: coordId } }), staleTime: 5 * 60_000 });
   if (q.isPending) return <tr className="border-t bg-muted/20"><td colSpan={COLS.provider} className="px-3 py-3 text-xs text-muted-foreground"><LoaderCircle className="mr-2 inline h-3.5 w-3.5 animate-spin" />Loading MSMEs…</td></tr>;
@@ -479,7 +479,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
   // Organisation and coordinator names only; every number comes from the one live read below.
   const live = useLiveRollup(instance);
   const extrasFn = useServerFn(fetchDistrictExtras);
-  const extrasQ = useQuery({ queryKey: ["district-extras", instance, scope.from ?? "", scope.to ?? "", scope.source ?? ""], queryFn: () => extrasFn({ data: { instance, ...scope } }), placeholderData: keepPreviousData, staleTime: 5 * 60_000, retry: 1 });
+  const extrasQ = useQuery({ queryKey: ["district-extras", instance, scope.from ?? "", scope.to ?? "", scope.source ?? ""], queryFn: () => extrasFn({ data: { instance, ...scope } }), placeholderData: (prev, prevQuery) => prevQuery?.queryKey[1] === instance ? prev : undefined, staleTime: 5 * 60_000, retry: 1 });
   const extras = extrasQ.data;
   const ev = (n?: number) => n !== undefined ? fmt(n) : extrasQ.isError ? "—" : "…";
   const windowed = filters.time !== "all" || source !== "all";
@@ -494,9 +494,10 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
       return { id: o.id, name: o.name, ids, c: sum(ids), coords: o.coordinators.map(c => ({ id: c.id, name: c.name, ids: [c.id], c: sum([c.id]) })).filter(c => shows(c.c)) };
     }).filter(o => o.coords.length > 0);
   }, [live.orgs, extras, view, windowed, area, gzbCoords]);
-  const lastOrgs = useRef<typeof liveOrgs>([]);
-  useEffect(() => { if (liveOrgs.length) lastOrgs.current = liveOrgs; }, [liveOrgs]);
-  const orgs = liveOrgs.length ? liveOrgs : live.loading ? lastOrgs.current : [];
+  // Remembered per district, so switching district never shows the previous one's organisations.
+  const lastOrgs = useRef<{ instance: string; orgs: typeof liveOrgs }>({ instance, orgs: [] });
+  useEffect(() => { if (liveOrgs.length) lastOrgs.current = { instance, orgs: liveOrgs }; }, [liveOrgs, instance]);
+  const orgs = liveOrgs.length ? liveOrgs : live.loading && lastOrgs.current.instance === instance ? lastOrgs.current.orgs : [];
   const coords = useMemo(() => orgs.flatMap(o => o.coords), [orgs]);
   // QR level: one row per QR link of the coordinators in the chosen area, plus everyone who joined without a QR link.
   const qrRows = useMemo((): Agg[] => {
@@ -517,7 +518,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
   if (live.loading && !orgs.length) return <LiveState loading retry={live.retry} />;
   if (live.isError || !live.available) return <LiveState loading={false} retry={live.retry} />;
 
-  const drill = (c: Agg) => view === "provider" ? <ProviderRows instance={instance} coordId={c.id} loc={c.c?.posts} /> : <SeekerRows instance={instance} coordId={c.id} filters={filters} from={scope.from} to={scope.to} source={scope.source} fc={c.c?.seekers.fields} />;
+  const drill = (c: Agg) => view === "provider" ? <ProviderRows instance={instance} coordId={c.id} from={scope.from} to={scope.to} loc={c.c?.posts} /> : <SeekerRows instance={instance} coordId={c.id} filters={filters} from={scope.from} to={scope.to} source={scope.source} fc={c.c?.seekers.fields} />;
   const needle = find.trim().toLowerCase();
   const hit = (name: string) => name.toLowerCase().includes(needle);
   const shownOrgs = needle ? orgs.map(o => hit(o.name) ? o : { ...o, coords: o.coords.filter(c => hit(c.name)) }).filter(o => hit(o.name) || o.coords.length) : orgs;

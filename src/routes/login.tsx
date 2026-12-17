@@ -3,13 +3,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/auth/context";
-import { landingFor } from "@/auth/permissions";
 import { AuroraFlow } from "@/components/AuroraFlow";
-import { PILOT_SESSION_NOTICE, PILOT_SESSION_NOTICE_KEY } from "@/auth/pilot-session";
+import { PILOT_SESSION_NOTICE, PILOT_SESSION_NOTICE_KEY, postLoginPath } from "@/auth/pilot-session";
 import { setForcedDark } from "@/lib/theme";
 
 
 export const Route = createFileRoute("/login")({
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } =>
+    typeof search.redirect === "string" ? { redirect: search.redirect } : {},
   head: () => ({
     meta: [
       { title: "Sign in · Blue Dots Dashboard" },
@@ -26,6 +27,7 @@ export const Route = createFileRoute("/login")({
 function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const { redirect } = Route.useSearch();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(false);
@@ -52,7 +54,7 @@ function LoginPage() {
     setPending(true);
     try {
       const s = await login(email, password);
-      if (s) navigate({ to: landingFor(s.role, s.district, s.email) });
+      if (s) navigate({ to: postLoginPath(s, redirect) });
       else setError(true);
     } catch {
       // Network or server failure: show the error instead of failing silently.

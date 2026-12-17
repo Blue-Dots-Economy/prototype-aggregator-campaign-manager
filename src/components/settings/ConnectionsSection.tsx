@@ -107,7 +107,7 @@ function ProgramConnections({ program }: { program: ProgramId }) {
   const testFn = useServerFn(testConnection);
   const revalidateFn = useServerFn(revalidateConnections);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ["connections", program],
     queryFn: () => listFn({ data: { program } }),
   });
@@ -132,6 +132,7 @@ function ProgramConnections({ program }: { program: ProgramId }) {
     mutationFn: (vars: { id: string; enabled: boolean }) =>
       updateFn({ data: vars }),
     onSuccess: invalidate,
+    onError: (e) => toast.error(e instanceof Error ? e.message : String(e)),
   });
   const remove = useMutation({
     mutationFn: (id: string) => deleteFn({ data: { id } }),
@@ -139,6 +140,7 @@ function ProgramConnections({ program }: { program: ProgramId }) {
       invalidate();
       toast.success("Connection removed");
     },
+    onError: (e) => toast.error(e instanceof Error ? e.message : String(e)),
   });
   const refresh = useMutation({
     mutationFn: (c: SheetConnection) =>
@@ -148,13 +150,16 @@ function ProgramConnections({ program }: { program: ProgramId }) {
       if (res.ok) toast.success(`Connected · ${res.rowCount} rows`);
       else toast.error(res.error);
     },
+    onError: (e) => toast.error(e instanceof Error ? e.message : String(e)),
   });
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="text-sm text-muted-foreground">
-          {isLoading ? "Loading…" : `${data?.length ?? 0} connection${(data?.length ?? 0) === 1 ? "" : "s"}`}
+          {isLoading ? "Loading…" : isError ? (
+            <span className="text-destructive">Could not load connections: {error instanceof Error ? error.message : String(error)}</span>
+          ) : `${data?.length ?? 0} connection${(data?.length ?? 0) === 1 ? "" : "s"}`}
         </div>
         <ConnectDialog program={program} onCreated={invalidate} />
       </div>
@@ -215,7 +220,7 @@ function ProgramConnections({ program }: { program: ProgramId }) {
             </div>
           </div>
         ))}
-        {!isLoading && (data?.length ?? 0) === 0 && (
+        {!isLoading && !isError && (data?.length ?? 0) === 0 && (
           <div className="rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground">
             No sheets connected yet for {program.toUpperCase()}.
           </div>

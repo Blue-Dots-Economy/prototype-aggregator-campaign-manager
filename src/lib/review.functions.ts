@@ -82,7 +82,8 @@ export function mapReviewRow(r: Record<string, unknown>): Record<string, string>
     city_campaign: s(r.city_campaign),
     call_outcome: s(r.call_outcome),
     call_duration_seconds: s(r.call_duration_seconds),
-    call_datetime_ist: pick("call_datetime_ist"),
+    // The hub list omits `data` (too slow to detoast), so fall back to the campaign date.
+    call_datetime_ist: pick("call_datetime_ist") || s(r.campaign_date),
     intent_score: s(r.intent_score),
     drop_reason: s(r.drop_reason),
     job_status: s(r.job_status),

@@ -17,6 +17,7 @@ import { recordLaunchedBatch, getNextCampaignDay } from "@/lib/launched-batches.
 import { useAuth } from "@/auth/context";
 import { submitCampaignRequest } from "@/lib/campaign-requests.functions";
 import { useConcurrencyUsage, useRefreshConcurrency } from "@/hooks/useConcurrencyUsage";
+import { CONCURRENCY_CAP_DEFAULT as SERVER_LINE_CAP } from "@/lib/concurrency.functions";
 import { Link } from "@tanstack/react-router";
 import { registry, type ProgramId } from "@/programs/registry";
 import { Panel } from "@/components/Panel";
@@ -166,16 +167,20 @@ function LaunchWizard() {
   const nextDayFn = useServerFn(getNextCampaignDay);
   const usage = useConcurrencyUsage({ enabled: !launching });
   const refreshUsage = useRefreshConcurrency();
-  const available = usage.data?.available ?? null;
+  // The server refuses a start above its own cap, whatever cap Settings stores locally.
+  const available = usage.data?.available == null ? null : Math.max(0, Math.min(usage.data.available, SERVER_LINE_CAP - (usage.data.used ?? 0)));
   const usageUnknown = usage.isLoading || usage.isError || available === null || usage.data?.partial === true || Boolean(usage.data?.error);
-  const cap = usage.data?.cap ?? 20;
+  const cap = Math.min(usage.data?.cap ?? SERVER_LINE_CAP, SERVER_LINE_CAP);
+  const linesValid = Number.isInteger(concurrency) && concurrency >= 1 && concurrency <= SERVER_LINE_CAP;
   const fileValidationRef = useRef(0);
 
+  // Pick from master has its own region filter; the upload step's region does not apply to it.
+  const launchRegion = source === "pick" ? (detectRegionFromFilename(pickRegion) ?? "") : region;
   // Derive language + city_campaign from region.
   const regionInfo = useMemo(() => {
-    if (region === "GZB") return { language: "Hindi", city: "Ghaziabad" };
+    if (launchRegion === "GZB") return { language: "Hindi", city: "Ghaziabad" };
     return { language: "", city: "" };
-  }, [region]);
+  }, [launchRegion]);
   const repeatPhones = useMemo(() => new Set((report?.calledBefore ?? []).map((c) => c.phone)), [report]);
   const uploadRows = useMemo(
     () => (report?.validRows ?? []).filter((r) => !(leaveOutRepeats && repeatPhones.has(r.phone))),
@@ -186,11 +191,11 @@ function LaunchWizard() {
   const wrongLanguage = languageMismatch(botLang, audienceRegion);
   const regionUnknownForPick = source === "pick" && !!botLang && !audienceRegion;
   const campaignType = useMemo(() => {
-    const lang = regionInfo.language || region || "";
+    const lang = regionInfo.language || launchRegion || "";
     const dayNum = (campaignDay.match(/\d+/) || ["1"])[0];
     const intentTag = source === "cohort" ? (cohortIntent === "drive" ? "DriveApplications" : "FillInfo") : "";
     return `${program.toUpperCase()}_${lang}_${intentTag ? intentTag + "_" : ""}Day${dayNum}`;
-  }, [program, regionInfo.language, region, campaignDay, source, cohortIntent]);
+  }, [program, regionInfo.language, launchRegion, campaignDay, source, cohortIntent]);
 
 
   useEffect(() => {
@@ -276,13 +281,13 @@ function LaunchWizard() {
     if (step === 3) return schedule.startTime < schedule.endTime && schedule.days.length > 0;
     if (step === 5 && windowEnded) return false;
     if (step === 4) {
-      if (!(concurrency > 0 && maxRetries >= 0 && retryAfterHrs > 0)) return false;
+      if (!(linesValid && maxRetries >= 0 && retryAfterHrs > 0)) return false;
       if (usageUnknown) return false;
       if (typeof available === "number" && concurrency > available) return false;
       return true;
     }
     return true;
-  }, [step, program, agentId, launchAgents, report, validating, proceedInvalid, schedule, concurrency, maxRetries, retryAfterHrs, available, usageUnknown, source, seekers, seekersLoading, seekersError, cohortContacts.length, pickCount, region, windowEnded]);
+  }, [step, program, agentId, launchAgents, report, validating, proceedInvalid, schedule, concurrency, linesValid, maxRetries, retryAfterHrs, available, usageUnknown, source, seekers, seekersLoading, seekersError, cohortContacts.length, pickCount, region, windowEnded]);
 
   const pickFilters = (): MasterFilters => ({
     program,
@@ -397,7 +402,7 @@ function LaunchWizard() {
         await submitRequestFn({ data: { request: {
           program, agent_id: agentId, agent_name: agentName, batch_name: batchName,
           campaign_day: campaignDay, campaign_date: campaignDate, campaign_type: campaignType,
-          region, language: regionInfo.language, city_campaign: regionInfo.city, channel: "outbound",
+          region: launchRegion, language: regionInfo.language, city_campaign: regionInfo.city, channel: "outbound",
           source: "pick", cohort_intent: null,
           cohort_filters: pickFilters() as unknown as Record<string, unknown>,
           contacts: [], contact_count: pickCount,
@@ -470,6 +475,10 @@ function LaunchWizard() {
       setLaunchError(`This bot speaks ${botLang}; the audience is ${audienceRegion}. Pick a matching bot or audience.`);
       return;
     }
+    if (!linesValid) {
+      setLaunchError(`Lines must be a whole number from 1 to ${SERVER_LINE_CAP}.`);
+      return;
+    }
     if (createUncertain) {
       setLaunchError("The previous create result is unverified. Rename the batch or verify it in Raya before trying again.");
       return;
@@ -498,7 +507,7 @@ function LaunchWizard() {
         const id = created.batchId;
         setBatchId(id);
         try {
-          await recordBatchFn({ data: { batchId: id, program, agentId, agentName, batchName, campaignDay, campaignDate, campaignType, language: regionInfo.language, cityCampaign: regionInfo.city, region, inputRows: [] } });
+          await recordBatchFn({ data: { batchId: id, program, agentId, agentName, batchName, campaignDay, campaignDate, campaignType, language: regionInfo.language, cityCampaign: regionInfo.city, region: launchRegion, inputRows: [] } });
         } catch (e) { console.error("recordLaunchedBatch failed", e); }
         await startCreatedBatch(id, created.count);
         return;
@@ -566,7 +575,7 @@ function LaunchWizard() {
                 data: {
                   batchId: existing.batchId, program, agentId, agentName, batchName,
                   campaignDay, campaignDate, campaignType, language: regionInfo.language,
-                  cityCampaign: regionInfo.city, region,
+                  cityCampaign: regionInfo.city, region: launchRegion,
                   inputRows: source === "pick" ? [] : buildContacts(),
                 },
               });
@@ -814,7 +823,7 @@ function LaunchWizard() {
               value={concurrency}
               onChange={setConcurrency}
               min={1}
-              max={Math.max(1, Math.min(100, typeof available === "number" ? available : 100))}
+              max={Math.max(1, Math.min(SERVER_LINE_CAP, typeof available === "number" ? available : SERVER_LINE_CAP))}
             />
             <NumberField label="Max retries" value={maxRetries} onChange={setMaxRetries} min={0} max={10} />
             <NumberField label="Retry after (hrs)" value={retryAfterHrs} onChange={setRetryAfterHrs} min={1} max={168} />
@@ -871,7 +880,7 @@ function LaunchWizard() {
             ) : (
               <Field label="File" value={file?.name ?? "—"} />
             )}
-            <Field label="Region" value={region} />
+            <Field label="Region" value={launchRegion} />
             <Field label="Language" value={regionInfo.language || "—"} />
             <Field label="City campaign" value={regionInfo.city || "—"} />
             <Field label="Campaign day" value={campaignDay} />

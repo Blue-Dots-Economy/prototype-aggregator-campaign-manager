@@ -79,5 +79,13 @@ export const createMasterBatch = createServerFn({ method: "POST" })
     if (r.status === "error" || !rawId) {
       throw new Error(r.message ? String(r.message) : "Raya did not return a batchId.");
     }
+    // Record the phones here (they never reach the browser) so the 7-day "called before" check sees
+    // this batch. The client's recordLaunchedBatch then fills the metadata; its empty inputRows leaves these alone.
+    try {
+      const { saveLaunchedBatch } = await import("./launched-batches.server");
+      await saveLaunchedBatch({ batchId: String(rawId), program: data.filters.program, batchName: data.batchName, agentId: data.agentId, inputRows: contacts });
+    } catch (e) {
+      console.error("createMasterBatch: recording batch inputs failed", e);
+    }
     return { ok: true as const, batchId: String(rawId), count: contacts.length, enrichedCount: Number(p.enrichedCount ?? 0) };
   });

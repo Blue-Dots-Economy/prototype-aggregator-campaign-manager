@@ -9,6 +9,7 @@ export interface CampaignInsightsFilters {
   state?: string;
   dateFrom?: string | null;
   dateTo?: string | null;
+  channel?: string;
 }
 
 export function useCampaignInsights(
@@ -19,10 +20,11 @@ export function useCampaignInsights(
   const state = filters?.state ?? "all";
   const dateFrom = filters?.dateFrom ?? null;
   const dateTo = filters?.dateTo ?? null;
+  const channel = filters?.channel ?? "all";
   return useQuery<CampaignDropCausesPayload>({
-    queryKey: ["campaign-causes", campaign, state, dateFrom, dateTo],
+    queryKey: ["campaign-causes", campaign, state, dateFrom, dateTo, channel],
     queryFn: () =>
-      fn({ data: { campaign: campaign as string, state, dateFrom, dateTo } }),
+      fn({ data: { campaign: campaign as string, state, dateFrom, dateTo, channel } }),
     enabled: !!campaign,
     staleTime: 5 * 60_000,
     gcTime: 30 * 60_000,

@@ -72,14 +72,14 @@ const EMPTY: FormState = {
   active: true,
 };
 
-/** `confirmDeactivate` (pilot only) asks before deactivating and refuses to deactivate the last active admin. */
+/** `confirmDeactivate` asks before deactivating and refuses to deactivate the last active admin. */
 export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeactivate?: boolean } = {}) {
   const qc = useQueryClient();
   const listFn = useServerFn(listAppUsers);
   const upsertFn = useServerFn(upsertAppUser);
   const activeFn = useServerFn(setAppUserActive);
 
-  const { data: users, isLoading } = useQuery({
+  const { data: users, isLoading, isError, error } = useQuery({
     queryKey: ["app-users"],
     queryFn: () => listFn(),
   });
@@ -91,8 +91,12 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
   const refresh = () => qc.invalidateQueries({ queryKey: ["app-users"] });
 
   const save = useMutation({
-    mutationFn: () =>
-      upsertFn({
+    mutationFn: async () => {
+      const email = form.email.trim().toLowerCase();
+      if (!editingEmail && (users ?? []).some((u) => u.email.trim().toLowerCase() === email)) {
+        throw new Error("A user with this email already exists. Use Edit instead.");
+      }
+      return upsertFn({
         data: {
           user: {
             email: form.email.trim().toLowerCase(),
@@ -106,7 +110,8 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
             active: form.active,
           },
         },
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success(editingEmail ? "User updated" : "User added");
       setOpen(false);
@@ -178,7 +183,14 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
                 </TableCell>
               </TableRow>
             )}
-            {!isLoading && (users ?? []).length === 0 && (
+            {isError && (
+              <TableRow>
+                <TableCell colSpan={7} className="text-sm text-destructive">
+                  Could not load users: {error instanceof Error ? error.message : String(error)}
+                </TableCell>
+              </TableRow>
+            )}
+            {!isLoading && !isError && (users ?? []).length === 0 && (
               <TableRow>
                 <TableCell colSpan={7} className="text-sm text-muted-foreground">
                   No users yet.

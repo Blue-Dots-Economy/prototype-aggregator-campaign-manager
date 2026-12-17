@@ -66,7 +66,7 @@ function ProgramAgents({ program }: { program: ProgramId }) {
   const refreshFn = useServerFn(refreshProgramAgent);
   const deleteFn = useServerFn(deleteProgramAgent);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ["program-agents", program],
     queryFn: () => listFn({ data: { program } }),
   });
@@ -83,17 +83,21 @@ function ProgramAgents({ program }: { program: ProgramId }) {
       if (res.ok) toast.success("Agent refreshed");
       else toast.error(res.error ?? "Failed");
     },
+    onError: (e) => toast.error(e instanceof Error ? e.message : String(e)),
   });
   const remove = useMutation({
     mutationFn: (id: string) => deleteFn({ data: { id } }),
     onSuccess: () => { invalidate(); toast.success("Agent removed"); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : String(e)),
   });
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="text-sm text-muted-foreground">
-          {isLoading ? "Loading…" : `${data?.length ?? 0} agent${(data?.length ?? 0) === 1 ? "" : "s"}`}
+          {isLoading ? "Loading…" : isError ? (
+            <span className="text-destructive">Could not load agents: {error instanceof Error ? error.message : String(error)}</span>
+          ) : `${data?.length ?? 0} agent${(data?.length ?? 0) === 1 ? "" : "s"}`}
         </div>
         <AddAgentDialog defaultProgram={program} onCreated={invalidate} />
       </div>
@@ -143,7 +147,7 @@ function ProgramAgents({ program }: { program: ProgramId }) {
             </div>
           </div>
         ))}
-        {!isLoading && (data?.length ?? 0) === 0 && (
+        {!isLoading && !isError && (data?.length ?? 0) === 0 && (
           <div className="rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground">
             No agents added yet for {program.toUpperCase()}.
           </div>

@@ -42,6 +42,17 @@ export function keepPreviousForKey<T>(previous: T | undefined, previousQuery: { 
   return previousQuery?.queryKey[1] === key ? previous : undefined;
 }
 
+/** Keeps the first row per call_id; rows without a call_id are all kept. */
+export function dedupeByCallId<T extends Record<string, string>>(rows: T[]): T[] {
+  const seen = new Set<string>();
+  return rows.filter((r) => {
+    if (!r.call_id) return true;
+    if (seen.has(r.call_id)) return false;
+    seen.add(r.call_id);
+    return true;
+  });
+}
+
 export function useProgramAggregates(config: ProgramConfig, filters?: OverviewFilters, enabled = true) {
   const { session } = useAuth();
   const fn = useServerFn(fetchProgramAggregates);
@@ -284,7 +295,8 @@ export function useReviewCalls(dataset: ReviewDataset, opts?: { enabled?: boolea
       await Promise.all(
         Array.from({ length: Math.min(REVIEW_PAGE_CONCURRENCY, offsets.length) }, worker),
       );
-      return slots.flat();
+      // Offset paging can repeat a row across slices.
+      return dedupeByCallId(slots.flat());
     },
     enabled: opts?.enabled ?? true,
     staleTime: 60_000,

@@ -174,7 +174,7 @@ export function LegacySidebar() {
   const programLocked = pathname === "/user-level-analysis";
 
   const listFn = useServerFn(listConnections);
-  const { data: conns } = useQuery({
+  const { data: conns, isError: connsError } = useQuery({
     queryKey: ["connections", programId],
     queryFn: () => listFn({ data: { program: programId } }),
   });
@@ -312,7 +312,9 @@ export function LegacySidebar() {
 
       <div className="mt-auto px-5 py-4 border-t border-sidebar-border text-[11px] opacity-85">
         <div>
-          {enabled.length === 0 ? (
+          {connsError ? (
+            <span role="alert">Could not load sheet connections</span>
+          ) : enabled.length === 0 ? (
             <>
               No sheets connected{pilotOnly ? null : <> · <Link to="/settings" className="underline">add one</Link></>}
             </>

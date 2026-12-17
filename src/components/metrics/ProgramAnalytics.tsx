@@ -194,7 +194,8 @@ export function ProgramAnalytics({
     filters.state !== "all" ||
     Boolean(filters.dateFrom) ||
     Boolean(filters.dateTo) ||
-    (!isDkb && filters.campaignType !== "all");
+    (!isDkb && filters.campaignType !== "all") ||
+    (filters.channel != null && filters.channel !== "all");
   const isEmpty = !data || data.source === "empty" || data.totalRows === 0;
   if (isEmpty) {
     const reason =
@@ -307,6 +308,7 @@ export function ProgramAnalytics({
           <DkbOverviewMetrics
             m={metrics as unknown as DkbMetrics}
             previous={prevMetrics as unknown as DkbMetrics | undefined}
+            compareCounts={!comparison}
             perDay={perDayRollup}
             comparisonLabel={comparisonLabel}
             onFunnelStageClick={handleStageClick}
@@ -316,6 +318,7 @@ export function ProgramAnalytics({
           <KkbOverviewMetrics
             m={metrics as unknown as KkbMetrics}
             previous={prevMetrics as unknown as KkbMetrics | undefined}
+            compareCounts={!comparison}
             perDay={perDayRollup}
             comparisonLabel={comparisonLabel}
             onFunnelStageClick={handleStageClick}

@@ -94,7 +94,7 @@ function CampaignReviewDetail() {
       <Select
         value={currentComposite}
         onValueChange={(v) => {
-          const idx = v.indexOf(" ");
+          const idx = v.lastIndexOf(" "); // campaign types may contain spaces; the date never does
           const type = idx === -1 ? v : v.slice(0, idx);
           const d = idx === -1 ? "" : v.slice(idx + 1);
           navigate({

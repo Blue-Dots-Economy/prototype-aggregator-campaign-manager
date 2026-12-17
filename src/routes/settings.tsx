@@ -48,7 +48,7 @@ function Settings() {
         </TabsList>
         <TabsContent value="connections" className="mt-4"><ConnectionsSection /></TabsContent>
         <TabsContent value="agents" className="mt-4"><AgentsSection /></TabsContent>
-        {isAdmin && <TabsContent value="users-roles" className="mt-4"><UsersRolesSection /></TabsContent>}
+        {isAdmin && <TabsContent value="users-roles" className="mt-4"><UsersRolesSection confirmDeactivate /></TabsContent>}
         <TabsContent value="general" className="mt-4"><GeneralSettings /></TabsContent>
         <TabsContent value="reference" className="mt-4"><ReferenceSettings /></TabsContent>
       </Tabs>

@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchDistrictRollup, fetchArmMembers, type RollupMember } from "@/lib/rollup.functions";
 export { nodeFor, type LiveNode, type ParticipantView } from "@/lib/rollup.view";
@@ -21,7 +21,8 @@ export function useLiveRollup(instance: string, aggregatorId?: string, coordinat
     queryFn: ({ pageParam }) => fn({ data: { instance, aggregatorId, coordinatorId, offset: pageParam, from: scope.from, to: scope.to, source: scope.source } }),
     getNextPageParam: page => page.available ? page.nextOffset ?? undefined : undefined,
     staleTime: 5 * 60_000,
-    placeholderData: keepPreviousData,
+    // Keep the old numbers only while the district is unchanged.
+    placeholderData: (prev, prevQuery) => prevQuery?.queryKey[1] === instance ? prev : undefined,
   });
   useEffect(() => { if (query.hasNextPage && !query.isFetching && !query.isError) void query.fetchNextPage(); }, [query.hasNextPage, query.isFetching, query.isError, query.fetchNextPage]);
   const available = !!query.data && query.data.pages.every(p => p.available);
