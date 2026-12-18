@@ -81,18 +81,20 @@ export function CampaignVerdictDkb({ campaign, region, filters }: Props) {
   const regionLabel = region ?? "program";
   const scopeWord = region ? "region" : "program";
 
+  // Read the campaign's own region: KA campaigns live in the KA project, which "all" may not include.
   const campaignAgg = useProgramAggregates(config, {
-    state: "all",
+    state: region ?? "all",
     dateFrom,
     dateTo,
     campaignType: "all",
     campaign,
     channel,
   });
+  // All-time region baseline (as ProgramAnalytics): a same-day baseline is often this campaign alone.
   const regionAgg = useProgramAggregates(config, {
     state: baselineState,
-    dateFrom,
-    dateTo,
+    dateFrom: null,
+    dateTo: null,
     campaignType: "all",
     channel,
   });
@@ -181,7 +183,7 @@ export function CampaignVerdictDkb({ campaign, region, filters }: Props) {
       <p className="text-[11px] text-muted-foreground">
         {explain ? (
           <TermLabel id="campaign-verdict">
-            Based on {sampleCalls.toLocaleString()} calls · compared to {regionLabel} on the same date. ± is the relative difference, not percentage points.
+            Based on {sampleCalls.toLocaleString()} calls · compared to {regionLabel} across all its campaigns. ± is the relative difference, not percentage points.
           </TermLabel>
         ) : (
           <>Based on {sampleCalls.toLocaleString()} calls · compared to {regionLabel} average.</>

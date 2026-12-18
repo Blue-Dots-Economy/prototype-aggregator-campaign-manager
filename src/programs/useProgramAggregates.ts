@@ -79,7 +79,7 @@ export function useProgramAggregates(config: ProgramConfig, filters?: OverviewFi
   return query;
 }
 
-export function useKkbDropAnalysis(filters?: OverviewFilters) {
+export function useKkbDropAnalysis(filters?: OverviewFilters, enabled = true) {
   const fn = useServerFn(fetchKkbDropAnalysis);
   const state = filters?.state ?? "all";
   const dateFrom = filters?.dateFrom ?? null;
@@ -89,6 +89,7 @@ export function useKkbDropAnalysis(filters?: OverviewFilters) {
   const channel = filters?.channel ?? "all";
   return useQuery<KkbDropAnalysisPayload>({
     queryKey: ["kkb-drop-analysis", state, dateFrom, dateTo, campaignType, campaign, channel],
+    enabled,
     queryFn: () => fn({ data: { state, dateFrom, dateTo, campaignType, campaign, channel } }),
     staleTime: 5 * 60_000,
     gcTime: 30 * 60_000,
@@ -146,7 +147,7 @@ export function useFunnelDurations(config: ProgramConfig, filters?: OverviewFilt
   });
 }
 
-export function useDkbDropAnalysis(filters?: OverviewFilters) {
+export function useDkbDropAnalysis(filters?: OverviewFilters, enabled = true) {
   const { session } = useAuth();
   const fn = useServerFn(fetchDkbDropAnalysis);
   const state = filters?.state ?? "all";
@@ -157,7 +158,7 @@ export function useDkbDropAnalysis(filters?: OverviewFilters) {
   const channel = filters?.channel ?? "all";
   return useQuery<KkbDropAnalysisPayload>({
     queryKey: ["dkb-drop-analysis", state, dateFrom, dateTo, campaignType, campaign, channel],
-    enabled: session?.role !== "voicera",
+    enabled: enabled && session?.role !== "voicera",
     queryFn: () => fn({ data: { state, dateFrom, dateTo, campaignType, campaign, channel } }),
     staleTime: 5 * 60_000,
     gcTime: 30 * 60_000,

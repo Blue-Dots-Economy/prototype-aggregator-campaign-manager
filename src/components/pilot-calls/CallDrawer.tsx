@@ -9,11 +9,11 @@ import { fetchCallDetail } from "@/lib/review.functions";
 import { normaliseTranscript } from "@/lib/transcript";
 import { cn } from "@/lib/utils";
 
-export function CallDrawer({ program, callId, open, onOpenChange }: { program: "kkb" | "dkb"; callId: string | null; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function CallDrawer({ program, callId, cityCampaign, open, onOpenChange }: { program: "kkb" | "dkb"; callId: string | null; cityCampaign?: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   const detailFn = useServerFn(fetchCallDetail);
   const q = useQuery({
-    queryKey: ["call-detail", program, callId],
-    queryFn: () => detailFn({ data: { dataset: program, callId: callId! } }),
+    queryKey: ["call-detail", program, callId, cityCampaign ?? null],
+    queryFn: () => detailFn({ data: { dataset: program, callId: callId!, cityCampaign } }),
     enabled: open && !!callId,
     staleTime: 10 * 60_000,
   });

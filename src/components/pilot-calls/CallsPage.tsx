@@ -123,7 +123,7 @@ export function CallsPage() {
           </div>
         )}
       </Section>
-      <CallDrawer program={program} callId={open} open={!!open} onOpenChange={(o) => { if (!o) setOpen(null); }} />
+      <CallDrawer program={program} callId={open} cityCampaign={city} open={!!open} onOpenChange={(o) => { if (!o) setOpen(null); }} />
     </div>
   );
 }

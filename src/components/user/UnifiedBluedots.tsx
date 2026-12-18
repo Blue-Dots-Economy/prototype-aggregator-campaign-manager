@@ -571,7 +571,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
         { label: "Average completeness", value: avgComp === null ? (T ? "—" : ev()) : `${avgComp}%`, help: HELP.completeness },
       ]} />
     </>}
-    {extrasQ.isError && !extras && <p className="text-xs text-muted-foreground">Couldn't load the counts. Use Refresh to try again.</p>}
+    {extrasQ.isError && !extras && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">Couldn't load the counts{extrasQ.error instanceof Error ? `: ${extrasQ.error.message}` : ""}. Use Refresh to try again.</p>}
 
     <div className={cn("space-y-2 md:hidden", extrasQ.isFetching && "opacity-60 transition-opacity")}>
       {entries.map(e => <MobileCard key={e.key} a={e.a} depth={e.depth} open={open.has(e.openId)} onToggle={() => toggle(e.openId)} view={view} expandable={!e.flat}>

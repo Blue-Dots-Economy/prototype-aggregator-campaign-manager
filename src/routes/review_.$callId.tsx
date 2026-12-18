@@ -354,6 +354,8 @@ function TranscriptReview() {
             <div className="flex-1 min-h-0 space-y-2 overflow-y-auto p-4 max-h-[60vh] lg:max-h-none">
               {detailQuery.isLoading ? (
                 <div className="flex justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
+              ) : detailQuery.isError ? (
+                <ErrorState title="Transcript couldn't load" message={detailQuery.error instanceof Error ? detailQuery.error.message : String(detailQuery.error)} onRetry={() => void detailQuery.refetch()} />
               ) : transcript.length === 0 ? (
                 <p className="py-12 text-center text-sm italic text-muted-foreground">Transcript not available for this call.</p>
               ) : transcript.map((turn, i) => {
@@ -372,7 +374,7 @@ function TranscriptReview() {
               })}
             </div>
             <div className="border-t border-border p-4">
-              <AudioPlayer src={typeof recordingUrl === "string" && recordingUrl.startsWith("https://api.getraya.app/call_recording/") ? recordingUrl : undefined} companyName={call.call_id || call.job_id} duration={Number(call.call_duration_seconds) || 0} datetime={call.call_datetime_ist} />
+              <AudioPlayer src={typeof recordingUrl === "string" && recordingUrl.startsWith("https://") ? recordingUrl : undefined} companyName={call.call_id || call.job_id} duration={Number(call.call_duration_seconds) || 0} datetime={call.call_datetime_ist} />
             </div>
           </div>
         </section>

@@ -22,7 +22,8 @@ export function LegacyTopBar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isUserOverview = pathname === "/user-level-analysis";
   const sync = useSyncProgram(config.id);
-  const query = useProgramAggregates(config);
+  // The bar hides sync info on /user-level-analysis, so skip the all-time aggregate read there.
+  const query = useProgramAggregates(config, undefined, !isUserOverview);
   const lastSynced = query.data?.lastSyncedAt ?? null;
 
   // On-load freshness: kick off a silent background sync if the snapshot is stale.

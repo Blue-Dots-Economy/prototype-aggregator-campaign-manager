@@ -188,7 +188,8 @@ export const fetchReviewCall = createServerFn({ method: "GET" })
   });
 
 export const fetchCallDetail = createServerFn({ method: "GET" })
-  .inputValidator((data: { dataset: ReviewDataset; callId: string }) => data)
+  // cityCampaign only routes the read (Hubli-Dharwad -> KA project); campaignReadScope still forces scoped logins.
+  .inputValidator((data: { dataset: ReviewDataset; callId: string; cityCampaign?: string }) => data)
   .handler(async ({ data }) => {
     // Phone numbers in transcripts are masked here so they never reach the browser.
     const { maskPhonesInText } = await import("./mask-phone");
@@ -197,7 +198,7 @@ export const fetchCallDetail = createServerFn({ method: "GET" })
     return { ...res, call_transcript: maskPhonesInText(res.call_transcript ?? ""), final_summary: maskPhonesInText(res.final_summary ?? "") };
   });
 
-async function loadCallDetail(data: { dataset: ReviewDataset; callId: string }) {
+async function loadCallDetail(data: { dataset: ReviewDataset; callId: string; cityCampaign?: string }) {
   {
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     const scope = await campaignReadScope({ cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined, ...data });
@@ -208,8 +209,8 @@ async function loadCallDetail(data: { dataset: ReviewDataset; callId: string }) 
       .eq("program", data.dataset).eq("call_id", data.callId);
     if (scope.cityCampaign) query = query.eq("city_campaign", scope.cityCampaign);
     if (scope.dateFrom) query = query.gte("campaign_date", scope.dateFrom);
-    const { data: row, error } = await query.maybeSingle();
-    if (scope.cityCampaign && error) throw new Error(error.message);
+    const { data: row, error } = await query.order("id", { ascending: false }).limit(1).maybeSingle();
+    if (error) throw new Error(error.message);
     if (scope.cityCampaign && !row) throw new Error("Call is outside your scope");
 
     // Prefer Supabase: the pipeline stores transcript/recording (and sometimes a

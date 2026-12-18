@@ -108,8 +108,9 @@ export function ProgramAnalytics({
   const navigate = useNavigate();
   const scopedFilters = campaign ? { ...filters, campaign } : filters;
   const query = useProgramAggregates(config, scopedFilters);
-  const dropAnalysisQuery = useKkbDropAnalysis(isDkb ? undefined : scopedFilters);
-  const dkbDropAnalysisQuery = useDkbDropAnalysis(isDkb ? scopedFilters : undefined);
+  // Only the current program's heatmap: the other one would be a full-history query nobody sees.
+  const dropAnalysisQuery = useKkbDropAnalysis(scopedFilters, !isDkb);
+  const dkbDropAnalysisQuery = useDkbDropAnalysis(scopedFilters, isDkb);
   const durationsQuery = useFunnelDurations(config, scopedFilters);
   const stageDurations = durationsQuery.data ?? {};
   const callOutcomes = useKkbCallOutcomes(scopedFilters, !isDkb);
@@ -145,6 +146,7 @@ export function ProgramAnalytics({
       campaign: campaign ?? null,
       channel: filters.channel,
     },
+    !!prevFilters, // no previous period: skip the unused full-history query
   );
 
   // State-average baseline (Campaign Review).
@@ -396,7 +398,7 @@ export function ProgramAnalytics({
             term="drop-analysis"
             description="Normalized drop reasons across each conversation phase. Click a row to see the raw reasons inside it."
           >
-            <DropAnalysisHeatmap data={dkbDropAnalysisQuery.data} error={dkbDropAnalysisQuery.isError} onRetry={() => void dkbDropAnalysisQuery.refetch()} />
+            <DropAnalysisHeatmap data={dkbDropAnalysisQuery.data} loading={dkbDropAnalysisQuery.isLoading} error={dkbDropAnalysisQuery.isError} onRetry={() => void dkbDropAnalysisQuery.refetch()} />
           </Panel>
 
 
@@ -487,7 +489,7 @@ export function ProgramAnalytics({
               term="drop-analysis"
               description="Normalized drop reasons across each conversation phase. Click a row to see the raw reasons inside it."
             >
-              <DropAnalysisHeatmap data={dropAnalysisQuery.data} error={dropAnalysisQuery.isError} onRetry={() => void dropAnalysisQuery.refetch()} />
+              <DropAnalysisHeatmap data={dropAnalysisQuery.data} loading={dropAnalysisQuery.isLoading} error={dropAnalysisQuery.isError} onRetry={() => void dropAnalysisQuery.refetch()} />
             </Panel>
           </div>
 

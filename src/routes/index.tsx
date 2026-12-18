@@ -38,7 +38,7 @@ function Overview() {
   });
   const effectiveFilters: OverviewFilterValue = voicera
     ? { state: "KA", dateFrom: "2026-12-02", dateTo: null, campaignType: "all", channel: "all" }
-    : filters;
+    : isDkb ? { ...filters, campaignType: "all" } : filters; // DKB hides the campaign-type filter, so a KKB value must not carry over
   const query = useProgramAggregates(config, effectiveFilters);
 
   const filterRow = (

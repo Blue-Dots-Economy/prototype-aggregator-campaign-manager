@@ -59,8 +59,9 @@ export function CampaignSuccessDkb({
   const dateTo = filters?.dateTo ?? null;
   const channel = filters?.channel ?? "all";
 
+  // Read the campaign's own region: KA campaigns live in the KA project, which "all" may not include.
   const thisAgg = useProgramAggregates(config, {
-    state: "all",
+    state: region ?? "all",
     dateFrom,
     dateTo,
     campaignType: "all",
@@ -69,10 +70,11 @@ export function CampaignSuccessDkb({
   });
   const baselineState = region ?? "all";
   const regionLabel = region ?? "program";
+  // All-time region baseline (as ProgramAnalytics): a same-day baseline is often this campaign alone.
   const regionAgg = useProgramAggregates(config, {
     state: baselineState,
-    dateFrom,
-    dateTo,
+    dateFrom: null,
+    dateTo: null,
     campaignType: "all",
     channel,
   });
@@ -91,7 +93,7 @@ export function CampaignSuccessDkb({
   }, [list.data, campaign, campaignDate]);
 
   const prevAgg = useProgramAggregates(config, {
-    state: "all",
+    state: prevEntry?.region ?? "all",
     dateFrom: prevEntry?.campaignDate ?? null,
     dateTo: prevEntry?.campaignDate ?? null,
     campaignType: "all",

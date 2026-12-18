@@ -1,4 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+// campaign_date is text and may carry a time ("2026-12-17 10:00"), so the end bound is "before the next day".
+const nextDay = (d: string) => new Date(Date.parse(d + "T00:00:00Z") + 86_400_000).toISOString().slice(0, 10);
 
 // Calls page (pilot, /results/calls): one page of calls from call_rows, the campaign data behind Results.
 // No `data` jsonb in the list (detoasting transcripts times out on 76k+ rows); the drawer loads one call at a time.
@@ -42,7 +44,7 @@ export const fetchCallsList = createServerFn({ method: "GET" })
     const client = await sbForRead(program, city === "Hubli-Dharwad" ? "KA" : undefined);
     let query = client.from("call_rows").select(COLS)
       .eq("program", program).eq("city_campaign", city)
-      .gte("campaign_date", from).lte("campaign_date", data.to);
+      .gte("campaign_date", from).lt("campaign_date", nextDay(data.to));
     if (data.status === "answered") query = query.eq("call_answered", true);
     if (data.status === "unanswered") query = query.not("call_answered", "is", true); // false or not recorded
     if (data.status === "applied") query = query.eq("applied_to_job", true);

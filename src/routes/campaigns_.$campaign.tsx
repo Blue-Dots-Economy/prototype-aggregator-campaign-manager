@@ -61,7 +61,7 @@ function CampaignReviewDetail() {
   const current =
     sorted.find(
       (c) => c.campaignType === rawCampaign && (date ? c.campaignDate === date : true),
-    ) ?? sorted.find((c) => c.campaignType === rawCampaign);
+    ) ?? (date ? undefined : sorted.find((c) => c.campaignType === rawCampaign));
 
   if (isLoading && !campaigns) return <LoadingState />;
   if (isError) return <ErrorState title="Campaign could not be loaded" message="The campaign list is unavailable. Please try again." onRetry={() => void refetch()} />;
@@ -200,7 +200,7 @@ function CampaignReviewDetail() {
 
       <ProgramAnalytics
         config={config}
-        filters={{ state: "all", dateFrom: scopeDate, dateTo: scopeDate, campaignType: "all", channel: channelFilter }}
+        filters={{ state: region === "KA" || region === "GZB" ? region : "all", dateFrom: scopeDate, dateTo: scopeDate, campaignType: "all", channel: channelFilter }}
         campaign={current.campaignType}
         comparison={{ mode: "state-average", region, label }}
       />

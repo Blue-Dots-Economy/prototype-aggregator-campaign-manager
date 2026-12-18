@@ -10,11 +10,15 @@ function cellBg(value: number, maxCell: number): string {
   return `rgba(216, 90, 48, ${opacity.toFixed(3)})`;
 }
 
-export function DropAnalysisHeatmap({ data, error = false, onRetry }: { data?: KkbDropAnalysisPayload; error?: boolean; onRetry?: () => void }) {
+export function DropAnalysisHeatmap({ data, loading = false, error = false, onRetry }: { data?: KkbDropAnalysisPayload; loading?: boolean; error?: boolean; onRetry?: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
 
   if (error) {
     return <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border bg-muted/30 p-6 text-sm text-muted-foreground"><span>Drop analysis could not be loaded.</span>{onRetry && <Button size="sm" variant="outline" onClick={onRetry}>Retry</Button>}</div>;
+  }
+
+  if (loading && !data) {
+    return <div className="h-40 animate-pulse rounded-lg border bg-muted/30" aria-busy="true" />;
   }
 
   if (!data || !data.stages.length || !data.buckets.length) {

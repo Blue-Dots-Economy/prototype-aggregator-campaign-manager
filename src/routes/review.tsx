@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Search, Layers } from "lucide-react";
 import { toast } from "sonner";
 import { useProgram } from "@/programs/context";
@@ -35,7 +35,7 @@ const NON_REVIEWABLE_OUTCOMES = new Set([
 const DURATION_OPTIONS = ["All", "< 30s", "30s – 1m", "1 – 2m", "2 – 5m", "> 5m"];
 const INTENT_OPTIONS = ["All", "High Intent Score", "Low Intent Score"];
 const CHANNEL_OPTIONS = ["All", "Outbound", "Inbound"];
-const FILTER_KEY = "review_filters_v1";
+const FILTER_KEY = "review_filters_v1"; // per dataset: `${FILTER_KEY}_${dataset}`
 const BULK_KEY = "bulk_review_queue";
 
 type Tab = "all" | "pending" | "reviewed";
@@ -113,14 +113,30 @@ function ReviewHub() {
   const [filters, setFilters] = useState<Filters>(() => {
     if (typeof window === "undefined") return DEFAULT_FILTERS;
     try {
-      const raw = window.sessionStorage.getItem(FILTER_KEY);
+      const raw = window.sessionStorage.getItem(`${FILTER_KEY}_${dataset}`);
       if (raw) return { ...DEFAULT_FILTERS, ...JSON.parse(raw) };
     } catch { /* ignore */ }
     return DEFAULT_FILTERS;
   });
   useEffect(() => {
-    try { window.sessionStorage.setItem(FILTER_KEY, JSON.stringify(filters)); } catch { /* ignore */ }
+    try { window.sessionStorage.setItem(`${FILTER_KEY}_${dataset}`, JSON.stringify(filters)); } catch { /* ignore */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
+  // Program switch: load that program's own saved filters, so KKB values never empty the DKB list.
+  const prevDataset = useRef(dataset);
+  useEffect(() => {
+    if (prevDataset.current === dataset) return;
+    prevDataset.current = dataset;
+    let next = DEFAULT_FILTERS;
+    try {
+      const raw = window.sessionStorage.getItem(`${FILTER_KEY}_${dataset}`);
+      if (raw) next = { ...DEFAULT_FILTERS, ...JSON.parse(raw) };
+    } catch { /* ignore */ }
+    setFilters(next);
+    setCohortIds(null);
+  }, [dataset]);
+  // Clearing the search box releases a prefilled cohort.
+  useEffect(() => { if (!filters.search.trim()) setCohortIds(null); }, [filters.search]);
   useEffect(() => { setPage(1); }, [filters]);
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setFilters((f) => ({ ...f, [k]: v }));
 
@@ -138,8 +154,13 @@ function ReviewHub() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const baseSet = useMemo(() => {
+    return (calls ?? []).filter((c) => !NON_REVIEWABLE_OUTCOMES.has(String(c.call_outcome || "").trim().toLowerCase()));
+  }, [calls]);
+
+  // Options come from reviewable calls only, so every listed value can match.
   const options = useMemo(() => {
-    const list = calls ?? [];
+    const list = baseSet;
     const days = distinct(list.map((c) => c.campaign_day)).sort((a, b) => dayNum(b) - dayNum(a));
     const dates = distinct(list.map((c) => c.campaign_date)).sort();
     const campaigns = distinct(list.map((c) => c.campaign_type)).sort();
@@ -148,15 +169,55 @@ function ReviewHub() {
     const drops = distinct(list.map((c) => c.drop_reason)).sort();
     const outcomes = distinct(list.map((c) => c.call_outcome)).sort();
     return { days, dates, campaigns, langs, cities, drops, outcomes };
-  }, [calls]);
+  }, [baseSet]);
 
-  const baseSet = useMemo(() => {
-    return (calls ?? []).filter((c) => !NON_REVIEWABLE_OUTCOMES.has(String(c.call_outcome || "").trim().toLowerCase()));
-  }, [calls]);
+  // Drop saved values that no longer exist in the loaded data (stale session filters, removed date control).
+  useEffect(() => {
+    if (!calls) return;
+    setFilters((f) => {
+      const keep = (v: string, list: string[]) => (v === "All" || list.includes(v) ? v : "All");
+      const next: Filters = {
+        ...f,
+        day: keep(f.day, options.days),
+        date: f.date.filter((d) => options.dates.includes(d)),
+        campaign: keep(f.campaign, options.campaigns),
+        lang: keep(f.lang, options.langs),
+        city: keep(f.city, options.cities),
+        outcome: keep(f.outcome, options.outcomes),
+        dropReason: keep(f.dropReason, options.drops),
+      };
+      return JSON.stringify(next) === JSON.stringify(f) ? f : next;
+    });
+  }, [calls, options]);
 
   const searchTokens = useMemo(() =>
     filters.search.toLowerCase().split(/[\s,;\n\r\t]+/).filter(Boolean)
   , [filters.search]);
+
+  // Every filter except the Pending/Reviewed tab. Stats use this so the cards follow the filters.
+  const preTab = useMemo(() => baseSet.filter((c) => {
+    if (!voicera && filters.day !== "All" && c.campaign_day !== filters.day) return false;
+    if (!voicera && filters.date.length > 0 && !filters.date.includes(c.campaign_date)) return false;
+    if (filters.campaign !== "All" && c.campaign_type !== filters.campaign) return false;
+    if (filters.lang !== "All" && c.language !== filters.lang) return false;
+    if (!voicera && filters.city !== "All" && c.city_campaign !== filters.city) return false;
+    if (filters.outcome !== "All" && c.call_outcome !== filters.outcome) return false;
+    if (filters.dropReason !== "All" && c.drop_reason !== filters.dropReason) return false;
+    if (dataset === "kkb" && filters.channel !== "All" && String(c.channel || "outbound").toLowerCase() !== filters.channel.toLowerCase()) return false;
+    if (filters.duration !== "All") {
+      // Missing duration is unknown, not 0 seconds.
+      if (String(c.call_duration_seconds ?? "").trim() === "") return false;
+      if (!durationBucket(Number(c.call_duration_seconds) || 0, filters.duration)) return false;
+    }
+    if (filters.intent !== "All") {
+      if (String(c.intent_score ?? "").trim() === "") return false;
+      const score = Number(c.intent_score);
+      if (!isFinite(score)) return false;
+      if (filters.intent === "High Intent Score" && score < 5) return false;
+      if (filters.intent === "Low Intent Score" && score >= 5) return false;
+    }
+    return true;
+  }), [baseSet, filters, voicera, dataset]);
 
   const filtered = useMemo(() => {
     // Call ID / Job ID search is an escape hatch: paste IDs and get exactly
@@ -171,23 +232,7 @@ function ReviewHub() {
       rows.sort((a, b) => parseIst(b.call_datetime_ist) - parseIst(a.call_datetime_ist));
       return rows;
     }
-    const rows = baseSet.filter((c) => {
-      if (!voicera && filters.day !== "All" && c.campaign_day !== filters.day) return false;
-      if (!voicera && filters.date.length > 0 && !filters.date.includes(c.campaign_date)) return false;
-      if (filters.campaign !== "All" && c.campaign_type !== filters.campaign) return false;
-      if (filters.lang !== "All" && c.language !== filters.lang) return false;
-      if (!voicera && filters.city !== "All" && c.city_campaign !== filters.city) return false;
-      if (filters.outcome !== "All" && c.call_outcome !== filters.outcome) return false;
-      if (filters.dropReason !== "All" && c.drop_reason !== filters.dropReason) return false;
-      if (dataset === "kkb" && filters.channel !== "All" && String(c.channel || "outbound").toLowerCase() !== filters.channel.toLowerCase()) return false;
-      const sec = Number(c.call_duration_seconds) || 0;
-      if (!durationBucket(sec, filters.duration)) return false;
-      if (filters.intent !== "All") {
-        const score = Number(c.intent_score);
-        if (!isFinite(score)) return false;
-        if (filters.intent === "High Intent Score" && score < 5) return false;
-        if (filters.intent === "Low Intent Score" && score >= 5) return false;
-      }
+    const rows = preTab.filter((c) => {
       if (filters.tab !== "all") {
         if (!statusMap) return false;
         const st = statusMap.get(getReviewKey(c));
@@ -205,7 +250,7 @@ function ReviewHub() {
       return parseIst(b.call_datetime_ist) - parseIst(a.call_datetime_ist);
     });
     return rows;
-  }, [calls, baseSet, filters, searchTokens, statusMap, voicera]);
+  }, [calls, preTab, filters.tab, searchTokens, statusMap]);
 
   const searchDiag = useMemo(() => {
     if (searchTokens.length === 0) return null;
@@ -249,12 +294,12 @@ function ReviewHub() {
   const stats = useMemo(() => {
     let reviewed = 0;
     if (statusMap) {
-      for (const c of baseSet) {
+      for (const c of preTab) {
         if (statusMap.get(getReviewKey(c))?.is_reviewed) reviewed++;
       }
     }
-    return { total: baseSet.length, reviewed, pending: baseSet.length - reviewed };
-  }, [baseSet, statusMap]);
+    return { total: preTab.length, reviewed, pending: preTab.length - reviewed };
+  }, [preTab, statusMap]);
 
   const startBulk = () => {
     const pending = filtered
@@ -392,7 +437,9 @@ function ReviewHub() {
           <div className="rounded-2xl border border-dashed border-border bg-muted/20 py-12 text-center text-sm text-muted-foreground">
             {filters.tab !== "all" && !statusMap && mapQuery.isError
               ? "Review status couldn't load. Retry above, or switch to the All tab."
-              : "No calls match these filters."}
+              : filters.tab !== "all" && !statusMap
+                ? <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />Loading review status…</span>
+                : "No calls match these filters."}
           </div>
         ) : (
           <>
