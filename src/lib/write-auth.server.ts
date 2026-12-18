@@ -14,6 +14,8 @@ export async function verifySessionEmail(allowCoordinator = false): Promise<stri
   return (await verifySessionIdentity(allowCoordinator)).email;
 }
 
+// Kept across calls so jose's key cache survives; a fresh set refetched the keys on every call.
+let coordinatorKeys: ReturnType<typeof createRemoteJWKSet> | undefined;
 /** Like verifySessionEmail, but also says which verified credential supplied the identity. */
 export async function verifySessionIdentity(allowCoordinator = false): Promise<{ email: string; source: "bd_session" | "cm_tokens" }> {
   const token = getCookie("bd_session");
@@ -23,8 +25,9 @@ export async function verifySessionIdentity(allowCoordinator = false): Promise<{
     const { payload } = token
       ? await jwtVerify(token, new TextEncoder().encode(process.env.BD_SESSION_SECRET ?? ""), { algorithms: ["HS256"] })
       : await jwtVerify(
-          JSON.parse(coordinator ?? "{}").access_token ?? "",
-          createRemoteJWKSet(new URL(`${COORDINATOR_ISSUER}/protocol/openid-connect/certs`)),
+          // Refreshed when near expiry (Keycloak tokens last ~5 minutes); the result is still verified below.
+          await (await import("./coordinator-token.server")).getCoordinatorAccessToken(),
+          (coordinatorKeys ??= createRemoteJWKSet(new URL(`${COORDINATOR_ISSUER}/protocol/openid-connect/certs`))),
           { issuer: COORDINATOR_ISSUER, algorithms: ["RS256"] },
         );
     const email = typeof payload.email === "string"

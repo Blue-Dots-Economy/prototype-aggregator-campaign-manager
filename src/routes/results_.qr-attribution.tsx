@@ -23,7 +23,7 @@ function QrAttribution() {
           </Select>
         </div>
       </div>
-      <UnifiedBluedots district={district} title="QR attribution" />
+      <UnifiedBluedots key={district} district={district} title="QR attribution" />
     </div>
   );
 }

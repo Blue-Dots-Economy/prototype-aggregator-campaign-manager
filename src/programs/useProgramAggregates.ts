@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tansta
 import { useServerFn } from "@tanstack/react-start";
 import {
   fetchProgramAggregates,
+  fetchProgramSyncInfo,
   syncProgramSnapshot,
   fetchKkbDropAnalysis,
   fetchDkbDropAnalysis,
@@ -194,8 +195,21 @@ export function useCampaignList(
   });
 }
 
+/** Last sync time for the top bar; a small read instead of the all-time aggregate. */
+export function useProgramSyncInfo(programId: ProgramId, enabled = true) {
+  const fn = useServerFn(fetchProgramSyncInfo);
+  return useQuery({
+    queryKey: ["program-sync-info", programId],
+    queryFn: () => fn({ data: { program: programId } }),
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    retry: 1,
+    enabled,
+  });
+}
+
 const CALL_ROWS_KEYS = new Set([
-  "program-aggregates", "campaign-list", "kkb-drop-analysis", "dkb-drop-analysis", "funnel-durations",
+  "program-sync-info", "program-aggregates", "campaign-list", "kkb-drop-analysis", "dkb-drop-analysis", "funnel-durations",
   "kkb-call-outcomes", "campaign-causes", "dkb-campaign-causes", "program-rows", "call-detail",
 ]);
 
@@ -286,28 +300,14 @@ export function useReviewCalls(dataset: ReviewDataset, opts?: { enabled?: boolea
   return useQuery<Array<Record<string, string>>>({
     queryKey: ["review-calls", dataset, opts?.cityCampaign, opts?.dateFrom],
     queryFn: async () => {
-      // The full list is larger than one server-function response can carry, so
-      // pull it in slices and stitch them back into the server's order.
-      const first = await fn({ data: { dataset, offset: 0, limit: REVIEW_PAGE, cityCampaign: opts?.cityCampaign, dateFrom: opts?.dateFrom } });
-      // The database may hand back fewer rows than asked; step by what actually
-      // arrived so no slice of calls is ever skipped.
-      const step = first.rows.length || REVIEW_PAGE;
-      const slots: Array<Array<Record<string, string>>> = [first.rows];
-      const offsets: number[] = [];
-      for (let o = step; o < first.total; o += step) offsets.push(o);
-      let next = 0;
-      const worker = async () => {
-        while (next < offsets.length) {
-          const i = next++;
-          const page = await fn({ data: { dataset, offset: offsets[i], limit: REVIEW_PAGE, cityCampaign: opts?.cityCampaign, dateFrom: opts?.dateFrom } });
-          slots[i + 1] = page.rows;
-        }
-      };
-      await Promise.all(
-        Array.from({ length: Math.min(REVIEW_PAGE_CONCURRENCY, offsets.length) }, worker),
-      );
+      const base = { dataset, cityCampaign: opts?.cityCampaign, dateFrom: opts?.dateFrom };
+      // KKB with no city: Hubli may live in the KA project; the server returns nothing when it does not.
+      const [main, ka] = await Promise.all([
+        loadReviewSlices(fn, base),
+        dataset === "kkb" && !opts?.cityCampaign ? loadReviewSlices(fn, { ...base, kaProject: true }) : [],
+      ]);
       // Offset paging can repeat a row across slices.
-      return dedupeByCallId(slots.flat());
+      return dedupeByCallId([...main, ...ka]);
     },
     enabled: opts?.enabled ?? true,
     staleTime: 60_000,
@@ -319,6 +319,33 @@ export function useReviewCalls(dataset: ReviewDataset, opts?: { enabled?: boolea
     retry: 1,
     retryDelay: 1500,
   });
+}
+
+async function loadReviewSlices(
+  fn: (a: { data: Parameters<typeof fetchReviewCalls>[0]["data"] }) => Promise<Awaited<ReturnType<typeof fetchReviewCalls>>>,
+  base: { dataset: ReviewDataset; cityCampaign?: string; dateFrom?: string; kaProject?: boolean },
+): Promise<Array<Record<string, string>>> {
+      // The full list is larger than one server-function response can carry, so
+      // pull it in slices and stitch them back into the server's order.
+      const first = await fn({ data: { ...base, offset: 0, limit: REVIEW_PAGE } });
+      // The database may hand back fewer rows than asked; step by what actually
+      // arrived so no slice of calls is ever skipped.
+      const step = first.rows.length || REVIEW_PAGE;
+      const slots: Array<Array<Record<string, string>>> = [first.rows];
+      const offsets: number[] = [];
+      for (let o = step; o < first.total; o += step) offsets.push(o);
+      let next = 0;
+      const worker = async () => {
+        while (next < offsets.length) {
+          const i = next++;
+          const page = await fn({ data: { ...base, offset: offsets[i], limit: REVIEW_PAGE } });
+          slots[i + 1] = page.rows;
+        }
+      };
+      await Promise.all(
+        Array.from({ length: Math.min(REVIEW_PAGE_CONCURRENCY, offsets.length) }, worker),
+      );
+      return slots.flat();
 }
 
 /** Single call's metadata for the transcript review page — no full-table load. */

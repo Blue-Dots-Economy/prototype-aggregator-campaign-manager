@@ -62,7 +62,8 @@ async function verifiedCoordinator(): Promise<{ email: string | null; orgId: str
   if (!raw) return null;
   try {
     coordinatorKeys ??= createRemoteJWKSet(new URL(`${COORDINATOR_ISSUER}/protocol/openid-connect/certs`));
-    const { payload } = await jwtVerify(JSON.parse(raw).access_token ?? "", coordinatorKeys, { issuer: COORDINATOR_ISSUER, algorithms: ["RS256"] });
+    const { getCoordinatorAccessToken } = await import("./coordinator-token.server");
+    const { payload } = await jwtVerify(await getCoordinatorAccessToken(), coordinatorKeys, { issuer: COORDINATOR_ISSUER, algorithms: ["RS256"] });
     const email = typeof payload.email === "string" ? payload.email : typeof payload.preferred_username === "string" ? payload.preferred_username : null;
     const orgId = typeof payload.signalstack_org_id === "string" && payload.signalstack_org_id.trim() && payload.signalstack_org_id.length <= 150 ? payload.signalstack_org_id.trim() : null;
     const district = typeof payload.district === "string" ? payload.district : typeof payload.city_campaign === "string" ? payload.city_campaign : null;

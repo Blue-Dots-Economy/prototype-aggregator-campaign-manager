@@ -114,7 +114,7 @@ export function PilotCampaignPage({ campaign, date, program, region }: { campaig
       {result ? (
         agg.isError || agg.data?.error ? (
           <ErrorState title="Results could not be loaded" message={agg.data?.error ?? "Please try again."} onRetry={() => void agg.refetch()} />
-        ) : !agg.data ? (
+        ) : !agg.data || agg.isPlaceholderData ? (
           <div className="space-y-4" role="status" aria-busy="true" aria-label="Loading results">
             <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}</div>
             <Skeleton className="h-80 rounded-xl" />
@@ -215,7 +215,7 @@ function Results({ config, c, data }: { config: ProgramConfig; c: CampaignRow; d
         ) : (
           <>
             <MetricCard label="Engaged" value={num(m, "engagedSeekers")} trend={spark((r) => r.engaged)} sub={`${fmtPct(num(m, "engagedSeekers"), num(m, "answeredSeekers"))} of answered people`} />
-            <MetricCard label="Applied" value={num(m, "appliedSeekers")} trend={spark((r) => r.converted)} sub={`${fmtInt(num(m, "applicationsTotal") || num(m, "totalApplications"))} applications`} />
+            <MetricCard label="Applied" value={num(m, "appliedSeekers")} trend={spark((r) => r.converted)} sub={`${fmtInt(num(m, "totalApplications") || num(m, "applicationsTotal"))} applications`} />
             <MetricCard label="High intent" value={num(m, "highIntentSeekers")} trend={spark((r) => r.high_intent)} />
           </>
         )}

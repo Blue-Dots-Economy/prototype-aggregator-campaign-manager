@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { ArrowLeft, ChevronDown } from "lucide-react";
 import type { ChannelValue } from "@/components/metrics/OverviewFilters";
 import { format } from "date-fns";
@@ -52,6 +52,11 @@ function CampaignReviewDetail() {
   const explain = useExplain();
   const { config } = useProgram();
   const { data: campaigns, isLoading, isError, refetch } = useCampaignList(config, { channel: channelFilter });
+  // This campaign belongs to one program: switching KKB/DKB goes back to that program's list.
+  const programAtOpen = useRef(config.id);
+  useEffect(() => {
+    if (programAtOpen.current !== config.id) void navigate({ to: "/campaigns" });
+  }, [config.id, navigate]);
 
 
   const sorted = useMemo(

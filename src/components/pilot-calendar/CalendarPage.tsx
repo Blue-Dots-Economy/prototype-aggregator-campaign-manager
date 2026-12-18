@@ -36,10 +36,10 @@ const monthTitle = (month: string) =>
 type Called = CampaignListItem & { program: "kkb" | "dkb" };
 type Item = { kind: "p" | "s"; r: RequestRow } | { kind: "c"; c: Called };
 
-const keyOf = (it: Item) => (it.kind === "c" ? `c-${it.c.program}-${it.c.campaignType}-${it.c.campaignDate}` : `${it.kind}-${it.r.id}`);
+const keyOf = (it: Item) => (it.kind === "c" ? `c-${it.c.program}-${it.c.campaignType}-${it.c.campaignDate}-${it.c.region ?? ""}` : `${it.kind}-${it.r.id}`);
 // The pilot campaign page has the same param meaning as /campaigns/$campaign (raw campaign_type).
 const campaignHref = (c: Called) => {
-  const q = new URLSearchParams({ program: c.program, ...(c.campaignDate ? { date: c.campaignDate } : {}) });
+  const q = new URLSearchParams({ program: c.program, ...(c.campaignDate ? { date: c.campaignDate } : {}), ...(c.region === "GZB" || c.region === "KA" ? { region: c.region } : {}) });
   return `/results/campaigns/${encodeURIComponent(c.campaignType)}?${q.toString()}`;
 };
 
@@ -69,7 +69,8 @@ export function CalendarPage({ month, onMonth }: { month: string; onMonth: (mont
   for (const items of byDay.values()) items.sort((a, b) => order[a.kind] - order[b.kind]);
 
   const failed = [kkb, dkb, requests].find((q) => q.isError);
-  const loading = !kkb.data || !dkb.data || !requests.data;
+  // The previous month's list stays as placeholder while the new month loads.
+  const loading = !kkb.data || !dkb.data || !requests.data || kkb.isPlaceholderData || dkb.isPlaceholderData;
 
   return (
     <div className="space-y-4">

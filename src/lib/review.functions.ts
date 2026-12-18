@@ -92,13 +92,25 @@ export function mapReviewRow(r: Record<string, unknown>): Record<string, string>
   };
 }
 
+/** KKB without a city filter under cutover: the routed project has Ghaziabad only, Hubli lives in the KA project. */
+async function hubliElsewhere(dataset: ReviewDataset, cityCampaign: string | undefined): Promise<boolean> {
+  if (dataset !== "kkb" || cityCampaign || !process.env.KA_SUPABASE_SERVICE_ROLE_KEY) return false;
+  const { usesSecondProject } = await import("@/lib/db.server");
+  return usesSecondProject(dataset);
+}
+
 /** One slice of the Review hub list. `total` is the full row count for the
  *  dataset, so the caller knows how many slices remain. */
 export const fetchReviewCalls = createServerFn({ method: "GET" })
-  .inputValidator((data: { dataset: ReviewDataset; offset?: number; limit?: number; cityCampaign?: string; dateFrom?: string }) => data)
+  // kaProject: the Hubli slice from the KA project; empty unless Hubli lives there (see hubliElsewhere).
+  .inputValidator((data: { dataset: ReviewDataset; offset?: number; limit?: number; cityCampaign?: string; dateFrom?: string; kaProject?: boolean }) => data)
   .handler(async ({ data }): Promise<ReviewCallsPage> => {
     const { campaignReadScope } = await import("./blue-dots-auth.server");
-    const scope = await campaignReadScope({ cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined, ...data });
+    let scope = await campaignReadScope({ cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined, ...data });
+    if (data.kaProject) {
+      if (!(await hubliElsewhere(scope.dataset, scope.cityCampaign))) return { rows: [], total: 0, offset: data.offset ?? 0 };
+      scope = { ...scope, cityCampaign: "Hubli-Dharwad" };
+    }
     data = scope;
     const region = scope.cityCampaign === "Hubli-Dharwad" ? "KA" : undefined;
     const client = await sb(data.dataset, region);
@@ -151,6 +163,20 @@ export const fetchReviewCallsByIds = createServerFn({ method: "GET" })
       }
     };
     await Promise.all(Array.from({ length: Math.min(5, chunks.length) }, worker));
+    if (await hubliElsewhere(data.dataset, scope.cityCampaign)) {
+      // Ids not in the routed project may be Hubli calls in the KA project.
+      const found = new Set(rows.map((r) => String(r.call_id ?? "")));
+      const missing = ids.filter((id) => !found.has(id));
+      const ka = await sb(data.dataset, "KA");
+      for (let i = 0; i < missing.length; i += 150) {
+        let query = ka.from("call_rows").select(REVIEW_LIST_COLS).eq("program", data.dataset)
+          .eq("city_campaign", "Hubli-Dharwad").in("call_id", missing.slice(i, i + 150));
+        if (scope.dateFrom) query = query.gte("campaign_date", scope.dateFrom);
+        const { data: batch, error } = await query;
+        if (error) throw new Error(error.message);
+        rows.push(...((batch ?? []) as unknown as Record<string, unknown>[]));
+      }
+    }
     const out = new Map<string, Record<string, string>>();
     for (const r of rows) {
       const m = mapReviewRow(r);
@@ -184,7 +210,16 @@ export const fetchReviewCall = createServerFn({ method: "GET" })
       const first = rows?.[0] as Record<string, unknown> | undefined;
       return first ? mapReviewRow(first) : null;
     }
-    if (!row) return null;
+    if (!row) {
+      if (!(await hubliElsewhere(data.dataset, scope.cityCampaign))) return null;
+      // Not in the routed project: a Hubli call lives in the KA project.
+      const ka = await sb(data.dataset, "KA");
+      const { data: kaRows, error: kaError } = await ka.from("call_rows").select(REVIEW_COLS)
+        .eq("program", data.dataset).eq("call_id", data.callId).eq("city_campaign", "Hubli-Dharwad").limit(1);
+      if (kaError) throw new Error(kaError.message);
+      const first = kaRows?.[0] as Record<string, unknown> | undefined;
+      return first ? mapReviewRow(first) : null;
+    }
     return mapReviewRow(row as unknown as Record<string, unknown>);
   });
 

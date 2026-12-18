@@ -25,7 +25,21 @@ async function qrNames(instance: string, qrCoords: string[]) {
   return out;
 }
 
-export async function loadDistrictExtras(instance: string, scope: { from?: string | null; to?: string | null; source?: string | null; qr?: string | null }): Promise<DistrictExtras & { qrs: DistrictQr[]; qrArms: DistrictExtras["arms"]; qrFields: Record<string, QrFields>; gzbCoords: string[] }> {
+// The from/to/source/qr scope is applied in memory, so every filter change and every parallel call
+// (Results asks twice per instance) reads the same tables. Share one read per instance for 2 minutes.
+const RAW_TTL_MS = 2 * 60_000;
+const rawCache = new Map<string, { at: number; p: ReturnType<typeof readRaw> }>();
+function loadRaw(instance: string) {
+  const hit = rawCache.get(instance);
+  if (hit && Date.now() - hit.at < RAW_TTL_MS) return hit.p;
+  const p = readRaw(instance);
+  rawCache.set(instance, { at: Date.now(), p });
+  // A failed read is not kept, so the next load tries again.
+  p.catch(() => { if (rawCache.get(instance)?.p === p) rawCache.delete(instance); });
+  return p;
+}
+
+async function readRaw(instance: string) {
   const db = blueDotsClient(instance);
   const usersP = readAll<ExtrasUser>("id", (lastKey, size) => {
     let q = db.from("bluedot_users").select("id,created_at,onboarded_by_org_id,onboarded_via,onboarded_source_id").eq("instance", instance).contains("domains", ["seeker"]);
@@ -60,6 +74,12 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
   }, 1000, 1000);
   const armsP = db.rpc("get_bluedot_rollup", { p_instance: instance });
   const [users, profiles, applies, providers, postings, links, arms] = await Promise.all([usersP, profilesP, appliesP, providersP, postingsP, linksP, armsP]);
+  if (arms.error) throw new Error("Couldn't load district hierarchy");
+  return { users, profiles, applies, providers, postings, links, arms };
+}
+
+export async function loadDistrictExtras(instance: string, scope: { from?: string | null; to?: string | null; source?: string | null; qr?: string | null }): Promise<DistrictExtras & { qrs: DistrictQr[]; qrArms: DistrictExtras["arms"]; qrFields: Record<string, QrFields>; gzbCoords: string[] }> {
+  const { users, profiles, applies, providers, postings, links, arms } = await loadRaw(instance);
   if (arms.error) throw new Error("Couldn't load district hierarchy");
   const coordIds = ((arms.data ?? []) as { coordinator_org_id: string }[]).map(a => a.coordinator_org_id);
   // Ghaziabad coordinators: a QR code whose district field says Ghaziabad; QR location (from the RPC below) is the fallback.

@@ -5,6 +5,7 @@ import type { CampaignListItem } from "@/lib/snapshot.functions";
 import type { LiveBatch } from "@/lib/raya-live.functions";
 import { format } from "date-fns";
 import { humanizeCampaignType } from "@/lib/campaign-name";
+import { todayIst } from "@/lib/results-home";
 
 export type Stage = "planned" | "scheduled" | "running" | "finished" | "declined";
 
@@ -78,7 +79,12 @@ export const RUNNING_STATUSES = new Set(["running", "in_progress", "in progress"
 
 // Region is part of a finished campaign's identity: two cities can run the same type on the same day.
 const resultKey = (type: string, date: string | null, region: string | null) => `${type}|${date ?? ""}|${region ?? ""}`;
-const dayOf = (iso: string | null) => (iso ? iso.slice(0, 10) : null);
+// Timestamps are UTC; the day people mean is the IST day (00:00-05:29 IST is still "yesterday" in UTC).
+const dayOf = (iso: string | null) => {
+  if (!iso) return null;
+  const t = iso.length > 10 ? Date.parse(iso) : NaN;
+  return Number.isFinite(t) ? todayIst(t) : iso.slice(0, 10);
+};
 
 /** The finished row a request belongs to: same region, else a mixed-region day, else (request without a region) any region. */
 function findFinished(finished: Map<string, CampaignRow>, q: RequestRow): CampaignRow | undefined {
@@ -260,6 +266,6 @@ export const fmtPct = (n: number, d: number | null | undefined) => (d ? `${((n /
 /** "Dec 10, 2026" from YYYY-MM-DD or an ISO time; "—" when missing. */
 export function fmtDay(s: string | null | undefined): string {
   if (!s) return "—";
-  const [y, m, d] = s.slice(0, 10).split("-").map(Number);
+  const [y, m, d] = (dayOf(s) ?? "").split("-").map(Number);
   return y && m && d ? format(new Date(y, m - 1, d), "MMM d, yyyy") : "—";
 }

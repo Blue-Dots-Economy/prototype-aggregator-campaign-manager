@@ -74,4 +74,11 @@ describe("mergePayloads", () => {
     expect(out.totalRows).toBe(5);
     expect(out.missingSource).toBe("Hubli-Dharwad");
   });
+
+  it("keeps the main sync time when the KA project has no sync row", () => {
+    const base = { source: "snapshot" as const, hasSnapshot: true, totalRows: 5, snapshotRowCount: 5, connectionCount: 1, lastSyncedAt: "2026-12-18T01:00:00Z", syncStatus: "ok",
+      aggregates: { kpis: {}, perDay: [], drops: [], intents: [], regions: [], phases: [], jobStatus: [], outcomes: [], dkbIntents: [], dropAnalysis: [] }, metricGroups: [], metrics: {}, campaigns: [] };
+    expect(mergePayloads(base, { ...base, lastSyncedAt: null }).lastSyncedAt).toBe("2026-12-18T01:00:00Z");
+    expect(mergePayloads(base, { ...base, lastSyncedAt: "2026-12-17T01:00:00Z" }).lastSyncedAt).toBe("2026-12-17T01:00:00Z");
+  });
 });

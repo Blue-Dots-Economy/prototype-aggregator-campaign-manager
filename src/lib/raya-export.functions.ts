@@ -52,11 +52,12 @@ export const getExportTarget = createServerFn({ method: "GET" })
     const { requireSessionRead } = await import("./write-auth.server");
     await requireSessionRead();
     const c = sb();
-    const { data: row } = await c
+    const { data: row, error } = await c
       .from("program_export_targets")
       .select("*")
       .eq("program", data.program)
       .maybeSingle();
+    if (error) throw new Error(error.message);
     return (row ?? null) as ExportTarget | null;
   });
 

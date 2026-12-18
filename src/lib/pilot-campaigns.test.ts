@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CampaignListItem } from "@/lib/snapshot.functions";
 import type { LiveBatch } from "@/lib/raya-live.functions";
 import {
+  fmtDay,
   callsPerDay, campaignParam, countTabs, filterRows, findCampaign, formatSchedule, funnel, mergeCampaigns, type RequestRow,
 } from "./pilot-campaigns";
 
@@ -124,5 +125,13 @@ describe("formatSchedule", () => {
   it("formats days and window, and a dash when missing", () => {
     expect(formatSchedule({ days: [1, 3], start_time: "10:00", end_time: "18:00", timezone: "Asia/Kolkata" })).toBe("Mon, Wed · 10:00–18:00 Asia/Kolkata");
     expect(formatSchedule(null)).toBe("—");
+  });
+});
+
+describe("fmtDay", () => {
+  it("shows a UTC timestamp as its IST day", () => {
+    // 2026-12-09 20:00 UTC is 2026-12-10 01:30 IST.
+    expect(fmtDay("2026-12-09T20:00:00Z")).toBe("Dec 10, 2026");
+    expect(fmtDay("2026-12-09")).toBe("Dec 9, 2026");
   });
 });

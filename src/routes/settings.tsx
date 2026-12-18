@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/accordion";
 import { toast } from "sonner";
 import { CheckCircle2, AlertCircle, Gauge, ExternalLink, ShieldAlert } from "lucide-react";
-import { getConcurrencyCap, setConcurrencyCap, CONCURRENCY_CAP_DEFAULT } from "@/lib/concurrency-cap";
+import { getConcurrencyCap, setConcurrencyCap } from "@/lib/concurrency-cap";
 import { ConnectionsSection } from "@/components/settings/ConnectionsSection";
 import { AgentsSection } from "@/components/settings/AgentsSection";
 import { useAuth } from "@/auth/context";
@@ -62,8 +62,9 @@ function GeneralSettings() {
 
   const [agentId, setAgentId] = useState("");
   const [sheetUrl, setSheetUrl] = useState("");
-  const [keyConfigured, setKeyConfigured] = useState<boolean | null>(null);
+  const [keyConfigured, setKeyConfigured] = useState<boolean | "unknown" | null>(null);
   const [cap, setCap] = useState<number>(() => getConcurrencyCap());
+  const [capText, setCapText] = useState(() => String(cap));
 
   const keyStatusFn = useServerFn(rayaKeyStatus);
 
@@ -76,7 +77,7 @@ function GeneralSettings() {
   useEffect(() => {
     keyStatusFn({ data: undefined as any })
       .then((r: any) => setKeyConfigured(Boolean(r?.configured)))
-      .catch(() => setKeyConfigured(false));
+      .catch(() => setKeyConfigured("unknown"));
   }, [keyStatusFn]);
 
   const save = () => {
@@ -89,6 +90,8 @@ function GeneralSettings() {
       <Panel title="Raya API key" description="Stored as a backend secret · never sent to the browser">
         {keyConfigured === null ? (
           <p className="text-sm text-muted-foreground">Checking…</p>
+        ) : keyConfigured === "unknown" ? (
+          <p className="text-sm text-muted-foreground">Could not check the key. Refresh to try again.</p>
         ) : keyConfigured ? (
           <div className="flex items-center gap-2 rounded-md bg-brand-soft text-brand px-3 py-2 text-sm">
             <CheckCircle2 className="h-4 w-4" />
@@ -118,8 +121,13 @@ function GeneralSettings() {
                 type="number"
                 min={1}
                 max={500}
-                value={cap}
-                onChange={(e) => setCap(Math.max(1, Number(e.target.value) || CONCURRENCY_CAP_DEFAULT))}
+                value={capText}
+                onChange={(e) => {
+                  setCapText(e.target.value);
+                  const n = Math.round(Number(e.target.value));
+                  if (n >= 1) setCap(Math.min(500, n));
+                }}
+                onBlur={() => setCapText(String(cap))}
               />
             </div>
           </div>
@@ -243,6 +251,7 @@ function ExportStagingPanel({ program }: { program: "kkb" | "dkb" }) {
     staleTime: 30_000,
   });
   const target = query.data;
+  const targetFailed = query.isError;
 
   const [sheetUrl, setSheetUrl] = useState("");
   const [tabName, setTabName] = useState("Sheet1");
@@ -341,6 +350,8 @@ function ExportStagingPanel({ program }: { program: "kkb" | "dkb" }) {
                   <span>· last export {new Date(target.last_exported_at).toLocaleString()}</span>
                 )}
               </span>
+            ) : targetFailed ? (
+              <span className="text-destructive">Could not load the staging sheet. Refresh to try again.</span>
             ) : (
               <span>No staging sheet configured — exports are blocked until you save one.</span>
             )}

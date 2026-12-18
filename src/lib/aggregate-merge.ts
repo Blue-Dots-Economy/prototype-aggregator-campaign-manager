@@ -69,7 +69,8 @@ export function mergeAggregates(a: ProgramAggregates, b: ProgramAggregates): Pro
 /** Merge a second project's payload into the main one. An empty or failed extra payload leaves main unchanged. */
 const STATUS_RANK: Record<string, number> = { error: 3, partial: 2, syncing: 1 };
 const worse = (a: string, b: string) => ((STATUS_RANK[b] ?? 0) > (STATUS_RANK[a] ?? 0) ? b : a);
-const older = (a: string | null, b: string | null) => (!a || !b ? null : a < b ? a : b);
+// A project with no sync row has no time to compare; the other project's time stands (null made the top bar say "never" and re-sync on every visit).
+const older = (a: string | null, b: string | null) => (!a ? b : !b ? a : a < b ? a : b);
 
 export function mergePayloads(main: AggregatePayload, extra: AggregatePayload): AggregatePayload {
   // Never show Hubli alone as if it were everything: a failed main read stays a failed read.

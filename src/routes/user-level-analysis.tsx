@@ -133,6 +133,12 @@ function UserLevelAnalysis() {
   if ((session?.role === "jfc" || session?.role === "jfc_readonly" || session?.role === "user") && session.district) {
     return <UnifiedBluedots district={session.district} readOnly={session.role !== "jfc"} />;
   }
+  // Only district-wide roles can read the live list; without a district the server refuses it.
+  if (session && session.role !== "ecosystem" && !session.district) {
+    return <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">
+      My Bluedots is not available for this sign-in yet: no district is linked to it. Ask an admin to set your district.
+    </div>;
+  }
   return <LiveBluedots />;
 }
 
@@ -143,7 +149,8 @@ function AdminDistrictBluedots({ district }: { district?: string | null }) {
       <SelectTrigger aria-label="District"><SelectValue /></SelectTrigger>
       <SelectContent><SelectItem value="Ghaziabad">Ghaziabad</SelectItem><SelectItem value="Hubli-Dharwad">Hubli-Dharwad</SelectItem></SelectContent>
     </Select></div>
-    <UnifiedBluedots district={selected} />
+    {/* key: a fresh view per district, so filters from the other district never empty it */}
+    <UnifiedBluedots key={selected} district={selected} />
   </div>;
 }
 

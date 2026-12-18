@@ -94,7 +94,7 @@ export function CampaignSuccess({
     campaignType: "all",
     campaign: prevEntry?.campaignType ?? null,
     channel,
-  });
+  }, !!prevEntry);
 
 
   const thisM = thisAgg.data?.metrics as Partial<KkbMetrics> | undefined;

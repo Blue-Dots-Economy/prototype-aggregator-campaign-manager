@@ -719,6 +719,33 @@ export const fetchProgramAggregates = createServerFn({ method: "GET" })
     return mergePayloads(main, ka);
   });
 
+/** Last sync time and status only, for the top bar: avoids the all-time aggregate on every page. */
+export const fetchProgramSyncInfo = createServerFn({ method: "GET" })
+  .inputValidator((d: { program: ProgramId }) => d)
+  .handler(async ({ data }): Promise<{ lastSyncedAt: string | null; syncStatus: string }> => {
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    const scoped = await campaignReadScope({ program: data.program, state: "all" as string });
+    const program = scoped.program;
+    const state = scoped.state && scoped.state !== "all" ? scoped.state : "all";
+    const read = async (region: string) => {
+      const client = await sb(program, region);
+      const { data: row, error } = await client
+        .from("program_sync_state").select("last_synced_at,status").eq("program", program).maybeSingle();
+      if (error) throw new Error(error.message);
+      return row as { last_synced_at: string | null; status: string | null } | null;
+    };
+    const main = await read(state);
+    // The KA project may have no sync row; then the main row alone decides.
+    const ka = (await addsKaToAll(program, state)) ? await read("KA").catch(() => null) : null;
+    const times = [main?.last_synced_at, ka?.last_synced_at].filter((t): t is string => !!t).sort();
+    const rank: Record<string, number> = { error: 3, partial: 2, syncing: 1 };
+    const statuses = [main?.status ?? "idle", ka?.status ?? "idle"];
+    return {
+      lastSyncedAt: times[0] ?? null,
+      syncStatus: statuses.reduce((a, b) => ((rank[b] ?? 0) > (rank[a] ?? 0) ? b : a)),
+    };
+  });
+
 /** KKB "All states" also needs the KA project's Hubli rows, but only under cutover/pilot routing:
  *  the legacy project already holds KA rows, so adding them there would double count. */
 const addsKaToAll = createServerOnlyFn(async (program: string, state: string): Promise<boolean> => {
@@ -944,12 +971,16 @@ export const fetchCampaignList = createServerFn({ method: "GET" })
         if (error) throw new Error(error.message);
         return Array.isArray(rpcData) ? (rpcData as unknown[]) : [];
       };
-      let rpcData = await list(state);
       // KKB "all": Hubli-Dharwad rows live in the KA project, so swap them in the way the pilot
       // campaign table does (mergeProjectRows). Otherwise "All" leaves out or misstates Hubli.
-      if (data.program === "kkb" && state === "all" && process.env.KA_SUPABASE_SERVICE_ROLE_KEY) {
-        // A failed KA read keeps the previous main-only list rather than failing the page.
-        const ka = await list("KA").catch((e) => { console.error("[campaign-list] KA project read failed", e); return null; });
+      const addKa = data.program === "kkb" && state === "all" && !!process.env.KA_SUPABASE_SERVICE_ROLE_KEY;
+      // Both reads run at once; a failed KA read keeps the main-only list rather than failing the page.
+      const kaRead = addKa
+        ? list("KA").catch((e) => { console.error("[campaign-list] KA project read failed", e); return null; })
+        : null;
+      let rpcData = await list(state);
+      if (kaRead) {
+        const ka = await kaRead;
         if (ka) {
           type Item = { region?: unknown; campaignType?: unknown; campaignDate?: unknown } | null;
           const key = (it: unknown) => `${String((it as Item)?.campaignType ?? "")}|${String((it as Item)?.campaignDate ?? "")}`;

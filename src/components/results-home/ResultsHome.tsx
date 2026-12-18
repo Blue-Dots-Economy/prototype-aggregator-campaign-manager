@@ -68,6 +68,10 @@ export function ResultsHome() {
   const missing = [now.kkb.data?.missingSource, now.dkb.data?.missingSource].find(Boolean);
   const k = now.data.kkb?.metrics; const d = now.data.dkb?.metrics;
   const calls = num(k, "totalCalls") + num(d, "totalCalls");
+  // Kept-over data from the previous filters is not ready: it belongs to another range.
+  const ready = (...qs: Array<{ data?: unknown; isPlaceholderData: boolean }>) => qs.every((q) => !!q.data && !q.isPlaceholderData);
+  const anyFailed = (...qs: Array<{ isError: boolean; data?: { error?: string } }>) => qs.some((q) => q.isError || !!q.data?.error);
+  const prevReady = ready(before.kkb, before.dkb);
 
   return (
     <div className="space-y-5">
@@ -111,10 +115,10 @@ export function ResultsHome() {
         </div>
       ) : (
         <>
-          <Story now={now.data} prev={before.data} deltaLabel={`vs ${fmtDate(prev.from)} – ${fmtDate(prev.to)}`} profiles={profiles}
-            prevReady={!!before.kkb.data && !!before.dkb.data}
-            cities={allCities ? <CitySplit gzb={gzb.data} ka={ka.data} loading={!gzb.kkb.data || !ka.kkb.data} onPick={(state) => setValue({ ...value, state })} /> : null}
-            campaigns={<RecentCampaigns rows={recentCampaigns({ kkb: kkbList.data, dkb: dkbList.data })} loading={kkbList.isLoading || dkbList.isLoading} />} />
+          <Story now={now.data} prev={prevReady ? before.data : {}} deltaLabel={`vs ${fmtDate(prev.from)} – ${fmtDate(prev.to)}`} profiles={profiles}
+            prevReady={prevReady} prevFailed={anyFailed(before.kkb, before.dkb)}
+            cities={allCities ? <CitySplit gzb={gzb.data} ka={ka.data} loading={!ready(gzb.kkb, gzb.dkb, ka.kkb, ka.dkb)} failed={anyFailed(gzb.kkb, gzb.dkb, ka.kkb, ka.dkb)} onPick={(state) => setValue({ ...value, state })} /> : null}
+            campaigns={<RecentCampaigns rows={recentCampaigns({ kkb: kkbList.data, dkb: dkbList.data })} loading={kkbList.isLoading || dkbList.isLoading} failed={kkbList.isError || dkbList.isError} />} />
         </>
       )}
     </div>
@@ -122,9 +126,9 @@ export function ResultsHome() {
 }
 
 /** Short on purpose: the answer first (sentences, 4 numbers, the two funnels, the trend, the campaigns), every other breakdown behind "More detail". */
-function Story({ now, prev, deltaLabel, profiles, prevReady, cities, campaigns }: {
+function Story({ now, prev, deltaLabel, profiles, prevReady, prevFailed, cities, campaigns }: {
   now: Partial<Record<Program, AggregatePayload>>; prev: Partial<Record<Program, AggregatePayload>>; deltaLabel: string;
-  profiles: ProfilesRead; prevReady: boolean; cities: React.ReactNode; campaigns: React.ReactNode;
+  profiles: ProfilesRead; prevReady: boolean; prevFailed: boolean; cities: React.ReactNode; campaigns: React.ReactNode;
 }) {
   const kkb = now.kkb; const dkb = now.dkb;
   const k = kkb?.metrics; const d = dkb?.metrics;
@@ -170,7 +174,7 @@ function Story({ now, prev, deltaLabel, profiles, prevReady, cities, campaigns }
           <span aria-hidden className="text-sm text-muted-foreground transition-transform group-open:rotate-180">▾</span>
         </summary>
         <div className="space-y-3 border-t p-3 sm:p-4">
-          <WhatMoved now={now} prev={prev} ready={prevReady} />
+          <WhatMoved now={now} prev={prev} ready={prevReady} failed={prevFailed} />
           {cities}
           <div className="grid gap-3 lg:grid-cols-2">
             <CountList title="Why calls ended" description="Drop reasons on calls that did not finish, both programs." rows={drops}
@@ -266,11 +270,11 @@ function Delta({ cur, prev }: { cur: number; prev: number }) {
   return <span className={p == null ? "text-muted-foreground" : p >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}>{fmtDelta(p)}</span>;
 }
 
-function WhatMoved({ now, prev, ready }: { now: Partial<Record<Program, AggregatePayload>>; prev: Partial<Record<Program, AggregatePayload>>; ready: boolean }) {
+function WhatMoved({ now, prev, ready, failed }: { now: Partial<Record<Program, AggregatePayload>>; prev: Partial<Record<Program, AggregatePayload>>; ready: boolean; failed: boolean }) {
   const rows = useMemo(() => movedRows(now, prev), [now, prev]);
   return (
     <Section title="What moved" info="Each program now vs the same number of days just before. Connect rate change is in percentage points." description="Each program against the same number of days just before.">
-      {!ready ? <Skeleton className="h-24" /> : (
+      {failed ? <p className="text-sm text-muted-foreground">The comparison period could not load. Refresh to try again.</p> : !ready ? <Skeleton className="h-24" /> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-xs text-muted-foreground"><tr className="text-left">
@@ -298,11 +302,11 @@ function WhatMoved({ now, prev, ready }: { now: Partial<Record<Program, Aggregat
   );
 }
 
-function RecentCampaigns({ rows, loading }: { rows: ReturnType<typeof recentCampaigns>; loading: boolean }) {
+function RecentCampaigns({ rows, loading, failed }: { rows: ReturnType<typeof recentCampaigns>; loading: boolean; failed: boolean }) {
   return (
     <Section title="Recent campaigns" info="One row per campaign and day. Answered % = answered ÷ calls. Converted = calls with an application (KKB) or a result (DKB)." description="Newest first, both programs, in the selected range."
       action={<Button asChild variant="ghost" size="sm"><Link to="/results/campaigns">All campaigns</Link></Button>}>
-      {loading ? <Skeleton className="h-40" /> : rows.length === 0 ? <p className="text-sm text-muted-foreground">No campaigns in this range.</p> : (
+      {failed ? <p className="text-sm text-muted-foreground">Campaigns could not load. Refresh to try again.</p> : loading ? <Skeleton className="h-40" /> : rows.length === 0 ? <p className="text-sm text-muted-foreground">No campaigns in this range.</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-xs text-muted-foreground"><tr className="text-left">
@@ -333,11 +337,11 @@ function RecentCampaigns({ rows, loading }: { rows: ReturnType<typeof recentCamp
   );
 }
 
-function CitySplit({ gzb, ka, loading, onPick }: { gzb: Partial<Record<Program, AggregatePayload>>; ka: Partial<Record<Program, AggregatePayload>>; loading: boolean; onPick: (state: "GZB" | "KA") => void }) {
+function CitySplit({ gzb, ka, loading, failed, onPick }: { gzb: Partial<Record<Program, AggregatePayload>>; ka: Partial<Record<Program, AggregatePayload>>; loading: boolean; failed: boolean; onPick: (state: "GZB" | "KA") => void }) {
   const cities = [{ key: "GZB" as const, data: gzb }, { key: "KA" as const, data: ka }];
   return (
     <Section flush title="By city" info="The same numbers split by city. Ghaziabad = Hindi bots, Hubli-Dharwad = Kannada bots. Click a city to see only its results." description="Ghaziabad runs Hindi bots, Hubli-Dharwad Kannada bots. Click a city to filter the page.">
-      {loading ? <Skeleton className="m-4 h-20" /> : (
+      {failed ? <p className="m-4 text-sm text-muted-foreground">The city split could not load. Refresh to try again.</p> : loading ? <Skeleton className="m-4 h-20" /> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-xs text-muted-foreground"><tr className="text-left">
@@ -502,8 +506,9 @@ function useProfiles(state: string, range: Range) {
   });
   const all = reads.filter((_, i) => i % 2 === 0);
   const voice = reads.filter((_, i) => i % 2 === 1);
-  const loading = all.some((q) => q.isLoading);
-  const failed = all.find((q) => q.isError);
+  // The bot-call counts come from the voice reads, so they must be loaded too.
+  const loading = reads.some((q) => q.isLoading);
+  const failed = reads.find((q) => q.isError);
   const t = profileTotals(all.map((q) => q.data));
   const v = profileTotals(voice.map((q) => q.data));
   const where = instances.map((i) => (i === "UP" ? "Uttar Pradesh" : "Karnataka")).join(" + ");

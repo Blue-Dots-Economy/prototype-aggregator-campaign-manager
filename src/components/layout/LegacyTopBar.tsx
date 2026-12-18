@@ -8,7 +8,7 @@ import { LegacyMobileNav as MobileNav } from "./LegacyMobileNav";
 import { AccountMenu } from "./AccountMenu";
 import {
   useSyncProgram,
-  useProgramAggregates,
+  useProgramSyncInfo,
   useAutoFreshness,
 } from "@/programs/useProgramAggregates";
 import { ConcurrencyChip } from "@/components/ConcurrencyChip";
@@ -22,8 +22,8 @@ export function LegacyTopBar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isUserOverview = pathname === "/user-level-analysis";
   const sync = useSyncProgram(config.id);
-  // The bar hides sync info on /user-level-analysis, so skip the all-time aggregate read there.
-  const query = useProgramAggregates(config, undefined, !isUserOverview);
+  // The bar hides sync info on /user-level-analysis, so skip the read there.
+  const query = useProgramSyncInfo(config.id, !isUserOverview);
   const lastSynced = query.data?.lastSyncedAt ?? null;
 
   // On-load freshness: kick off a silent background sync if the snapshot is stale.

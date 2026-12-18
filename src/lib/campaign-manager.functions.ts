@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setCookie, getCookie, deleteCookie } from "@tanstack/react-start/server";
+import { UAT_TOKEN_URL, CM_CLIENT_ID, getCoordinatorAccessToken, type CmSession } from "./coordinator-token.server";
 
 // Sanketika Campaign Manager API — UAT (bluedots) instance config. Non-secret URLs;
 // only the client_secret is a secret (env CM_UAT_CLIENT_SECRET).
@@ -65,8 +66,6 @@ export const testCampaignDump = createServerFn({ method: "POST" }).handler(async
   }
 });
 
-const UAT_TOKEN_URL = "https://auth-bluedots.bluedotseconomy.org/auth/realms/bluedots/protocol/openid-connect/token";
-const CM_CLIENT_ID = "campaign-manager";
 
 function decodeJwtPayload(jwt: string): Record<string, unknown> {
   try {
@@ -123,37 +122,6 @@ export const exchangeCoordinatorCode = createServerFn({ method: "POST" })
   });
 
 const UAT_API_BASE = "https://aggregators.bluedotseconomy.org/backend";
-
-interface CmSession {
-  access_token: string;
-  refresh_token: string | null;
-  expires_at: number;
-  org_id?: string;
-  aggregator_id?: string;
-}
-
-async function refreshCoordinatorToken(refreshToken: string): Promise<{ access_token: string; refresh_token?: string; expires_in?: number }> {
-  const secret = process.env.CM_UAT_CLIENT_SECRET;
-  if (!secret) throw new Error("CM_UAT_CLIENT_SECRET not set");
-  const body = new URLSearchParams({ grant_type: "refresh_token", client_id: CM_CLIENT_ID, client_secret: secret, refresh_token: refreshToken });
-  const res = await fetch(UAT_TOKEN_URL, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body });
-  if (!res.ok) throw new Error(`refresh ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  return (await res.json()) as { access_token: string; refresh_token?: string; expires_in?: number };
-}
-
-// Reads the coordinator session cookie; refreshes the access token (and re-stores the cookie) if it's within 30s of expiry.
-async function getCoordinatorAccessToken(): Promise<string> {
-  const raw = getCookie("cm_tokens");
-  if (!raw) throw new Error("Not signed in as a coordinator.");
-  let sess: CmSession;
-  try { sess = JSON.parse(raw) as CmSession; } catch { throw new Error("Invalid coordinator session — please sign in again."); }
-  if (sess.access_token && sess.expires_at && Date.now() < sess.expires_at - 30_000) return sess.access_token;
-  if (!sess.refresh_token) throw new Error("Coordinator session expired — please sign in again.");
-  const tok = await refreshCoordinatorToken(sess.refresh_token);
-  const updated: CmSession = { ...sess, access_token: tok.access_token, refresh_token: tok.refresh_token ?? sess.refresh_token, expires_at: Date.now() + (tok.expires_in ?? 300) * 1000 };
-  try { setCookie("cm_tokens", JSON.stringify(updated), { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 8 }); } catch (e) { console.error("re-store cm_tokens failed", e); }
-  return tok.access_token;
-}
 
 async function cmCampaignPost(path: string, jsonBody: unknown, idempotencyKey: string): Promise<any> {
   const token = await getCoordinatorAccessToken();

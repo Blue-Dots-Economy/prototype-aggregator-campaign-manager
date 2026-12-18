@@ -99,7 +99,7 @@ export function CampaignSuccessDkb({
     campaignType: "all",
     campaign: prevEntry?.campaignType ?? null,
     channel,
-  });
+  }, !!prevEntry);
 
 
   const thisM = thisAgg.data?.metrics as Partial<DkbMetrics> | undefined;
