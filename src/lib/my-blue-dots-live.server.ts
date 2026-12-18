@@ -1,4 +1,5 @@
-import { blueDotsClient } from "./blue-dots-auth.server";
+import { blueDotsClient, NO_MY_BLUEDOTS } from "./blue-dots-auth.server";
+import { instanceOf } from "./district-instance";
 import { getCookie } from "@tanstack/react-start/server";
 import { jwtVerify } from "jose";
 import { aggregateActions, mapLiveProfile, summarizeSeekers, type ApplyAction, type ApplyStats, type LiveProfile } from "./my-blue-dots-live.model";
@@ -7,6 +8,8 @@ import { aggregateActions, mapLiveProfile, summarizeSeekers, type ApplyAction, t
 async function authorizeInstance(instance: string) {
   const token = getCookie("bd_session");
   const secret = process.env['BD_SESSION_SECRET'];
+  // Keycloak coordinator logins carry cm_tokens only; this district-wide list is not open to them.
+  if (!token && getCookie("cm_tokens")) throw new Error(NO_MY_BLUEDOTS);
   if (!token || !secret) throw new Error("Please sign in again to view Blue Dots.");
   const { payload } = await jwtVerify(token, new TextEncoder().encode(secret), { algorithms: ["HS256"] });
   if (typeof payload.email !== "string") throw new Error("Unauthorized");
@@ -15,8 +18,7 @@ async function authorizeInstance(instance: string) {
   if (error || !actor || !actor.active) throw new Error("Unauthorized");
   if (actor.role === "admin") return;
   if (!["user", "ecosystem", "jfc", "jfc_readonly"].includes(actor.role)) throw new Error("Unauthorized");
-  const district = (actor.district ?? "").toLowerCase();
-  const scoped = /ghaz|gzb|^up$/.test(district) ? "UP" : /dharwad|hubli|karnataka|^ka$/.test(district) ? "KA" : null;
+  const scoped = instanceOf(actor.district);
   if (!scoped || scoped !== instance) throw new Error("Unauthorized instance");
 }
 
@@ -64,6 +66,7 @@ export async function loadLiveInstance(input: { instance: string }) {
   };
   const [profiles, counts] = await Promise.all([loadProfiles(), loadActions()]);
   const now = Date.parse(asOf);
-  const seekers = profiles.map(p => mapLiveProfile(p, counts, now));
+  // lastAppliedOn: the real latest apply time, so the "applied" date filter needs no day arithmetic.
+  const seekers = profiles.map(p => ({ ...mapLiveProfile(p, counts, now), lastAppliedOn: counts.get(`${p.instance}:${p.item_id}`)?.latest ?? null }));
   return { seekers, summary: summarizeSeekers(seekers), asOf };
 }

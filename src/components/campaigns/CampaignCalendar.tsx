@@ -13,6 +13,7 @@ import {
 } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { humanizeCampaignType } from "@/lib/campaign-name";
+import { regionSearch } from "./campaign-identity";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { TermLabel } from "@/components/explain/TermLabel";
@@ -135,6 +136,7 @@ export function CampaignCalendar({
     search: {
       date: c.campaignDate ?? undefined,
       channel: channel === "all" ? undefined : channel,
+      region: regionSearch(c.region),
     },
   });
 
@@ -264,7 +266,7 @@ export function CampaignCalendar({
                                         )}
                                       </span>
                                       <span className="block text-[11px] text-muted-foreground tabular-nums">
-                                        {c.totalCalls.toLocaleString()} calls ·{" "}
+                                        {c.totalCalls.toLocaleString()} rows ·{" "}
                                         {c.converted.toLocaleString()} conv
                                       </span>
                                     </span>
@@ -311,7 +313,7 @@ export function CampaignCalendar({
                 >
                   <span className="truncate">{humanizeCampaignType(c.campaignType)}</span>
                   <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
-                    {c.totalCalls.toLocaleString()} calls · {c.converted.toLocaleString()} conv
+                    {c.totalCalls.toLocaleString()} rows · {c.converted.toLocaleString()} conv
                   </span>
                 </Link>
               </li>

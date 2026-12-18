@@ -13,8 +13,8 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { coverageFor, totalsFor } from "@/lib/rollup.view";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { instanceOf } from "@/lib/district-instance";
 
-const INSTANCE: Record<string, string> = { Ghaziabad: "UP", "Hubli-Dharwad": "KA", GZB: "UP", Dharwad: "KA", Karnataka: "KA", UP: "UP", KA: "KA" };
 const AV = ["bg-muted text-muted-foreground"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -42,7 +42,7 @@ function MetricTile({ label, value, caption, Icon }: { label: string; value: str
 type SortKey = "activity" | "dots" | "new7d";
 
 export function DistrictBluedots({ district, readOnly = false }: { district: string; readOnly?: boolean }) {
-  const instance = INSTANCE[district] ?? "UP";
+  const instance = instanceOf(district) ?? "UP";
   const [view, setView] = useState<"all" | "seeker" | "provider">("all");
   const typeLabel = view === "provider" ? "Providers" : view === "seeker" ? "Seekers" : "Participants";
   const liveQ = useLiveRollup(instance);
@@ -116,7 +116,7 @@ export function DistrictBluedots({ district, readOnly = false }: { district: str
   );
 
   if (liveQ.loading) return <LiveState loading retry={liveQ.retry} />;
-  if (!liveQ.available || liveQ.isError) return <LiveState loading={false} retry={liveQ.retry} />;
+  if (!liveQ.available || liveQ.isError) return <LiveState loading={false} retry={liveQ.retry} error={liveQ.error} />;
   if (!aggs.length) return <LiveState loading={false} retry={liveQ.retry} empty="No Blue Dots data for this district yet" />;
   return (
     <div className="space-y-6">

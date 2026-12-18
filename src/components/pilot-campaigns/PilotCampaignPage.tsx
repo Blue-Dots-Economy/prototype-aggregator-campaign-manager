@@ -34,7 +34,13 @@ export function PilotCampaignPage({ campaign, date, program }: { campaign: strin
   const result = c?.result ?? null;
   const agg = useProgramAggregates(
     config,
-    { campaign: result?.campaignType ?? null, dateFrom: result?.campaignDate ?? null, dateTo: result?.campaignDate ?? null },
+    {
+      campaign: result?.campaignType ?? null,
+      dateFrom: result?.campaignDate ?? null,
+      dateTo: result?.campaignDate ?? null,
+      // One city's row: without its state the totals would add the other city's same-day run.
+      state: result?.region === "KA" || result?.region === "GZB" ? result.region : "all",
+    },
     !!result,
   );
 
@@ -199,7 +205,7 @@ function Results({ config, c, data }: { config: ProgramConfig; c: CampaignRow; d
     <>
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
         <MetricCard label="Calls" value={calls} trend={spark((r) => r.rows)} sub={`${days.length} calling day${days.length === 1 ? "" : "s"}`} />
-        <MetricCard label="Connect rate" value={connect == null ? "—" : connect * 100} format="percent" trend={spark((r) => (r.rows ? r.answered / r.rows : NaN))} sub={`${fmtInt(answered)} answered`} />
+        <MetricCard label="Connect rate" value={connect == null ? "—" : connect * 100} format="percent" sub={`${fmtInt(answered)} answered of calls dialled`} />
         {dkb ? (
           <>
             <MetricCard label="Productive calls" value={num(m, "productiveCalls")} sub={`${fmtPct(num(m, "productiveCalls"), calls)} of calls`} />
@@ -269,7 +275,7 @@ function Results({ config, c, data }: { config: ProgramConfig; c: CampaignRow; d
         )}
       </Section>
 
-      <Section id="per-day" title="Calls per day" description="Answered and unanswered calls on each calling day.">
+      <Section id="per-day" title="Calls per day" description="Rows uploaded for each calling day: answered, and the rest (unanswered or not yet dialled).">
         <Panel>
           {days.length === 0 ? <p className="text-sm text-muted-foreground">No calls by day for this campaign.</p> : (
             <div className="h-64" aria-hidden>
@@ -281,12 +287,12 @@ function Results({ config, c, data }: { config: ProgramConfig; c: CampaignRow; d
                   <Tooltip {...tooltipStyle} formatter={(v: number) => fmtInt(v)} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
                   <Bar dataKey="Answered" stackId="calls" fill="var(--color-chart-1)" />
-                  <Bar dataKey="Unanswered" stackId="calls" fill="var(--color-muted)" />
+                  <Bar dataKey="Unanswered" name="Unanswered or not dialled" stackId="calls" fill="var(--color-muted)" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           )}
-          <p className="sr-only">{days.map((d) => `${fmtDay(d.date)}: ${d.Answered} answered, ${d.Unanswered} unanswered.`).join(" ")}</p>
+          <p className="sr-only">{days.map((d) => `${fmtDay(d.date)}: ${d.Answered} answered, ${d.Unanswered} unanswered or not dialled.`).join(" ")}</p>
         </Panel>
       </Section>
 

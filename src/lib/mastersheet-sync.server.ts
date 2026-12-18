@@ -129,7 +129,7 @@ function mapMaster(m: Record<string, unknown>, src: Source, nowIso: string) {
   const base = {
     program: "kkb" as const,
     connection_id: null as string | null,
-    channel: String(m.channel ?? src.channelDefault ?? "outbound"),
+    channel: String(m.channel ?? "").trim().toLowerCase() || src.channelDefault || "outbound",
     call_id: callId,
     campaign_day: String(m.campaign_day ?? ""),
     intent_score: m.intent_score == null || String(m.intent_score).trim() === "" ? null : (Number.isFinite(Number(m.intent_score)) ? asNum(m.intent_score) : null),

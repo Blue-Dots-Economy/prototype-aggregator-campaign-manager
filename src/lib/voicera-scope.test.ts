@@ -58,11 +58,23 @@ describe("VoiceEra server scope", () => {
   it("forces Karnataka / Hubli-Dharwad despite Ghaziabad inputs", async () => {
     expect(await campaignReadScope(outOfScope)).toMatchObject({ state: "KA", cityCampaign: "Hubli-Dharwad" });
   });
-  it("forces 2 Dec 2026 onward without an upper bound", async () => {
-    expect(await campaignReadScope(outOfScope)).toMatchObject({ dateFrom: "2026-12-02", dateTo: null });
+  it("forces 2 Dec 2026 onward and keeps a valid client end date", async () => {
+    expect(await campaignReadScope(outOfScope)).toMatchObject({ dateFrom: "2026-12-02", dateTo: "2026-01-01" });
+    expect(await campaignReadScope({ ...outOfScope, dateTo: undefined })).toMatchObject({ dateFrom: "2026-12-02", dateTo: null });
   });
-  it("forces all campaign types and channels", async () => {
-    expect(await campaignReadScope(outOfScope)).toMatchObject({ campaignType: "all", channel: "all" });
+  it("forces all campaign types and keeps only a real channel", async () => {
+    expect(await campaignReadScope(outOfScope)).toMatchObject({ campaignType: "all", channel: "inbound" });
+    expect(await campaignReadScope({ ...outOfScope, channel: "sms" })).toMatchObject({ channel: "all" });
+  });
+  it("lets VoiceEra narrow dates, campaign and channel but never widen program, region or start date", async () => {
+    const narrowed = await campaignReadScope({ ...outOfScope, dateFrom: "2026-12-10", dateTo: "2026-12-15", campaign: "hubli-1", channel: "outbound" });
+    expect(narrowed).toMatchObject({ program: "kkb", dataset: "kkb", state: "KA", cityCampaign: "Hubli-Dharwad", dateFrom: "2026-12-10", dateTo: "2026-12-15", campaign: "hubli-1", channel: "outbound" });
+    for (const dateFrom of ["2026-12-01", "2026-12-1", "not-a-date", "2026-13-45", null, 20261210]) {
+      expect(await campaignReadScope({ ...outOfScope, dateFrom })).toMatchObject({ dateFrom: "2026-12-02" });
+    }
+    expect(await campaignReadScope({ ...outOfScope, dateTo: "garbage" })).toMatchObject({ dateTo: null });
+    expect(await campaignReadScope({ ...outOfScope, campaign: undefined })).toMatchObject({ campaign: null });
+    expect(await campaignReadScope({ ...outOfScope, state: "all", program: "all", cityCampaign: "all" })).toMatchObject({ state: "KA", program: "kkb", cityCampaign: "Hubli-Dharwad" });
   });
   it("blocks a lapsed session instead of allowing an unscoped read", async () => {
     mocks.cookie.mockReturnValue(undefined);
@@ -126,7 +138,7 @@ describe("VoiceEra server scope", () => {
     await fetchFunnelDurations({ data: outOfScope });
     await fetchKkbCallOutcomes({ data: outOfScope });
     for (const call of mocks.rpc.mock.calls) {
-      expect(call[1]).toMatchObject({ _state: "KA", _date_from: "2026-12-02", _date_to: null, _campaign_type: "all", _channel: "all" });
+      expect(call[1]).toMatchObject({ _state: "KA", _date_from: "2026-12-02", _date_to: "2026-01-01", _campaign_type: "all", _channel: "inbound" });
     }
     expect(mocks.rpc).toHaveBeenCalledWith("get_program_aggregate_payload", expect.objectContaining({ _program: "kkb" }));
   });
@@ -139,12 +151,16 @@ describe("VoiceEra server scope", () => {
     expect(mocks.query).not.toHaveBeenCalledWith("transcript_reviews");
   });
   it("keeps Overview reviewed IDs scoped before they reach the client", async () => {
-    const chain = query({ data: [], error: null });
-    mocks.query.mockReturnValue(chain);
+    // Reviews are read first, then each call_id is confirmed inside the Hubli-Dharwad scope.
+    const reviews = query({ data: [{ call_id: "c1", job_id: null, reviewer_email: "r@example.invalid" }], error: null });
+    const calls = query({ data: [], error: null });
+    mocks.query.mockReturnValueOnce(reviews).mockReturnValueOnce(query({ data: [], error: null })).mockReturnValue(calls);
     expect(await fetchAllReviewedCallIds({ data: { program: "dkb" } })).toEqual([]);
-    expect(chain.eq).toHaveBeenCalledWith("program", "kkb");
-    expect(chain.eq).toHaveBeenCalledWith("city_campaign", "Hubli-Dharwad");
-    expect(chain.gte).toHaveBeenCalledWith("campaign_date", "2026-12-02");
+    expect(reviews.eq).toHaveBeenCalledWith("dataset", "kkb");
+    expect(calls.eq).toHaveBeenCalledWith("program", "kkb");
+    expect(calls.eq).toHaveBeenCalledWith("city_campaign", "Hubli-Dharwad");
+    expect(calls.gte).toHaveBeenCalledWith("campaign_date", "2026-12-02");
+    expect(calls.in).toHaveBeenCalledWith("call_id", ["c1"]);
     expect(mocks.sheet).not.toHaveBeenCalled();
   });
   it("scopes campaign lists and causes while denying VoiceEra DKB breakdowns", async () => {

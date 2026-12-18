@@ -1,6 +1,7 @@
-import { SignJWT, jwtVerify } from "jose";
+import { SignJWT, createRemoteJWKSet, jwtVerify } from "jose";
 import { getCookie, setCookie } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
+import { instanceOf } from "./district-instance";
 
 export function blueDotsClient(instance?: string) {
   const ka = instance === "KA";
@@ -14,6 +15,20 @@ function signingKey() {
   if (!secret) throw new Error("Blue Dots session is unavailable");
   return new TextEncoder().encode(secret);
 }
+const VOICERA_FROM = "2026-12-02";
+const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+/** VoiceEra's fixed program/region/start date; a client may only narrow it (later dates, one campaign, one channel). */
+export function voiceraScope<T extends object>(input: T): T {
+  const i = input as Record<string, unknown>;
+  return {
+    ...input, program: "kkb", dataset: "kkb", state: "KA",
+    cityCampaign: "Hubli-Dharwad",
+    dateFrom: isDay(i.dateFrom) && i.dateFrom > VOICERA_FROM ? i.dateFrom : VOICERA_FROM,
+    dateTo: isDay(i.dateTo) ? i.dateTo : null,
+    campaignType: "all", campaign: typeof i.campaign === "string" && i.campaign ? i.campaign : null,
+    channel: i.channel === "inbound" || i.channel === "outbound" ? i.channel : "all",
+  };
+}
 /** Authenticate campaign reads and force VoiceEra's server-side scope. */
 export async function campaignReadScope<T extends object>(input: T): Promise<T> {
   const { verifySessionIdentity, isLegacyEmail } = await import("./write-auth.server");
@@ -26,11 +41,7 @@ export async function campaignReadScope<T extends object>(input: T): Promise<T> 
   if (actor) {
     if (actor.active !== true) throw new Error("Unauthorized");
     if (actor.role !== "voicera") return input;
-    return {
-      ...input, program: "kkb", dataset: "kkb", state: "KA",
-      cityCampaign: "Hubli-Dharwad", dateFrom: "2026-12-02", dateTo: null,
-      campaignType: "all", campaign: null, channel: "all",
-    };
+    return voiceraScope(input);
   }
   const { data: reviewer, error: reviewerError } = await client.from("reviewers").select("email").eq("email", email).maybeSingle();
   if (reviewerError) throw new Error("Unable to verify read access.");
@@ -42,17 +53,46 @@ export async function issueBlueDotsSession(email: string) {
   const token = await new SignJWT({ email }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("12h").sign(signingKey());
   setCookie("bd_session", token, { httpOnly: true, secure: import.meta.env.PROD, sameSite: "lax", path: "/", maxAge: 43200 });
 }
+export const NO_MY_BLUEDOTS = "My Bluedots is not available for this sign-in yet";
+const COORDINATOR_ISSUER = "https://auth-bluedots.bluedotseconomy.org/auth/realms/bluedots";
+let coordinatorKeys: ReturnType<typeof createRemoteJWKSet> | undefined;
+/** Claims of a Keycloak coordinator login (cm_tokens), only after the issuer's signature is verified; null if absent or invalid. */
+async function verifiedCoordinator(): Promise<{ email: string | null; orgId: string | null; instance: "UP" | "KA" | null } | null> {
+  const raw = getCookie("cm_tokens");
+  if (!raw) return null;
+  try {
+    coordinatorKeys ??= createRemoteJWKSet(new URL(`${COORDINATOR_ISSUER}/protocol/openid-connect/certs`));
+    const { payload } = await jwtVerify(JSON.parse(raw).access_token ?? "", coordinatorKeys, { issuer: COORDINATOR_ISSUER, algorithms: ["RS256"] });
+    const email = typeof payload.email === "string" ? payload.email : typeof payload.preferred_username === "string" ? payload.preferred_username : null;
+    const orgId = typeof payload.signalstack_org_id === "string" && payload.signalstack_org_id.trim() && payload.signalstack_org_id.length <= 150 ? payload.signalstack_org_id.trim() : null;
+    const district = typeof payload.district === "string" ? payload.district : typeof payload.city_campaign === "string" ? payload.city_campaign : null;
+    return { email: email?.trim().toLowerCase() || null, orgId, instance: instanceOf(district) };
+  } catch {
+    return null;
+  }
+}
 export async function blueDotsScope(input: { instance: string; aggregatorId?: string | null; coordinatorId?: string | null }) {
   const token = getCookie("bd_session");
-  if (!token) throw new Error("Please sign in again to view Blue Dots");
+  if (!token) {
+    // Keycloak coordinators have no bd_session: they read only their own arm, in the district their verified token names.
+    const coordinator = await verifiedCoordinator();
+    if (!coordinator) throw new Error("Please sign in again to view Blue Dots");
+    if (!coordinator.orgId || !coordinator.instance) throw new Error(NO_MY_BLUEDOTS);
+    if (coordinator.email) {
+      const { sbForAuth } = await import("./db.server");
+      const { data: row, error } = await sbForAuth().from("app_users").select("active").eq("email", coordinator.email).maybeSingle();
+      if (error || (row && row.active !== true)) throw new Error("Unauthorized");
+    }
+    if (coordinator.instance !== input.instance) throw new Error("Unauthorized district");
+    return { ...input, coordinatorId: coordinator.orgId, aggregatorId: null };
+  }
   const { payload } = await jwtVerify(token, signingKey(), { algorithms: ["HS256"] });
   if (typeof payload.email !== "string") throw new Error("Unauthorized");
   const { sbForAuth } = await import("./db.server");
   const { data: actor, error } = await sbForAuth().from("app_users").select("role,district,node_name,active").eq("email", payload.email).eq("active", true).maybeSingle();
   if (error || !actor) throw new Error("Unauthorized");
   if (actor.role === "admin") return input;
-  const districts: Record<string, string> = { Ghaziabad: "UP", GZB: "UP", UP: "UP", "Hubli-Dharwad": "KA", Dharwad: "KA", Karnataka: "KA", KA: "KA" };
-  const instance = districts[actor.district ?? ""];
+  const instance = instanceOf(actor.district);
   if (!instance || instance !== input.instance) throw new Error("Unauthorized district");
   // A user row with a district in app_users reads its district like a read-only JFC (reviewers without a row never get here).
   if (actor.role === "jfc" || actor.role === "jfc_readonly" || actor.role === "user") return input;

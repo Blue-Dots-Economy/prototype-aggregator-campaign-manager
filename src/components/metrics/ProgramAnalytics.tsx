@@ -271,7 +271,7 @@ export function ProgramAnalytics({
         `Reviewing ${queue.length.toLocaleString()} call${queue.length === 1 ? "" : "s"}`,
         skipped > 0 ? { description: `Resuming — ${skipped.toLocaleString()} already reviewed are skipped.` } : undefined,
       );
-      navigate({ to: "/review/$callId", params: { callId: queue[0] }, search: { bulk: "1" } });
+      navigate({ to: "/review/$callId", params: { callId: queue[0] }, search: { bulk: "1", ds: isDkb ? "dkb" : "kkb" } });
       return;
     }
     const ok = await copyText(ids.join(", "));
@@ -333,7 +333,8 @@ export function ProgramAnalytics({
           {config.kpis.map((def) => (
             <KpiCard
               key={def.key}
-              def={def}
+              // Without metrics this is the aggregate row count, which includes not-dialled rows.
+              def={def.key === "total_calls" ? { ...def, label: "Rows uploaded" } : def}
               value={kpis[def.key] ?? 0}
               previous={prevKpis ? prevKpis[def.key] ?? null : null}
             />
@@ -342,7 +343,7 @@ export function ProgramAnalytics({
       )}
 
       {!isDkb && callOutcomes.isError && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 px-3 py-2 text-sm text-muted-foreground"><span>Call outcomes could not be loaded.</span><Button size="sm" variant="outline" onClick={() => void callOutcomes.refetch()}>Retry</Button></div>}
-      {!isDkb && <NorthStarTrend program={config.id} campaigns={perDay} />}
+      {!isDkb && <NorthStarTrend campaigns={perDay} />}
 
 
 
@@ -455,7 +456,7 @@ export function ProgramAnalytics({
             <Panel
               title="Campaign performance"
               term="daily-performance"
-              description="Answered, engaged and converted by campaign day (% of total calls)"
+              description="Answered, engaged and converted by campaign day, as % of rows uploaded (rows include contacts not yet dialled)"
             >
               <div className="h-72">
                 <ResponsiveContainer>

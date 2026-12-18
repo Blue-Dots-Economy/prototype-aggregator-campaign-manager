@@ -174,8 +174,6 @@ function LiveBluedots() {
     const hasApplied = Boolean(appliedRange?.from || appliedRange?.to);
     if (!hasJoined && !hasApplied) return seekers;
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
     const appliedFrom = appliedRange?.from ? new Date(appliedRange.from) : null;
     if (appliedFrom) appliedFrom.setHours(0, 0, 0, 0);
     const appliedTo = appliedRange?.to ? new Date(appliedRange.to) : appliedFrom;
@@ -197,9 +195,9 @@ function LiveBluedots() {
         }
       }
       if (hasApplied) {
-        if (s.lastAppliedAge === null) return false;
-        const appliedDate = new Date(today);
-        appliedDate.setDate(appliedDate.getDate() - s.lastAppliedAge);
+        if (!s.lastAppliedOn) return false;
+        const appliedDate = new Date(s.lastAppliedOn);
+        if (Number.isNaN(appliedDate.getTime())) return false;
         if (appliedFrom && appliedDate < appliedFrom) return false;
         if (appliedTo && appliedDate > appliedTo) return false;
       }
@@ -386,7 +384,7 @@ function LiveBluedots() {
       <div className="space-y-6">
         <h1 className="text-3xl font-bold tracking-tight">My Bluedots</h1>
         <div role={live.isError ? "alert" : "status"} className="py-12 text-center text-muted-foreground">
-          {live.isError ? "Live participant data could not be loaded." : "Loading live participants…"}
+          {live.isError ? (live.error instanceof Error && live.error.message ? live.error.message : "Live participant data could not be loaded.") : "Loading live participants…"}
           {live.isError && <Button variant="outline" className="ml-3" onClick={() => refetch()}>Retry</Button>}
         </div>
       </div>

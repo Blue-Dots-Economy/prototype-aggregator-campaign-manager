@@ -40,11 +40,11 @@ describe("mergeCampaigns", () => {
     expect(byKey["q:run"].stage).toBe("running");
     expect(byKey["q:wait"].stage).toBe("scheduled");
     expect(byKey["b:b-solo"].stage).toBe("running");
-    expect(byKey["r:KKB_Hindi_Day24|2026-12-10"].stage).toBe("finished");
+    expect(byKey["r:KKB_Hindi_Day24|2026-12-10|GZB"].stage).toBe("finished");
   });
 
   it("folds an approved request into its finished result and never repeats a batch", () => {
-    const done = byKey["r:KKB_Hindi_Day24|2026-12-10"];
+    const done = byKey["r:KKB_Hindi_Day24|2026-12-10|GZB"];
     expect(done.request?.id).toBe("done");
     expect(done.contacts).toBe(500);
     expect(byKey["q:done"]).toBeUndefined();
@@ -61,7 +61,7 @@ describe("mergeCampaigns", () => {
   it("filters by tab and searches name, agent and region", () => {
     expect(filterRows(rows, "running", "").map((r) => r.key).sort()).toEqual(["b:b-solo", "q:run"]);
     expect(filterRows(rows, "all", "raya bot").map((r) => r.key).sort()).toEqual(["b:b-solo", "q:run", "q:wait"]);
-    expect(filterRows(rows, "all", "hindi").map((r) => r.key)).toEqual(["r:KKB_Hindi_Day24|2026-12-10"]);
+    expect(filterRows(rows, "all", "hindi").map((r) => r.key)).toEqual(["r:KKB_Hindi_Day24|2026-12-10|GZB"]);
     expect(filterRows(rows, "finished", "nothing")).toEqual([]);
   });
 
@@ -70,11 +70,25 @@ describe("mergeCampaigns", () => {
   });
 
   it("finds a row from the link param and date", () => {
-    expect(campaignParam(byKey["r:KKB_Hindi_Day24|2026-12-10"])).toBe("KKB_Hindi_Day24");
+    expect(campaignParam(byKey["r:KKB_Hindi_Day24|2026-12-10|GZB"])).toBe("KKB_Hindi_Day24");
     expect(campaignParam(byKey["q:p"])).toBe("Batch p");
-    expect(findCampaign(rows, "KKB_Hindi_Day24", "2026-12-10")?.key).toBe("r:KKB_Hindi_Day24|2026-12-10");
-    expect(findCampaign(rows, "KKB_Hindi_Day24", "2030-01-01")?.key).toBe("r:KKB_Hindi_Day24|2026-12-10");
+    expect(findCampaign(rows, "KKB_Hindi_Day24", "2026-12-10")?.key).toBe("r:KKB_Hindi_Day24|2026-12-10|GZB");
+    expect(findCampaign(rows, "KKB_Hindi_Day24", "2030-01-01")?.key).toBe("r:KKB_Hindi_Day24|2026-12-10|GZB");
     expect(findCampaign(rows, "Nope")).toBeUndefined();
+  });
+
+  it("keeps two cities' runs of one campaign day apart and folds each request into its own city", () => {
+    const ka = { ...result("KKB_Day24", "2026-12-10", 50, 20), region: "KA", language: "kn" };
+    const two = mergeCampaigns(
+      [result("KKB_Day24", "2026-12-10"), ka],
+      [request("k", "approved", { campaign_type: "KKB_Day24", campaign_date: "2026-12-10", region: "KA" })],
+      [],
+    );
+    const keyed = Object.fromEntries(two.map((r) => [r.key, r]));
+    expect(two).toHaveLength(2);
+    expect(keyed["r:KKB_Day24|2026-12-10|GZB"].calls).toBe(100);
+    expect(keyed["r:KKB_Day24|2026-12-10|KA"].request?.id).toBe("k");
+    expect(keyed["r:KKB_Day24|2026-12-10|GZB"].request).toBeNull();
   });
 });
 

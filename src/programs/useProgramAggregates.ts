@@ -194,6 +194,17 @@ export function useCampaignList(
   });
 }
 
+const CALL_ROWS_KEYS = new Set([
+  "program-aggregates", "campaign-list", "kkb-drop-analysis", "dkb-drop-analysis", "funnel-durations",
+  "kkb-call-outcomes", "campaign-causes", "dkb-campaign-causes", "program-rows", "call-detail",
+]);
+
+/** Query keys whose data comes from call_rows and must refetch after a sync. */
+export function isCallRowsQueryKey(key: readonly unknown[]): boolean {
+  const head = typeof key[0] === "string" ? key[0] : "";
+  return CALL_ROWS_KEYS.has(head) || head.startsWith("review-");
+}
+
 export function useSyncProgram(programId: ProgramId) {
   const qc = useQueryClient();
   const fn = useServerFn(syncProgramSnapshot);
@@ -204,11 +215,10 @@ export function useSyncProgram(programId: ProgramId) {
         silent: vars?.silent ?? false,
       })),
     onSuccess: (res) => {
-      // Invalidate every query — a sync can change the rows underlying
-      // aggregates, campaign lists, drop analysis, funnel durations, and
-      // campaign cause breakdowns. Narrow key invalidation missed most of
-      // these and made Refresh feel like a no-op.
-      qc.invalidateQueries();
+      // A sync changes call_rows, so refresh every query built on it (aggregates, campaign lists,
+      // drop analysis, funnel durations, cause breakdowns, review lists) — but not unrelated
+      // heavy reads such as My Bluedots.
+      qc.invalidateQueries({ predicate: (q) => isCallRowsQueryKey(q.queryKey) });
       if (res.silent) return;
       if (res.skipped) return; // a sync was already running — nothing to brag about
       if (res.ok) toast.success(`Synced · ${res.rowCount} rows`);

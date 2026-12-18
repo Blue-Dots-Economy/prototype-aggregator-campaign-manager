@@ -31,6 +31,7 @@ export const Route = createFileRoute("/review")({
 
 const NON_REVIEWABLE_OUTCOMES = new Set([
   "unanswered", "no answer", "pending", "failure", "not dialled (batch incomplete)", "dialing",
+  "failed", "not answered", "busy",
 ]);
 const DURATION_OPTIONS = ["All", "< 30s", "30s – 1m", "1 – 2m", "2 – 5m", "> 5m"];
 const INTENT_OPTIONS = ["All", "High Intent Score", "Low Intent Score"];
@@ -313,7 +314,7 @@ function ReviewHub() {
     const ids = pending.map((c) => String(c.call_id || c.job_id || "")).filter(Boolean);
     if (ids.length === 0) return;
     try { window.sessionStorage.setItem(BULK_KEY, JSON.stringify(ids)); } catch { /* ignore */ }
-    navigate({ to: "/review/$callId", params: { callId: ids[0] }, search: { bulk: "1" } });
+    navigate({ to: "/review/$callId", params: { callId: ids[0] }, search: { bulk: "1", ds: dataset } });
   };
 
   const callsQuery = useTargeted ? targetedQuery : fullQuery;
@@ -448,6 +449,7 @@ function ReviewHub() {
                 key={String(c.call_id || c.job_id)}
                 call={c}
                 reviewStatus={statusMap?.get(getReviewKey(c))}
+                dataset={dataset}
               />
             ))}
             {filtered.length > PAGE_SIZE && (() => {

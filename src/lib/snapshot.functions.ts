@@ -794,7 +794,9 @@ const loadAggregatePayload = createServerOnlyFn(async (
         last_synced_at: payload.lastSyncedAt ?? null,
         status: payload.syncStatus ?? "idle",
       };
-      if (!snapshotRowCount) {
+      // The KA project may have no program_sync_state row; its payload rows still count as data.
+      const rawKpis = (payload.aggregates as { kpis?: Record<string, unknown> } | null | undefined)?.kpis;
+      if (!snapshotRowCount && !Number(rawKpis?.total_rows ?? rawKpis?.total_calls ?? 0)) {
         return emptyPayload(
           connectionCount,
           stateMeta,
@@ -1169,15 +1171,12 @@ export const fetchFunnelDurations = createServerFn({ method: "GET" })
       }
       return out;
     };
-    try {
-      if (!(await addsKaToAll(data.program, state))) return await load(state);
-      const [main, ka, wMain, wKa] = await Promise.all([
-        load(state), load("KA").catch(() => null), weights(state).catch(() => ({})), weights("KA").catch(() => ({})),
-      ]);
-      return ka ? mergeDurations(main, ka, wMain, wKa) : main;
-    } catch {
-      return {};
-    }
+    // Main read errors reach the caller; only the optional Hubli (KA) reads may fail quietly.
+    if (!(await addsKaToAll(data.program, state))) return await load(state);
+    const [main, ka, wMain, wKa] = await Promise.all([
+      load(state), load("KA").catch(() => null), weights(state).catch(() => ({})), weights("KA").catch(() => ({})),
+    ]);
+    return ka ? mergeDurations(main, ka, wMain, wKa) : main;
   });
 
 export interface CallOutcomeCount { outcome: string; n: number }

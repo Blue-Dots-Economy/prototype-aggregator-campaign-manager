@@ -32,7 +32,11 @@ export const Route = createFileRoute("/review_/$callId")({
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
-  validateSearch: (s: Record<string, unknown>) => ({ bulk: typeof s.bulk === "string" ? s.bulk : undefined }),
+  validateSearch: (s: Record<string, unknown>): { bulk: string | undefined; ds?: "kkb" | "dkb" } => ({
+    bulk: typeof s.bulk === "string" ? s.bulk : undefined,
+    // The call's own dataset, so a DKB call opened while KKB is selected still loads as DKB.
+    ...(s.ds === "kkb" || s.ds === "dkb" ? { ds: s.ds } : {}),
+  }),
   component: TranscriptReview,
 });
 
@@ -127,13 +131,13 @@ function praise(count: number, hasNext: boolean, total: number): string {
 
 function TranscriptReview() {
   const { callId } = Route.useParams();
-  const { bulk } = Route.useSearch();
+  const { bulk, ds } = Route.useSearch();
   const bulkMode = bulk === "1";
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { programId } = useProgram();
   const { session } = useAuth();
-  const dataset = session?.role === "voicera" ? "kkb" : programId;
+  const dataset = session?.role === "voicera" ? "kkb" : ds ?? programId;
   const readOnly = session?.role === "jfc_readonly" || session?.role === "voicera";
   const reviewerEmail = (session?.email || "").toLowerCase();
   const isAdmin = reviewerEmail === "admin@bluedots.com";
@@ -248,7 +252,7 @@ function TranscriptReview() {
         setCelebrate(milestone ? "milestone" : "normal");
         window.setTimeout(() => {
           if (next) {
-            navigate({ to: "/review/$callId", params: { callId: next }, search: { bulk: "1" } });
+            navigate({ to: "/review/$callId", params: { callId: next }, search: { bulk: "1", ds } });
           } else {
             try { sessionStorage.removeItem("bulk_review_queue"); } catch { /* ignore */ }
             navigate({ to: "/review", search: { prefill: undefined } });
@@ -317,7 +321,7 @@ function TranscriptReview() {
           <p className="truncate text-xs text-muted-foreground">{call.campaign_day} · {call.language} · {call.city_campaign} · {call.call_datetime_ist}</p>
         </div>
         {bulkInfo && (
-          <button onClick={() => bulkInfo.next ? navigate({ to: "/review/$callId", params: { callId: bulkInfo.next }, search: { bulk: "1" } }) : navigate({ to: "/review", search: { prefill: undefined } })} className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted">Skip <SkipForward className="h-3.5 w-3.5" /></button>
+          <button onClick={() => bulkInfo.next ? navigate({ to: "/review/$callId", params: { callId: bulkInfo.next }, search: { bulk: "1", ds } }) : navigate({ to: "/review", search: { prefill: undefined } })} className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted">Skip <SkipForward className="h-3.5 w-3.5" /></button>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">

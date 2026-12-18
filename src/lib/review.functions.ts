@@ -106,7 +106,8 @@ export const fetchReviewCalls = createServerFn({ method: "GET" })
     const limit = Math.min(Math.max(1, Math.floor(data.limit ?? LIST_PAGE)), MAX_LIST_ROWS);
     let query = client
       .from("call_rows")
-      .select(REVIEW_LIST_COLS, { count: "exact" })
+      // Only the first slice needs the (slow) exact count: the client reads total from slice 0.
+      .select(REVIEW_LIST_COLS, offset === 0 ? { count: "exact" } : undefined)
       .eq("program", data.dataset);
     if (scope.cityCampaign) query = query.eq("city_campaign", scope.cityCampaign);
     if (scope.dateFrom) query = query.gte("campaign_date", scope.dateFrom);
@@ -198,6 +199,52 @@ export const fetchCallDetail = createServerFn({ method: "GET" })
     return { ...res, call_transcript: maskPhonesInText(res.call_transcript ?? ""), final_summary: maskPhonesInText(res.final_summary ?? "") };
   });
 
+type MasterSource = "ka" | "routed" | "gzb";
+
+/** Projects to search for a call's <dataset>_mastersheet row, in order, one per distinct URL.
+ *  Hubli-Dharwad KKB lives on the KA project; everything else on the routed project (or GZB). */
+export function masterSources(o: { dataset: ReviewDataset; cityCampaign?: string | null; routedUrl?: string; gzbUrl?: string; kaUrl?: string }): MasterSource[] {
+  const order: Array<[MasterSource, string | undefined]> = [["routed", o.routedUrl], ["gzb", o.gzbUrl]];
+  if (o.dataset === "kkb") {
+    if (o.cityCampaign === "Hubli-Dharwad") order.unshift(["ka", o.kaUrl]);
+    else order.push(["ka", o.kaUrl]); // legacy: KKB calls without a known city were looked up on KA
+  }
+  const seen = new Set<string>();
+  const out: MasterSource[] = [];
+  for (const [src, url] of order) {
+    if (!url && src !== "routed") continue;
+    const k = (url ?? "").replace(/\/+$/, "");
+    if (k && seen.has(k)) continue;
+    if (k) seen.add(k);
+    out.push(src);
+  }
+  return out;
+}
+
+/** True for PostgREST/Postgres "table or column does not exist" errors: the master table is
+ *  simply not on this project, so the caller falls through to the next source. */
+export function isMissingRelation(e: { code?: string | null; message?: string | null } | null | undefined): boolean {
+  if (!e) return false;
+  return ["42P01", "42703", "PGRST204", "PGRST205"].includes(String(e.code ?? "")) || /does not exist|could not find/i.test(String(e.message ?? ""));
+}
+
+type MasterRow = { call_transcript?: unknown; call_summary?: unknown; call_recording_url?: unknown };
+
+async function findMasterRow(client: Awaited<ReturnType<typeof sb>>, dataset: ReviewDataset, callId: string): Promise<MasterRow | null> {
+  const columns = "call_transcript, call_summary, call_recording_url";
+  for (const idCol of dataset === "kkb" ? ["call_id", "raya_call_id"] : ["call_id"]) {
+    const { data, error } = await client.from(`${dataset}_mastersheet`).select(columns).eq(idCol, callId).limit(1);
+    if (error) {
+      // Missing table/column = not on this project. Other errors: log and keep looking (sheet is last).
+      if (!isMissingRelation(error)) console.error(`[fetchCallDetail] ${dataset}_mastersheet lookup failed:`, error.message);
+      continue;
+    }
+    const match = (data as MasterRow[] | null)?.[0];
+    if (match) return match;
+  }
+  return null;
+}
+
 async function loadCallDetail(data: { dataset: ReviewDataset; callId: string; cityCampaign?: string }) {
   {
     const { campaignReadScope } = await import("./blue-dots-auth.server");
@@ -205,7 +252,7 @@ async function loadCallDetail(data: { dataset: ReviewDataset; callId: string; ci
     data = scope;
     const region = scope.cityCampaign === "Hubli-Dharwad" ? "KA" : undefined;
     const client = await sb(data.dataset, region);
-    let query = client.from("call_rows").select("channel, data")
+    let query = client.from("call_rows").select("channel, city_campaign, data")
       .eq("program", data.dataset).eq("call_id", data.callId);
     if (scope.cityCampaign) query = query.eq("city_campaign", scope.cityCampaign);
     if (scope.dateFrom) query = query.gte("campaign_date", scope.dateFrom);
@@ -231,21 +278,24 @@ async function loadCallDetail(data: { dataset: ReviewDataset; callId: string; ci
       return { call_transcript: transcript, final_summary: summary, call_recording_url: recording, effectiveTab: "supabase" };
     }
 
-    // Lean KKB sync leaves the heavy fields in the KA master sheet.
-    if (data.dataset === "kkb") {
-      const url = process.env.KA_SUPABASE_URL || "https://esbpdppzqwvywwuvszoo.supabase.co";
-      const key = process.env.KA_SUPABASE_SERVICE_ROLE_KEY;
-      if (url && key) {
+    // Lean syncs leave the heavy fields in <dataset>_mastersheet. Search the project that holds
+    // the call: Hubli-Dharwad KKB -> KA project; otherwise the routed project, then GZB if separate.
+    const rowCity = ((row as Record<string, unknown> | null)?.city_campaign as string | undefined) ?? scope.cityCampaign;
+    const { usesSecondProject } = await import("@/lib/db.server");
+    const kaUrl = process.env.KA_SUPABASE_URL || "https://esbpdppzqwvywwuvszoo.supabase.co";
+    const gzbUrl = process.env.GZB_SUPABASE_URL;
+    const routedUrl = region === "KA" && process.env.KA_SUPABASE_SERVICE_ROLE_KEY ? kaUrl
+      : usesSecondProject(data.dataset) ? process.env.NEW_SUPABASE_URL : process.env.SUPABASE_URL;
+    for (const source of masterSources({ dataset: data.dataset, cityCampaign: rowCity, routedUrl, gzbUrl, kaUrl })) {
+      let master = client;
+      if (source !== "routed") {
+        const key = source === "ka" ? process.env.KA_SUPABASE_SERVICE_ROLE_KEY : process.env.GZB_SUPABASE_SERVICE_ROLE_KEY;
+        if (!key) continue;
         const { createClient } = await import("@supabase/supabase-js");
-        const master = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-        const columns = "call_transcript, call_summary, call_recording_url";
-        let { data: matches } = await master.from("kkb_mastersheet").select(columns).eq("call_id", data.callId).limit(1);
-        if (!matches?.length) {
-          ({ data: matches } = await master.from("kkb_mastersheet").select(columns).eq("raya_call_id", data.callId).limit(1));
-        }
-        const match = matches?.[0];
-        if (match) return { call_transcript: String(match.call_transcript ?? ""), final_summary: String(match.call_summary ?? ""), call_recording_url: String(match.call_recording_url ?? ""), effectiveTab: "ka_master" };
+        master = createClient(source === "ka" ? kaUrl : gzbUrl!, key, { auth: { persistSession: false, autoRefreshToken: false } });
       }
+      const match = await findMasterRow(master, data.dataset, data.callId);
+      if (match) return { call_transcript: String(match.call_transcript ?? ""), final_summary: String(match.call_summary ?? ""), call_recording_url: String(match.call_recording_url ?? ""), effectiveTab: source === "ka" ? "ka_master" : "master" };
     }
 
     // Fallback: heavy columns still only in the sheet (older calls / summary).
@@ -262,31 +312,32 @@ async function loadCallDetail(data: { dataset: ReviewDataset; callId: string; ci
 }
 
 async function loadScopedReviewMap(scope: { dataset: ReviewDataset; cityCampaign: string; dateFrom: string }) {
+  type Row = { call_id: string | null; job_id: string | null; reviewer_email: string | null };
   const region = scope.cityCampaign === "Hubli-Dharwad" ? "KA" : undefined;
   const client = await sb(scope.dataset, region);
   const reviewClient = await sb();
-  const out: Array<{ call_id: string | null; job_id: string | null; reviewer_email: string | null }> = [];
-  for (let offset = 0; ; ) {
+  // Reviews are few; scoped call_rows are many. Read the reviews first, then keep only those
+  // whose call_id is a call inside the scope (same city/date filter as every scoped read).
+  const reviews: Row[] = [];
+  for (let from = 0; ; ) {
+    const { data: batch, error } = await reviewClient.from("transcript_reviews")
+      .select("call_id, job_id, reviewer_email").eq("dataset", scope.dataset) // scope is enforced by the call_rows check below; a review row may lack city
+      .order("id", { ascending: true }).range(from, from + 999);
+    if (error) throw new Error(error.message);
+    if (!batch?.length) break;
+    reviews.push(...(batch as Row[]));
+    from += batch.length;
+  }
+  const ids = Array.from(new Set(reviews.map(r => r.call_id).filter((id): id is string => typeof id === "string" && id !== "")));
+  const inScope = new Set<string>();
+  for (let i = 0; i < ids.length; i += 150) {
     const { data: calls, error } = await client.from("call_rows").select("call_id")
       .eq("program", scope.dataset).eq("city_campaign", scope.cityCampaign).gte("campaign_date", scope.dateFrom)
-      .order("id", { ascending: true }).range(offset, offset + 149);
+      .in("call_id", ids.slice(i, i + 150));
     if (error) throw new Error(error.message);
-    if (!calls?.length) break;
-    const ids = calls.map(c => c.call_id).filter((id): id is string => typeof id === "string");
-    if (ids.length) {
-      for (let from = 0; ; ) {
-        const { data: reviews, error: reviewError } = await reviewClient.from("transcript_reviews")
-          .select("call_id, job_id, reviewer_email").eq("dataset", "kkb").in("call_id", ids)
-          .order("id", { ascending: true }).range(from, from + 999);
-        if (reviewError) throw new Error(reviewError.message);
-        if (!reviews?.length) break;
-        out.push(...reviews);
-        from += reviews.length;
-      }
-    }
-    offset += calls.length;
+    for (const c of (calls ?? []) as Array<{ call_id: string | null }>) if (c.call_id) inScope.add(c.call_id);
   }
-  return out;
+  return reviews.filter(r => r.call_id != null && inScope.has(r.call_id));
 }
 
 export const fetchReviewMap = createServerFn({ method: "GET" }).handler(async () => {

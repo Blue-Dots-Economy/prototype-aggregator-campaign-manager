@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { districtExtras, isGzbPlace, NO_QR, qrFieldStats, sumArms } from "./district-extras.model";
+import { districtExtras, isGzbPlace, NO_QR, qrFieldStats, sumArms, UNATTRIBUTED } from "./district-extras.model";
 
 const NOW = Date.parse("2026-12-16T00:00:00Z");
 const u = (id: string, arm = "c1", created_at = "2026-12-01T00:00:00Z", via: string | null = "link") => ({ id, created_at, onboarded_by_org_id: arm, onboarded_via: via });
@@ -62,6 +62,23 @@ describe("districtExtras employers and posts", () => {
     expect(t.posts).toEqual({ live: 2, draft: 0, openings: 7, periodLive: 2, periodOpenings: 7, msmes: 2, periodMsmes: 2, total: 2, located: 0 });
     expect(t.seekers.signedUp).toBe(2);
     expect(t.seekers.fields.total).toBe(1);
+  });
+});
+
+describe("districtExtras unattributed arm", () => {
+  it("counts seekers and MSMEs with no coordinator instead of dropping them", () => {
+    const users = [u("a"), { ...u("b"), onboarded_by_org_id: null }];
+    const providers = [{ id: "p1", onboarded_by_org_id: null }];
+    const postings = [{ created_by: "p1", created_at: null, lifecycle_status: "live", positions: 3 }];
+    const r = districtExtras(users, [], [], postings, providers, ["c1"], {}, NOW);
+    expect(r.arms[UNATTRIBUTED].seekers.signedUp).toBe(1);
+    expect(r.arms[UNATTRIBUTED].posts.openings).toBe(3);
+    expect(sumArms(Object.values(r.arms)).seekers.signedUp).toBe(2);
+    expect(r.vacancies).toBe(3);
+  });
+  it("is not added when arms are keyed by QR", () => {
+    const r = districtExtras([], [], [], [], [], ["qr1", NO_QR], {}, NOW, "qr");
+    expect(Object.keys(r.arms)).toEqual(["qr1", NO_QR]);
   });
 });
 

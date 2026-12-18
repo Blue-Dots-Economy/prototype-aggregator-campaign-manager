@@ -11,6 +11,7 @@ import { CampaignSuccess } from "@/components/campaigns/CampaignSuccess";
 import { CampaignVerdictDkb } from "@/components/campaigns/CampaignVerdictDkb";
 import { CampaignSuccessDkb } from "@/components/campaigns/CampaignSuccessDkb";
 import { humanizeCampaignType } from "@/lib/campaign-name";
+import { campaignKey, findListedCampaign, regionSearch } from "@/components/campaigns/campaign-identity";
 import { PageHeader } from "@/components/explain/PageHeader";
 import { useExplain } from "@/components/explain/ExplainContext";
 import { LoadingState, NoDataState, ErrorState } from "@/components/EmptyState";
@@ -29,6 +30,8 @@ export const Route = createFileRoute("/campaigns_/$campaign")({
       s.channel === "outbound" || s.channel === "inbound" || s.channel === "all"
         ? s.channel
         : undefined,
+    // Optional: tells apart a GZB and a KA run of the same campaign on the same day.
+    region: regionSearch(typeof s.region === "string" ? s.region : undefined),
   }),
   component: CampaignReviewDetail,
 });
@@ -43,7 +46,7 @@ function parseDate(s: string | null): Date | null {
 
 function CampaignReviewDetail() {
   const { campaign: rawCampaign } = Route.useParams();
-  const { date, channel } = Route.useSearch();
+  const { date, channel, region: regionParam } = Route.useSearch();
   const channelFilter = (channel ?? "all") as ChannelValue;
   const navigate = useNavigate();
   const explain = useExplain();
@@ -58,10 +61,7 @@ function CampaignReviewDetail() {
         .sort((a, b) => (b.campaignDate ?? "").localeCompare(a.campaignDate ?? "")),
     [campaigns],
   );
-  const current =
-    sorted.find(
-      (c) => c.campaignType === rawCampaign && (date ? c.campaignDate === date : true),
-    ) ?? (date ? undefined : sorted.find((c) => c.campaignType === rawCampaign));
+  const current = findListedCampaign(sorted, rawCampaign, date, regionParam);
 
   if (isLoading && !campaigns) return <LoadingState />;
   if (isError) return <ErrorState title="Campaign could not be loaded" message="The campaign list is unavailable. Please try again." onRetry={() => void refetch()} />;
@@ -88,19 +88,17 @@ function CampaignReviewDetail() {
     return d ? format(d, "MMM d, yyyy") : "—";
   })();
   const label = region ?? "all";
-  const currentComposite = `${current.campaignType} ${current.campaignDate ?? ""}`;
   const switcher = (
     <div className="w-72 max-w-full">
       <Select
-        value={currentComposite}
+        value={campaignKey(current)}
         onValueChange={(v) => {
-          const idx = v.lastIndexOf(" "); // campaign types may contain spaces; the date never does
-          const type = idx === -1 ? v : v.slice(0, idx);
-          const d = idx === -1 ? "" : v.slice(idx + 1);
+          const next = sorted.find((c) => campaignKey(c) === v);
+          if (!next) return;
           navigate({
             to: "/campaigns/$campaign",
-            params: { campaign: type },
-            search: { date: d || undefined, channel: channel ?? undefined },
+            params: { campaign: next.campaignType },
+            search: { date: next.campaignDate ?? undefined, channel: channel ?? undefined, region: regionSearch(next.region) },
           });
 
         }}
@@ -111,12 +109,10 @@ function CampaignReviewDetail() {
         </SelectTrigger>
         <SelectContent className="max-h-80">
           {sorted.map((c) => (
-            <SelectItem
-              key={`${c.campaignType}__${c.campaignDate ?? "nodate"}`}
-              value={`${c.campaignType} ${c.campaignDate ?? ""}`}
-            >
+            <SelectItem key={campaignKey(c)} value={campaignKey(c)}>
               {humanizeCampaignType(c.campaignType)}
               {c.campaignDate ? ` · ${c.campaignDate}` : ""}
+              {c.region ? ` · ${c.region}` : ""}
             </SelectItem>
           ))}
         </SelectContent>

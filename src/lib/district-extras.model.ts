@@ -36,7 +36,9 @@ type Scope = { from?: string | null; to?: string | null; source?: string | null;
 
 const DAY = 86_400_000;
 const sourceOf = (s: string | null) => s === "link" ? "qr" : s === "jobstack_migration" ? "bulk" : s;
-const armKey = (id: string | null) => id || "unattributed";
+/** Arm of seekers and MSMEs whose sign-up names no coordinator organisation. */
+export const UNATTRIBUTED = "unattributed";
+const armKey = (id: string | null) => id || UNATTRIBUTED;
 /** QR-level key for people and MSMEs that did not sign up through a QR link. */
 export const NO_QR = "no-qr";
 
@@ -62,7 +64,8 @@ export function sumArms(list: (ArmCounts | undefined)[]): ArmCounts {
 export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], applies: ExtrasApply[], postings: ExtrasPosting[], providers: ExtrasProvider[], coordIds: string[], scope: Scope, now = Date.now(), by: "coord" | "qr" = "coord"): DistrictExtras {
   // `by: "qr"` keys the arms by QR link (ids passed in `coordIds`) instead of by coordinator.
   const keyOf = (orgId: string | null, sourceId?: string | null) => by === "qr" ? sourceId || NO_QR : armKey(orgId);
-  const arms: Record<string, ArmCounts> = Object.fromEntries(coordIds.map(id => [id, emptyArm()]));
+  // Coordinator arms also get the unattributed arm, so people with no coordinator still count in totals.
+  const arms: Record<string, ArmCounts> = Object.fromEntries([...coordIds, ...(by === "coord" ? [UNATTRIBUTED] : [])].map(id => [id, emptyArm()]));
   const byUser = new Map<string, ExtrasProfile[]>();
   for (const p of profiles) { const l = byUser.get(p.created_by) ?? []; l.push(p); byUser.set(p.created_by, l); }
   const latest = new Map<string, number>();

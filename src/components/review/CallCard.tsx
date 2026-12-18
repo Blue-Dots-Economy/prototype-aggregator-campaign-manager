@@ -13,12 +13,12 @@ function ReviewerChip({ status }: { status?: JobReviewStatus }) {
   return <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium", cls)}>{reviewed && <CheckCircle2 className="h-3 w-3" />}{explain && n >= 1 ? `Reviewed by ${n}` : `${n}/${REVIEW_THRESHOLD} reviewers`}</span>;
 }
 
-export function CallCard({ call, reviewStatus }: { call: ReviewCall; reviewStatus?: JobReviewStatus }) {
+export function CallCard({ call, reviewStatus, dataset }: { call: ReviewCall; reviewStatus?: JobReviewStatus; dataset?: "kkb" | "dkb" }) {
   const navigate = useNavigate();
   const isReviewed = !!reviewStatus?.is_reviewed;
   const youReviewed = !!reviewStatus?.you_reviewed;
   const callId = String(call.call_id || call.job_id || "");
-  const go = () => navigate({ to: "/review/$callId", params: { callId }, search: { bulk: undefined } });
+  const go = () => navigate({ to: "/review/$callId", params: { callId }, search: { bulk: undefined, ds: dataset } });
   return (
     <div className={cn("rounded-2xl bg-card shadow-sm transition-all", isReviewed ? "border-l-4 border-l-emerald-500" : "border border-border")}>
       <div className="flex w-full items-start justify-between gap-4 p-4 sm:p-5">

@@ -12,10 +12,10 @@ import { cn } from "@/lib/utils";
 import { useLiveRollup, Freshness, LiveState } from "./live-rollup";
 import { fetchScopedSeekers, fetchCoordinatorQrs, fetchProviderFieldCompletion, fetchScopedProviders, type ScopedSeekerRow, type FieldCompletion, type QrRow, type ProviderFieldCompletion, type ProviderRow, type ScopedProviders } from "@/lib/scoped-seekers.functions";
 import { fetchDistrictExtras } from "@/lib/district-extras.functions";
-import { isGzbPlace, NO_QR, sumArms, type ArmCounts, type ArmSeekers, type QrFields } from "@/lib/district-extras.model";
+import { isGzbPlace, NO_QR, UNATTRIBUTED, sumArms, type ArmCounts, type ArmSeekers, type QrFields } from "@/lib/district-extras.model";
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
+import { instanceOf } from "@/lib/district-instance";
 
-const INSTANCE: Record<string, string> = { Ghaziabad: "UP", "Hubli-Dharwad": "KA", GZB: "UP", Dharwad: "KA", Karnataka: "KA", UP: "UP", KA: "KA" };
 type Status = ScopedSeekerRow["status"];
 const SIGNAL: Record<ScopedSeekerRow["profileSignal"], string> = {
   Strong: "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
@@ -29,10 +29,15 @@ type View = "seeker" | "provider";
 function Seg<T extends string>({ value, options, onChange, size = "sm" }: { value: T; options: [T, string][]; onChange: (v: T) => void; size?: "sm" | "lg" }) {
   return <div className="inline-flex rounded-lg border bg-muted/40 p-0.5" role="group">{options.map(([v, t]) => <Button key={v} variant="ghost" aria-pressed={value === v} onClick={() => onChange(v)} className={cn("h-auto rounded-md font-medium text-muted-foreground hover:bg-transparent", size === "lg" ? "px-4 py-1.5 text-sm font-semibold" : "px-2.5 py-1 text-xs", value === v && "bg-background text-foreground shadow-sm hover:bg-background")}>{t}</Button>)}</div>;
 }
+/** True once the counts read has failed: missing numbers then show "—" instead of loading forever. */
+const FailedCtx = createContext(false);
 function Num({ n, tone = "" }: { n?: number; tone?: string }) {
-  return <td className={cn(td, n ? tone : "text-muted-foreground")}>{n === undefined ? "…" : fmt(n)}</td>;
+  const failed = useContext(FailedCtx);
+  return <td className={cn(td, n ? tone : "text-muted-foreground")}>{n === undefined ? (failed ? "—" : "…") : fmt(n)}</td>;
 }
 type Val = { label: string; n?: number; tone?: string };
+/** Whether a flat row (QR or unlinked) has anything to show in this view and period. */
+const hasCounts = (c: ArmCounts | undefined, view: View, windowed: boolean) => !!c && (view === "provider" ? (windowed ? c.employers.joined + c.posts.periodLive > 0 : c.employers.joined + c.posts.live + c.posts.draft > 0) : (windowed ? c.seekers.signedUp > 0 : c.seekers.signedUp + c.seekers.live > 0));
 function providerVals(c?: ArmCounts): Val[] {
   const e = c?.employers, p = c?.posts;
   return [
@@ -125,10 +130,11 @@ function AggCells({ c }: { c?: ArmCounts }) {
 function MobileCard({ a, depth, open, onToggle, view, expandable = true, children }: { a: Agg; depth: number; open: boolean; onToggle: () => void; view: View; expandable?: boolean; children?: ReactNode }) {
   const Icon = open ? ChevronDown : ChevronRight;
   const vals = view === "provider" ? providerVals(a.c) : seekerVals(a.c);
+  const failed = useContext(FailedCtx);
   return <div className={cn("overflow-hidden rounded-xl border bg-card", depth > 0 && "ml-4")}>
     {expandable ? <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-11 w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-semibold"><Icon className="h-4 w-4 shrink-0 text-muted-foreground" />{a.name}</button> : <p className="px-3 py-2.5 text-sm font-semibold">{a.name}</p>}
     <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t px-3 py-2.5 text-xs">
-      {vals.map(v => <div key={v.label} className="flex items-baseline justify-between gap-2"><dt className="text-muted-foreground">{v.label}</dt><dd className={cn("font-semibold tabular-nums", v.n ? v.tone : "text-muted-foreground")}>{v.n === undefined ? "…" : fmt(v.n)}</dd></div>)}
+      {vals.map(v => <div key={v.label} className="flex items-baseline justify-between gap-2"><dt className="text-muted-foreground">{v.label}</dt><dd className={cn("font-semibold tabular-nums", v.n ? v.tone : "text-muted-foreground")}>{v.n === undefined ? (failed ? "—" : "…") : fmt(v.n)}</dd></div>)}
       {view === "seeker" && <div className="col-span-2 flex items-baseline justify-between gap-2"><dt className="text-muted-foreground">Field completion</dt><dd><FieldCell fc={a.c?.seekers.fields} /></dd></div>}
     </dl>
     {children}
@@ -437,12 +443,13 @@ const CHEVRON_FIRST = "md:[clip-path:polygon(0_0,calc(100%-16px)_0,100%_50%,calc
 const CHEVRON_LAST = "md:[clip-path:polygon(0_0,100%_0,100%_100%,0_100%,16px_50%)]";
 /** Horizontal funnel, steps left to right; each step says how it follows from the one before. */
 function Funnel({ label, period, steps, footnote }: { label: string; period: string; steps: Step[]; footnote?: ReactNode }) {
+  const failed = useContext(FailedCtx);
   return <div className="overflow-hidden rounded-xl border bg-card">
     <CardTitle label={label} period={period} />
     <ol className="flex flex-col gap-1 p-3 md:flex-row md:gap-0">
       {steps.map((st, i) => <li key={st.label} className={cn("min-w-0 flex-1 rounded-lg px-4 py-3 md:rounded-none md:py-4", i > 0 && "md:-ml-2 md:pl-8", i < steps.length - 1 && "md:pr-8", FUNNEL_TONES[i] ?? FUNNEL_TONES[FUNNEL_TONES.length - 1], i === 0 ? CHEVRON_FIRST : i === steps.length - 1 ? CHEVRON_LAST : CHEVRON)}>
         <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">{st.label}<Tip text={st.help} /></div>
-        <div className="mt-1 text-3xl font-bold tabular-nums">{st.value === null ? "…" : fmt(st.value)}</div>
+        <div className="mt-1 text-3xl font-bold tabular-nums">{st.value === null ? (failed ? "—" : "…") : fmt(st.value)}</div>
         {st.note && <div className="mt-1.5 text-[11px] leading-snug text-muted-foreground tabular-nums">{st.note}</div>}
       </li>)}
     </ol>
@@ -465,7 +472,7 @@ function Stats({ label, period, items }: { label: string; period: string; items:
 }
 
 export function UnifiedBluedots({ district, readOnly: _readOnly = false, title = "My Blue Dots" }: { district: string; readOnly?: boolean; title?: string }) {
-  const instance = INSTANCE[district] ?? "UP";
+  const instance = instanceOf(district) ?? "UP";
   const [level, setLevel] = useState<Level>("org");
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState<Filters>({ time: "last_15_days", signal: "all", status: "all" });
@@ -503,11 +510,13 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
   const qrRows = useMemo((): Agg[] => {
     if (!extras) return [];
     const names = new Map(coords.map(c => [c.id, c.name] as const));
-    const shows = (c?: ArmCounts) => !!c && (view === "provider" ? (windowed ? c.employers.joined + c.posts.periodLive > 0 : c.employers.joined + c.posts.live + c.posts.draft > 0) : (windowed ? c.seekers.signedUp > 0 : c.seekers.signedUp + c.seekers.live > 0));
+    const shows = (c?: ArmCounts) => hasCounts(c, view, windowed);
     const rows = extras.qrs.filter(q => q.coordinatorId && names.has(q.coordinatorId)).map(q => ({ id: q.id, name: `${q.title} · ${names.get(q.coordinatorId!)}`, ids: [q.id], c: extras.qrArms[q.id] })).filter(r => shows(r.c)).sort((x, y) => x.name.localeCompare(y.name));
     const none = extras.qrArms[NO_QR];
     return area === "all" && shows(none) ? [...rows, { id: NO_QR, name: "Not from a QR code", ids: [NO_QR], c: none }] : rows;
   }, [extras, coords, view, windowed, area]);
+  // People and MSMEs with no coordinator organisation: in the "all" total, so they get their own row there.
+  const unlinked = extras && area === "all" && hasCounts(extras.arms[UNATTRIBUTED], view, windowed) ? { id: UNATTRIBUTED, name: "Not linked to an organisation", ids: [UNATTRIBUTED], c: extras.arms[UNATTRIBUTED] } : null;
   // Totals add up every coordinator of the organisations in the chosen area, shown or not.
   const total = useMemo(() => extras ? (area === "all" ? sumArms(Object.values(extras.arms)) : sumArms(live.orgs.filter(o => isGzb(o, gzbCoords) === (area === "gzb")).flatMap(o => o.coordinators.map(c => extras.arms[c.id])))) : undefined, [extras, area, live.orgs, gzbCoords]);
   const periodLabel = filters.time === "custom" ? (custom.from && custom.to ? `${custom.from} to ${custom.to}` : custom.from ? `from ${custom.from}` : custom.to ? `until ${custom.to}` : "All time") : PERIODS.find(([k]) => k === filters.time)?.[1] ?? "";
@@ -516,7 +525,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
   const avgComp = F?.total ? Math.round((F.role + F.location + F.experience + F.age + F.education) / (5 * F.total) * 100) : null;
 
   if (live.loading && !orgs.length) return <LiveState loading retry={live.retry} />;
-  if (live.isError || !live.available) return <LiveState loading={false} retry={live.retry} />;
+  if (live.isError || !live.available) return <LiveState loading={false} retry={live.retry} error={live.error} />;
 
   const drill = (c: Agg) => view === "provider" ? <ProviderRows instance={instance} coordId={c.id} from={scope.from} to={scope.to} loc={c.c?.posts} /> : <SeekerRows instance={instance} coordId={c.id} filters={filters} from={scope.from} to={scope.to} source={scope.source} fc={c.c?.seekers.fields} />;
   const needle = find.trim().toLowerCase();
@@ -531,15 +540,16 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
       ? [{ key: o.id, a: { ...o, name: `${o.name} · ${o.coords[0].name}` }, depth: 0, openId: o.coords[0].id, drillOf: o.coords[0] }]
       : [{ key: o.id, a: o, depth: 0, openId: o.id }, ...(open.has(o.id) || (!!needle && !hit(o.name)) ? o.coords.map(c => ({ key: c.id, a: c, depth: 1, openId: c.id, drillOf: c })) : [])])
     : shownCoords.map(c => ({ key: c.id, a: c, depth: 0, openId: c.id, drillOf: c }));
+  if (level !== "qr" && unlinked && (!needle || hit(unlinked.name))) entries.push({ key: UNATTRIBUTED, a: unlinked, depth: 0, openId: UNATTRIBUTED, flat: true });
   const activeCount = Number(!!needle) + Number(filters.time !== "last_15_days") + Number(source !== "all") + Number(area !== "all") ;
-  return <TooltipProvider delayDuration={150}><QrFieldsCtx.Provider value={extras?.qrFields}><section className="space-y-6">
+  return <TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError}><QrFieldsCtx.Provider value={extras?.qrFields}><section className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h1 className="text-2xl font-bold sm:text-3xl">{title}</h1><p className="text-sm text-muted-foreground">{areaLabel} · {fmt(orgs.length)} organisations in this scope</p></div>
       <div className="flex items-center gap-3"><Freshness updatedAt={extrasQ.dataUpdatedAt ? new Date(extrasQ.dataUpdatedAt).toISOString() : null} error={live.refreshError} /><Button variant="outline" size="sm" onClick={() => { live.refresh(); void extrasQ.refetch(); }} disabled={extrasQ.isFetching}><RefreshCw className={cn("mr-2 h-4 w-4", extrasQ.isFetching && "animate-spin")} />Refresh</Button></div>
     </div>
 
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-3 py-3">
-      <Seg value={view} options={[["seeker", "Seekers"], ["provider", "MSMEs"]]} onChange={setView} size="lg" />
+      <Seg value={view} options={[["seeker", "Seekers"], ["provider", "MSMEs"]]} onChange={v => { setView(v); if (v === "provider") setSource("all"); }} size="lg" />
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Showing</span>
         <FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} size="lg" />
@@ -598,5 +608,5 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
       </table>
     </div>
     <p className="text-xs text-muted-foreground">Numbers are live for the chosen period, and the rows add up to the cards. {level === "qr" ? "QR rows count the people and MSMEs who signed up through each QR link." : "Open a row to see its QR codes and people."}</p>
-  </section></QrFieldsCtx.Provider></TooltipProvider>;
+  </section></QrFieldsCtx.Provider></FailedCtx.Provider></TooltipProvider>;
 }

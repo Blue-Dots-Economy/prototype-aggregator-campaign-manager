@@ -20,7 +20,8 @@ const payload = {
 };
 vi.mock("./hooks", () => ({ usePilotCampaignRows: () => ({ rows, loading: false, error: null, refetch: () => {}, requestsError: null, liveError: null, liveLoading: false }) }));
 vi.mock("@/programs/context", () => ({ useProgram: () => ({ programId: "kkb", setProgramId: () => {} }) }));
-vi.mock("@/programs/useProgramAggregates", () => ({ useProgramAggregates: () => ({ data: payload, isError: false, refetch: () => {} }) }));
+const aggFilters = vi.hoisted(() => [] as unknown[]);
+vi.mock("@/programs/useProgramAggregates", () => ({ useProgramAggregates: (_c: unknown, f: unknown) => (aggFilters.push(f), { data: payload, isError: false, refetch: () => {} }) }));
 vi.mock("@/components/campaigns/CampaignVerdict", () => ({ CampaignVerdict: () => <div>Drop-cause insights</div> }));
 vi.mock("@/components/campaigns/CampaignVerdictDkb", () => ({ CampaignVerdictDkb: () => <div>DKB insights</div> }));
 vi.mock("@tanstack/react-router", () => ({ Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
@@ -36,6 +37,8 @@ describe("PilotCampaignPage", () => {
       "Drop-cause insights", "Calls per day", "Needs the Raya call copy, which is empty in this project.",
     ]) expect(html, t).toContain(t);
     expect(html).toContain("−550"); // 900 called -> 350 answered
+    // One city's row reads only that city, not both cities' same-day runs.
+    expect(aggFilters.at(-1)).toMatchObject({ campaign: "KKB_Hindi_Day24", state: "GZB" });
   });
 
   it("says when the campaign is not found", () => {

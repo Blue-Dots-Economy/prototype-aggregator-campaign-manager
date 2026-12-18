@@ -76,8 +76,17 @@ export interface CampaignRow {
 // Same set as the Campaigns page's LiveBatchesSection.
 export const RUNNING_STATUSES = new Set(["running", "in_progress", "in progress", "processing", "active", "live", "started"]);
 
-const resultKey = (type: string, date: string | null) => `${type}|${date ?? ""}`;
+// Region is part of a finished campaign's identity: two cities can run the same type on the same day.
+const resultKey = (type: string, date: string | null, region: string | null) => `${type}|${date ?? ""}|${region ?? ""}`;
 const dayOf = (iso: string | null) => (iso ? iso.slice(0, 10) : null);
+
+/** The finished row a request belongs to: same region, else a mixed-region day, else (request without a region) any region. */
+function findFinished(finished: Map<string, CampaignRow>, q: RequestRow): CampaignRow | undefined {
+  const type = q.campaign_type ?? "";
+  const hit = finished.get(resultKey(type, q.campaign_date, q.region || null)) ?? finished.get(resultKey(type, q.campaign_date, null));
+  if (hit || q.region) return hit;
+  return [...finished.values()].find((r) => !r.request && r.campaignType === type && r.day === q.campaign_date);
+}
 
 function fromRequest(q: RequestRow, stage: Stage, live: LiveBatch | null): CampaignRow {
   return {
@@ -109,7 +118,7 @@ export function mergeCampaigns(results: CampaignListItem[], requests: RequestRow
   const finished = new Map<string, CampaignRow>();
   for (const r of results) {
     const row: CampaignRow = {
-      key: `r:${resultKey(r.campaignType, r.campaignDate)}`,
+      key: `r:${resultKey(r.campaignType, r.campaignDate, r.region)}`,
       stage: "finished",
       name: humanizeCampaignType(r.campaignType),
       sub: r.region,
@@ -125,7 +134,7 @@ export function mergeCampaigns(results: CampaignListItem[], requests: RequestRow
       result: r,
       live: null,
     };
-    finished.set(resultKey(r.campaignType, r.campaignDate), row);
+    finished.set(resultKey(r.campaignType, r.campaignDate, r.region), row);
     rows.push(row);
   }
   const liveById = new Map(live.map((b) => [b.batchId, b]));
@@ -134,7 +143,7 @@ export function mergeCampaigns(results: CampaignListItem[], requests: RequestRow
     if (q.status === "pending") { rows.push(fromRequest(q, "planned", null)); continue; }
     if (q.status === "declined") { rows.push(fromRequest(q, "declined", null)); continue; }
     if (q.batch_id) usedBatches.add(q.batch_id);
-    const done = q.campaign_type ? finished.get(resultKey(q.campaign_type, q.campaign_date)) : undefined;
+    const done = q.campaign_type ? findFinished(finished, q) : undefined;
     if (done && !done.request) {
       done.request = q;
       done.contacts = q.contact_count;

@@ -8,8 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useLiveRollup, useLiveMembers, Freshness, MemberLoading, nodeFor, LiveState, MemberTable } from "./live-rollup";
 import { cn } from "@/lib/utils";
+import { instanceOf } from "@/lib/district-instance";
 
-const INSTANCE: Record<string, string> = { Ghaziabad: "UP", "Hubli-Dharwad": "KA", GZB: "UP", Dharwad: "KA", Karnataka: "KA", UP: "UP", KA: "KA" };
 const AV = ["bg-muted text-muted-foreground"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const CAP = 500;
@@ -25,7 +25,7 @@ const LIFECYCLE: { key: string; label: string; desc: string; icon: typeof Users;
 ];
 
 export function CoordinatorBluedots({ coordName, district }: { coordName: string; district: string }) {
-  const instance = INSTANCE[district] ?? "UP";
+  const instance = instanceOf(district) ?? "UP";
   const [view, setView] = useState<"all" | "seeker" | "provider">("all");
   const liveQ = useLiveRollup(instance, undefined, coordName);
   const arm = liveQ.orgs[0]?.coordinators.find(c => c.id === coordName);
@@ -54,7 +54,7 @@ export function CoordinatorBluedots({ coordName, district }: { coordName: string
   const visible = filtered.slice(0, CAP);
 
   if (liveQ.loading) return <LiveState loading retry={liveQ.retry} />;
-  if (!liveQ.available || liveQ.isError) return <LiveState loading={false} retry={liveQ.retry} />;
+  if (!liveQ.available || liveQ.isError) return <LiveState loading={false} retry={liveQ.retry} error={liveQ.error} />;
   if (!arm) return <LiveState loading={false} retry={liveQ.retry} empty="No Blue Dots data for this account yet" />;
 
   return (

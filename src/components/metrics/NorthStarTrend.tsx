@@ -1,6 +1,4 @@
 import { useMemo } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
 import {
   ResponsiveContainer,
   LineChart,
@@ -10,14 +8,11 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
-  ReferenceLine,
 } from "recharts";
 import { Panel } from "@/components/Panel";
 import { TermInfo } from "@/components/explain/TermInfo";
 import { termOf } from "@/lib/glossary";
 import { useExplain } from "@/components/explain/ExplainContext";
-import { Button } from "@/components/ui/button";
-import { fetchNorthStar } from "@/lib/north-star.functions";
 
 const tooltipStyle = {
   contentStyle: {
@@ -41,10 +36,14 @@ export interface NorthStarTrendPoint {
   converted: number;
 }
 
+// Per-day counts are not the North Star inputs: `converted` counts calls marked applied and
+// `high_intent` counts every call scored ≥ 5, while the North Star targets use applications and
+// high intent on answered calls only. So the lines are named for what they count and are not
+// drawn against those targets.
 const SERIES = [
-  { key: "pickup_to_app", name: "Pickup → Application", color: "var(--color-chart-1)" },
-  { key: "highintent_to_app", name: "High-Intent → Application", color: "var(--color-chart-2)" },
-  { key: "pickup_to_highintent", name: "Pickup → High-Intent", color: "var(--color-chart-3)" },
+  { key: "pickup_to_app", name: "Applied ÷ answered", color: "var(--color-chart-1)" },
+  { key: "highintent_to_app", name: "Applied ÷ intent ≥ 5", color: "var(--color-chart-2)" },
+  { key: "pickup_to_highintent", name: "Intent ≥ 5 ÷ answered", color: "var(--color-chart-3)" },
 ] as const;
 
 const WINDOWS = [
@@ -70,21 +69,8 @@ export function pooledTotals(rows: Pick<NorthStarTrendPoint, "answered" | "high_
   return { num, den };
 }
 
-export function NorthStarTrend({
-  program,
-  campaigns,
-}: {
-  program: string;
-  campaigns: NorthStarTrendPoint[];
-}) {
+export function NorthStarTrend({ campaigns }: { campaigns: NorthStarTrendPoint[] }) {
   const explain = useExplain();
-  const fetchFn = useServerFn(fetchNorthStar);
-  const northStarQuery = useQuery({
-    queryKey: ["north-star", program],
-    queryFn: () => fetchFn({ data: { program } }),
-    staleTime: 5 * 60_000,
-  });
-  const config = northStarQuery.data;
 
   // One point per campaign run: a campaign is a distinct (date x type x language) run.
   const data = useMemo(() => {
@@ -116,8 +102,6 @@ export function NorthStarTrend({
         pickup_to_highintent: pct(c.high_intent, c.answered),
       }));
   }, [campaigns]);
-
-  const targets = new Map((config ?? []).map((r) => [r.key, r.threshold]));
 
   // Pooled (weighted) rate: sum(numerators) / sum(denominators) over the window.
   // Runs with a zero denominator contribute nothing instead of entering as a hard 0%.
@@ -158,16 +142,12 @@ export function NorthStarTrend({
   }, [data]);
 
 
-  if (northStarQuery.isError) {
-    return <Panel title="North Star performance over time"><div role="alert" className="flex items-center justify-between gap-3 py-4 text-sm text-muted-foreground"><span>North Star targets could not be loaded.</span><Button size="sm" variant="outline" onClick={() => void northStarQuery.refetch()}>Retry</Button></div></Panel>;
-  }
-
   if (data.length === 0) return null;
 
   return (
     <Panel
       title="North Star performance over time"
-      description={explain ? "Conversion rates per call date against shared targets" : "Per-campaign conversion rates against shared targets"}
+      description={explain ? "Conversion rates per call date, from per-day counts" : "Per-campaign conversion rates, from per-day counts"}
       action={TREND_TERM && <TermInfo term={TREND_TERM} />}
     >
       <div className="h-72">
@@ -182,18 +162,6 @@ export function NorthStarTrend({
             />
             <Tooltip {...tooltipStyle} formatter={(v: number) => `${v}%`} />
             <Legend wrapperStyle={{ fontSize: 12 }} />
-            {SERIES.map((s) => {
-              const t = targets.get(s.key);
-              return t == null ? null : (
-                <ReferenceLine
-                  key={`t-${s.key}`}
-                  y={t}
-                  stroke={s.color}
-                  strokeDasharray="4 4"
-                  strokeOpacity={0.5}
-                />
-              );
-            })}
             {SERIES.map((s) => (
               <Line
                 key={s.key}
@@ -210,7 +178,6 @@ export function NorthStarTrend({
       </div>
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
         {SERIES.map((s) => {
-          const t = targets.get(s.key);
           const rate = averages[s.key].rate;
           return (
             <div key={`avg-${s.key}`} className="rounded-md border border-border px-3 py-2">
@@ -228,7 +195,6 @@ export function NorthStarTrend({
                 <span className="text-[11px] text-muted-foreground">
                   pooled {averages[s.key].num}/{averages[s.key].den} · {data.length}{" "}
                   {data.length === 1 ? "campaign" : "campaigns"}
-                  {t == null ? "" : ` · target ${t}%`}
                 </span>
               </div>
               <div className="mt-1.5 flex flex-wrap gap-x-3 text-[11px] text-muted-foreground">
@@ -267,9 +233,9 @@ export function NorthStarTrend({
             0%. Last 1/3/5/10 use the most recent campaign runs (or
             fewer if the range is shorter). A campaign is one date × type × language run.
           </>
-        )}{" "}Dashed lines
-
-        show the shared target for each metric (set them in North Star Metrics).
+        )}{" "}Applied counts calls marked applied and intent ≥ 5 counts every scored call, so these rates
+        differ from North Star Metrics (applications and high intent on answered calls) and are not
+        compared with its targets.
       </p>
     </Panel>
   );
