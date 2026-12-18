@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { NON_REVIEWABLE_OUTCOMES } from "./review-outcomes";
 import {
   getCallDetail,
   readStagingCallIds,
@@ -53,6 +54,10 @@ const REVIEW_LIST_COLS = "call_id, campaign_day, campaign_date, campaign_type, l
  *  KKB list is ~24 MB even without `data` — so the list is returned one slice at
  *  a time and stitched together client-side (see useReviewCalls). */
 const LIST_PAGE = 1000;
+const UNREVIEWABLE_SQL_LIST = [...NON_REVIEWABLE_OUTCOMES]
+  .flatMap((o) => [o, o.charAt(0).toUpperCase() + o.slice(1)])
+  .map((o) => `"${o}"`)
+  .join(",");
 const MAX_LIST_ROWS = 100000;
 
 export interface ReviewCallsPage {
@@ -123,6 +128,9 @@ export const fetchReviewCalls = createServerFn({ method: "GET" })
       .eq("program", data.dataset);
     if (scope.cityCampaign) query = query.eq("city_campaign", scope.cityCampaign);
     if (scope.dateFrom) query = query.gte("campaign_date", scope.dateFrom);
+    // The hub drops calls with no conversation; most rows are those, so skip them here.
+    // Exact-match only: other spellings still arrive and the page filters them as before.
+    query = query.or(`call_outcome.is.null,call_outcome.not.in.(${UNREVIEWABLE_SQL_LIST})`);
     const { data: batch, error, count } = await query
       // id is unique so offset slices are stable; call_id is not.
       .order("id", { ascending: true })

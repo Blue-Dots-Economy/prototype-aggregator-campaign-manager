@@ -50,11 +50,14 @@ export function OverviewFilters({
   onChange,
   showCampaignType = false,
   showChannel = false,
+  allowAllTime = true,
 }: {
   value: OverviewFilterValue;
   onChange: (next: OverviewFilterValue) => void;
   showCampaignType?: boolean;
   showChannel?: boolean;
+  /** False on pages that always need a date range (Results compares with the period before). */
+  allowAllTime?: boolean;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -185,13 +188,15 @@ export function OverviewFilters({
         <PopoverContent className="w-auto p-0 pointer-events-auto" align="start">
           <div className="flex flex-col sm:flex-row">
             <div className="flex flex-col gap-1 border-b sm:border-b-0 sm:border-r border-border p-2 text-xs min-w-[140px]">
-              <button
-                type="button"
-                className="text-left px-2 py-1.5 rounded hover:bg-muted"
-                onClick={() => setPreset(null)}
-              >
-                All time
-              </button>
+              {allowAllTime && (
+                <button
+                  type="button"
+                  className="text-left px-2 py-1.5 rounded hover:bg-muted"
+                  onClick={() => setPreset(null)}
+                >
+                  All time
+                </button>
+              )}
               <button
                 type="button"
                 className="text-left px-2 py-1.5 rounded hover:bg-muted"

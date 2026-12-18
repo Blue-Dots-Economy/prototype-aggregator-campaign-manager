@@ -40,6 +40,8 @@ import {
 const ROLE_OPTIONS = [
   { value: "admin", label: "Admin" },
   { value: "jfc", label: "JFC" },
+  { value: "jfc_readonly", label: "JFC (read-only)" },
+  { value: "voicera", label: "VoiceEra" },
   { value: "owner", label: "Owner" },
   { value: "coordinator", label: "Coordinator" },
   { value: "ecosystem", label: "Ecosystem" },

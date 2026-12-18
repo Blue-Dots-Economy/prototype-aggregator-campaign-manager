@@ -120,6 +120,7 @@ describe("VoiceEra server scope", () => {
       expect(chain.eq).toHaveBeenCalledWith("city_campaign", "Hubli-Dharwad");
       expect(chain.gte).toHaveBeenCalledWith("campaign_date", "2026-12-02");
       expect(chain.select.mock.calls[0]?.[0]).not.toMatch(/\bdata\b/);
+      if (!targeted) expect(chain.or).toHaveBeenCalledWith(expect.stringContaining('call_outcome.not.in.("unanswered","Unanswered"'));
     });
   }
   it("denies a detail outside the scope before any remote fallback", async () => {

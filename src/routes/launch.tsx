@@ -411,7 +411,7 @@ function LaunchWizard() {
           selected_statuses: selectedStatuses, requested_by: session?.email ?? "",
         } } });
         setRequested(true);
-        toast.success("Request submitted — it'll appear in Campaign Requests for a JFC/admin to review and launch.");
+        toast.success("Request saved. An admin or district lead launches it; tell them it is waiting.");
       } catch (e) { toast.error(e instanceof Error ? e.message : "Request failed"); }
       return;
     }
@@ -459,7 +459,7 @@ function LaunchWizard() {
         },
       });
       setRequested(true);
-      toast.success("Request submitted — it'll appear in Campaign Requests for a JFC/admin to review and launch.");
+      toast.success("Request saved. An admin or district lead launches it; tell them it is waiting.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Request failed");
     }
@@ -966,7 +966,7 @@ function LaunchWizard() {
             )}
             {requested && !batchId && (
               <div className="rounded-md bg-brand-soft text-brand px-3 py-2 text-sm flex items-center gap-2">
-                <Check className="h-4 w-4" /> Request submitted — pending review in Campaign Requests
+                <Check className="h-4 w-4" /> Request saved — an admin or district lead launches it
               </div>
             )}
             {launching && (

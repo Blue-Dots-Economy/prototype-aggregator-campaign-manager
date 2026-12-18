@@ -89,7 +89,7 @@ export function ResultsHome() {
           </div>
         </div>
         {/* Clearing the dates goes back to the last 30 days, which is what the page shows. */}
-        <OverviewFilters value={value} onChange={(v) => setValue(v.dateFrom || v.dateTo ? v : { ...v, dateFrom: blank().dateFrom, dateTo: blank().dateTo })} showChannel />
+        <OverviewFilters value={value} onChange={(v) => setValue(v.dateFrom || v.dateTo ? v : { ...v, dateFrom: blank().dateFrom, dateTo: blank().dateTo })} showChannel allowAllTime={false} />
       </div>
 
       {missing ? (

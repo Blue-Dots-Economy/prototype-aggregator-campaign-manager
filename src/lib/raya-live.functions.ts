@@ -127,6 +127,21 @@ export const listProgramLiveBatches = createServerFn({ method: "GET" })
     if (!process.env.RAYA_API_KEY) {
       return { ok: false as const, batches: [] as LiveBatch[], error: "RAYA_API_KEY not set" };
     }
+    // Raya is read one bot at a time (rate limit), so several viewers or tabs share one read for 20 s.
+    const hit = liveListCache.get(data.program);
+    if (hit && Date.now() - hit.at < LIVE_LIST_TTL_MS) return hit.p;
+    const p = readLiveBatches(data.program);
+    liveListCache.set(data.program, { at: Date.now(), p });
+    void p.then((r) => { if (!r.ok && liveListCache.get(data.program)?.p === p) liveListCache.delete(data.program); },
+      () => { if (liveListCache.get(data.program)?.p === p) liveListCache.delete(data.program); });
+    return p;
+  });
+
+const LIVE_LIST_TTL_MS = 20_000;
+const liveListCache = new Map<string, { at: number; p: ReturnType<typeof readLiveBatches> }>();
+
+async function readLiveBatches(program: ProgramId) {
+    const data = { program };
     const c = sb();
     const { data: agents, error } = await c
       .from("program_agents")
@@ -166,7 +181,7 @@ export const listProgramLiveBatches = createServerFn({ method: "GET" })
       return cy - cx;
     });
     return { ok: true as const, batches: all, error: null, failedAgents };
-  });
+}
 
 export interface BatchContactLite {
   name: string;
