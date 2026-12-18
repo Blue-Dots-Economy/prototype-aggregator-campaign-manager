@@ -89,6 +89,9 @@ describe("mergeCampaigns", () => {
     expect(keyed["r:KKB_Day24|2026-12-10|GZB"].calls).toBe(100);
     expect(keyed["r:KKB_Day24|2026-12-10|KA"].request?.id).toBe("k");
     expect(keyed["r:KKB_Day24|2026-12-10|GZB"].request).toBeNull();
+    const param = campaignParam(keyed["r:KKB_Day24|2026-12-10|KA"]);
+    expect(findCampaign(two, param, "2026-12-10", "KA")?.key).toBe("r:KKB_Day24|2026-12-10|KA");
+    expect(findCampaign(two, param, "2026-12-10", "GZB")?.key).toBe("r:KKB_Day24|2026-12-10|GZB");
   });
 });
 

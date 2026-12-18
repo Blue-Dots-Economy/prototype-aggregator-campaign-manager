@@ -203,9 +203,10 @@ export function campaignParam(r: CampaignRow): string {
 }
 
 /** The row a /results/campaigns/$campaign?date= link means: same day first, else the newest. */
-export function findCampaign(rows: CampaignRow[], campaign: string, date?: string): CampaignRow | undefined {
+export function findCampaign(rows: CampaignRow[], campaign: string, date?: string, region?: string): CampaignRow | undefined {
   const matches = sortByActivity(rows).filter((r) => campaignParam(r) === campaign);
-  return (date ? matches.find((r) => r.day === date) : undefined) ?? matches[0];
+  const sameDay = date ? matches.filter((r) => r.day === date) : [];
+  return (region ? sameDay.find((r) => r.region === region) : undefined) ?? sameDay[0] ?? matches[0];
 }
 
 export interface FunnelStep {

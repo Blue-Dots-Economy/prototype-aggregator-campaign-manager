@@ -7,6 +7,8 @@ export const Route = createFileRoute("/results_/campaigns_/$campaign")({
   validateSearch: (s: Record<string, unknown>) => ({
     date: typeof s.date === "string" ? s.date : undefined,
     program: s.program === "kkb" || s.program === "dkb" ? (s.program as "kkb" | "dkb") : undefined,
+    // Same type on the same day in both cities: ?region picks GZB or KA.
+    region: s.region === "GZB" || s.region === "KA" ? (s.region as "GZB" | "KA") : undefined,
   }),
   head: () => ({ meta: [{ title: "Campaign | Blue Dots Dashboard" }] }),
   component: CampaignRoute,
@@ -14,6 +16,6 @@ export const Route = createFileRoute("/results_/campaigns_/$campaign")({
 
 function CampaignRoute() {
   const { campaign } = Route.useParams();
-  const { date, program } = Route.useSearch();
-  return <PilotCampaignPage campaign={campaign} date={date} program={program} />;
+  const { date, program, region } = Route.useSearch();
+  return <PilotCampaignPage campaign={campaign} date={date} program={program} region={region} />;
 }

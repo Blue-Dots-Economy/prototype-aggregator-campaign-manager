@@ -26,11 +26,11 @@ import { Section, StageBadge } from "./parts";
 const tooltipStyle = { contentStyle: { background: "var(--color-card)", border: "1px solid var(--color-border)", borderRadius: 8, fontSize: 12 } } as const;
 const RAYA_NOTE = "Needs the Raya call copy, which is empty in this project.";
 
-export function PilotCampaignPage({ campaign, date, program }: { campaign: string; date?: string; program?: ProgramId }) {
+export function PilotCampaignPage({ campaign, date, program, region }: { campaign: string; date?: string; program?: ProgramId; region?: string }) {
   const ctx = useProgram();
   const config = registry[program ?? ctx.programId];
   const { rows, loading, error, refetch } = usePilotCampaignRows(config);
-  const c = findCampaign(rows, campaign, date);
+  const c = findCampaign(rows, campaign, date, region);
   const result = c?.result ?? null;
   const agg = useProgramAggregates(
     config,

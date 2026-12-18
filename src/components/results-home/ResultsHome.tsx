@@ -315,7 +315,7 @@ function RecentCampaigns({ rows, loading }: { rows: ReturnType<typeof recentCamp
                 <tr key={`${c.program}-${c.campaignType}-${c.campaignDate}-${c.region}-${i}`} className="border-t">
                   <td className="py-2 pr-4 whitespace-nowrap">{c.campaignDate ? fmtDate(c.campaignDate) : "–"}</td>
                   <td className="py-2 pr-4"><span className="text-xs font-medium text-muted-foreground mr-1.5">{c.program.toUpperCase()}</span>{c.campaignType ? (
-                    <Link to="/results/campaigns/$campaign" params={{ campaign: c.campaignType }} search={{ program: c.program, date: c.campaignDate ?? undefined }} className="hover:underline">{c.campaignType}</Link>
+                    <Link to="/results/campaigns/$campaign" params={{ campaign: c.campaignType }} search={{ program: c.program, date: c.campaignDate ?? undefined, region: c.region === "GZB" || c.region === "KA" ? c.region : undefined }} className="hover:underline">{c.campaignType}</Link>
                   ) : "Unnamed"}</td>
                   <td className="py-2 pr-4 text-muted-foreground">{[c.region, c.language].filter(Boolean).join(" · ") || "–"}</td>
                   <td className="py-2 pr-4 text-right tabular-nums">{fmtInt(c.totalCalls)}</td>
