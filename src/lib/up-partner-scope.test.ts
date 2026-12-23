@@ -40,4 +40,11 @@ describe("Ghaziabad campaign scope", () => {
     expect(withinSheetScope(row("Ghaziabad"), scope)).toBe(true);
     expect(withinSheetScope(row("Hubli-Dharwad"), scope)).toBe(false);
   });
+  it("counts a Hindi call with no city as Ghaziabad, like the campaign RPCs", async () => {
+    const { ghaziabadScope } = await import("./blue-dots-auth.server");
+    const scope = ghaziabadScope({ state: "all" });
+    const blank = (language: string) => ({ city_campaign: "", language, campaign_date: "2026-12-10", campaign_type: "x" }) as unknown as CallRow;
+    expect(withinSheetScope(blank("Hindi"), scope)).toBe(true);
+    expect(withinSheetScope(blank("Kannada"), scope)).toBe(false);
+  });
 });
