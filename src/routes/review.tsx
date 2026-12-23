@@ -4,6 +4,7 @@ import { Loader2, Search, Layers } from "lucide-react";
 import { toast } from "sonner";
 import { useProgram } from "@/programs/context";
 import { useAuth } from "@/auth/context";
+import { isDistrictReadOnly } from "@/auth/permissions";
 import { useReviewCalls, useReviewCallsByIds, useReviewMap } from "@/programs/useProgramAggregates";
 import { buildStatusMap, getReviewKey, type ReviewCall } from "@/lib/review-ui";
 import { CallCard } from "@/components/review/CallCard";
@@ -419,7 +420,7 @@ function ReviewHub() {
               </button>
             ))}
           </div>
-          {session?.role !== "jfc_readonly" && !voicera && <button
+          {!isDistrictReadOnly(session?.role) && !voicera && <button
             type="button"
             onClick={startBulk}
             className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"

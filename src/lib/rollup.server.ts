@@ -16,9 +16,12 @@ export async function assertCoordinatorInAggregator(instance: string, aggregator
   return org.id;
 }
 
-export async function loadDistrictRollup(instance: string, aggregatorId?: string | null, offset = 0, coordinatorId?: string | null, from?: string | null, to?: string | null, source?: string | null): Promise<DistrictRollup> {
-  const rows = await readRollup(instance, from, to, source);
-  const updatedAt = rows[0]?.updated_at ?? null;
+export async function loadDistrictRollup(instance: string, aggregatorId?: string | null, offset = 0, coordinatorId?: string | null, from?: string | null, to?: string | null, source?: string | null, areaCoords?: string[] | null): Promise<DistrictRollup> {
+  const allRows = await readRollup(instance, from, to, source);
+  // An area-limited login keeps only its coordinators' arms, so organisation totals add up its own arms only.
+  const area = areaCoords ? new Set(areaCoords) : null;
+  const rows = area ? allRows.filter(r => area.has(r.coordinator_org_id)) : allRows;
+  const updatedAt = allRows[0]?.updated_at ?? null;
   if (!updatedAt) return { available: false };
   const all = rollupFromCounts(rows);
   const scoped = aggregatorId ? resolveAggregator(all, aggregatorId) : all;

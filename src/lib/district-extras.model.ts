@@ -26,6 +26,10 @@ export type DistrictQr = { id: string; title: string; coordinatorId: string | nu
 // Ghaziabad city and its main localities, in English and Hindi. Used on QR locations first, names second.
 const GZB_PLACE = /ghaziabad|\bgzb\b|गाज़ियाबाद|गाजियाबाद|indirapuram|vaishali|vasundhara|kaushambi|sahibabad|raj ?nagar|kavi ?nagar|crossings republik|\bloni\b|modinagar|modi nagar|muradnagar|murad nagar|vijay ?nagar|govindpuram|nandgram|pratap vihar|shastri nagar/i;
 export const isGzbPlace = (text: string | null | undefined) => !!text && GZB_PLACE.test(text);
+// Noida (Gautam Buddh Nagar district, Greater Noida included), in English and Hindi.
+const NOIDA_PLACE = /noida|gautam ?buddh?a? ?nagar|नोएडा|नोयडा|गौतम ?बुद्ध ?नगर/i;
+/** Ghaziabad or Noida: the area a JFC login in UP may read. */
+export const isJfcAreaPlace = (text: string | null | undefined) => isGzbPlace(text) || (!!text && NOIDA_PLACE.test(text));
 export type ExtrasUser = { id: string; created_at: string; onboarded_by_org_id: string | null; onboarded_via: string | null; onboarded_source_id?: string | null };
 export type ExtrasProfile = Omit<V2Profile, "item_id" | "created_at">;
 export type ExtrasApply = { source_item_owner: string; created_at: string };

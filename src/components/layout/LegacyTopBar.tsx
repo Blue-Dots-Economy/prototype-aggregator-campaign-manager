@@ -2,7 +2,7 @@ import { Upload, Rocket, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProgram } from "@/programs/context";
 import { useAuth } from "@/auth/context";
-import { isResultsPilot } from "@/auth/permissions";
+import { isDistrictReadOnly, isResultsPilot } from "@/auth/permissions";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { LegacyMobileNav as MobileNav } from "./LegacyMobileNav";
 import { AccountMenu } from "./AccountMenu";
@@ -18,7 +18,7 @@ export function LegacyTopBar() {
   const { session } = useAuth();
   // The Results pilot login sees only /results, so no launch buttons.
   const canDirectLaunch = (session?.role === "admin" || session?.role === "jfc") && !isResultsPilot(session?.email);
-  const readOnly = session?.role === "jfc_readonly" || session?.role === "voicera";
+  const readOnly = isDistrictReadOnly(session?.role) || session?.role === "voicera";
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isUserOverview = pathname === "/user-level-analysis";
   const sync = useSyncProgram(config.id);

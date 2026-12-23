@@ -6,6 +6,9 @@ export const ROLE_ROUTES: Record<Role, string[]> = {
   voicera: ["/", "/review"],
   jfc: ["/user-level-analysis", "/", "/campaigns", "/review", "/launch", "/ecosystem-view", "/cm-test"],
   jfc_readonly: ["/user-level-analysis", "/", "/campaigns", "/review", "/ecosystem-view"],
+  // UP partners: all UP data, read-only, same pages as read-only JFC.
+  hhh: ["/user-level-analysis", "/", "/campaigns", "/review", "/ecosystem-view"],
+  samadhan: ["/user-level-analysis", "/", "/campaigns", "/review", "/ecosystem-view"],
   coordinator: ["/user-level-analysis", "/", "/campaigns", "/review"],
   owner: ["/user-level-analysis", "/", "/campaigns", "/review"],
   ecosystem: ["/ecosystem-view", "/user-level-analysis", "/"],
@@ -17,6 +20,8 @@ export const DEFAULT_LANDING: Record<Role, string> = {
   voicera: "/",
   jfc: "/",
   jfc_readonly: "/user-level-analysis",
+  hhh: "/user-level-analysis",
+  samadhan: "/user-level-analysis",
   coordinator: "/user-level-analysis",
   owner: "/user-level-analysis",
   ecosystem: "/ecosystem-view",
@@ -44,6 +49,10 @@ export function canAccess(role: Role | undefined, pathname: string): boolean {
 export const ATLAS_PILOT_EMAILS = new Set(["aryan@bluedots.com", "aryan@ekstepplus.org"]);
 export function isAtlasPilot(email?: string | null) {
   return !!email && ATLAS_PILOT_EMAILS.has(email.trim().toLowerCase());
+}
+/** Read-only district logins: read-only JFC and the UP partners HHH and Samadhan. */
+export function isDistrictReadOnly(role: string | null | undefined) {
+  return role === "jfc_readonly" || role === "hhh" || role === "samadhan";
 }
 export function canAccessAtlas(role: Role | undefined, email?: string | null) {
   return role === "admin" || isAtlasPilot(email);

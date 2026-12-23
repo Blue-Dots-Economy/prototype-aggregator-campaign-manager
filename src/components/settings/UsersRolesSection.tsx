@@ -41,6 +41,8 @@ const ROLE_OPTIONS = [
   { value: "admin", label: "Admin" },
   { value: "jfc", label: "JFC" },
   { value: "jfc_readonly", label: "JFC (read-only)" },
+  { value: "hhh", label: "HHH (all UP, read-only)" },
+  { value: "samadhan", label: "Samadhan (all UP, read-only)" },
   { value: "voicera", label: "VoiceEra" },
   { value: "owner", label: "Owner" },
   { value: "coordinator", label: "Coordinator" },

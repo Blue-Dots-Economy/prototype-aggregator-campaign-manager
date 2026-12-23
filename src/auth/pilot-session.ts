@@ -23,7 +23,7 @@ export async function pilotSessionLost(fetchServer: () => Promise<object | null>
 }
 
 /** Roles that have always restored from browser storage alone (UI only; every server call re-checks the signed cookie). */
-const LOW_RISK_ROLES = ["user", "coordinator", "jfc_readonly", "voicera"];
+const LOW_RISK_ROLES = ["user", "coordinator", "jfc_readonly", "hhh", "samadhan", "voicera"];
 
 /**
  * Should a session found in browser storage be restored on refresh? Admin and other roles are cleared

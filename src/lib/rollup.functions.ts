@@ -19,7 +19,7 @@ export const fetchDistrictRollup = createServerFn({ method: "POST" })
     const { blueDotsScope } = await import("./blue-dots-auth.server");
     const scoped = await blueDotsScope(data);
     const { loadDistrictRollup } = await import("./rollup.server");
-    return loadDistrictRollup(scoped.instance, scoped.aggregatorId, data.offset, scoped.coordinatorId, data.from, data.to, data.source);
+    return loadDistrictRollup(scoped.instance, scoped.aggregatorId, data.offset, scoped.coordinatorId, data.from, data.to, data.source, scoped.areaCoords);
   });
 
 export const fetchArmMembers = createServerFn({ method: "POST" })
@@ -30,6 +30,8 @@ export const fetchArmMembers = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { blueDotsScope } = await import("./blue-dots-auth.server");
     const scoped = await blueDotsScope({ instance: data.instance, aggregatorId: data.orgId, coordinatorId: data.coordinatorId });
+    // An area-limited login opens participants one coordinator at a time; a whole organisation may span other areas.
+    if (scoped.areaCoords) throw new Error("Unauthorized");
     const { loadArmMembers } = await import("./rollup.server");
     return loadArmMembers({ ...scoped, kind: data.kind });
   });

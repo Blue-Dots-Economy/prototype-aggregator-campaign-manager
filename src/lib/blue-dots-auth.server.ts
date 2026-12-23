@@ -29,19 +29,24 @@ export function voiceraScope<T extends object>(input: T): T {
     channel: i.channel === "inbound" || i.channel === "outbound" ? i.channel : "all",
   };
 }
-/** Authenticate campaign reads and force VoiceEra's server-side scope. */
+/** UP partner and UP JFC logins read only Ghaziabad campaigns and calls (the only UP campaign city). A client may still narrow by date or campaign. */
+export function ghaziabadScope<T extends object>(input: T): T {
+  return { ...input, state: "GZB", cityCampaign: "Ghaziabad" };
+}
+/** Authenticate campaign reads and force VoiceEra's and the UP logins' server-side scope. */
 export async function campaignReadScope<T extends object>(input: T): Promise<T> {
   const { verifySessionIdentity, isLegacyEmail } = await import("./write-auth.server");
   const { email, source } = await verifySessionIdentity(true);
   const { sbForAuth } = await import("./db.server");
   const client = sbForAuth();
   const { data: actor, error } = await client
-    .from("app_users").select("role,active").eq("email", email).maybeSingle();
+    .from("app_users").select("role,district,active").eq("email", email).maybeSingle();
   if (error) throw new Error("Unable to verify read access.");
   if (actor) {
     if (actor.active !== true) throw new Error("Unauthorized");
-    if (actor.role !== "voicera") return input;
-    return voiceraScope(input);
+    if (actor.role === "voicera") return voiceraScope(input);
+    if (actor.role === "hhh" || actor.role === "samadhan" || (actor.role === "jfc" && instanceOf(actor.district) === "UP")) return ghaziabadScope(input);
+    return input;
   }
   const { data: reviewer, error: reviewerError } = await client.from("reviewers").select("email").eq("email", email).maybeSingle();
   if (reviewerError) throw new Error("Unable to verify read access.");
@@ -72,7 +77,7 @@ async function verifiedCoordinator(): Promise<{ email: string | null; orgId: str
     return null;
   }
 }
-export async function blueDotsScope(input: { instance: string; aggregatorId?: string | null; coordinatorId?: string | null }) {
+export async function blueDotsScope(input: { instance: string; aggregatorId?: string | null; coordinatorId?: string | null }): Promise<{ instance: string; aggregatorId?: string | null; coordinatorId?: string | null; areaCoords?: string[] }> {
   const token = getCookie("bd_session");
   if (!token) {
     // Keycloak coordinators have no bd_session: they read only their own arm, in the district their verified token names.
@@ -95,8 +100,19 @@ export async function blueDotsScope(input: { instance: string; aggregatorId?: st
   if (actor.role === "admin") return input;
   const instance = instanceOf(actor.district);
   if (!instance || instance !== input.instance) throw new Error("Unauthorized district");
+  // A JFC login in UP reads only Ghaziabad and Noida coordinators: one named coordinator must be one of them, else every read is limited to them.
+  if (actor.role === "jfc" && instance === "UP") {
+    const { jfcAreaCoords } = await import("./district-extras.server");
+    const area = await jfcAreaCoords(instance);
+    if (input.coordinatorId) {
+      if (!area.has(input.coordinatorId)) throw new Error("Unauthorized coordinator scope");
+      return input;
+    }
+    return { ...input, areaCoords: [...area] };
+  }
   // A user row with a district in app_users reads its district like a read-only JFC (reviewers without a row never get here).
-  if (actor.role === "jfc" || actor.role === "jfc_readonly" || actor.role === "user") return input;
+  // HHH and Samadhan are UP partners: their district (Ghaziabad or UP) opens all of UP, read-only.
+  if (actor.role === "jfc" || actor.role === "jfc_readonly" || actor.role === "user" || actor.role === "hhh" || actor.role === "samadhan") return input;
   if (actor.role === "owner" && actor.node_name) return { ...input, aggregatorId: actor.node_name };
   if (actor.role === "coordinator" && actor.node_name) return { ...input, coordinatorId: actor.node_name, aggregatorId: null };
   throw new Error("Unauthorized");

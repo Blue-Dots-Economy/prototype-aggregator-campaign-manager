@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { fetchNorthStar, saveNorthStar } from "@/lib/north-star.functions";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/auth/context";
+import { isDistrictReadOnly } from "@/auth/permissions";
 import { toast } from "sonner";
 import { TermLabel } from "@/components/explain/TermLabel";
 
@@ -27,7 +28,7 @@ function statusColor(value: number | null, threshold: number | null): string {
 
 export function NorthStarMetrics({ program, m }: { program: string; m: Record<string, number> }) {
   const { session } = useAuth();
-  const readOnly = session?.role === "voicera" || session?.role === "jfc_readonly";
+  const readOnly = session?.role === "voicera" || isDistrictReadOnly(session?.role);
   const qc = useQueryClient();
   const fetchFn = useServerFn(fetchNorthStar);
   const saveFn = useServerFn(saveNorthStar);

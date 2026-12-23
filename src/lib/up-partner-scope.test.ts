@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { canAccess, isDistrictReadOnly, landingFor } from "@/auth/permissions";
+import { assertWritableRole } from "@/auth/write-policy";
+import { isGzbPlace, isJfcAreaPlace } from "./district-extras.model";
+import { withinSheetScope } from "./campaign-sheet-scope";
+import type { CallRow } from "@/programs/data";
+
+describe("HHH and Samadhan roles", () => {
+  for (const role of ["hhh", "samadhan"] as const) {
+    it(`${role} opens My Bluedots first and reads the district pages`, () => {
+      expect(landingFor(role)).toBe("/user-level-analysis");
+      for (const path of ["/user-level-analysis", "/", "/campaigns", "/review"]) expect(canAccess(role, path)).toBe(true);
+    });
+    it(`${role} cannot launch or open settings`, () => {
+      for (const path of ["/launch", "/settings"]) expect(canAccess(role, path)).toBe(false);
+    });
+    it(`${role} is read-only`, () => {
+      expect(isDistrictReadOnly(role)).toBe(true);
+      expect(() => assertWritableRole(role)).toThrow("read-only");
+    });
+  }
+  it("JFC stays writable", () => {
+    expect(isDistrictReadOnly("jfc")).toBe(false);
+    expect(() => assertWritableRole("jfc")).not.toThrow();
+  });
+});
+
+describe("JFC area: Ghaziabad and Noida", () => {
+  it.each(["Ghaziabad", "Indirapuram", "Noida Sector 62", "Greater Noida", "Gautam Buddh Nagar", "नोएडा", "गाज़ियाबाद"])("%s is in the area", (p) => expect(isJfcAreaPlace(p)).toBe(true));
+  it.each(["Lucknow", "Prayagraj", "Hubli", "", null])("%s is outside", (p) => expect(isJfcAreaPlace(p)).toBe(false));
+  it("Noida still does not count as Ghaziabad for the Ghaziabad/UP TPA split", () => expect(isGzbPlace("Noida")).toBe(false));
+});
+
+describe("Ghaziabad campaign scope", () => {
+  const row = (city: string) => ({ city_campaign: city, campaign_date: "2026-12-10", campaign_type: "x" }) as unknown as CallRow;
+  it("keeps Ghaziabad rows and drops Hubli rows", async () => {
+    const { ghaziabadScope } = await import("./blue-dots-auth.server");
+    const scope = ghaziabadScope({ state: "all", cityCampaign: undefined as string | undefined });
+    expect(scope).toMatchObject({ state: "GZB", cityCampaign: "Ghaziabad" });
+    expect(withinSheetScope(row("Ghaziabad"), scope)).toBe(true);
+    expect(withinSheetScope(row("Hubli-Dharwad"), scope)).toBe(false);
+  });
+});

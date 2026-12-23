@@ -17,5 +17,5 @@ export const fetchDistrictExtras = createServerFn({ method: "POST" })
     // Owner and coordinator logins are narrowed to their own arm; these counts are district-wide.
     if (scoped.aggregatorId || scoped.coordinatorId) throw new Error("Unauthorized");
     const { loadDistrictExtras } = await import("./district-extras.server");
-    return loadDistrictExtras(scoped.instance, data);
+    return loadDistrictExtras(scoped.instance, data, scoped.areaCoords);
   });

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Loader2, Plus, SkipForward, Star, X, ChevronDown, Check, AlertTriangle } from "lucide-react";
 import { useProgram } from "@/programs/context";
 import { useAuth } from "@/auth/context";
+import { isDistrictReadOnly } from "@/auth/permissions";
 import { useReviewCall, useExistingReviews } from "@/programs/useProgramAggregates";
 import { fetchCallDetail, submitReview } from "@/lib/review.functions";
 import { AudioPlayer } from "@/components/review/AudioPlayer";
@@ -138,7 +139,7 @@ function TranscriptReview() {
   const { programId } = useProgram();
   const { session } = useAuth();
   const dataset = session?.role === "voicera" ? "kkb" : ds ?? programId;
-  const readOnly = session?.role === "jfc_readonly" || session?.role === "voicera";
+  const readOnly = isDistrictReadOnly(session?.role) || session?.role === "voicera";
   const reviewerEmail = (session?.email || "").toLowerCase();
   const isAdmin = reviewerEmail === "admin@bluedots.com";
 
