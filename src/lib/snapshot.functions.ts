@@ -10,6 +10,14 @@ const sb = createServerOnlyFn(async (program?: ProgramId | string, region?: stri
   const { sbForRead } = await import("@/lib/db.server");
   return sbForRead(program, region);
 });
+// Under cutover the GZB read goes to the Ghaziabad-only project, where many calls carry neither a city nor a
+// language (no December KKB bot_language). The RPCs' GZB rule (city Ghaziabad or Hindi) would drop them, so ask
+// that project for all its rows. KA and legacy reads keep their state unchanged.
+const rpcRegion = createServerOnlyFn(async (program: string, region: string) => {
+  if (region !== "GZB") return region;
+  const { usesSecondProject } = await import("@/lib/db.server");
+  return usesSecondProject(program) ? "all" : region;
+});
 
 function asYesNoBool(v: string | undefined): boolean {
   if (!v) return false;
@@ -796,7 +804,7 @@ const loadAggregatePayload = createServerOnlyFn(async (
         const client = await sb(program, region);
         const args = {
           _program: program,
-          _state: state,
+          _state: await rpcRegion(program, state),
           _date_from: dateFrom,
           _date_to: dateTo,
           _campaign_type: campaignType,
@@ -881,7 +889,7 @@ export const fetchKkbDropAnalysis = createServerFn({ method: "GET" })
     const load = async (region: string): Promise<KkbDropAnalysisPayload> => {
       const client = await sb("kkb", region);
       const { data: rpcData, error } = await client.rpc("get_kkb_drop_analysis", {
-        _state: region,
+        _state: await rpcRegion("kkb", region),
         _date_from: data.dateFrom ?? null,
         _date_to: data.dateTo ?? null,
         _campaign_type: data.campaignType ?? "all",
@@ -917,7 +925,7 @@ export const fetchDkbDropAnalysis = createServerFn({ method: "GET" })
     try {
       const client = await sb("dkb");
       const { data: rpcData, error } = await client.rpc("get_dkb_drop_analysis", {
-        _state: data.state && data.state !== "all" ? data.state : "all",
+        _state: await rpcRegion("dkb", (data.state && data.state !== "all" ? data.state : "all")),
         _date_from: data.dateFrom ?? null,
         _date_to: data.dateTo ?? null,
         _campaign_type: data.campaignType ?? "all",
@@ -963,7 +971,7 @@ export const fetchCampaignList = createServerFn({ method: "GET" })
         const client = await sb(data.program, region);
         const { data: rpcData, error } = await client.rpc("get_campaign_list", {
           _program: data.program,
-          _state: region,
+          _state: await rpcRegion(data.program, region),
           _date_from: data.dateFrom ?? null,
           _date_to: data.dateTo ?? null,
           _channel: data.channel ?? "all",
@@ -1044,7 +1052,7 @@ export const fetchCampaignDropCauses = createServerFn({ method: "GET" })
       const client = await sb("kkb", region);
       const { data: rpcData, error } = await client.rpc("get_campaign_drop_causes", {
         _campaign: data.campaign,
-        _state: region,
+        _state: await rpcRegion("kkb", region),
         _date_from: data.dateFrom ?? null,
         _date_to: data.dateTo ?? null,
         _channel: data.channel ?? "all",
@@ -1094,7 +1102,7 @@ export const fetchDkbCampaignCauses = createServerFn({ method: "GET" })
       const client = await sb("dkb");
       const { data: rpcData, error } = await client.rpc("get_dkb_campaign_causes", {
         _campaign: data.campaign,
-        _state: data.state && data.state !== "all" ? data.state : "all",
+        _state: await rpcRegion("dkb", (data.state && data.state !== "all" ? data.state : "all")),
         _date_from: data.dateFrom ?? null,
         _date_to: data.dateTo ?? null,
         _channel: data.channel ?? "all",
@@ -1133,7 +1141,7 @@ export const fetchFunnelCallIds = createServerFn({ method: "GET" })
       const client = await sb(data.program, region);
       const { data: rpcData, error } = await client.rpc("get_funnel_call_ids", {
         _program: data.program,
-        _state: region,
+        _state: await rpcRegion(data.program, region),
         _date_from: data.dateFrom ?? null,
         _date_to: data.dateTo ?? null,
         _campaign_type: data.campaignType ?? "all",
@@ -1171,14 +1179,14 @@ export const fetchFunnelDurations = createServerFn({ method: "GET" })
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     data = await campaignReadScope(data);
     const state = data.state && data.state !== "all" ? data.state : "all";
-    const args = (region: string) => ({
-      _program: data.program, _state: region, _date_from: data.dateFrom ?? null, _date_to: data.dateTo ?? null,
+    const args = async (region: string) => ({
+      _program: data.program, _state: await rpcRegion(data.program, region), _date_from: data.dateFrom ?? null, _date_to: data.dateTo ?? null,
       _campaign_type: data.campaignType ?? "all", _campaign: data.campaign ?? null, _channel: data.channel ?? "all",
     });
     // Per-stage call counts weight each project's averages when Hubli is added in.
     const weights = async (region: string): Promise<ProgramMetricsRaw> => {
       const client = await sb(data.program, region);
-      const { data: m, error } = await client.rpc("get_program_metrics_raw", args(region));
+      const { data: m, error } = await client.rpc("get_program_metrics_raw", await args(region));
       if (error) throw new Error(error.message);
       return normalizeMetricsRaw(m);
     };
@@ -1186,7 +1194,7 @@ export const fetchFunnelDurations = createServerFn({ method: "GET" })
       const client = await sb(data.program, region);
       const { data: rpcData, error } = await client.rpc("get_funnel_durations", {
         _program: data.program,
-        _state: region,
+        _state: await rpcRegion(data.program, region),
         _date_from: data.dateFrom ?? null,
         _date_to: data.dateTo ?? null,
         _campaign_type: data.campaignType ?? "all",
@@ -1224,7 +1232,7 @@ export const fetchKkbCallOutcomes = createServerFn({ method: "GET" })
     const load = async (region: string): Promise<CallOutcomeCount[]> => {
       const client = await sb("kkb", region);
       const { data: rpcData, error } = await client.rpc("get_kkb_call_outcomes", {
-        _state: region,
+        _state: await rpcRegion("kkb", region),
         _date_from: data.dateFrom ?? null,
         _date_to: data.dateTo ?? null,
         _campaign_type: data.campaignType ?? "all",

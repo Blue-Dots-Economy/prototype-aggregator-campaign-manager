@@ -46,5 +46,6 @@ describe("Ghaziabad campaign scope", () => {
     const blank = (language: string) => ({ city_campaign: "", language, campaign_date: "2026-12-10", campaign_type: "x" }) as unknown as CallRow;
     expect(withinSheetScope(blank("Hindi"), scope)).toBe(true);
     expect(withinSheetScope(blank("Kannada"), scope)).toBe(false);
+    expect(withinSheetScope({ city_campaign: "Samadhan", language: "", campaign_date: "2026-12-10", campaign_type: "x" } as unknown as CallRow, scope)).toBe(true);
   });
 });

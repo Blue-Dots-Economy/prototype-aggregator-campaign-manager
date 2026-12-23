@@ -44,9 +44,13 @@ async function resolveSheet(
   return { sheet_id: pick.sheet_id, tab_name: pick.tab_name ?? null };
 }
 
-/** Ghaziabad rows match the campaign RPCs' GZB rule: city Ghaziabad, or a Hindi call (many Ghaziabad rows have no city). */
-function withCity<Q extends { eq: (c: string, v: string) => Q; or: (f: string) => Q }>(query: Q, city: string): Q {
-  return city === "Ghaziabad" ? query.or("city_campaign.eq.Ghaziabad,language.ilike.hindi") : query.eq("city_campaign", city);
+/** Ghaziabad scope on call_rows. Under cutover the read goes to the Ghaziabad-only project, whose KKB rows have no city
+ *  and often no language, so every row there is in scope. Elsewhere: city Ghaziabad or Samadhan, or a Hindi call. */
+async function cityFilter(dataset: string, city: string): Promise<(<Q extends { eq: (c: string, v: string) => Q; or: (f: string) => Q }>(query: Q) => Q)> {
+  if (city !== "Ghaziabad") return (query) => query.eq("city_campaign", city);
+  const { usesSecondProject } = await import("@/lib/db.server");
+  if (usesSecondProject(dataset)) return (query) => query;
+  return (query) => query.or("city_campaign.eq.Ghaziabad,city_campaign.eq.Samadhan,language.ilike.hindi");
 }
 const REVIEW_COLS = "call_id, campaign_day, campaign_date, campaign_type, language, city_campaign, call_outcome, call_duration_seconds, intent_score, drop_reason, job_status, phone, channel, data";
 /** List variant: REVIEW_COLS minus the fat `data` jsonb. Selecting `data` forces
@@ -130,7 +134,7 @@ export const fetchReviewCalls = createServerFn({ method: "GET" })
       // Only the first slice needs the (slow) exact count: the client reads total from slice 0.
       .select(REVIEW_LIST_COLS, offset === 0 ? { count: "exact" } : undefined)
       .eq("program", data.dataset);
-    if (scope.cityCampaign) query = withCity(query, scope.cityCampaign);
+    if (scope.cityCampaign) query = (await cityFilter(scope.dataset, scope.cityCampaign))(query);
     if (scope.dateFrom) query = query.gte("campaign_date", scope.dateFrom);
     // The hub drops calls with no conversation; most rows are those, so skip them here.
     // Exact-match only: other spellings still arrive and the page filters them as before.
@@ -167,7 +171,7 @@ export const fetchReviewCallsByIds = createServerFn({ method: "GET" })
           .select(REVIEW_LIST_COLS)
           .eq("program", data.dataset)
           .in("call_id", chunk);
-        if (scope.cityCampaign) query = withCity(query, scope.cityCampaign);
+        if (scope.cityCampaign) query = (await cityFilter(scope.dataset, scope.cityCampaign))(query);
         if (scope.dateFrom) query = query.gte("campaign_date", scope.dateFrom);
         const { data: batch, error } = await query;
         if (error) throw new Error(error.message);
@@ -206,10 +210,11 @@ export const fetchReviewCall = createServerFn({ method: "GET" })
     data = scope;
     const region = scope.cityCampaign === "Hubli-Dharwad" ? "KA" : undefined;
     const client = await sb(data.dataset, region);
+    const inCity = scope.cityCampaign ? await cityFilter(scope.dataset, scope.cityCampaign) : null;
     const scopedQuery = () => {
       let query = client.from("call_rows").select(REVIEW_COLS)
         .eq("program", data.dataset).eq("call_id", data.callId);
-      if (scope.cityCampaign) query = withCity(query, scope.cityCampaign);
+      if (inCity) query = inCity(query);
       if (scope.dateFrom) query = query.gte("campaign_date", scope.dateFrom);
       return query;
     };
@@ -301,7 +306,7 @@ async function loadCallDetail(data: { dataset: ReviewDataset; callId: string; ci
     const client = await sb(data.dataset, region);
     let query = client.from("call_rows").select("channel, city_campaign, data")
       .eq("program", data.dataset).eq("call_id", data.callId);
-    if (scope.cityCampaign) query = withCity(query, scope.cityCampaign);
+    if (scope.cityCampaign) query = (await cityFilter(scope.dataset, scope.cityCampaign))(query);
     if (scope.dateFrom) query = query.gte("campaign_date", scope.dateFrom);
     const { data: row, error } = await query.order("id", { ascending: false }).limit(1).maybeSingle();
     if (error) throw new Error(error.message);
