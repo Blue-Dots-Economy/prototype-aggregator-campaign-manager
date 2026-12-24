@@ -7,8 +7,8 @@ export const ROLE_ROUTES: Record<Role, string[]> = {
   jfc: ["/user-level-analysis", "/", "/campaigns", "/review", "/launch", "/ecosystem-view", "/cm-test"],
   jfc_readonly: ["/user-level-analysis", "/", "/campaigns", "/review", "/ecosystem-view"],
   // UP partners: all UP data, read-only, same pages as read-only JFC.
-  hhh: ["/user-level-analysis", "/", "/campaigns", "/review", "/ecosystem-view"],
-  samadhan: ["/user-level-analysis", "/", "/campaigns", "/review", "/ecosystem-view"],
+  hhh: ["/user-level-analysis", "/", "/campaigns", "/review"],
+  samadhan: ["/user-level-analysis", "/", "/campaigns", "/review"],
   coordinator: ["/user-level-analysis", "/", "/campaigns", "/review"],
   owner: ["/user-level-analysis", "/", "/campaigns", "/review"],
   ecosystem: ["/ecosystem-view", "/user-level-analysis", "/"],
@@ -37,8 +37,10 @@ export function landingFor(role: Role | undefined, district?: string | null, ema
 }
 
 // "/" must match exactly (it's Campaign Overview), everything else is a prefix match.
-export function canAccess(role: Role | undefined, pathname: string): boolean {
+export function canAccess(role: Role | undefined, pathname: string, district?: string | null): boolean {
   if (!role) return false;
+  // Ghaziabad JFC login has no Ecosystem View (Gaurav, 2026-12-24); other JFCs keep it.
+  if (role === "jfc" && district === "Ghaziabad" && (pathname === "/ecosystem-view" || pathname.startsWith("/ecosystem-view/"))) return false;
   const allowed = ROLE_ROUTES[role] ?? [];
   if (allowed.includes("*")) return true;
   return allowed.some((r) =>

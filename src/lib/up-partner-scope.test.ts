@@ -49,3 +49,15 @@ describe("Ghaziabad campaign scope", () => {
     expect(withinSheetScope({ city_campaign: "Samadhan", language: "", campaign_date: "2026-12-10", campaign_type: "x" } as unknown as CallRow, scope)).toBe(true);
   });
 });
+
+describe("Ecosystem View is off for UP partner logins", () => {
+  it("blocks hhh, samadhan and the Ghaziabad JFC, keeps other JFCs", async () => {
+    const { canAccess } = await import("@/auth/permissions");
+    expect(canAccess("hhh", "/ecosystem-view")).toBe(false);
+    expect(canAccess("samadhan", "/ecosystem-view")).toBe(false);
+    expect(canAccess("jfc", "/ecosystem-view", "Ghaziabad")).toBe(false);
+    expect(canAccess("jfc", "/ecosystem-view", "Hubli-Dharwad")).toBe(true);
+    expect(canAccess("jfc", "/ecosystem-view", null)).toBe(true);
+    expect(canAccess("jfc", "/campaigns", "Ghaziabad")).toBe(true);
+  });
+});

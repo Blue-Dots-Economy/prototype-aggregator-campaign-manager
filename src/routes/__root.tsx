@@ -153,7 +153,7 @@ function AuthGate({ children }: { children: ReactNode }) {
   const isLogin = pathname === "/login" || pathname === "/auth/callback" || pathname === "/coordinator-login";
   const role = session?.role;
   const isAtlas = pathname === "/atlas" || pathname.startsWith("/atlas/");
-  const allowed = isPublic || isLogin || (isAtlas ? canAccessAtlas(role, session?.email) : isResultsPilot(session?.email) ? !!role && isResultsPilotRoute(pathname) : isResultsPilotRoute(pathname) ? false : canAccess(role, pathname));
+  const allowed = isPublic || isLogin || (isAtlas ? canAccessAtlas(role, session?.email) : isResultsPilot(session?.email) ? !!role && isResultsPilotRoute(pathname) : isResultsPilotRoute(pathname) ? false : canAccess(role, pathname, session?.district));
 
   useEffect(() => {
     if (!hydrated) return;

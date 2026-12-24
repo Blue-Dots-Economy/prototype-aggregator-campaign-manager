@@ -166,7 +166,7 @@ export function LegacySidebar() {
         children: item.children?.filter((c) => canAccess(role, c.to)),
       }))
       .filter(
-        (item) => canAccess(role, item.to) || (item.children && item.children.length > 0),
+        (item) => canAccess(role, item.to, session?.district) || (item.children && item.children.length > 0),
       ),
   })).filter((g) => g.items.length > 0);
   const showSettings = !pilotOnly && canAccess(role, SETTINGS.to);
