@@ -28,6 +28,13 @@ export interface UpsertAppUserInput {
   password?: string; active?: boolean;
 }
 
+export function assertPasswordRule(isNewUser: boolean, password?: string): void {
+  if (!isNewUser && !password) return;
+  if ((password?.length ?? 0) < 8) {
+    throw new Error("Set a password of at least 8 characters for a new user.");
+  }
+}
+
 /** Blocks changes that would lock admins out: self-demotion/deactivation, or zero active admins left. */
 export function assertAdminChangeAllowed(
   callerEmail: string,
@@ -55,6 +62,12 @@ export const upsertAppUser = createServerFn({ method: "POST" })
     const caller = await requireAdmin();
     const u = data.user;
     if (!u.email || !u.role) throw new Error("Email and role are required.");
+    const { data: existingUser, error: existingUserError } = await (await sb()).from("app_users")
+      .select("email")
+      .eq("email", u.email.trim().toLowerCase())
+      .maybeSingle();
+    if (existingUserError) throw new Error(existingUserError.message);
+    assertPasswordRule(!existingUser, u.password);
     assertAdminChangeAllowed(caller, await loadAdminGuardUsers(), { email: u.email, role: u.role, active: u.active ?? true });
     const { error } = await (await sb()).rpc("upsert_app_user", {
       _email: u.email, _name: u.name ?? "", _role: u.role,

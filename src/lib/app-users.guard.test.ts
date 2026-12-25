@@ -7,7 +7,7 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 
-import { assertAdminChangeAllowed } from "./app-users.functions";
+import { assertAdminChangeAllowed, assertPasswordRule } from "./app-users.functions";
 
 const users = [
   { email: "me@x.org", role: "admin", active: true },
@@ -32,5 +32,33 @@ describe("assertAdminChangeAllowed", () => {
   it("allows deactivating another admin when one remains, and normal users", () => {
     expect(() => assertAdminChangeAllowed("me@x.org", users, { email: "other@x.org", active: false })).not.toThrow();
     expect(() => assertAdminChangeAllowed("me@x.org", users, { email: "user@x.org", active: false })).not.toThrow();
+  });
+});
+
+describe("assertPasswordRule", () => {
+  it("requires a password for a new user", () => {
+    expect(() => assertPasswordRule(true)).toThrow("Set a password of at least 8 characters for a new user.");
+    expect(() => assertPasswordRule(true, "")).toThrow("Set a password of at least 8 characters for a new user.");
+  });
+
+  it("rejects a new-user password under 8 characters", () => {
+    expect(() => assertPasswordRule(true, "1234567")).toThrow("Set a password of at least 8 characters for a new user.");
+  });
+
+  it("allows a new-user password with at least 8 characters", () => {
+    expect(() => assertPasswordRule(true, "12345678")).not.toThrow();
+  });
+
+  it("allows editing an existing user without a password", () => {
+    expect(() => assertPasswordRule(false)).not.toThrow();
+    expect(() => assertPasswordRule(false, "")).not.toThrow();
+  });
+
+  it("rejects an existing-user password under 8 characters", () => {
+    expect(() => assertPasswordRule(false, "1234567")).toThrow("Set a password of at least 8 characters for a new user.");
+  });
+
+  it("allows an existing-user password with at least 8 characters", () => {
+    expect(() => assertPasswordRule(false, "12345678")).not.toThrow();
   });
 });
