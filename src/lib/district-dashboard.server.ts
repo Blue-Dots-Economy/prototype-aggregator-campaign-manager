@@ -114,7 +114,6 @@ export async function loadDistrictDashboard(login: Login): Promise<DistrictPaylo
     const ch = channelOf(u.onboarded_via);
     const qrPlace = u.onboarded_source_id ? linkPlace.get(u.onboarded_source_id) ?? null : null;
     const joined = isoToIstDay(u.created_at);
-    firstDay = minDay(firstDay, joined);
     const domains = u.domains ?? [];
     if (domains.includes("seeker")) {
       const ps = profilesBy.get(u.id) ?? [];
@@ -135,6 +134,7 @@ export async function loadDistrictDashboard(login: Login): Promise<DistrictPaylo
           profiles.push([si, day, live, flags, hasRole ? role(r) : -1]);
         }
         seekers.push([joined, place(pl), c[0], c[1], c[2], CH.indexOf(ch), firstUsable, u.id.slice(-8)]);
+        firstDay = minDay(firstDay, joined);
       }
     }
     if (domains.includes("provider")) {
@@ -149,6 +149,7 @@ export async function loadDistrictDashboard(login: Login): Promise<DistrictPaylo
       if (!c) continue;
       let firstLive: string | null = null;
       for (const p of ps) if (p.lifecycle_status === "live") firstLive = minDay(firstLive, isoToIstDay(p.created_at as string | null));
+      if (provVisible) firstDay = minDay(firstDay, joined);
       const mi = provVisible ? providers.push([joined, place(pl), c[0], c[1], c[2], CH.indexOf(ch), firstLive, u.id]) - 1 : -1;
       for (const { p, own, pp } of seen) {
         const r = roleOfPost(p);
@@ -158,10 +159,13 @@ export async function loadDistrictDashboard(login: Login): Promise<DistrictPaylo
       }
     }
   }
-  // Every QR code of a coordinator this login can see shows, even with nobody this period.
+  // Every QR code of a coordinator this login can see shows, even with nobody this period,
+  // but only QR codes placed in this login's area (EkStep: all).
   for (const l of raw.links) {
     const ci = unitIdx.get(`coord:${l.coordinator_org_id}`);
     if (ci === undefined) continue;
+    const lp = linkPlace.get(l.link_id);
+    if (login !== "ekstep" && !(lp && visibleTo(login, lp, "web"))) continue;
     const info = raw.qrInfo.get(l.link_id);
     unit({ key: `qr:${l.link_id}`, label: info?.title ?? `QR · ${l.link_id.slice(-4)}`, level: "qr", parent: ci, url: info?.url });
   }

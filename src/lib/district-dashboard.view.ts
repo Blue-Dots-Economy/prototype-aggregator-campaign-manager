@@ -53,10 +53,11 @@ export function itemsFor(m: Model, tab: Tab, metric: Metric, w: Window, keep: (r
   if (metric === "vacancies") return m.posts.filter(p => p.live && inWindow(p.day, w) && keep(p.rec)).map(item => ({ item, value: item.openings }));
   if (metric === "posts") return m.posts.filter(p => p.live && inWindow(p.day, w) && keep(p.rec)).map(one);
   if (metric === "msmes") return m.msmes.filter(x => inWindow(x.day, w) && keep(x.rec)).map(one);
-  if (metric === "callM") return m.msmes.filter(x => inWindow(x.day, w) && !byEnd(x.firstLive, w) && keep(x.rec)).map(one);
+  // Call list: no live post created by the period's last day (All time: none open now).
+  if (metric === "callM") return m.msmes.filter(x => inWindow(x.day, w) && !(x.firstLive && byEnd(x.firstLive, w)) && keep(x.rec)).map(one);
   if (metric === "profiles") return m.profiles.filter(p => p.live && inWindow(p.day, w) && keep(p.rec)).map(one);
   if (metric === "joined") return m.seekers.filter(s => inWindow(s.day, w) && keep(s.rec)).map(one);
-  if (metric === "callS") return m.seekers.filter(s => inWindow(s.day, w) && !byEnd(s.firstUsable, w) && keep(s.rec)).map(one);
+  if (metric === "callS") return m.seekers.filter(s => inWindow(s.day, w) && !(s.firstUsable && byEnd(s.firstUsable, w)) && keep(s.rec)).map(one);
   if (metric === "usable") {
     const seen = new Set<number>();
     for (const p of m.profiles) if (usable(p) && inWindow(p.day, w) && keep(p.rec)) seen.add(p.seeker);
@@ -74,6 +75,23 @@ export function fieldShares(m: Model, tab: Tab, w: Window, keep: (r: Rec) => boo
   const pool: (Post | Profile)[] = (tab === "jobs" ? m.posts : m.profiles).filter(p => p.live && inWindow(p.day, w) && keep(p.rec));
   const fields = tab === "jobs" ? JOB_FIELDS : SEEKER_FIELDS;
   return { of: pool.length, have: fields.map(f => pool.filter(p => (p.flags & f.bit) !== 0).length) };
+}
+
+export type Cell = { v: number; have: number[]; of: number };
+/** One pass: the main number and the % columns per row key. Main = vacancies (jobs) or profiles (seekers), both from live records added in the period. */
+export function tableCells(m: Model, tab: Tab, w: Window, keep: (r: Rec) => boolean, level: Level): { total: Cell; byKey: Map<string, Cell> } {
+  const fields = tab === "jobs" ? JOB_FIELDS : SEEKER_FIELDS;
+  const blank = (): Cell => ({ v: 0, have: fields.map(() => 0), of: 0 });
+  const totalCell = blank(), byKey = new Map<string, Cell>();
+  const pool: (Post | Profile)[] = tab === "jobs" ? m.posts : m.profiles;
+  for (const p of pool) {
+    if (!p.live || !inWindow(p.day, w) || !keep(p.rec)) continue;
+    const k = keyOf(m, p.rec, level);
+    const cell = byKey.get(k) ?? byKey.set(k, blank()).get(k)!;
+    const add = p.kind === "post" ? p.openings : 1;
+    for (const c of [cell, totalCell]) { c.v += add; c.of++; fields.forEach((f, i) => { if (p.flags & f.bit) c.have[i]++; }); }
+  }
+  return { total: totalCell, byKey };
 }
 
 /** Open now, ignoring the period: header tiles follow the login and the drill-down only. */

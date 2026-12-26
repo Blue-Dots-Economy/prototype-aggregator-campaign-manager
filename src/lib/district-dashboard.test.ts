@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { CATCH_LABEL, fmtNum, fmtWindow, periodWindow, placeFromPoint, placeFromText, previousWindow, roleGroup, sortRows, splitOpenings, splitRoles, visibleTo, NEARBY, OTHER, UNKNOWN, type PeriodKey } from "./district-dashboard.model";
-import { buildModel, fieldShares, itemsFor, keyOf, rowsFor, topRoles, total, underPath } from "./district-dashboard.view";
+import { CATCH_LABEL, isDay, fmtNum, fmtWindow, periodWindow, placeFromPoint, placeFromText, previousWindow, roleGroup, sortRows, splitOpenings, splitRoles, visibleTo, NEARBY, OTHER, UNKNOWN, type PeriodKey } from "./district-dashboard.model";
+import { buildModel, fieldShares, itemsFor, keyOf, rowsFor, tableCells, topRoles, total, underPath } from "./district-dashboard.view";
 import type { DistrictPayload } from "./district-dashboard.server";
 
 describe("places", () => {
@@ -44,6 +44,11 @@ describe("periods", () => {
     expect(w("last_month")).toEqual({ from: "2026-11-01", to: "2026-11-30" });
     expect(w("all")).toBeNull();
     expect(w("custom", { from: "2026-12-10", to: "2026-12-01" })).toEqual({ from: "2026-12-01", to: "2026-12-10" });
+  });
+  it("accepts real calendar days only", () => {
+    expect(isDay("2026-12-20")).toBe(true);
+    for (const v of ["2026-13-01", "2026-02-30", "2026-1-01", 20261220, undefined]) expect(isDay(v)).toBe(false);
+    expect(w("custom", { from: "2026-13-01", to: "2026-13-02" })).toBeNull();
   });
   it("compares with the same number of days before, never before the first data day", () => {
     expect(previousWindow(w("last7"), "2026-01-01")).toEqual({ from: "2026-12-07", to: "2026-12-13" });
@@ -110,6 +115,20 @@ describe("dashboard view", () => {
     expect(itemsFor(m, "jobs", "callM", last7, all).map(x => (x.item as { id: string }).id)).toEqual(["m1"]);
     expect(itemsFor(m, "seekers", "callS", last7, all)).toHaveLength(1);
     expect(itemsFor(m, "seekers", "usable", last7, all)).toHaveLength(1);
+  });
+  it("All time call lists hold those with nothing open now", () => {
+    expect(itemsFor(m, "jobs", "callM", null, all).map(x => (x.item as { id: string }).id)).toEqual(["m1"]);
+    expect(itemsFor(m, "seekers", "callS", null, all)).toHaveLength(2);
+  });
+  it("one-pass table cells match the per-row numbers", () => {
+    for (const tab of ["jobs", "seekers"] as const) for (const w of [last7, null]) {
+      const cells = tableCells(m, tab, w, all, "agg");
+      for (const r of rowsFor(m, tab, [], "agg")) {
+        const k = (x: Parameters<typeof keyOf>[1]) => keyOf(m, x, "agg") === r.key;
+        expect(cells.byKey.get(r.key)?.v ?? 0).toBe(total(itemsFor(m, tab, tab === "jobs" ? "vacancies" : "profiles", w, k)));
+        expect(cells.byKey.get(r.key)?.have ?? [0, 0, 0, 0]).toEqual(fieldShares(m, tab, w, k).have);
+      }
+    }
   });
   it("% columns count live records only on both sides", () => {
     expect(fieldShares(m, "jobs", last7, all)).toEqual({ of: 1, have: [1, 1, 1, 0] });

@@ -6,7 +6,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { fmtNum, LEVEL_LABEL, type Level } from "@/lib/district-dashboard.model";
 import { keyOf, labelOf, splitBy, total, type Item, type Model, type RoleLine } from "@/lib/district-dashboard.view";
-import { escapeHtml, fileName, htmlTable, printPdf, saveFile, toCsv, toExcel, type Cell, type Sheet as DataSheet } from "@/lib/district-dashboard.export";
+import { toast } from "sonner";
+import { escapeHtml, fileName, htmlTable, openPrintWindow, printPdf, saveFile, toCsv, toExcel, type Cell, type Sheet as DataSheet } from "@/lib/district-dashboard.export";
 
 const BLUE = "text-blue-700 dark:text-blue-400";
 
@@ -121,11 +122,15 @@ export function DownloadDialog({ open, onClose, choices, filters, area, period }
     const name = fileName(choice.label, area, period, fmt === "xls" ? "xls" : fmt);
     if (fmt === "csv") saveFile(toCsv(sheet), name, "text/csv");
     else if (fmt === "xls") saveFile(toExcel([sheet, { name: "Filters", columns: ["Filter", "Value"], rows: filters }]), name, "application/vnd.ms-excel");
-    else if (isQr) {
-      const qrs = (choice.qrs!()).filter(q => q.url);
-      const figs = await Promise.all(qrs.map(async q => `<figure><img src="${await qrPng(q.url!)}" alt=""><figcaption>${escapeHtml(q.label)}</figcaption></figure>`));
-      printPdf(name, filters, `<div class="qr">${figs.join("")}</div>`);
-    } else printPdf(name, filters, htmlTable(sheet));
+    else {
+      const win = openPrintWindow();
+      if (!win) { toast.error("Allow pop-ups for this site to save a PDF."); return; }
+      if (isQr) {
+        const qrs = (choice.qrs!()).filter(q => q.url);
+        const figs = await Promise.all(qrs.map(async q => `<figure><img src="${await qrPng(q.url!)}" alt=""><figcaption>${escapeHtml(q.label)}</figcaption></figure>`));
+        printPdf(name, filters, `<div class="qr">${figs.join("")}</div>`, win);
+      } else printPdf(name, filters, htmlTable(sheet), win);
+    }
   };
   const cell = (c: Cell) => (typeof c === "number" ? fmtNum(c) : c);
   return (

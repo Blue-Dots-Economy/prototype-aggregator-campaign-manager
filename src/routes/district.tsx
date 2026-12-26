@@ -8,8 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { fetchDistrictDashboard } from "@/lib/district-dashboard.functions";
-import { fmtDay, fmtNum, fmtWindow, nextLevel, pct, periodWindow, previousWindow, GZB, LEVEL_LABEL, type Level, type PeriodKey } from "@/lib/district-dashboard.model";
-import { buildModel, defaultLevel, fieldShares, itemsFor, JOB_FIELDS, keyOf, labelOf, levelsBelow, METRIC_LABEL, openNow, rowsFor, SEEKER_FIELDS, topRoles, total, underPath, type Metric, type Model, type RoleLine, type Step, type Tab } from "@/lib/district-dashboard.view";
+import { fmtDay, fmtNum, fmtWindow, isDay, nextLevel, pct, periodWindow, previousWindow, GZB, LEVEL_LABEL, type Level, type PeriodKey } from "@/lib/district-dashboard.model";
+import { buildModel, defaultLevel, fieldShares, itemsFor, tableCells, JOB_FIELDS, keyOf, labelOf, levelsBelow, METRIC_LABEL, openNow, rowsFor, SEEKER_FIELDS, topRoles, total, underPath, type Metric, type Model, type RoleLine, type Step, type Tab } from "@/lib/district-dashboard.view";
 import { DownloadDialog, NumberDrawer, QrDialog, recordSheet, RoleList, type DownloadChoice, type DrawerState } from "@/components/district/DistrictPanels";
 
 type View = "jobs" | "seekers" | "top";
@@ -19,15 +19,14 @@ const PERIODS: { value: PeriodKey; label: string }[] = [
   { value: "this_month", label: "This month" }, { value: "last_month", label: "Last month" }, { value: "all", label: "All time" }, { value: "custom", label: "Pick dates" },
 ];
 const LEVELS: Level[] = ["district", "zone", "agg", "coord", "qr"];
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export const Route = createFileRoute("/district")({
   head: () => ({ meta: [{ title: "District dashboard · Blue Dots" }] }),
   validateSearch: (s: Record<string, unknown>): Search => ({
     tab: s.tab === "seekers" || s.tab === "top" ? s.tab : "jobs",
     period: PERIODS.some(p => p.value === s.period) ? (s.period as PeriodKey) : "last7",
-    from: typeof s.from === "string" && DAY_RE.test(s.from) ? s.from : undefined,
-    to: typeof s.to === "string" && DAY_RE.test(s.to) ? s.to : undefined,
+    from: isDay(s.from) ? s.from : undefined,
+    to: isDay(s.to) ? s.to : undefined,
     path: typeof s.path === "string" && s.path.length < 600 ? s.path : undefined,
     see: LEVELS.includes(s.see as Level) ? (s.see as Level) : undefined,
   }),
@@ -69,10 +68,13 @@ function Dashboard({ m }: { m: Model }) {
   const below = levelsBelow(path, login);
   const see = search.see && below.includes(search.see) ? search.see : defaultLevel(path, login);
   const now = Date.now();
-  const w = periodWindow(search.period, now, { from: search.from, to: search.to });
+  // "Pick dates" with a date still empty shows the last 7 days, never all time.
+  const picked = periodWindow(search.period, now, { from: search.from, to: search.to });
+  const pending = search.period === "custom" && !picked;
+  const w = pending ? periodWindow("last7", now) : picked;
   const prevW = previousWindow(w, m.data.firstDay);
-  const periodText = search.period === "custom" && !w ? "Pick both dates" : fmtWindow(w, m.data.firstDay);
-  const periodLabel = PERIODS.find(p => p.value === search.period)!.label;
+  const periodText = pending ? `${fmtWindow(w)} (pick both dates)` : fmtWindow(w, m.data.firstDay);
+  const periodLabel = pending ? "Last 7 days" : PERIODS.find(p => p.value === search.period)!.label;
   const keep = underPath(m, path);
   const rootLabel = login === "hhh" ? GZB : login === "samadhan" ? "Samadhan districts" : "All districts";
   const crumbs = [rootLabel, ...path.map(s => labelOf(m, s.level, s.key))];
@@ -232,10 +234,16 @@ function TableBlock(p: TableProps) {
   const main: Metric = tab === "jobs" ? "vacancies" : "profiles";
   const fields = tab === "jobs" ? JOB_FIELDS : SEEKER_FIELDS;
   const keepPath = underPath(m, path);
-  const rows = useMemo(() => rowsFor(m, tab, path, see), [m, tab, see, p.path]); // eslint-disable-line react-hooks/exhaustive-deps
-  const calc = (rowKeep: (r: Parameters<typeof keepPath>[0]) => boolean) => ({ v: total(itemsFor(m, tab, main, w, rowKeep)), f: fieldShares(m, tab, w, rowKeep) });
-  const totalRow = calc(keepPath);
-  const data = rows.map(r => { const k = (x: Parameters<typeof keepPath>[0]) => keepPath(x) && keyOf(m, x, see) === r.key; return { ...r, keep: k, ...calc(k) }; });
+  // Memo on the path string: parsePath makes a new array every render.
+  const pathKey = path.map(s => `${s.level}~${s.key}`).join("|");
+  const { rows, totalCell, byKey } = useMemo(() => {
+    const keepP = underPath(m, path);
+    const cells = tableCells(m, tab, w, keepP, see);
+    return { rows: rowsFor(m, tab, path, see), totalCell: cells.total, byKey: cells.byKey };
+  }, [m, tab, see, pathKey, w?.from, w?.to]); // eslint-disable-line react-hooks/exhaustive-deps
+  const empty = { v: 0, have: fields.map(() => 0), of: 0 };
+  const totalRow = { v: totalCell.v, f: totalCell };
+  const data = rows.map(r => { const c = byKey.get(r.key) ?? empty; return { ...r, keep: (x: Parameters<typeof keepPath>[0]) => keepPath(x) && keyOf(m, x, see) === r.key, v: c.v, f: c }; });
   const shown = p.find.trim() ? data.filter(r => r.label.toLowerCase().includes(p.find.trim().toLowerCase())) : data;
   const addsUp = data.reduce((s, r) => s + r.v, 0) === totalRow.v;
   const silent = data.filter(r => r.v === 0).length;

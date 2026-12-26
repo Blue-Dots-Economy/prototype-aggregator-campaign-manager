@@ -131,6 +131,8 @@ export const isoToIstDay = (iso: string | null | undefined) => { const t = iso ?
 const addDays = (day: string, n: number) => new Date(Date.parse(day + "T00:00:00Z") + n * DAY).toISOString().slice(0, 10);
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / DAY) + 1;
 export type Window = { from: string; to: string } | null;
+/** A real calendar day "YYYY-MM-DD" (rejects 2026-13-01 and 2026-02-30). */
+export const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + "T00:00:00Z")) && new Date(v + "T00:00:00Z").toISOString().slice(0, 10) === v;
 export function periodWindow(key: PeriodKey, now: number, custom?: { from?: string | null; to?: string | null }): Window {
   const today = istDay(now);
   const d = new Date(today + "T00:00:00Z");
@@ -143,7 +145,7 @@ export function periodWindow(key: PeriodKey, now: number, custom?: { from?: stri
     return { from: first, to: addDays(today.slice(0, 8) + "01", -1) };
   }
   if (key === "custom") {
-    const ok = (v?: string | null) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
+    const ok = (v?: string | null) => isDay(v);
     if (!ok(custom?.from) || !ok(custom?.to)) return null;
     const [from, to] = [custom!.from!, custom!.to!].sort();
     return { from, to };
