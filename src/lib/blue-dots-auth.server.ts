@@ -2,11 +2,13 @@ import { SignJWT, createRemoteJWKSet, jwtVerify } from "jose";
 import { getCookie, setCookie } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 import { instanceOf } from "./district-instance";
+import { upProjectEnv } from "./db.server";
 
 export function blueDotsClient(instance?: string) {
   const ka = instance === "KA";
-  const url = (ka ? process.env.KA_SUPABASE_URL : undefined) ?? process.env.NEW_SUPABASE_URL;
-  const key = (ka ? process.env.KA_SUPABASE_SERVICE_ROLE_KEY : undefined) ?? process.env.NEW_SUPABASE_SERVICE_ROLE_KEY;
+  const up = upProjectEnv();
+  const url = (ka ? process.env.KA_SUPABASE_URL : undefined) ?? up.url;
+  const key = (ka ? process.env.KA_SUPABASE_SERVICE_ROLE_KEY : undefined) ?? up.key;
   if (!url || !key) throw new Error("Blue Dots source is unavailable");
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }

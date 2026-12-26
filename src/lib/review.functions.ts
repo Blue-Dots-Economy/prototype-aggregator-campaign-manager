@@ -333,11 +333,11 @@ async function loadCallDetail(data: { dataset: ReviewDataset; callId: string; ci
     // Lean syncs leave the heavy fields in <dataset>_mastersheet. Search the project that holds
     // the call: Hubli-Dharwad KKB -> KA project; otherwise the routed project, then GZB if separate.
     const rowCity = ((row as Record<string, unknown> | null)?.city_campaign as string | undefined) ?? scope.cityCampaign;
-    const { usesSecondProject } = await import("@/lib/db.server");
+    const { usesSecondProject, upProjectEnv } = await import("@/lib/db.server");
     const kaUrl = process.env.KA_SUPABASE_URL || "https://esbpdppzqwvywwuvszoo.supabase.co";
     const gzbUrl = process.env.GZB_SUPABASE_URL;
     const routedUrl = region === "KA" && process.env.KA_SUPABASE_SERVICE_ROLE_KEY ? kaUrl
-      : usesSecondProject(data.dataset) ? process.env.NEW_SUPABASE_URL : process.env.SUPABASE_URL;
+      : usesSecondProject(data.dataset) ? upProjectEnv().url : process.env.SUPABASE_URL;
     for (const source of masterSources({ dataset: data.dataset, cityCampaign: rowCity, routedUrl, gzbUrl, kaUrl })) {
       let master = client;
       if (source !== "routed") {

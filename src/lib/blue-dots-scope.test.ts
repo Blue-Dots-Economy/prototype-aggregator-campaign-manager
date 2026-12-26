@@ -6,7 +6,10 @@ vi.mock("@tanstack/react-start/server", () => ({ getCookie: (name: string) => mo
 vi.mock("jose", async (orig) => ({ ...(await orig<typeof import("jose")>()), createRemoteJWKSet: () => mocks.keys }));
 vi.mock("./db.server", () => {
   const chain = { select: () => chain, eq: () => chain, maybeSingle: () => mocks.actor() };
-  return { sbForAuth: () => ({ from: () => chain }) };
+  return {
+    upProjectEnv: () => ({ url: "https://source.example.invalid", key: "test-only" }),
+    sbForAuth: () => ({ from: () => chain }),
+  };
 });
 
 import { blueDotsScope, NO_MY_BLUEDOTS } from "./blue-dots-auth.server";

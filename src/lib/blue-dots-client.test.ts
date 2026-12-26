@@ -8,6 +8,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("NEW_SUPABASE_URL", "https://up.example");
   vi.stubEnv("NEW_SUPABASE_SERVICE_ROLE_KEY", "up-test-key");
+  vi.stubEnv("GZB_SUPABASE_URL", "");
+  vi.stubEnv("GZB_SUPABASE_SERVICE_ROLE_KEY", "");
   vi.stubEnv("KA_SUPABASE_URL", "https://ka.example");
   vi.stubEnv("KA_SUPABASE_SERVICE_ROLE_KEY", "ka-test-key");
 });

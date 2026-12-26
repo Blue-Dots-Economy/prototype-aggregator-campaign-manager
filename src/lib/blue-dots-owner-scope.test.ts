@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({ actor: vi.fn(), verify: vi.fn(), rpc: vi.fn() 
 vi.mock("@tanstack/react-start/server", () => ({ getCookie: vi.fn(() => "signed"), setCookie: vi.fn() }));
 vi.mock("jose", () => ({ SignJWT: vi.fn(), jwtVerify: mocks.verify }));
 vi.mock("./db.server", () => ({
+  upProjectEnv: () => ({ url: "https://source.example.invalid", key: "test-only" }),
   sbForAuth: () => ({ from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: mocks.actor }) }) }) }) }),
 }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ rpc: mocks.rpc }) }));

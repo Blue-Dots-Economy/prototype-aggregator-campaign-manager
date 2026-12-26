@@ -11,6 +11,7 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("./db.server", () => ({
+  upProjectEnv: () => ({ url: "https://new.test", key: "test-only" }),
   sbForAuth: () => ({ from: (table: string) => ({ select: () => ({ eq: () => ({ maybeSingle: table === "app_users" ? mocks.actor : mocks.reviewer }) }) }) }),
   sbFor: () => ({ from: mocks.query, rpc: mocks.rpc }),
   sbForRead: (_program?: string, region?: string) => (region === "KA" && mocks.kaRpc.getMockImplementation() ? { from: mocks.query, rpc: mocks.kaRpc } : { from: mocks.query, rpc: mocks.rpc }),

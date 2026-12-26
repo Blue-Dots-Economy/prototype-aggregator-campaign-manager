@@ -19,16 +19,22 @@ function programCutoverOn(program?: string): boolean {
   const v = (process.env[key] || "").trim().toLowerCase();
   return v === "1" || v === "true" || v === "yes" || v === "on";
 }
+export function upProjectEnv(): { url?: string; key?: string } {
+  const url = process.env.GZB_SUPABASE_URL;
+  const key = process.env.GZB_SUPABASE_SERVICE_ROLE_KEY;
+  if (url && key) return { url, key };
+  return { url: process.env.NEW_SUPABASE_URL, key: process.env.NEW_SUPABASE_SERVICE_ROLE_KEY };
+}
 function newEnvPresent(): boolean {
-  return !!(process.env.NEW_SUPABASE_URL && process.env.NEW_SUPABASE_SERVICE_ROLE_KEY);
+  const { url, key } = upProjectEnv();
+  return !!(url && key);
 }
 
 function currentClient(): SupabaseClient {
   return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, OPTS);
 }
 function secondClient(): SupabaseClient | null {
-  const url = process.env.NEW_SUPABASE_URL;
-  const key = process.env.NEW_SUPABASE_SERVICE_ROLE_KEY;
+  const { url, key } = upProjectEnv();
   if (!url || !key) return null;
   return createClient(url, key, OPTS);
 }
