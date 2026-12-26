@@ -39,7 +39,7 @@ function Settings() {
         <p className="text-sm text-muted-foreground mt-1">Connections, agents, and program configuration.</p>
       </header>
       <Tabs defaultValue="connections">
-        <TabsList>
+        <TabsList className="h-auto flex-wrap">
           <TabsTrigger value="connections">Connections</TabsTrigger>
           <TabsTrigger value="agents">Agents</TabsTrigger>
           {isAdmin && <TabsTrigger value="users-roles">Users & Roles</TabsTrigger>}
@@ -337,7 +337,7 @@ function ExportStagingPanel({ program }: { program: "kkb" | "dkb" }) {
           <div className="text-[11px] text-muted-foreground">
             {target?.sheet_id ? (
               <span className="inline-flex items-center gap-2">
-                Current target: <span className="font-mono">{target.sheet_id}</span>
+                Current target: <span className="font-mono break-all">{target.sheet_id}</span>
                 <a
                   href={`https://docs.google.com/spreadsheets/d/${target.sheet_id}/edit`}
                   target="_blank"
@@ -347,7 +347,7 @@ function ExportStagingPanel({ program }: { program: "kkb" | "dkb" }) {
                   open <ExternalLink className="h-3 w-3" />
                 </a>
                 {target.last_exported_at && (
-                  <span>· last export {new Date(target.last_exported_at).toLocaleString()}</span>
+                  <span>· last export {new Date(target.last_exported_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</span>
                 )}
               </span>
             ) : targetFailed ? (

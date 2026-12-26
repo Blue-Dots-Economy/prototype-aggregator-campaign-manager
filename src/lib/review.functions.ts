@@ -346,9 +346,9 @@ async function loadCallDetail(data: { dataset: ReviewDataset; callId: string; ci
     // the call: Hubli-Dharwad KKB -> KA project; otherwise the routed project, then GZB if separate.
     const rowCity = ((row as Record<string, unknown> | null)?.city_campaign as string | undefined) ?? scope.cityCampaign;
     const { usesSecondProject, upProjectEnv } = await import("@/lib/db.server");
-    const kaUrl = process.env.KA_SUPABASE_URL || "https://esbpdppzqwvywwuvszoo.supabase.co";
+    const kaUrl = process.env.KA_SUPABASE_URL;
     const gzbUrl = process.env.GZB_SUPABASE_URL;
-    const routedUrl = region === "KA" && process.env.KA_SUPABASE_SERVICE_ROLE_KEY ? kaUrl
+    const routedUrl = region === "KA" && kaUrl && process.env.KA_SUPABASE_SERVICE_ROLE_KEY ? kaUrl
       : usesSecondProject(data.dataset) ? upProjectEnv().url : process.env.SUPABASE_URL;
     for (const source of masterSources({ dataset: data.dataset, cityCampaign: rowCity, routedUrl, gzbUrl, kaUrl })) {
       let master = client;
@@ -356,7 +356,7 @@ async function loadCallDetail(data: { dataset: ReviewDataset; callId: string; ci
         const key = source === "ka" ? process.env.KA_SUPABASE_SERVICE_ROLE_KEY : process.env.GZB_SUPABASE_SERVICE_ROLE_KEY;
         if (!key) continue;
         const { createClient } = await import("@supabase/supabase-js");
-        master = createClient(source === "ka" ? kaUrl : gzbUrl!, key, { auth: { persistSession: false, autoRefreshToken: false } });
+        master = createClient((source === "ka" ? kaUrl : gzbUrl)!, key, { auth: { persistSession: false, autoRefreshToken: false } });
       }
       const match = await findMasterRow(master, data.dataset, data.callId);
       if (match) return { call_transcript: String(match.call_transcript ?? ""), final_summary: String(match.call_summary ?? ""), call_recording_url: String(match.call_recording_url ?? ""), effectiveTab: source === "ka" ? "ka_master" : "master" };

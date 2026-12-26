@@ -264,7 +264,7 @@ async function downloadQr(url: string, title: string) {
 }
 function qrDate(iso: string | null) {
   if (!iso) return "—";
-  const d = new Date(iso); return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  const d = new Date(iso); return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 }
 function FunnelStage({ n, label, sub, tone }: { n: number; label: string; sub: string; tone?: string }) {
   return <div className="flex-1 rounded-xl border bg-muted/20 px-3 py-2.5">
@@ -351,7 +351,7 @@ function QrPanel({ qrs, full }: { qrs: QrRow[]; full?: boolean }) {
                   <div className={cn("text-[10px] tabular-nums", r.brought30d > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>{r.brought30d > 0 ? `▲ ${fmt(r.brought30d)}` : "—"}</div>
                 </div>
               </button>
-              <Button variant="outline" size="icon" disabled={!r.url} title="Download QR" className="h-7 w-7 shrink-0" onClick={() => downloadQr(r.url, r.title)}><Download className="h-3.5 w-3.5" /></Button>
+              <Button variant="outline" size="icon" disabled={!r.url} title="Download QR" aria-label={`Download QR for ${r.title}`} className="h-7 w-7 shrink-0" onClick={() => downloadQr(r.url, r.title)}><Download className="h-3.5 w-3.5" /></Button>
             </div>
           </li>)}
         </ul>

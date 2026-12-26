@@ -11,6 +11,12 @@ describe("parseCsv", () => {
   it("unescapes doubled quotes", () => {
     expect(parseCsv('a,b\n"x ""y""",2')).toEqual({ headers: ["a", "b"], rows: [['x "y"', "2"]] });
   });
+  it("keeps a quote inside an unquoted field as text, without swallowing the next rows", () => {
+    expect(parseCsv('name,phone\nRavi "Raju" Kumar,9876543210\nSita,9876543211')).toEqual({
+      headers: ["name", "phone"],
+      rows: [['Ravi "Raju" Kumar', "9876543210"], ["Sita", "9876543211"]],
+    });
+  });
   it("returns empty for empty text", () => {
     expect(parseCsv("")).toEqual({ headers: [], rows: [] });
   });

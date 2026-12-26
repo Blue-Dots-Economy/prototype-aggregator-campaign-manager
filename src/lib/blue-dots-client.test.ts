@@ -20,4 +20,9 @@ describe("Blue Dots source selection", () => {
     blueDotsClient("KA");
     expect(mocks.create.mock.calls.map((call) => call[0])).toEqual(["https://up.example", "https://ka.example"]);
   });
+  it("never pairs the KA url with the UP key", () => {
+    vi.stubEnv("KA_SUPABASE_SERVICE_ROLE_KEY", "");
+    blueDotsClient("KA");
+    expect(mocks.create.mock.calls[0].slice(0, 2)).toEqual(["https://up.example", "up-test-key"]);
+  });
 });

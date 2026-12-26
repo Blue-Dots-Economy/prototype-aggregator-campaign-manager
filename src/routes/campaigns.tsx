@@ -27,6 +27,7 @@ import { isDistrictReadOnly } from "@/auth/permissions";
 import { rayaStopBatch } from "@/lib/raya.functions";
 import { exportBatchToStaging } from "@/lib/raya-export.functions";
 import { cn } from "@/lib/utils";
+import { istDateKey } from "@/lib/bluedots-v2.model";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/campaigns")({
@@ -122,7 +123,7 @@ function CompletedCampaigns() {
 
   const { recent, all } = useMemo(() => {
     const items = (data ?? []).slice();
-    const today = new Date(); today.setHours(0,0,0,0);
+    const today = parseDate(istDateKey(Date.now()))!; // IST calendar, like campaign dates
     const cutoff = today.getTime() - RECENT_WINDOW_DAYS * 86400000;
     items.sort((a,b) => (b.campaignDate ?? "").localeCompare(a.campaignDate ?? ""));
     const q = search.trim().toLowerCase();
@@ -141,7 +142,7 @@ function CompletedCampaigns() {
           <p className="text-xs text-muted-foreground mt-1">Drill into one campaign and compare it to its region's average.</p>
           {explain && <p className="mt-1 flex flex-wrap items-center gap-x-3 text-[11px] text-muted-foreground"><TermLabel id="completed-calls" /><TermLabel id="completed-answered" /><TermLabel id="completed-engaged" /><TermLabel id="completed-converted">{successLabel}</TermLabel></p>}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-md border border-border bg-card p-0.5 text-xs">
             {([
               { value: "list" as const, label: "List" },
@@ -150,6 +151,7 @@ function CompletedCampaigns() {
               <button
                 key={opt.value}
                 type="button"
+                aria-pressed={view === opt.value}
                 onClick={() => setView(opt.value)}
                 className={cn(
                   "px-3 py-1.5 rounded transition-colors",
@@ -169,6 +171,7 @@ function CompletedCampaigns() {
               <button
                 key={opt.value}
                 type="button"
+                aria-pressed={channel === opt.value}
                 onClick={() => setChannel(opt.value)}
                 className={cn(
                   "px-3 py-1.5 rounded transition-colors",
@@ -233,10 +236,10 @@ function CampaignCard({ campaign, successLabel, channel, highlighted }: { campai
         <span className={cn(buttonVariants({ size: "sm" }), "shrink-0 gap-1.5 pointer-events-none")}>Review <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></span>
       </div>
       <div className="mt-4 grid grid-cols-4 gap-2 text-xs">
-        <Metric label="Rows uploaded" value={campaign.totalCalls.toLocaleString()} />
+        <Metric label="Rows uploaded" value={campaign.totalCalls.toLocaleString("en-IN")} />
         <Metric label="Answered of rows" value={pct(campaign.answered, campaign.totalCalls)} />
-        <Metric label="Engaged" value={campaign.engaged.toLocaleString()} />
-        <Metric label={successLabel} value={campaign.converted.toLocaleString()} />
+        <Metric label="Engaged" value={campaign.engaged.toLocaleString("en-IN")} />
+        <Metric label={successLabel} value={campaign.converted.toLocaleString("en-IN")} />
       </div>
     </Link>
   );
@@ -248,10 +251,10 @@ function CampaignRow({ campaign, successLabel, channel }: { campaign: CampaignLi
 
         <div className="min-w-0 flex-1"><div className="font-medium truncate">{humanizeCampaignType(campaign.campaignType)}</div><div className="text-xs text-muted-foreground mt-0.5">{formatDate(campaign.campaignDate)}{campaign.region ? ` · ${campaign.region}` : ""}</div></div>
         <div className="hidden sm:grid grid-cols-4 gap-6 text-xs text-right">
-          <Metric label="Rows uploaded" value={campaign.totalCalls.toLocaleString()} align="right" />
+          <Metric label="Rows uploaded" value={campaign.totalCalls.toLocaleString("en-IN")} align="right" />
           <Metric label="Answered of rows" value={pct(campaign.answered, campaign.totalCalls)} align="right" />
-          <Metric label="Engaged" value={campaign.engaged.toLocaleString()} align="right" />
-          <Metric label={successLabel} value={campaign.converted.toLocaleString()} align="right" />
+          <Metric label="Engaged" value={campaign.engaged.toLocaleString("en-IN")} align="right" />
+          <Metric label={successLabel} value={campaign.converted.toLocaleString("en-IN")} align="right" />
         </div>
         <span className={cn(buttonVariants({ size: "sm" }), "ml-2 shrink-0 gap-1.5 pointer-events-none")}>Review <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></span>
       </Link>
@@ -317,7 +320,7 @@ function LiveBatchesSection({ program, onOpen }: { program: "kkb" | "dkb"; onOpe
       ) : error ? (
         <p className="text-sm text-destructive">Failed to load: {error}</p>
       ) : batches.length === 0 ? (
-        failedAgents.length > 0 ? null : <p className="text-sm text-muted-foreground">No batches yet for this program. Launch one from the Launch wizard.</p>
+        failedAgents.length > 0 ? null : <p className="text-sm text-muted-foreground">No batches yet for this program.</p>
       ) : (
         <div className="space-y-5">
           {active.length > 0 ? (
@@ -405,8 +408,8 @@ function LiveBatchDetailDialog({ batch, program, onClose }: { batch: LiveBatch |
             <div><div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground tabular-nums"><span>{estimated && dialed === 0 ? "No counts from Raya yet" : `${estimated ? "≈" : ""}${dialed} / ${total || "?"} dialed`}</span><span>{estimated ? "≈" : ""}{p}%</span></div><Progress value={p} className="h-2" /></div>
             {!canStop ? <p className="text-xs text-muted-foreground">Call-by-call status is shown to admins and district leads only.</p> : query.isError ? <p className="text-xs text-destructive">Batch details could not load: {(query.error as Error | null)?.message ?? "unknown error"}</p> : null}
             {canStop && !query.isError && <><div><div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6"><StatusTile label="Pending" value={d?.pending ?? 0} accent="muted" /><StatusTile label="Calling" value={d?.inProgress ?? 0} accent="amber" /><StatusTile label="Picked up" value={d?.pickedUp ?? 0} accent="brand" /><StatusTile label="Completed" value={d?.completed ?? 0} accent="brand" /><StatusTile label="Unanswered" value={d?.unanswered ?? 0} accent="muted" /><StatusTile label="Failed" value={d?.failed ?? 0} accent="rose" /></div></div>
-            <div className="grid gap-2 rounded-lg border bg-muted/20 p-3 text-xs sm:grid-cols-2"><Meta label="Agent" value={d?.agentName || batch.agentName} /><Meta label="Schedule" value={formatSchedule(d?.schedule ?? batch.schedule)} /><Meta label={<TermLabel id="batch-settings">Concurrency</TermLabel>} value={String(d?.concurrency || batch.concurrency || "—")} /><Meta label={<TermLabel id="batch-settings">Max retries</TermLabel>} value={String(d?.maxRetries ?? batch.maxRetries ?? "—")} /><Meta label="Batch ID" value={batch.batchId} mono /><Meta label="Created" value={d?.createdAt ? new Date(d.createdAt).toLocaleString() : batch.createdAt ? new Date(batch.createdAt).toLocaleString() : "—"} /></div>
-            <div><h4 className="mb-2 text-sm font-semibold">Recent calls</h4>{!d || d.recent.length === 0 ? <p className="text-xs text-muted-foreground">No recent calls yet.</p> : (<div className="overflow-hidden rounded-md border"><Table><TableHeader><TableRow><TableHead>Phone</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Duration</TableHead></TableRow></TableHeader><TableBody>{d.recent.map((c, i) => <TableRow key={`${c.phone}-${i}`}><TableCell className="font-mono text-xs">{maskPhone(c.phone)}</TableCell><TableCell className="text-xs">{c.status}</TableCell><TableCell className="text-right tabular-nums text-xs">{c.duration > 0 ? `${c.duration}s` : "—"}</TableCell></TableRow>)}</TableBody></Table></div>)}</div></>}
+            <div className="grid gap-2 rounded-lg border bg-muted/20 p-3 text-xs sm:grid-cols-2"><Meta label="Agent" value={d?.agentName || batch.agentName} /><Meta label="Schedule" value={formatSchedule(d?.schedule ?? batch.schedule)} /><Meta label={<TermLabel id="batch-settings">Concurrency</TermLabel>} value={String(d?.concurrency || batch.concurrency || "—")} /><Meta label={<TermLabel id="batch-settings">Max retries</TermLabel>} value={String(d?.maxRetries ?? batch.maxRetries ?? "—")} /><Meta label="Batch ID" value={batch.batchId} mono /><Meta label="Created" value={d?.createdAt ? new Date(d.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : batch.createdAt ? new Date(batch.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "—"} /></div>
+            <div><h4 className="mb-2 text-sm font-semibold">Recent calls</h4>{!d || d.recent.length === 0 ? <p className="text-xs text-muted-foreground">No recent calls yet.</p> : (<div className="overflow-x-auto rounded-md border"><Table><TableHeader><TableRow><TableHead>Phone</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Duration</TableHead></TableRow></TableHeader><TableBody>{d.recent.map((c, i) => <TableRow key={`${c.phone}-${i}`}><TableCell className="font-mono text-xs">{maskPhone(c.phone)}</TableCell><TableCell className="text-xs">{c.status}</TableCell><TableCell className="text-right tabular-nums text-xs">{c.duration > 0 ? `${c.duration}s` : "—"}</TableCell></TableRow>)}</TableBody></Table></div>)}</div></>}
           </div>
         )}
         {batch && canStop && (

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useRef } from "react";
-import { ArrowLeft, ChevronDown } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import type { ChannelValue } from "@/components/metrics/OverviewFilters";
 import { format } from "date-fns";
 import { useProgram } from "@/programs/context";
@@ -110,7 +110,6 @@ function CampaignReviewDetail() {
       >
         <SelectTrigger className="h-9">
           <SelectValue placeholder="Switch campaign" />
-          <ChevronDown className="h-4 w-4 opacity-50" />
         </SelectTrigger>
         <SelectContent className="max-h-80">
           {sorted.map((c) => (

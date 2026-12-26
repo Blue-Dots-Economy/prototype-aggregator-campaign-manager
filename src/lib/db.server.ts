@@ -43,9 +43,9 @@ function secondClient(): SupabaseClient | null {
 // from here — see sbForRead. Gated on KA_SUPABASE_SERVICE_ROLE_KEY: absent => no-op (reads
 // stay on the existing project, so GZB/all are untouched).
 function kaReadClient(): SupabaseClient | null {
-  const url = process.env.KA_SUPABASE_URL || "https://esbpdppzqwvywwuvszoo.supabase.co";
+  const url = process.env.KA_SUPABASE_URL;
   const key = process.env.KA_SUPABASE_SERVICE_ROLE_KEY;
-  if (!key) return null;
+  if (!url || !key) return null;
   return createClient(url, key, OPTS);
 }
 // Only the signed-session email counts; the client-written rozgar_auth cookie can be forged.

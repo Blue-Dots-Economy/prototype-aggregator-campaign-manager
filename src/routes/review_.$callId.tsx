@@ -481,7 +481,7 @@ function TranscriptReview() {
             <div className="mt-3 flex gap-2">
               <Select value={flagTurn} onValueChange={setFlagTurn}><SelectTrigger className="w-28"><SelectValue placeholder="Turn" /></SelectTrigger><SelectContent>{transcript.map((_, i) => <SelectItem key={i + 1} value={String(i + 1)}>Turn {i + 1}</SelectItem>)}</SelectContent></Select>
               <Input value={flagNote} onChange={(e) => setFlagNote(e.target.value)} placeholder="Describe the issue…" className="flex-1" />
-              <Button type="button" onClick={addFlag} size="icon" variant="outline" className="shrink-0"><Plus className="h-4 w-4" /></Button>
+              <Button type="button" onClick={addFlag} size="icon" variant="outline" className="shrink-0" aria-label="Add turn flag"><Plus className="h-4 w-4" /></Button>
             </div>
             {flags.length > 0 && (
               <ul className="mt-3 space-y-1.5">
@@ -489,7 +489,7 @@ function TranscriptReview() {
                   <li key={i} className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 p-2 text-xs">
                     <button onClick={() => scrollToTurn(f.turn)} className="shrink-0 rounded-full bg-red-500/15 px-2 py-0.5 font-semibold text-red-700 dark:text-red-400 hover:bg-red-500/25">Turn {f.turn}</button>
                     <span className="flex-1 text-foreground/80">{f.note}</span>
-                    <button onClick={() => setFlags((p) => p.filter((_, j) => j !== i))} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
+                    <button type="button" onClick={() => setFlags((p) => p.filter((_, j) => j !== i))} aria-label={`Remove flag on turn ${f.turn}`} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
                   </li>
                 ))}
               </ul>
@@ -506,7 +506,7 @@ function TranscriptReview() {
             <Label className="text-sm font-semibold">Overall call quality</Label>
             <div className="mt-2 flex items-center gap-1">
               {[1, 2, 3, 4, 5].map((n) => (
-                <button key={n} type="button" onClick={() => setRating(n)} className="rounded p-1 transition hover:scale-110" aria-label={`Rate ${n}`}><Star className={cn("h-6 w-6", n <= rating ? "fill-amber-400 text-amber-400" : "text-muted-foreground")} /></button>
+                <button key={n} type="button" onClick={() => setRating(n)} className="rounded p-1 transition hover:scale-110" aria-label={`Rate ${n}`} aria-pressed={n <= rating}><Star className={cn("h-6 w-6", n <= rating ? "fill-amber-400 text-amber-400" : "text-muted-foreground")} /></button>
               ))}
               <span className="ml-2 text-xs text-muted-foreground">{rating === 0 ? "Not rated" : rating === 1 ? "Very poor" : rating === 2 ? "Poor" : rating === 3 ? "Okay" : rating === 4 ? "Good" : "Excellent"}</span>
             </div>

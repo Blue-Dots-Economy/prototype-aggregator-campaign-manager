@@ -44,7 +44,7 @@ export function LegacyTopBar() {
           </p>
         </div>
       )}
-      <div className="flex items-center gap-2 ml-auto">
+      <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
         {!isUserOverview && (
           <>
             <ConcurrencyChip />
@@ -76,17 +76,13 @@ export function LegacyTopBar() {
               {isSyncing ? "Syncing…" : "Refresh"}
             </Button>}
             {canDirectLaunch && (
-              <Link to="/launch">
-                <Button variant="outline" size="sm" className="gap-1.5">
-                  <Upload className="h-4 w-4" /> Upload CSV
-                </Button>
-              </Link>
-            )}
-            {!readOnly && canDirectLaunch && <Link to="/launch">
-              <Button size="sm" className="gap-1.5 bg-brand text-brand-foreground hover:bg-brand/90">
-                <Rocket className="h-4 w-4" /> Launch campaign
+              <Button asChild variant="outline" size="sm" className="gap-1.5">
+                <Link to="/launch"><Upload className="h-4 w-4" /> Upload CSV</Link>
               </Button>
-            </Link>}
+            )}
+            {!readOnly && canDirectLaunch && <Button asChild size="sm" className="gap-1.5 bg-brand text-brand-foreground hover:bg-brand/90">
+              <Link to="/launch"><Rocket className="h-4 w-4" /> Launch campaign</Link>
+            </Button>}
           </>
         )}
         <AccountMenu />
@@ -96,7 +92,7 @@ export function LegacyTopBar() {
 }
 
 function timeAgo(iso: string): string {
-  const s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+  const s = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
   if (s < 60) return `${s}s ago`;
   if (s < 3600) return `${Math.floor(s / 60)}m ago`;
   if (s < 86400) return `${Math.floor(s / 3600)}h ago`;

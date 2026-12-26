@@ -129,6 +129,8 @@ export function AudioPlayer({ src, companyName, duration, datetime }: AudioPlaye
           <button
             type="button"
             onClick={() => setSpeedOpen((v) => !v)}
+            aria-label={`Playback speed ${speed}x`}
+            aria-expanded={speedOpen}
             className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs font-medium hover:bg-muted"
           >
             <Gauge className="h-3 w-3" />
@@ -155,7 +157,7 @@ export function AudioPlayer({ src, companyName, duration, datetime }: AudioPlaye
         ref={audioRef}
         src={src}
         preload="metadata"
-        onLoadedMetadata={(e) => { e.currentTarget.playbackRate = speed; setDur(e.currentTarget.duration || duration || 0); }}
+        onLoadedMetadata={(e) => { e.currentTarget.playbackRate = speed; const d = e.currentTarget.duration; setDur(Number.isFinite(d) && d > 0 ? d : duration || 0); }}
         onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}

@@ -5,10 +5,11 @@ import { instanceOf } from "./district-instance";
 import { upProjectEnv } from "./db.server";
 
 export function blueDotsClient(instance?: string) {
-  const ka = instance === "KA";
+  // KA url and key only as a pair: one without the other would mix two projects' credentials.
+  const ka = instance === "KA" && !!process.env.KA_SUPABASE_URL && !!process.env.KA_SUPABASE_SERVICE_ROLE_KEY;
   const up = upProjectEnv();
-  const url = (ka ? process.env.KA_SUPABASE_URL : undefined) ?? up.url;
-  const key = (ka ? process.env.KA_SUPABASE_SERVICE_ROLE_KEY : undefined) ?? up.key;
+  const url = ka ? process.env.KA_SUPABASE_URL : up.url;
+  const key = ka ? process.env.KA_SUPABASE_SERVICE_ROLE_KEY : up.key;
   if (!url || !key) throw new Error("Blue Dots source is unavailable");
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }

@@ -6,7 +6,7 @@ import { isCallRowsQueryKey } from "./useProgramAggregates";
 
 describe("isCallRowsQueryKey", () => {
   it("refreshes campaign-data and review queries after a sync", () => {
-    for (const k of ["program-aggregates", "campaign-list", "kkb-drop-analysis", "dkb-drop-analysis", "funnel-durations", "kkb-call-outcomes", "review-calls", "review-map", "review-call"]) {
+    for (const k of ["program-aggregates", "campaign-list", "kkb-drop-analysis", "dkb-drop-analysis", "funnel-durations", "kkb-call-outcomes", "review-calls", "review-map", "review-call", "pilot-calls", "bot-doctor-campaign"]) {
       expect(isCallRowsQueryKey([k, "kkb"])).toBe(true);
     }
   });

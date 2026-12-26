@@ -273,9 +273,9 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
               />
             </div>
             <div>
-              <Label className="text-xs">Role</Label>
+              <Label htmlFor="u-role" className="text-xs">Role</Label>
               <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
-                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="u-role" className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {ROLE_OPTIONS.map((r) => (
                     <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
@@ -284,9 +284,9 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
               </Select>
             </div>
             <div>
-              <Label className="text-xs">District</Label>
+              <Label htmlFor="u-district" className="text-xs">District</Label>
               <Select value={form.district} onValueChange={(v) => setForm({ ...form, district: v })}>
-                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="u-district" className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NONE}>None</SelectItem>
                   <SelectItem value="KA">KA</SelectItem>
@@ -295,9 +295,9 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
               </Select>
             </div>
             <div>
-              <Label className="text-xs">Program</Label>
+              <Label htmlFor="u-program" className="text-xs">Program</Label>
               <Select value={form.program} onValueChange={(v) => setForm({ ...form, program: v })}>
-                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="u-program" className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NONE}>None</SelectItem>
                   <SelectItem value="KKB">KKB</SelectItem>
@@ -306,9 +306,9 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
               </Select>
             </div>
             <div>
-              <Label className="text-xs">Node type</Label>
+              <Label htmlFor="u-node-type" className="text-xs">Node type</Label>
               <Select value={form.node_type} onValueChange={(v) => setForm({ ...form, node_type: v })}>
-                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="u-node-type" className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NONE}>None</SelectItem>
                   <SelectItem value="College">College</SelectItem>

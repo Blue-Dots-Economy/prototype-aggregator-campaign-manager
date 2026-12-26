@@ -10,7 +10,7 @@ interface Props {
 export function KpiCard({ def, value, previous }: Props) {
   const hasTarget = typeof def.target === "number" && def.target > 0;
   const sub = hasTarget
-    ? `Target ${def.format === "percent" ? `${def.target}%` : def.target?.toLocaleString()}`
+    ? `Target ${def.format === "percent" ? `${def.target}%` : def.target?.toLocaleString("en-IN")}`
     : undefined;
 
   return (

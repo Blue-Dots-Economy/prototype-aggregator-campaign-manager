@@ -11,7 +11,7 @@ const STAGE_ORDER = [
   "Mid-call",
 ];
 
-const fmt = (n: number) => n.toLocaleString();
+const fmt = (n: number) => n.toLocaleString("en-IN");
 
 export function DropBreakdownPanel({
   rows,

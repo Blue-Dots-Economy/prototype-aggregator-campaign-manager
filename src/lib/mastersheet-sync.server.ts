@@ -21,13 +21,13 @@ function sources(): Source[] {
   return [
     {
       key: "GZB",
-      url: process.env.GZB_SUPABASE_URL || "https://vqvonmoktpvfvzlhtiqo.supabase.co",
+      url: process.env.GZB_SUPABASE_URL,
       serviceKey: process.env.GZB_SUPABASE_SERVICE_ROLE_KEY,
       channelDefault: "outbound",
     },
     {
       key: "KA",
-      url: process.env.KA_SUPABASE_URL || "https://esbpdppzqwvywwuvszoo.supabase.co",
+      url: process.env.KA_SUPABASE_URL,
       serviceKey: process.env.KA_SUPABASE_SERVICE_ROLE_KEY,
       channelDefault: "outbound",
     },

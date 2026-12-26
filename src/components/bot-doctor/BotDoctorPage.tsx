@@ -134,7 +134,7 @@ export function BotDoctorPage() {
                       const isOpen = open === i.signature;
                       return (
                         <Fragment key={i.signature}>
-                          <tr className="cursor-pointer border-t hover:bg-muted/30" onClick={() => setOpen(isOpen ? null : i.signature)} aria-expanded={isOpen}>
+                          <tr tabIndex={0} className="cursor-pointer border-t hover:bg-muted/30 focus-visible:bg-muted/30 focus-visible:outline-none" onClick={() => setOpen(isOpen ? null : i.signature)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(isOpen ? null : i.signature); } }} aria-expanded={isOpen}>
                             <td className="px-4 py-2">
                               <span className="flex items-start gap-2">
                                 {isOpen ? <ChevronDown className="mt-0.5 size-4 shrink-0" aria-hidden /> : <ChevronRight className="mt-0.5 size-4 shrink-0" aria-hidden />}

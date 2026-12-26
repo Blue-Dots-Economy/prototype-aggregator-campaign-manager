@@ -92,6 +92,12 @@ describe("Raya field normalization", () => {
     expect(istDayHour("2026-12-14T20:00:00.000Z")?.day).toBe("2026-12-15");
   });
 
+  it("honours explicit offsets on microsecond timestamps", () => {
+    expect(istDayHour("2026-12-14T20:00:00.123456+00:00").startedAt).toBe("2026-12-14T20:00:00.123Z");
+    expect(istDayHour("2026-12-14 20:00:00.123456").startedAt).toBe("2026-12-14T14:30:00.123Z");
+    expect(istDayHour("2026-12-14 20:00:00 +05:30").startedAt).toBe("2026-12-14T14:30:00.000Z");
+  });
+
   it("keeps only the last ten phone digits", () => {
     expect(phoneKey("+91 98765-43210")).toBe("9876543210");
     expect(phoneKey("not supplied")).toBeNull();

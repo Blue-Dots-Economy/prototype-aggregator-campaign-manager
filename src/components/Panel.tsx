@@ -27,7 +27,7 @@ export function Panel({
   return (
     <div className={cn("rounded-xl border bg-card p-5", className)}>
       {(title || action) && (
-        <div className="flex items-start justify-between gap-4 mb-4">
+        <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
           <div>
             {title && (
               <div className="flex items-center gap-1">

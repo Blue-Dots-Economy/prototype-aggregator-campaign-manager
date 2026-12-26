@@ -29,19 +29,23 @@ vi.mock("./concurrency-usage.server", () => ({
 const registry = vi.hoisted(() => ({
   agents: {} as Record<string, { agent_id: string; name: string }>,
   batches: {} as Record<string, Record<string, unknown>>,
+  rayaBatches: {} as Record<string, Record<string, unknown>>,
 }));
-vi.mock("./db.server", () => ({
-  sbFor: () => ({
+const fakeDb = vi.hoisted(() => (withBatches = true) => ({
     from: (table: string) => {
       let id = "";
+      let cols = "";
       const q = {
-        select: () => q,
+        select: (c: string) => { cols = c; return q; },
         eq: (_col: string, value: string) => { id = value; return q; },
-        maybeSingle: async () => ({
-          data: table === "program_agents" ? registry.agents[id] ?? null
-            : table === "launched_batches" ? registry.batches[id] ?? null : null,
-          error: null,
-        }),
+        maybeSingle: async () => table === "raya_batches" && cols.split(",").includes("batch_name")
+          ? { data: null, error: { message: "column raya_batches.batch_name does not exist" } }
+          : {
+            data: table === "program_agents" ? registry.agents[id] ?? null
+              : table === "launched_batches" && withBatches ? registry.batches[id] ?? null
+              : table === "raya_batches" && withBatches ? registry.rayaBatches[id] ?? null : null,
+            error: null,
+          },
         then: (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) => Promise.resolve({
           data: table === "program_agents" && registry.agents[id] ? [registry.agents[id]] : [],
           error: null,
@@ -49,8 +53,11 @@ vi.mock("./db.server", () => ({
       };
       return q;
     },
-  }),
-}));
+  }));
+// sbFor (the cutover/pilot project) never holds launched_batches.
+vi.mock("./db.server", () => ({ sbFor: () => fakeDb(false) }));
+// launched_batches is read from the current project (supabaseAdmin), like every writer of it.
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: fakeDb() }));
 
 import { createRayaBatch, startRayaBatch } from "./raya-launch.server";
 import { rayaInitiateCall, rayaStopBatch } from "./raya.functions";
@@ -101,6 +108,14 @@ describe("new Raya launch city guard", () => {
     await expect(startRayaBatch({ batchId: "h2", agentName: "KKB Hindi", region: "GZB", concurrency: 1 })).rejects.toThrow(message);
     expect(mocks.raya).not.toHaveBeenCalled();
     registry.agents = {}; registry.batches = {};
+  });
+
+  it("checks a synced Raya batch's stored name when it was not launched from the wizard", async () => {
+    registry.rayaBatches["r1"] = { agent_id: "x", name: "KKB_KA_Day3", raw: {} };
+    await expect(startRayaBatch({ batchId: "r1", agentName: "KKB Hindi", region: "GZB", concurrency: 1 })).rejects.toThrow(message);
+    registry.rayaBatches["r2"] = { agent_id: "x", name: "KKB_GZB_Day3", raw: {} };
+    await expect(startRayaBatch({ batchId: "r2", agentName: "KKB Hindi", region: "GZB", concurrency: 1 })).resolves.toBeTruthy();
+    registry.rayaBatches = {};
   });
 
   it("refuses Hubli individual calls and master-cohort creation", async () => {

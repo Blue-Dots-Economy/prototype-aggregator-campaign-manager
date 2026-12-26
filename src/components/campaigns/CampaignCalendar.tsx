@@ -17,6 +17,7 @@ import { humanizeCampaignType } from "@/lib/campaign-name";
 import { regionSearch } from "./campaign-identity";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { istDateKey } from "@/lib/bluedots-v2.model";
 import { TermLabel } from "@/components/explain/TermLabel";
 import { useExplain } from "@/components/explain/ExplainContext";
 
@@ -104,11 +105,8 @@ export function CampaignCalendar({
   // New data (program, channel, search) jumps back to its latest month.
   useEffect(() => { setMonthOffset(0); }, [baseMonth.getTime()]);
 
-  const today = useMemo(() => {
-    const t = new Date();
-    t.setHours(0, 0, 0, 0);
-    return t;
-  }, []);
+  // Today on the IST calendar, the same calendar campaign dates use.
+  const today = useMemo(() => parseCampaignDate(istDateKey(Date.now()))!, []);
   const freshCutoff = today.getTime() - 7 * 86400000;
 
   const gridStart = startOfWeek(startOfMonth(month), { weekStartsOn: 0 });

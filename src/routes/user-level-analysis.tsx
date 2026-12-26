@@ -537,18 +537,18 @@ function LiveBluedots() {
               <div className={`h-10 w-10 rounded-lg ${c.iconBg} flex items-center justify-center ${c.iconColor}`}>
                 <Icon className="h-5 w-5" />
               </div>
-              <div className={`mt-6 text-5xl font-bold ${c.valueColor}`}>{c.value.toLocaleString()}</div>
+              <div className={`mt-6 text-5xl font-bold ${c.valueColor}`}>{c.value.toLocaleString("en-IN")}</div>
               <div className="mt-3 text-base font-semibold">{c.label}</div>
               <div className="mt-1 text-sm text-muted-foreground">{c.description}</div>
               <div className="mt-2 text-xs text-muted-foreground space-y-0.5">
                 <div>
-                  Strong {breakdown.Strong.toLocaleString()} ({pct(breakdown.Strong)}%)
+                  Strong {breakdown.Strong.toLocaleString("en-IN")} ({pct(breakdown.Strong)}%)
                 </div>
                 <div>
-                  Moderate {breakdown.Moderate.toLocaleString()} ({pct(breakdown.Moderate)}%)
+                  Moderate {breakdown.Moderate.toLocaleString("en-IN")} ({pct(breakdown.Moderate)}%)
                 </div>
                 <div>
-                  Weak {breakdown.Weak.toLocaleString()} ({pct(breakdown.Weak)}%)
+                  Weak {breakdown.Weak.toLocaleString("en-IN")} ({pct(breakdown.Weak)}%)
                 </div>
               </div>
             </div>
@@ -561,16 +561,16 @@ function LiveBluedots() {
         <div>
           <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase mb-3">Profiles</div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <MetricTile label="Profiles Registered" value={stats.total.toLocaleString()} description="All seeker records" Icon={Copy} />
+            <MetricTile label="Profiles Registered" value={stats.total.toLocaleString("en-IN")} description="All seeker records" Icon={Copy} />
             <MetricTile
               label="Profiles Complete"
-              value={stats.complete.toLocaleString()}
-              description={`Strong Signal · ${stats.signalCounts.Strong.toLocaleString()} profiles (${stats.completePct}% of all profiles)`}
+              value={stats.complete.toLocaleString("en-IN")}
+              description={`Strong Signal · ${stats.signalCounts.Strong.toLocaleString("en-IN")} profiles (${stats.completePct}% of all profiles)`}
               Icon={CheckCircle2}
             />
             <MetricTile
               label="Applications"
-              value={stats.totalApps.toLocaleString()}
+              value={stats.totalApps.toLocaleString("en-IN")}
               description={`${stats.pctProfilesWithApps}% of all profiles`}
               Icon={Send}
             />
@@ -580,20 +580,20 @@ function LiveBluedots() {
           <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase mb-3">
             Users
             <span className="ml-2 text-muted-foreground font-normal normal-case">
-              {stats.uniqueUsers.toLocaleString()} unique users
+              {stats.uniqueUsers.toLocaleString("en-IN")} unique users
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <MetricTile label="Total Seekers" value={stats.uniqueUsers.toLocaleString()} description="Unique user IDs" Icon={Users} />
+            <MetricTile label="Total Seekers" value={stats.uniqueUsers.toLocaleString("en-IN")} description="Unique user IDs" Icon={Users} />
             <MetricTile
               label="Users > 1 Profile"
-              value={stats.usersMultiProfileCount.toLocaleString()}
+              value={stats.usersMultiProfileCount.toLocaleString("en-IN")}
               description={`${stats.pctUsersMultiProfile}% of all users`}
               Icon={TrendingUp}
             />
             <MetricTile
               label="Users with ≥1 Application"
-              value={stats.usersWithAppsCount.toLocaleString()}
+              value={stats.usersWithAppsCount.toLocaleString("en-IN")}
               description={`${stats.pctUsersWithApps}% of all users`}
               Icon={Activity}
             />
@@ -655,7 +655,7 @@ function LiveBluedots() {
                   </span>
                 </div>
                 <span className="ml-auto text-muted-foreground whitespace-nowrap">
-                  {stats.signalCounts.Strong.toLocaleString()} ·{" "}
+                  {stats.signalCounts.Strong.toLocaleString("en-IN")} ·{" "}
                   {stats.total ? Math.round((stats.signalCounts.Strong / stats.total) * 100) : 0}%
                 </span>
               </DropdownMenuCheckboxItem>
@@ -675,7 +675,7 @@ function LiveBluedots() {
                   </span>
                 </div>
                 <span className="ml-auto text-muted-foreground whitespace-nowrap">
-                  {stats.signalCounts.Moderate.toLocaleString()} ·{" "}
+                  {stats.signalCounts.Moderate.toLocaleString("en-IN")} ·{" "}
                   {stats.total ? Math.round((stats.signalCounts.Moderate / stats.total) * 100) : 0}%
                 </span>
               </DropdownMenuCheckboxItem>
@@ -695,7 +695,7 @@ function LiveBluedots() {
                   </span>
                 </div>
                 <span className="ml-auto text-muted-foreground whitespace-nowrap">
-                  {stats.signalCounts.Weak.toLocaleString()} ·{" "}
+                  {stats.signalCounts.Weak.toLocaleString("en-IN")} ·{" "}
                   {stats.total ? Math.round((stats.signalCounts.Weak / stats.total) * 100) : 0}%
                 </span>
               </DropdownMenuCheckboxItem>
@@ -719,7 +719,7 @@ function LiveBluedots() {
                   >
                     <span className="flex-1">{label}</span>
                     <span className="ml-auto text-muted-foreground whitespace-nowrap">
-                      {missingCount.toLocaleString()} ·{" "}
+                      {missingCount.toLocaleString("en-IN")} ·{" "}
                       {stats.total ? Math.round((missingCount / stats.total) * 100) : 0}%
                     </span>
                   </DropdownMenuCheckboxItem>
@@ -760,7 +760,7 @@ function LiveBluedots() {
                 }
                 onSelect={(e) => e.preventDefault()}
               >
-                0 <span className="ml-auto text-muted-foreground">({stats.appliedCounts.total0.toLocaleString()})</span>
+                0 <span className="ml-auto text-muted-foreground">({stats.appliedCounts.total0.toLocaleString("en-IN")})</span>
               </DropdownMenuCheckboxItem>
               <DropdownMenuCheckboxItem
                 checked={appliedFilters.includes("total-gt0")}
@@ -771,7 +771,7 @@ function LiveBluedots() {
                 }
                 onSelect={(e) => e.preventDefault()}
               >
-                &gt;0 <span className="ml-auto text-muted-foreground">({stats.appliedCounts.totalGt0.toLocaleString()})</span>
+                &gt;0 <span className="ml-auto text-muted-foreground">({stats.appliedCounts.totalGt0.toLocaleString("en-IN")})</span>
               </DropdownMenuCheckboxItem>
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -786,7 +786,7 @@ function LiveBluedots() {
                 }
                 onSelect={(e) => e.preventDefault()}
               >
-                0 <span className="ml-auto text-muted-foreground">({stats.appliedCounts.accepted0.toLocaleString()})</span>
+                0 <span className="ml-auto text-muted-foreground">({stats.appliedCounts.accepted0.toLocaleString("en-IN")})</span>
               </DropdownMenuCheckboxItem>
               <DropdownMenuCheckboxItem
                 checked={appliedFilters.includes("accepted-gt0")}
@@ -797,7 +797,7 @@ function LiveBluedots() {
                 }
                 onSelect={(e) => e.preventDefault()}
               >
-                &gt;0 <span className="ml-auto text-muted-foreground">({stats.appliedCounts.acceptedGt0.toLocaleString()})</span>
+                &gt;0 <span className="ml-auto text-muted-foreground">({stats.appliedCounts.acceptedGt0.toLocaleString("en-IN")})</span>
               </DropdownMenuCheckboxItem>
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -812,7 +812,7 @@ function LiveBluedots() {
                 }
                 onSelect={(e) => e.preventDefault()}
               >
-                0 <span className="ml-auto text-muted-foreground">({stats.appliedCounts.rejected0.toLocaleString()})</span>
+                0 <span className="ml-auto text-muted-foreground">({stats.appliedCounts.rejected0.toLocaleString("en-IN")})</span>
               </DropdownMenuCheckboxItem>
               <DropdownMenuCheckboxItem
                 checked={appliedFilters.includes("rejected-gt0")}
@@ -823,7 +823,7 @@ function LiveBluedots() {
                 }
                 onSelect={(e) => e.preventDefault()}
               >
-                &gt;0 <span className="ml-auto text-muted-foreground">({stats.appliedCounts.rejectedGt0.toLocaleString()})</span>
+                &gt;0 <span className="ml-auto text-muted-foreground">({stats.appliedCounts.rejectedGt0.toLocaleString("en-IN")})</span>
               </DropdownMenuCheckboxItem>
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -838,7 +838,7 @@ function LiveBluedots() {
                 }
                 onSelect={(e) => e.preventDefault()}
               >
-                0 <span className="ml-auto text-muted-foreground">({stats.appliedCounts.pending0.toLocaleString()})</span>
+                0 <span className="ml-auto text-muted-foreground">({stats.appliedCounts.pending0.toLocaleString("en-IN")})</span>
               </DropdownMenuCheckboxItem>
               <DropdownMenuCheckboxItem
                 checked={appliedFilters.includes("pending-gt0")}
@@ -849,7 +849,7 @@ function LiveBluedots() {
                 }
                 onSelect={(e) => e.preventDefault()}
               >
-                &gt;0 <span className="ml-auto text-muted-foreground">({stats.appliedCounts.pendingGt0.toLocaleString()})</span>
+                &gt;0 <span className="ml-auto text-muted-foreground">({stats.appliedCounts.pendingGt0.toLocaleString("en-IN")})</span>
               </DropdownMenuCheckboxItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -866,7 +866,7 @@ function LiveBluedots() {
             </SelectContent>
           </Select>
           <div className="text-xs text-muted-foreground whitespace-nowrap">
-            {filtered.length.toLocaleString()} of {stats.total.toLocaleString()}
+            {filtered.length.toLocaleString("en-IN")} of {stats.total.toLocaleString("en-IN")}
           </div>
         </div>
 
@@ -980,7 +980,7 @@ function LiveBluedots() {
           </Table>
           {filtered.length > 200 && (
             <div className="p-3 text-center text-xs text-muted-foreground border-t">
-              Showing first 200 of {filtered.length.toLocaleString()} matches. Refine with search or filter.
+              Showing first 200 of {filtered.length.toLocaleString("en-IN")} matches. Refine with search or filter.
             </div>
           )}
         </div>
@@ -1058,7 +1058,7 @@ function LiveBluedots() {
                         <span className="font-medium">{f.label}</span> — {f.desc}
                       </span>
                       <span className="whitespace-nowrap text-muted-foreground tabular-nums">
-                        {fc ? `${fc.count.toLocaleString()} (${fc.pct}%)` : ""}
+                        {fc ? `${fc.count.toLocaleString("en-IN")} (${fc.pct}%)` : ""}
                       </span>
                     </div>
                   </li>

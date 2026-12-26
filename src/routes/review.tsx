@@ -94,7 +94,7 @@ function StatCard({ label, value, tone }: { label: React.ReactNode; value: numbe
   return (
     <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
       <div className="text-xs font-medium text-muted-foreground">{label}</div>
-      <div className={cn("mt-1 text-3xl font-semibold", tone)}>{value}</div>
+      <div className={cn("mt-1 text-3xl font-semibold tabular-nums", tone)}>{typeof value === "number" ? value.toLocaleString("en-IN") : value}</div>
     </div>
   );
 }
@@ -335,7 +335,7 @@ function ReviewHub() {
     // Same order as the list on screen, so "Call 1 of N" is the top card.
     // Unique ids: a repeated id would make "next" loop on the same call.
     const ids = [...new Set(pending.map((c) => String(c.call_id || c.job_id || "")).filter(Boolean))];
-    if (ids.length === 0) return;
+    if (ids.length === 0) { toast.info("No pending calls in this list to review."); return; }
     try { window.sessionStorage.setItem(BULK_KEY, JSON.stringify(ids)); } catch { /* ignore */ }
     navigate({ to: "/review/$callId", params: { callId: ids[0] }, search: { bulk: "1", ds: dataset } });
   };
@@ -422,6 +422,7 @@ function ReviewHub() {
               <button
                 key={t}
                 type="button"
+                aria-pressed={filters.tab === t}
                 onClick={() => set("tab", t)}
                 className={cn(
                   "px-3 py-1.5 text-xs font-medium rounded-md capitalize transition",
@@ -481,7 +482,7 @@ function ReviewHub() {
                 <div className="flex items-center justify-between gap-3 pt-2 flex-wrap">
                   <div className="text-xs text-muted-foreground">
                     Showing <span className="font-medium text-foreground">{start}–{end}</span> of{" "}
-                    <span className="font-medium text-foreground">{filtered.length}</span>
+                    <span className="font-medium text-foreground">{filtered.length.toLocaleString("en-IN")}</span>
                   </div>
                   <div className="inline-flex items-center gap-1">
                     <button

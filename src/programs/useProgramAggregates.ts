@@ -212,6 +212,7 @@ export function useProgramSyncInfo(programId: ProgramId, enabled = true) {
 const CALL_ROWS_KEYS = new Set([
   "program-sync-info", "program-aggregates", "campaign-list", "kkb-drop-analysis", "dkb-drop-analysis", "funnel-durations",
   "kkb-call-outcomes", "campaign-causes", "dkb-campaign-causes", "program-rows", "call-detail",
+  "pilot-calls", "bot-doctor-campaign", // Calls list and Bot Doctor read call_rows too
 ]);
 
 /** Query keys whose data comes from call_rows and must refetch after a sync. */

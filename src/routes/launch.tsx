@@ -1038,7 +1038,7 @@ function LaunchWizard() {
                   <AlertDialogDescription asChild>
                     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                       <dt className="text-muted-foreground">People</dt>
-                      <dd>{(source === "cohort" ? cohortContacts.length : source === "pick" ? pickCount : uploadRows.length).toLocaleString()}</dd>
+                      <dd>{(source === "cohort" ? cohortContacts.length : source === "pick" ? pickCount : uploadRows.length).toLocaleString("en-IN")}</dd>
                       <dt className="text-muted-foreground">Lines</dt><dd>{concurrency} of {cap}</dd>
                       <dt className="text-muted-foreground">Window</dt><dd>{dayLabels(schedule.days)}, {schedule.startTime} to {schedule.endTime} IST</dd>
                       <dt className="text-muted-foreground">Retries</dt><dd>{maxRetries}, {retryAfterHrs} hrs apart</dd>
@@ -1175,11 +1175,12 @@ function UploadStep({
               className="h-7 px-2 text-muted-foreground hover:text-red-600"
               onClick={(e) => { e.stopPropagation(); onReset(); if (inputRef.current) inputRef.current.value = ""; }}
               title="Remove file"
+              aria-label="Remove file"
             >
               <X className="h-4 w-4" />
             </Button>
           </div>
-          <InfoTile label="Rows" value={parsed?.rows.length.toLocaleString() ?? "—"} />
+          <InfoTile label="Rows" value={parsed?.rows.length.toLocaleString("en-IN") ?? "—"} />
           <div className="rounded-lg border bg-card p-3">
             <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Region from file name (check it)</div>
             <Select value={region} onValueChange={setRegion}>
@@ -1262,7 +1263,7 @@ function NumberField({ label, value, onChange, min, max }: { label: string; valu
   return (
     <div>
       <Label className="text-xs">{label}</Label>
-      <Input type="number" min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value) || 0)} className="mt-1" />
+      <Input type="number" aria-label={label} min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value) || 0)} className="mt-1" />
     </div>
   );
 }
@@ -1446,9 +1447,9 @@ function PickDataStep({
     );
   }
 
-  const numInput = (v: number | null, set: (n: number | null) => void, placeholder: string) => (
+  const numInput = (v: number | null, set: (n: number | null) => void, placeholder: string, label: string) => (
     <Input
-      type="number" min={0} value={v ?? ""} placeholder={placeholder}
+      type="number" min={0} value={v ?? ""} placeholder={placeholder} aria-label={label}
       onChange={(e) => set(e.target.value === "" ? null : Number(e.target.value))}
     />
   );
@@ -1457,9 +1458,9 @@ function PickDataStep({
     <Panel title="Pick from master" description="Filter the campaign-manager master record into an audience">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 max-w-4xl">
         <div>
-          <Label className="text-xs">Region</Label>
+          <Label htmlFor="master-region" className="text-xs">Region</Label>
           <Select value={regionFilter || "__all"} onValueChange={(v) => setRegionFilter(v === "__all" ? "" : v)}>
-            <SelectTrigger className="mt-1"><SelectValue placeholder="All regions" /></SelectTrigger>
+            <SelectTrigger id="master-region" className="mt-1"><SelectValue placeholder="All regions" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="__all">All regions</SelectItem>
               {(preview?.regions ?? []).filter((region) => !hasHubliLaunchMarker(region)).map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
@@ -1470,7 +1471,7 @@ function PickDataStep({
           <Label className="text-xs">Confidence threshold (0–10)</Label>
           <div className="mt-1">
             <Input
-              type="number" min={0} max={10} step={0.5}
+              type="number" min={0} max={10} step={0.5} aria-label="Confidence threshold (0–10)"
               disabled={preview ? !preview.confidenceAvailable : true}
               value={confidenceMin ?? ""} placeholder="e.g. 6"
               onChange={(e) => setConfidenceMin(e.target.value === "" ? null : Number(e.target.value))}
@@ -1484,11 +1485,11 @@ function PickDataStep({
         </div>
         <div>
           <Label className="text-xs">Max campaigns already run</Label>
-          <div className="mt-1">{numInput(maxCampaigns, setMaxCampaigns, "e.g. 3")}</div>
+          <div className="mt-1">{numInput(maxCampaigns, setMaxCampaigns, "e.g. 3", "Max campaigns already run")}</div>
         </div>
         <div>
           <Label className="text-xs">Cooldown days since last call</Label>
-          <div className="mt-1">{numInput(cooldownDays, setCooldownDays, "e.g. 14")}</div>
+          <div className="mt-1">{numInput(cooldownDays, setCooldownDays, "e.g. 14", "Cooldown days since last call")}</div>
         </div>
       </div>
 

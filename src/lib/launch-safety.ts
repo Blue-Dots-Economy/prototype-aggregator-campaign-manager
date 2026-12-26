@@ -16,7 +16,8 @@ export function parseCsv(text: string): { headers: string[]; rows: string[][] } 
       if (c === '"' && src[i + 1] === '"') { field += '"'; i++; }
       else if (c === '"') quoted = false;
       else field += c;
-    } else if (c === '"') quoted = true;
+    // A quote opens a quoted field only at its start; inside an unquoted field (Ravi "Raju") it is a plain character.
+    } else if (c === '"' && field.trim() === "") { quoted = true; field = ""; }
     else if (c === ",") { row.push(field); field = ""; }
     else if (c === "\n" || c === "\r") {
       if (c === "\r" && src[i + 1] === "\n") i++;

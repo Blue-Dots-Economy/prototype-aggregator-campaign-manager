@@ -33,7 +33,7 @@ const ACCENT_SOFT: Record<Accent, string> = {
   blue: "bg-brand-soft",
 };
 
-const fmtNum = (n: number) => Math.round(n).toLocaleString();
+const fmtNum = (n: number) => Math.round(n).toLocaleString("en-IN");
 const fmtPct = (n: number) => `${n.toFixed(1)}%`;
 
 const ICONS = {

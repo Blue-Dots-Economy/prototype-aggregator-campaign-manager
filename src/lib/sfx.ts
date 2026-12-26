@@ -8,6 +8,7 @@ export function playSwoosh() {
       el.volume = 0.5;
     }
     el.currentTime = 0;
-    void el.play();
+    // play() rejects when the browser blocks audio; that must not surface as an unhandled rejection.
+    el.play().catch(() => {});
   } catch { /* ignore */ }
 }

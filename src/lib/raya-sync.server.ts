@@ -167,13 +167,14 @@ export function parseRayaTimestamp(value: unknown): string | null {
   let raw = text(value);
   if (!raw) return null;
   raw = raw.replace(/\s+IST$/i, "").trim();
-  const dateMatch = raw.match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?))?/);
+  // Any fraction length is matched (Python/Postgres send microseconds) and cut to milliseconds before parsing.
+  const dateMatch = raw.match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2})?)(\.\d+)?)?/);
   if (dateMatch) {
     const day = dateMatch[1];
     const time = dateMatch[2] ?? "00:00:00";
-    const withTime = `${day}T${time}`;
+    const withTime = `${day}T${time}${(dateMatch[3] ?? "").slice(0, 4)}`;
     const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
-    const zone = hasZone ? raw.slice(withTime.length) : "+05:30";
+    const zone = hasZone ? raw.slice(dateMatch[0].length).trim() : "+05:30";
     const parsed = new Date(`${withTime}${zone}`);
     return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : null;
   }

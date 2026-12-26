@@ -112,6 +112,7 @@ export function OverviewFilters({
             <button
               key={opt.value}
               type="button"
+              aria-pressed={active}
               onClick={() => onChange({ ...value, state: opt.value })}
               className={cn(
                 "px-3 py-1.5 rounded transition-colors",
@@ -135,6 +136,7 @@ export function OverviewFilters({
               <button
                 key={opt.value}
                 type="button"
+                aria-pressed={active}
                 onClick={() => onChange({ ...value, campaignType: opt.value })}
                 className={cn(
                   "px-3 py-1.5 rounded transition-colors",
@@ -159,6 +161,7 @@ export function OverviewFilters({
               <button
                 key={opt.value}
                 type="button"
+                aria-pressed={active}
                 onClick={() => onChange({ ...value, channel: opt.value })}
                 className={cn(
                   "px-3 py-1.5 rounded transition-colors",

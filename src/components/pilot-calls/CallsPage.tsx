@@ -96,7 +96,7 @@ export function CallsPage() {
               </thead>
               <tbody>
                 {rows.map((r, i) => (
-                  <tr key={`${r.call_id}-${i}`} className="cursor-pointer border-t hover:bg-accent/50" onClick={() => setOpen(r.call_id)}>
+                  <tr key={`${r.call_id}-${i}`} tabIndex={0} aria-label={`Open call ${r.call_id}`} className="cursor-pointer border-t hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none" onClick={() => setOpen(r.call_id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(r.call_id); } }}>
                     <td className="whitespace-nowrap px-4 py-2 tabular-nums">{r.campaign_date ?? "–"}</td>
                     <td className="px-4 py-2">{[r.campaign_type, r.language, r.channel === "inbound" ? "inbound" : null].filter(Boolean).join(" · ") || "–"}</td>
                     <td className="px-4 py-2">

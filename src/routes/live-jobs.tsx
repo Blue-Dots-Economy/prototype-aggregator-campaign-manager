@@ -41,7 +41,7 @@ function LiveJobsPage() {
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--brand-dot)] opacity-75" />
             <span className="relative inline-flex h-3 w-3 rounded-full bg-[var(--brand-dot)]" />
           </span>
-          {good ? `Updated ${istClock(good.checkedAt)} IST` : "Loading…"}
+          {good ? `Updated ${istClock(good.checkedAt)} IST` : error ? "Not updated" : "Loading…"}
         </div>
       </header>
       <h1 className="mt-8 text-3xl font-bold sm:text-4xl">Live jobs</h1>
@@ -50,12 +50,12 @@ function LiveJobsPage() {
         {["UP", "KA"].map((code) => {
           const s = good?.states.find((x) => x.state === code);
           return (
-            <section key={code} className="rounded-2xl border bg-card p-8">
+            <section key={code} className="rounded-2xl border bg-card p-5 sm:p-8">
               <h2 className="text-2xl font-semibold">{NAMES[code]}</h2>
               <div className="mt-6 grid grid-cols-3 gap-4">
                 {([["Total jobs", s?.total], ["Open now", s?.open], ["Posted today", s?.today]] as const).map(([label, v]) => (
                   <div key={label}>
-                    <div className="text-5xl font-bold tabular-nums sm:text-6xl">{v === undefined ? "—" : v.toLocaleString("en-IN")}</div>
+                    <div className="text-3xl font-bold tabular-nums sm:text-5xl xl:text-6xl">{v === undefined ? "—" : v.toLocaleString("en-IN")}</div>
                     <div className="mt-2 text-sm uppercase tracking-wider text-muted-foreground">{label}</div>
                   </div>
                 ))}

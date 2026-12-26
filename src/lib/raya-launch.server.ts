@@ -50,8 +50,9 @@ export async function assertRayaLaunchAllowed(input: RayaLaunchPolicyInput): Pro
 }
 
 async function batchLaunchContext(batchId: string): Promise<RayaLaunchPolicyInput> {
-  const { sbFor } = await import("./db.server");
-  const db = sbFor();
+  // launched_batches (saveLaunchedBatch) and raya_batches (Raya sync) are written to the current project only,
+  // so read them there: sbFor() would look in the cutover/pilot project, miss the batch and skip this check.
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { data: launched, error } = await db.from("launched_batches")
     .select("agent_id,agent_name,batch_name,region,city_campaign,language").eq("batch_id", batchId).maybeSingle();
   if (error) throw new Error(error.message);
@@ -65,14 +66,14 @@ async function batchLaunchContext(batchId: string): Promise<RayaLaunchPolicyInpu
     language: launched.language,
   };
   const { data: batch, error: batchError } = await db.from("raya_batches")
-    .select("agent_id,batch_name,raw").eq("batch_id", batchId).maybeSingle();
+    .select("agent_id,name,raw").eq("batch_id", batchId).maybeSingle(); // raya_batches names the column `name` (mapRayaBatch)
   if (batchError) throw new Error(batchError.message);
   const raw = batch?.raw && typeof batch.raw === "object" && !Array.isArray(batch.raw)
     ? batch.raw as Record<string, any> : {};
   return {
     batchId,
     agentId: batch?.agent_id ?? undefined,
-    batchName: batch?.batch_name ?? undefined,
+    batchName: batch?.name ?? undefined,
     region: raw["region"] ?? raw["_region"] ?? null,
     cityCampaign: raw["city_campaign"] ?? null,
     language: raw["language"] ?? null,

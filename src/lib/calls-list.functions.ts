@@ -40,11 +40,14 @@ export const fetchCallsList = createServerFn({ method: "GET" })
     const program = scope.dataset as CallsProgram;
     const city = scope.cityCampaign as CallsCity;
     const from = scope.dateFrom && scope.dateFrom > data.from ? scope.dateFrom : data.from;
-    const { sbForRead } = await import("@/lib/db.server");
+    const { sbForRead, usesSecondProject } = await import("@/lib/db.server");
     const client = await sbForRead(program, city === "Hubli-Dharwad" ? "KA" : undefined);
     let query = client.from("call_rows").select(COLS)
-      .eq("program", program).eq("city_campaign", city)
+      .eq("program", program)
       .gte("campaign_date", from).lt("campaign_date", nextDay(data.to));
+    // Same Ghaziabad rule as cityFilter in review.functions.ts: the cutover project is Ghaziabad-only and its rows often carry no city.
+    if (city !== "Ghaziabad") query = query.eq("city_campaign", city);
+    else if (!usesSecondProject(program)) query = query.or("city_campaign.eq.Ghaziabad,city_campaign.eq.Samadhan,language.ilike.hindi");
     if (data.status === "answered") query = query.eq("call_answered", true);
     if (data.status === "unanswered") query = query.not("call_answered", "is", true); // false or not recorded
     if (data.status === "applied") query = query.eq("applied_to_job", true);

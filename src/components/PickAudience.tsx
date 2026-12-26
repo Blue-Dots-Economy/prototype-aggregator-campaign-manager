@@ -50,8 +50,8 @@ export function PickAudience({ program, onResolved }: { program: "kkb" | "dkb"; 
     }
   }, [previewQuery.isError, preview?.available]);
 
-  const numInput = (v: number | null, set: (n: number | null) => void, ph: string) => (
-    <Input type="number" min={0} value={v ?? ""} placeholder={ph}
+  const numInput = (v: number | null, set: (n: number | null) => void, ph: string, label: string) => (
+    <Input type="number" min={0} value={v ?? ""} placeholder={ph} aria-label={label}
       onChange={(e) => set(e.target.value === "" ? null : Number(e.target.value))} />
   );
 
@@ -59,9 +59,9 @@ export function PickAudience({ program, onResolved }: { program: "kkb" | "dkb"; 
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <Label className="text-xs">Region</Label>
+          <Label htmlFor="pick-region" className="text-xs">Region</Label>
           <Select value={region || "__all"} onValueChange={(v) => setRegion(v === "__all" ? "" : v)}>
-            <SelectTrigger className="mt-1"><SelectValue placeholder="All regions" /></SelectTrigger>
+            <SelectTrigger id="pick-region" className="mt-1"><SelectValue placeholder="All regions" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="__all">All regions</SelectItem>
               {(preview?.regions ?? []).map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
@@ -70,7 +70,7 @@ export function PickAudience({ program, onResolved }: { program: "kkb" | "dkb"; 
         </div>
         <div>
           <Label className="text-xs">Confidence ≥ (0–10)</Label>
-          <Input className="mt-1" type="number" min={0} max={10} step={0.5}
+          <Input className="mt-1" type="number" min={0} max={10} step={0.5} aria-label="Confidence at least (0–10)"
             disabled={preview ? !preview.confidenceAvailable : true}
             value={confidenceMin ?? ""} placeholder="e.g. 6"
             onChange={(e) => setConfidenceMin(e.target.value === "" ? null : Number(e.target.value))} />
@@ -78,8 +78,8 @@ export function PickAudience({ program, onResolved }: { program: "kkb" | "dkb"; 
             <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">Confidence not scored yet — activates once populated.</p>
           )}
         </div>
-        <div><Label className="text-xs">Max campaigns run</Label><div className="mt-1">{numInput(maxCampaigns, setMaxCampaigns, "e.g. 3")}</div></div>
-        <div><Label className="text-xs">Cooldown days</Label><div className="mt-1">{numInput(cooldownDays, setCooldownDays, "e.g. 14")}</div></div>
+        <div><Label className="text-xs">Max campaigns run</Label><div className="mt-1">{numInput(maxCampaigns, setMaxCampaigns, "e.g. 3", "Max campaigns run")}</div></div>
+        <div><Label className="text-xs">Cooldown days</Label><div className="mt-1">{numInput(cooldownDays, setCooldownDays, "e.g. 14", "Cooldown days")}</div></div>
       </div>
 
       <div className="flex items-center gap-3 flex-wrap border-t border-border pt-3">
