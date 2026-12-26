@@ -347,7 +347,7 @@ function LiveBluedots() {
       value: stats.byStatus.New,
       description: "Profile age ≤ 7 days",
       icon: UserPlus,
-      accent: "from-emerald-50 to-white",
+      accent: "from-emerald-50 to-white dark:from-emerald-950/20 dark:to-card",
       iconBg: "bg-card border border-emerald-500/30",
       iconColor: "text-emerald-600",
       valueColor: "text-emerald-600",
@@ -357,7 +357,7 @@ function LiveBluedots() {
       value: stats.byStatus.Active,
       description: "Last applied ≤ 30 days",
       icon: Users,
-      accent: "from-blue-50 to-white",
+      accent: "from-blue-50 to-white dark:from-blue-950/20 dark:to-card",
       iconBg: "bg-card border border-blue-500/30",
       iconColor: "text-blue-600",
       valueColor: "text-blue-600",
@@ -367,7 +367,7 @@ function LiveBluedots() {
       value: stats.byStatus["At Risk"],
       description: "Profile > 7d, last applied 31–90d",
       icon: AlertTriangle,
-      accent: "from-amber-50 to-white",
+      accent: "from-amber-50 to-white dark:from-amber-950/20 dark:to-card",
       iconBg: "bg-card border border-amber-500/30",
       iconColor: "text-amber-500",
       valueColor: "text-amber-600",
@@ -377,7 +377,7 @@ function LiveBluedots() {
       value: stats.byStatus.Inactive,
       description: "Last applied > 90 days or never",
       icon: PauseCircle,
-      accent: "from-rose-50 to-white",
+      accent: "from-rose-50 to-white dark:from-rose-950/20 dark:to-card",
       iconBg: "bg-card border border-rose-500/30",
       iconColor: "text-rose-500",
       valueColor: "text-rose-600",
@@ -603,10 +603,11 @@ function LiveBluedots() {
 
       {/* Participant table */}
       <div className="rounded-xl border bg-card">
-        <div className="p-4 flex items-center gap-3 border-b">
-          <div className="relative flex-1">
+        <div className="p-4 flex flex-wrap items-center gap-3 border-b">
+          <div className="relative min-w-[200px] flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
+              aria-label="Search by Profile ID or User ID"
               placeholder="Search by Profile ID or User ID..."
               className="pl-9 bg-muted/40 border-0"
               value={search}
@@ -854,7 +855,7 @@ function LiveBluedots() {
             </DropdownMenuContent>
           </DropdownMenu>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-[170px]">
+            <SelectTrigger className="w-[170px]" aria-label="Filter by user status">
               <SelectValue placeholder="User Status" />
             </SelectTrigger>
             <SelectContent>

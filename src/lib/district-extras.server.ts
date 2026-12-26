@@ -1,4 +1,5 @@
 import { blueDotsClient } from "./blue-dots-auth.server";
+import { rpcRollupRows } from "./rollup.server";
 import { readAll } from "./bluedots-v2.server";
 import { loadCoordinatorQrs } from "./scoped-seekers.server";
 import { districtExtras, isGzbPlace, isJfcAreaPlace, NO_QR, qrFieldStats, type DistrictExtras, type DistrictQr, type QrFields, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
@@ -74,7 +75,7 @@ async function readRaw(instance: string) {
     if (lastKey) q = q.gt("link_id", lastKey);
     return q.order("link_id").limit(size);
   }, 1000, 1000);
-  const armsP = db.rpc("get_bluedot_rollup", { p_instance: instance });
+  const armsP = rpcRollupRows(db, { p_instance: instance });
   const [users, profiles, applies, providers, postings, links, arms] = await Promise.all([usersP, profilesP, appliesP, providersP, postingsP, linksP, armsP]);
   if (arms.error) throw new Error("Couldn't load district hierarchy");
   return { users, profiles, applies, providers, postings, links, arms };

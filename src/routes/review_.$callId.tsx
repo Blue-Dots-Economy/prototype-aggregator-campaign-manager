@@ -182,15 +182,18 @@ function TranscriptReview() {
     window.scrollTo(0, 0);
   }, [callId]);
 
-  // Prefill my previous review if present
+  // Prefill my previous review once per call: a background refetch must not overwrite edits in progress.
+  const prefilledFor = useRef<string | null>(null);
   useEffect(() => {
+    if (prefilledFor.current === callId) return;
     const mine = existingReviews.find((r) => (r.reviewer_email || "").toLowerCase() === reviewerEmail);
     if (!mine) return;
+    prefilledFor.current = callId;
     if (mine.quantitative_issues) setIssues(mine.quantitative_issues.split(",").map((s) => s.trim()).filter(Boolean));
     if (mine.turn_flags) { try { const p = JSON.parse(mine.turn_flags); if (Array.isArray(p)) setFlags(p); } catch { /* ignore */ } }
     setNotes(mine.reviewer_notes || "");
     setRating(mine.overall_rating ?? 0);
-  }, [existingReviews, reviewerEmail]);
+  }, [existingReviews, reviewerEmail, callId]);
 
   const flaggedSet = useMemo(() => new Set(flags.map((f) => f.turn)), [flags]);
 

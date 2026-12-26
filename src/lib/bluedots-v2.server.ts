@@ -1,5 +1,6 @@
 // My Blue Dots V2 pilot: additive, read-only district extras. Never returns participant rows.
 import { blueDotsClient } from "./blue-dots-auth.server";
+import { rpcRollupRows } from "./rollup.server";
 import { loadCoordinatorQrs, type QrRow } from "./scoped-seekers.server";
 import { maskCoordinatorName } from "./mask-name";
 
@@ -64,7 +65,7 @@ export async function loadV2District(instance: string, scope: { from?: string | 
     if (lastKey) q = q.gt("action_id", lastKey);
     return q.order("action_id").limit(size);
   });
-  const armsP = db.rpc("get_bluedot_rollup", { p_instance: instance });
+  const armsP = rpcRollupRows(db, { p_instance: instance });
   const namesP = readAll<{ coordinator_org_id: string; coordinator_name_masked: string | null }>("coordinator_org_id", (lastKey, size) => {
     let q = db.from("bluedot_aggregators").select("coordinator_org_id,coordinator_name_masked").eq("instance", instance).not("coordinator_org_id", "is", null);
     if (lastKey) q = q.gt("coordinator_org_id", lastKey);

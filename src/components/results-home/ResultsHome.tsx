@@ -391,7 +391,7 @@ function LocationCaptured() {
             <th className="px-4 py-2 font-medium text-right">Landmark</th><th className="px-4 py-2 font-medium text-right">Any of these</th>
           </tr></thead>
           <tbody><tr className="border-t"><td colSpan={6} className="px-4 py-6 text-center text-sm text-muted-foreground">
-            No call-by-call records yet. These counts come from each call's captured answers, which fill in once the Raya call sync brings calls into this project (it has 0 calls today).
+            No call-by-call records yet. These counts come from each call's captured answers, which fill in once the Raya call sync brings calls into this project.
           </td></tr></tbody>
         </table>
       </div>

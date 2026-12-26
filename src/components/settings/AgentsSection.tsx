@@ -127,6 +127,7 @@ function ProgramAgents({ program }: { program: ProgramId }) {
                 variant="ghost"
                 size="sm"
                 disabled={refresh.isPending}
+                aria-label={`Re-check ${a.name || "agent"}`}
                 onClick={() => refresh.mutate(a.id)}
               >
                 {refresh.isPending && refresh.variables === a.id ? (
@@ -139,6 +140,7 @@ function ProgramAgents({ program }: { program: ProgramId }) {
                 variant="ghost"
                 size="sm"
                 disabled={remove.isPending}
+                aria-label={`Remove ${a.name || "agent"}`}
                 onClick={() => {
                   if (confirm(`Remove "${a.name || a.agent_id}"?`)) remove.mutate(a.id);
                 }}
@@ -242,9 +244,9 @@ function AddAgentDialog({
         </DialogHeader>
         <div className="space-y-3 pt-2">
           <div>
-            <Label>Program</Label>
+            <Label htmlFor="agent-program">Program</Label>
             <Select value={program} onValueChange={(v) => setProgram(v as ProgramId)}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger id="agent-program"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="kkb">KKB</SelectItem>
                 <SelectItem value="dkb">DKB</SelectItem>
@@ -252,8 +254,9 @@ function AddAgentDialog({
             </Select>
           </div>
           <div>
-            <Label>Agent id</Label>
+            <Label htmlFor="agent-id">Agent id</Label>
             <Input
+              id="agent-id"
               value={agentId}
               onChange={(e) => { setAgentId(e.target.value); setProbe(null); }}
               placeholder="e.g. 9c0a…-…-…"
@@ -261,8 +264,8 @@ function AddAgentDialog({
             />
           </div>
           <div>
-            <Label>Friendly name (optional)</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Defaults to the Raya agent's name" />
+            <Label htmlFor="agent-name">Friendly name (optional)</Label>
+            <Input id="agent-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Defaults to the Raya agent's name" />
           </div>
           {probe && (
             <div className={`rounded-md px-3 py-2 text-sm ${probe.ok ? "bg-brand-soft text-brand" : "bg-red-500/15 text-red-700 dark:text-red-400"}`}>

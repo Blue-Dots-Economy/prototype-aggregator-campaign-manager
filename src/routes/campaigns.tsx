@@ -23,7 +23,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { listProgramLiveBatches, getBatchLiveDetail, type LiveBatch } from "@/lib/raya-live.functions";
 import { useAuth } from "@/auth/context";
-import { isDistrictReadOnly } from "@/auth/permissions";
 import { rayaStopBatch } from "@/lib/raya.functions";
 import { exportBatchToStaging } from "@/lib/raya-export.functions";
 import { cn } from "@/lib/utils";
@@ -372,7 +371,6 @@ function Meta({ label, value, mono }: { label: ReactNode; value: string; mono?: 
 }
 function LiveBatchDetailDialog({ batch, program, onClose }: { batch: LiveBatch | null; program: "kkb"|"dkb"; onClose: () => void }) {
   const { session } = useAuth();
-  const readOnly = isDistrictReadOnly(session?.role);
   // Mirrors requireLaunch on the server: only admin and jfc may stop or export a batch.
   const canStop = session?.role === "admin" || session?.role === "jfc";
   const detailFn = useServerFn(getBatchLiveDetail);

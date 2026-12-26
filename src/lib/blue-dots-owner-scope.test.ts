@@ -32,12 +32,12 @@ beforeEach(() => {
   mocks.verify.mockResolvedValue({ payload: { email: "owner@example.com" } });
   mocks.actor.mockResolvedValue({ data: { role: "owner", district: "Ghaziabad", node_name: "org-a", active: true }, error: null });
   mocks.rpc.mockImplementation((name: string) => name === "get_bluedot_rollup"
-    ? Promise.resolve({ data: [arm("org-a", "arm-1"), arm("org-a", "arm-2"), arm("org-b", "arm-3")], error: null })
+    ? members([arm("org-a", "arm-1"), arm("org-a", "arm-2"), arm("org-b", "arm-3")])
     : members([]));
 });
 
-/** The member RPC is paged with .order().range(); slice `rows` the way PostgREST would. */
-function members(rows: Array<Record<string, unknown>>) {
+/** The member and rollup RPCs are paged with .order().range(); slice `rows` the way PostgREST would. */
+function members(rows: ReadonlyArray<object>) {
   const q = { order: () => q, range: async (from: number, to: number) => ({ data: rows.slice(from, to + 1), error: null }) };
   return q;
 }
@@ -68,6 +68,19 @@ describe("owner coordinator scope", () => {
     expect(out[2499]).toMatchObject({ id: "m2499", applications: 1, livePostings: 0 });
   });
 
+  it("pages the rollup RPC past PostgREST's 1,000-row cap and reports the newest update", async () => {
+    const arms = Array.from({ length: 2300 }, (_, i) => ({ ...arm("org-a", `arm-${i}`), updated_at: i === 1700 ? "2026-12-20T00:00:00Z" : "2026-12-13T00:00:00Z" }));
+    const ranges: number[][] = [];
+    mocks.rpc.mockImplementation(() => {
+      const q = { order: () => q, range: async (from: number, to: number) => { ranges.push([from, to]); return { data: arms.slice(from, to + 1), error: null }; } };
+      return q;
+    });
+    const out = await loadDistrictRollup("UP", "org-a");
+    expect(ranges).toEqual([[0, 999], [1000, 1999], [2000, 2999]]);
+    expect(out.available && out.orgs[0]?.coordinators).toHaveLength(2300);
+    expect(out).toMatchObject({ updatedAt: "2026-12-20T00:00:00Z" });
+  });
+
   it("rejects an unknown or foreign arm before the member RPC", async () => {
     await expect(loadArmMembers({ instance: "UP", aggregatorId: "org-a", coordinatorId: "arm-3", kind: "all" })).rejects.toThrow("Unauthorized coordinator scope");
     await expect(loadArmMembers({ instance: "UP", aggregatorId: "org-a", coordinatorId: "missing", kind: "all" })).rejects.toThrow("Unauthorized coordinator scope");
@@ -83,7 +96,8 @@ describe("owner coordinator scope", () => {
   });
 
   it("propagates rollup failures instead of reporting no rollup", async () => {
-    mocks.rpc.mockResolvedValue({ data: null, error: { message: "rollup unavailable" } });
+    const q = { order: () => q, range: async () => ({ data: null, error: { message: "rollup unavailable" } }) };
+    mocks.rpc.mockReturnValue(q);
     await expect(loadDistrictRollup("UP")).rejects.toThrow("rollup unavailable");
   });
 });

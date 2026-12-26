@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { Eye, EyeOff } from "lucide-react";
 import { Panel } from "@/components/Panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -91,6 +92,7 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
   const [open, setOpen] = useState(false);
   const [editingEmail, setEditingEmail] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY);
+  const [showPass, setShowPass] = useState(false);
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["app-users"] });
 
@@ -137,6 +139,7 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
   const openAdd = () => {
     setEditingEmail(null);
     setForm(EMPTY);
+    setShowPass(false);
     setOpen(true);
   };
 
@@ -153,6 +156,7 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
       password: "",
       active: u.active,
     });
+    setShowPass(false);
     setOpen(true);
   };
 
@@ -327,13 +331,26 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
             </div>
             <div className="sm:col-span-2">
               <Label htmlFor="u-pass" className="text-xs">Password</Label>
-              <Input
-                id="u-pass"
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-                className="mt-1"
-                placeholder={editingEmail ? "Leave blank to keep existing password" : "At least 8 characters"}
-              />
+              <div className="relative mt-1">
+                <Input
+                  id="u-pass"
+                  type={showPass ? "text" : "password"}
+                  autoComplete="new-password"
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  className="pr-10"
+                  placeholder={editingEmail ? "Leave blank to keep existing password" : "At least 8 characters"}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass((v) => !v)}
+                  aria-label={showPass ? "Hide password" : "Show password"}
+                  aria-pressed={showPass}
+                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground"
+                >
+                  {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
             <div className="sm:col-span-2 flex items-center gap-2">
               <Switch

@@ -2,10 +2,34 @@ import { blueDotsClient } from "./blue-dots-auth.server";
 import { rollupFromCounts, resolveAggregator, type ArmCounts, type DistrictRollup, type RollupMember } from "./rollup.model";
 export type { DistrictRollup, RollupOrg, RollupCoordinator, RollupMember, RollupStats, Lifecycle } from "./rollup.model";
 
+type RollupArgs = { p_instance: string; p_from?: string | null; p_to?: string | null; p_source?: string | null };
+
+/** All rows of get_bluedot_rollup. PostgREST caps an RPC result at 1,000 rows, so page it in a stable
+ *  (org_id, coordinator_org_id) order until a short page. Returns the first error unchanged, like a single call. */
+export async function rpcRollupRows(db: ReturnType<typeof blueDotsClient>, args: RollupArgs): Promise<{ data: ArmCounts[] | null; error: { message: string } | null }> {
+  const rows: ArmCounts[] = [];
+  // 200 pages = 200,000 rows: a stop if a server ever ignores .range().
+  for (let from = 0; from < 200_000; from += 1000) {
+    const { data, error } = await db.rpc("get_bluedot_rollup", args).order("org_id").order("coordinator_org_id").range(from, from + 999);
+    if (error) return { data: null, error };
+    const page = (data ?? []) as ArmCounts[];
+    rows.push(...page);
+    if (page.length < 1000) return { data: rows, error: null };
+  }
+  return { data: rows, error: null };
+}
+
+/** Newest updated_at across all arms, so "Data till" does not depend on row order. */
+export function latestUpdatedAt(rows: { updated_at?: string | null }[]): string | null {
+  let max: string | null = null;
+  for (const r of rows) if (r.updated_at && (!max || Date.parse(r.updated_at) > Date.parse(max))) max = r.updated_at;
+  return max;
+}
+
 async function readRollup(instance: string, from?: string | null, to?: string | null, source?: string | null) {
-  const { data, error } = await blueDotsClient(instance).rpc("get_bluedot_rollup", { p_instance: instance, p_from: from ?? null, p_to: to ?? null, p_source: source ?? null });
+  const { data, error } = await rpcRollupRows(blueDotsClient(instance), { p_instance: instance, p_from: from ?? null, p_to: to ?? null, p_source: source ?? null });
   if (error) throw new Error(error.message);
-  return (data ?? []) as ArmCounts[];
+  return data ?? [];
 }
 
 /** Verify combined owner/admin scopes against the same hierarchy used for display. */
@@ -21,7 +45,7 @@ export async function loadDistrictRollup(instance: string, aggregatorId?: string
   // An area-limited login keeps only its coordinators' arms, so organisation totals add up its own arms only.
   const area = areaCoords ? new Set(areaCoords) : null;
   const rows = area ? allRows.filter(r => area.has(r.coordinator_org_id)) : allRows;
-  const updatedAt = allRows[0]?.updated_at ?? null;
+  const updatedAt = latestUpdatedAt(allRows);
   if (!updatedAt) return { available: false };
   const all = rollupFromCounts(rows);
   const scoped = aggregatorId ? resolveAggregator(all, aggregatorId) : all;

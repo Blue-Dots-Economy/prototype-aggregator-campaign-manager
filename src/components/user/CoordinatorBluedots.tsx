@@ -114,8 +114,8 @@ export function CoordinatorBluedots({ coordName, district }: { coordName: string
       <div className="rounded-xl border bg-card">
         <div className="p-4 flex flex-wrap items-center gap-3 border-b">
           <div className="text-sm font-semibold">Participants</div>
-          <div className="relative ml-auto w-full sm:w-72"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search by ID…" className="pl-9 bg-muted/40 border-0" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
-          <Select value={lcFilter} onValueChange={setLcFilter}><SelectTrigger className="w-[150px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Status: All</SelectItem><SelectItem value="New">New</SelectItem><SelectItem value="Active">Active</SelectItem><SelectItem value="At Risk">At Risk</SelectItem><SelectItem value="Inactive">Inactive</SelectItem></SelectContent></Select>
+          <div className="relative ml-auto w-full sm:w-72"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input aria-label="Search participants by ID" placeholder="Search by ID…" className="pl-9 bg-muted/40 border-0" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+          <Select value={lcFilter} onValueChange={setLcFilter}><SelectTrigger className="w-[150px]" aria-label="Filter by status"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Status: All</SelectItem><SelectItem value="New">New</SelectItem><SelectItem value="Active">Active</SelectItem><SelectItem value="At Risk">At Risk</SelectItem><SelectItem value="Inactive">Inactive</SelectItem></SelectContent></Select>
           <div className="text-xs text-muted-foreground whitespace-nowrap">{fmtN(filtered.length)} loaded · {fmtN(realTotal)} total</div>
         </div>
         <MemberLoading loading={membersQ.isPending} error={membersQ.isError} retry={() => void membersQ.refetch()} />

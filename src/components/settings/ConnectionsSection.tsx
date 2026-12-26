@@ -69,13 +69,15 @@ export function ConnectionsSection() {
         description="The dashboard reads enabled sheets server-side via a Google service account. Share each sheet with the address below as a Viewer before connecting."
       >
         <div className="flex items-center gap-3 rounded-lg bg-muted/40 px-4 py-3 text-sm">
-          <code className="font-mono text-xs">{DEFAULT_SA_EMAIL}</code>
+          <code className="min-w-0 break-all font-mono text-xs">{DEFAULT_SA_EMAIL}</code>
           <Button
             variant="ghost"
             size="sm"
             onClick={() => {
-              navigator.clipboard.writeText(DEFAULT_SA_EMAIL);
-              toast.success("Service account email copied");
+              navigator.clipboard.writeText(DEFAULT_SA_EMAIL).then(
+                () => toast.success("Service account email copied"),
+                () => toast.error("Couldn't copy. Select the address and copy it by hand."),
+              );
             }}
           >
             <Copy className="mr-1 h-3.5 w-3.5" /> Copy
@@ -194,12 +196,14 @@ function ProgramConnections({ program }: { program: ProgramId }) {
             <div className="flex items-center gap-2">
               <Switch
                 checked={c.enabled}
+                aria-label={`${c.enabled ? "Disable" : "Enable"} ${c.name}`}
                 onCheckedChange={(v) => toggle.mutate({ id: c.id, enabled: v })}
               />
               <Button
                 variant="ghost"
                 size="sm"
                 disabled={refresh.isPending}
+                aria-label={`Re-check ${c.name}`}
                 onClick={() => refresh.mutate(c)}
               >
                 {refresh.isPending && refresh.variables?.id === c.id ? (
@@ -212,6 +216,7 @@ function ProgramConnections({ program }: { program: ProgramId }) {
               <Button
                 variant="ghost"
                 size="sm"
+                aria-label={`Remove ${c.name}`}
                 onClick={() => {
                   if (confirm(`Remove "${c.name}"?`)) remove.mutate(c.id);
                 }}
@@ -318,7 +323,7 @@ function TabPicker({
   }, [sheetId]);
 
   if (!sheetId) {
-    return <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Paste sheet URL first" disabled />;
+    return <Input aria-label="Tab" value={value} onChange={(e) => onChange(e.target.value)} placeholder="Paste sheet URL first" disabled />;
   }
   if (loading) {
     return (
@@ -330,7 +335,7 @@ function TabPicker({
   if (manual || err || !tabs || tabs.length === 0) {
     return (
       <div className="space-y-1">
-        <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Sheet1" disabled={disabled} />
+        <Input aria-label="Tab" value={value} onChange={(e) => onChange(e.target.value)} placeholder="Sheet1" disabled={disabled} />
         {err && <div className="text-xs text-red-600 break-all">{err}</div>}
         {tabs && tabs.length > 0 && (
           <button type="button" className="text-xs text-brand underline" onClick={() => setManual(false)}>
@@ -343,7 +348,7 @@ function TabPicker({
   return (
     <div className="space-y-1">
       <Select value={value} onValueChange={onChange} disabled={disabled}>
-        <SelectTrigger>
+        <SelectTrigger aria-label="Tab">
           <SelectValue placeholder="Pick a tab" />
         </SelectTrigger>
         <SelectContent>
@@ -416,12 +421,12 @@ function ConnectDialog({ program, onCreated }: { program: ProgramId; onCreated: 
         </DialogHeader>
         <div className="space-y-3 pt-2">
           <div>
-            <Label>Friendly name</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="KKB Day-8 Hubli" />
+            <Label htmlFor="conn-name">Friendly name</Label>
+            <Input id="conn-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="KKB Day-8 Hubli" />
           </div>
           <div>
-            <Label>Sheet URL or ID</Label>
-            <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" />
+            <Label htmlFor="conn-url">Sheet URL or ID</Label>
+            <Input id="conn-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" />
             {sheetId && url && (
               <div className="mt-1 text-xs text-muted-foreground font-mono">id: {sheetId}</div>
             )}
@@ -499,7 +504,7 @@ function EditConnectionDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="sm">
+        <Button variant="ghost" size="sm" aria-label={`Edit ${connection.name}`}>
           <Pencil className="h-4 w-4" />
         </Button>
       </DialogTrigger>
@@ -509,8 +514,8 @@ function EditConnectionDialog({
         </DialogHeader>
         <div className="space-y-3 pt-2">
           <div>
-            <Label>Friendly name</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} />
+            <Label htmlFor="conn-edit-name">Friendly name</Label>
+            <Input id="conn-edit-name" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="text-xs text-muted-foreground font-mono">
             id: {maskId(connection.sheet_id)}

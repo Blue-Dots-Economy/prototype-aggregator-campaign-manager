@@ -1,5 +1,6 @@
 // District dashboard read. Read-only; never returns names, mobiles or other participant details.
 import { blueDotsClient } from "./blue-dots-auth.server";
+import { latestUpdatedAt, rpcRollupRows } from "./rollup.server";
 import { readAll } from "./bluedots-v2.server";
 import { loadCoordinatorQrs } from "./scoped-seekers.server";
 import { coordinatorLabel } from "./mask-name";
@@ -37,7 +38,7 @@ async function readRaw() {
   // select("*"): the role column name differs between sources, so it is picked below.
   const postsP = readAll<Po>("item_id", (k, n) => { let q = db.from("bluedot_job_postings").select("*").eq("instance", instance); if (k) q = q.gt("item_id", k); return q.order("item_id").limit(n); }, 1000, 1000);
   const linksP = readAll<L>("link_id", (k, n) => { let q = db.from("bluedot_registration_links").select("*").eq("instance", instance); if (k) q = q.gt("link_id", k); return q.order("link_id").limit(n); }, 1000, 1000);
-  const armsP = db.rpc("get_bluedot_rollup", { p_instance: instance });
+  const armsP = rpcRollupRows(db, { p_instance: instance });
   const [users, profiles, posts, links, arms] = await Promise.all([usersP, profilesP, postsP, linksP, armsP]);
   if (arms.error) throw new Error("Couldn't load the aggregator list");
   const armRows = (arms.data ?? []) as { org_id: string; org_name: string | null; coordinator_org_id: string; coordinator_org_name: string | null; updated_at?: string | null }[];
@@ -169,5 +170,5 @@ export async function loadDistrictDashboard(login: Login): Promise<DistrictPaylo
     const info = raw.qrInfo.get(l.link_id);
     unit({ key: `qr:${l.link_id}`, label: info?.title ?? `QR · ${l.link_id.slice(-4)}`, level: "qr", parent: ci, url: info?.url });
   }
-  return { login, districts: districtsFor(login), dataTill: raw.armRows[0]?.updated_at ?? null, firstDay, warnings, places, units, roles, seekers, profiles, providers, posts };
+  return { login, districts: districtsFor(login), dataTill: latestUpdatedAt(raw.armRows), firstDay, warnings, places, units, roles, seekers, profiles, providers, posts };
 }

@@ -1244,7 +1244,7 @@ function UploadStep({
           <div className="max-h-72 overflow-auto rounded-md border">
             <Table>
               <TableHeader>
-                <TableRow>{parsed.headers.map((h) => <TableHead key={h} className="whitespace-nowrap text-xs">{h}</TableHead>)}</TableRow>
+                <TableRow>{parsed.headers.map((h, i) => <TableHead key={i} className="whitespace-nowrap text-xs">{h}</TableHead>)}</TableRow>
               </TableHeader>
               <TableBody>
                 {parsed.rows.slice(0, 20).map((r, i) => (

@@ -279,8 +279,8 @@ function QrDetailDialog({ qr, onClose }: { qr: QrRow | null; onClose: () => void
   const [img, setImg] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
+    setImg(null); // never show the previous QR while the new one renders
     if (qr?.url) QRCode.toDataURL(qr.url, { width: 320, margin: 2, errorCorrectionLevel: "M" }).then(d => { if (alive) setImg(d); }).catch(() => {});
-    else setImg(null);
     return () => { alive = false; };
   }, [qr?.url]);
   const pct = (n: number) => qr && qr.brought ? Math.round(n / qr.brought * 100) : 0;
