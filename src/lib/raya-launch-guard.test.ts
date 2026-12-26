@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  raya: vi.fn(), delay: vi.fn(), launch: vi.fn(), master: vi.fn(),
+  raya: vi.fn(), delay: vi.fn(), launch: vi.fn(), admin: vi.fn(), master: vi.fn(),
 }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -16,6 +16,7 @@ vi.mock("./raya-api", () => ({
 }));
 vi.mock("./write-auth.server", () => ({
   requireLaunch: mocks.launch,
+  requireAdmin: mocks.admin,
   requireSessionRead: vi.fn(async () => "admin@example.invalid"),
   requireWriteAccess: vi.fn(async () => "admin@example.invalid"),
 }));
@@ -57,6 +58,7 @@ const contact = { contact_name: "Test", contact_phone: "9876543210", country_cod
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.launch.mockResolvedValue("admin@example.invalid");
+  mocks.admin.mockResolvedValue("admin@example.invalid");
   mocks.delay.mockResolvedValue(undefined);
   mocks.raya.mockResolvedValue({ batchId: "batch-1", status: "started" });
 });

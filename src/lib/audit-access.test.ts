@@ -9,6 +9,7 @@ import { rayaCreateBatch, rayaStartBatch, rayaInitiateCall, rayaUpdateBatch, ray
 import { getBatchLiveDetail } from "./raya-live.functions";
 import * as master from "./master-cohort.functions";
 import { recordLaunchedBatch } from "./launched-batches.functions";
+import { dispatchVoiceCampaign, sendEmailCampaign } from "./campaign-manager.functions";
 import { setExportTarget } from "./raya-export.functions";
 beforeEach(() => { vi.resetAllMocks(); auth.launch.mockRejectedValue(new Error("Unauthorized")); auth.admin.mockRejectedValue(new Error("Unauthorized")); });
 describe("audit endpoint access", () => {
@@ -16,15 +17,26 @@ describe("audit endpoint access", () => {
     ["create", rayaCreateBatch, { agentId: "a", batchName: "b", contacts: [] }],
     ["start", rayaStartBatch, { batchId: "b" }],
     ["initiate", rayaInitiateCall, { agentId: "a", toNumber: "9876543210" }],
-    ["update", rayaUpdateBatch, { batchId: "b" }],
-    ["stop", rayaStopBatch, { batchId: "b" }],
     ["master create", master.createMasterBatch, { agentId: "a", batchName: "b", filters: { program: "kkb" } }],
     ["record", recordLaunchedBatch, { batchId: "b", program: "kkb" }],
+    ["voice campaign", dispatchVoiceCampaign, { itemIds: ["i"], content: { agent_id: "a" } }],
+    ["email campaign", sendEmailCampaign, { itemIds: ["i"], content: { subject: "s", body_markdown: "b" } }],
+  ] as const) it(`${name} requires admin before data or calls`, async () => {
+    await expect(fn({ data } as never)).rejects.toThrow("Unauthorized");
+    expect(auth.admin).toHaveBeenCalledOnce();
+    expect(auth.launch).not.toHaveBeenCalled();
+    expect(auth.raya).not.toHaveBeenCalled();
+  });
+  for (const [name, fn, data] of [
+    ["update", rayaUpdateBatch, { batchId: "b" }],
+    ["stop", rayaStopBatch, { batchId: "b" }],
     ["contacts", rayaGetBatchContacts, { batchId: "b" }],
     ["live detail", getBatchLiveDetail, { batchId: "b" }],
-  ] as const) it(`${name} requires launch access before data or calls`, async () => {
+  ] as const) it(`${name} keeps launch-role access before data or calls`, async () => {
     await expect(fn({ data } as never)).rejects.toThrow("Unauthorized");
-    expect(auth.launch).toHaveBeenCalledOnce(); expect(auth.raya).not.toHaveBeenCalled();
+    expect(auth.launch).toHaveBeenCalledOnce();
+    expect(auth.admin).not.toHaveBeenCalled();
+    expect(auth.raya).not.toHaveBeenCalled();
   });
   it("export target settings require admin", async () => {
     await expect(setExportTarget({ data: { program: "kkb", sheetUrlOrId: "invalid" } })).rejects.toThrow("Unauthorized");

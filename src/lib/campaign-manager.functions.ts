@@ -152,6 +152,8 @@ export const getCoordinatorSession = createServerFn({ method: "GET" }).handler(a
 export const dispatchVoiceCampaign = createServerFn({ method: "POST" })
   .inputValidator((d: { itemIds: string[]; content: { agent_id: string; batch_name?: string; variables?: string[]; schedule?: string; max_retries?: number; retry_after_hrs?: number; max_concurrent_calls?: number; selected_statuses?: string[] }; metadata?: CmMetadata; idempotencyKey?: string }) => d)
   .handler(async ({ data }) => {
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const key = data.idempotencyKey || crypto.randomUUID();
     return cmCampaignPost("/v1/campaign/voice", { item_ids: data.itemIds, metadata: data.metadata ?? [], content: data.content }, key);
   });
@@ -159,6 +161,8 @@ export const dispatchVoiceCampaign = createServerFn({ method: "POST" })
 export const sendEmailCampaign = createServerFn({ method: "POST" })
   .inputValidator((d: { itemIds: string[]; content: { subject: string; body_markdown: string; reply_to?: string }; metadata?: CmMetadata; idempotencyKey?: string }) => d)
   .handler(async ({ data }) => {
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const key = data.idempotencyKey || crypto.randomUUID();
     return cmCampaignPost("/v1/campaign/email", { item_ids: data.itemIds, metadata: data.metadata ?? [], content: data.content }, key);
   });

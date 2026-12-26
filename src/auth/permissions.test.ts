@@ -7,7 +7,7 @@ describe("read-only JFC", () => {
   }
   for (const path of ["/launch", "/cm-test"]) {
     it(`cannot open ${path}`, () => expect(canAccess("jfc_readonly", path)).toBe(false));
-    it(`preserves JFC access to ${path}`, () => expect(canAccess("jfc", path)).toBe(true));
+    it(`blocks JFC access to ${path}`, () => expect(canAccess("jfc", path)).toBe(false));
   }
   for (const path of ["/campaign-requests", "/request-campaign"]) {
     it(`no role can open ${path}`, () => {

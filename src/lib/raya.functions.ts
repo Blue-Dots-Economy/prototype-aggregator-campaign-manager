@@ -30,8 +30,8 @@ export const rayaCreateBatch = createServerFn({ method: "POST" })
     },
   )
   .handler(async ({ data }) => {
-    const { requireLaunch } = await import("./write-auth.server");
-    await requireLaunch();
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const { createRayaBatch } = await import("./raya-launch.server");
     return createRayaBatch(data);
   });
@@ -60,8 +60,8 @@ export const rayaStartBatch = createServerFn({ method: "POST" })
     },
   )
   .handler(async ({ data }) => {
-    const { requireLaunch } = await import("./write-auth.server");
-    await requireLaunch();
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const { startRayaBatch } = await import("./raya-launch.server");
     return startRayaBatch(data);
   });
@@ -297,8 +297,8 @@ export const rayaInitiateCall = createServerFn({ method: "POST" })
     },
   )
   .handler(async ({ data }) => {
-    const { requireLaunch } = await import("./write-auth.server");
-    await requireLaunch();
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const { assertRayaLaunchAllowed } = await import("./raya-launch.server");
     await assertRayaLaunchAllowed({
       agentId: data.agentId,

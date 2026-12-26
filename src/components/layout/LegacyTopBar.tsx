@@ -17,7 +17,7 @@ export function LegacyTopBar() {
   const { config } = useProgram();
   const { session } = useAuth();
   // The Results pilot login sees only /results, so no launch buttons.
-  const canDirectLaunch = (session?.role === "admin" || session?.role === "jfc") && !isResultsPilot(session?.email);
+  const canDirectLaunch = session?.role === "admin" && !isResultsPilot(session?.email);
   const readOnly = isDistrictReadOnly(session?.role) || session?.role === "voicera";
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isUserOverview = pathname === "/user-level-analysis";

@@ -53,8 +53,8 @@ export const previewMasterCohort = createServerFn({ method: "POST" })
 export const createMasterBatch = createServerFn({ method: "POST" })
   .inputValidator((d: { filters: MasterFilters; agentId: string; batchName: string }) => d)
   .handler(async ({ data }) => {
-    const { requireLaunch } = await import("./write-auth.server");
-    await requireLaunch();
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     if (!data.agentId) throw new Error("Missing agent id.");
     if (!data.batchName) throw new Error("Missing batch name.");
     const { assertRayaLaunchAllowed } = await import("./raya-launch.server");

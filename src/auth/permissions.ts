@@ -4,7 +4,7 @@ import type { Role } from "@/auth/context";
 export const ROLE_ROUTES: Record<Role, string[]> = {
   admin: ["*"],
   voicera: ["/", "/review"],
-  jfc: ["/user-level-analysis", "/", "/campaigns", "/review", "/launch", "/ecosystem-view", "/cm-test"],
+  jfc: ["/user-level-analysis", "/", "/campaigns", "/review", "/ecosystem-view"],
   jfc_readonly: ["/user-level-analysis", "/", "/campaigns", "/review", "/ecosystem-view"],
   // UP partners: all UP data, read-only, same pages as read-only JFC.
   hhh: ["/user-level-analysis", "/", "/campaigns", "/review"],

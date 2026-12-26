@@ -36,6 +36,9 @@ describe("shell", () => {
     expect(render("admin", "a@b.org", "/")).not.toContain("blue-dots-logo");
   });
   it("other admin still has the old menu items", () => { const html = render("admin", "a@b.org", "/campaigns"); for (const l of ['href="/campaigns"', 'href="/review"', 'href="/launch"', 'href="/settings"', 'href="/user-level-analysis"']) expect(html, l).toContain(l); expect(html).toContain("Campaign Overview"); });
+  it("JFC does not see launch links", () => {
+    expect(render("jfc", "jfc@example.org", "/campaigns")).not.toContain('href="/launch"');
+  });
   it("explanations only inside the pilot context", () => {
     const el = (v: boolean) => renderToString(<ExplainContext.Provider value={v}><MetricCard term="pickup-rate" value={5} /><PageHeader title="T" purpose="PURPOSE" sources={["raya"]} legacy={<h1>OLD</h1>} /><TermLabel id="pickup-rate" /></ExplainContext.Provider>);
     const off = el(false), on = el(true);

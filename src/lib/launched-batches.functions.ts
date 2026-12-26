@@ -23,8 +23,8 @@ export const recordLaunchedBatch = createServerFn({ method: "POST" })
     },
   )
   .handler(async ({ data }) => {
-    const { requireLaunch } = await import("./write-auth.server");
-    await requireLaunch();
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const { saveLaunchedBatch } = await import("./launched-batches.server");
     return saveLaunchedBatch(data);
   });

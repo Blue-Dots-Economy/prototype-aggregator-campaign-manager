@@ -175,7 +175,7 @@ export function LegacyMobileNav() {
     )
       .flatMap((item) => {
         if (item.to !== "/launch") return [item];
-        if (role === "admin" || role === "jfc") return [item];
+        if (role === "admin") return [item];
         return [];
       })
       .map((item) => ({
