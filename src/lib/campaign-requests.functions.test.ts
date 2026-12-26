@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ eq: vi.fn(), update: vi.fn() }));
+const mocks = vi.hoisted(() => ({ eq: vi.fn(), update: vi.fn(), select: vi.fn(), email: "admin@example.com", requireAdmin: vi.fn(async () => "admin@example.com"), requireSessionRead: vi.fn(async () => "x") }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
     let validate = (d: unknown) => d;
@@ -11,12 +11,49 @@ vi.mock("@tanstack/react-start", () => ({
     return builder;
   },
 }));
-vi.mock("./write-auth.server", () => ({ requireAdmin: vi.fn(async () => "admin@example.com"), requireWriteAccess: vi.fn(async () => "jfc@example.com") }));
+vi.mock("./write-auth.server", () => ({
+  requireAdmin: mocks.requireAdmin,
+  requireWriteAccess: vi.fn(async () => "jfc@example.com"),
+  requireSessionRead: mocks.requireSessionRead,
+  verifySessionEmail: vi.fn(async () => mocks.email),
+}));
 vi.mock("@/lib/db.server", () => ({
-  sbForAuth: () => ({ from: () => ({ update: mocks.update }) }),
+  sbForAuth: () => ({ from: () => ({ update: mocks.update, select: mocks.select }) }),
 }));
 
-import { setCampaignRequestStatus, submitCampaignRequest } from "./campaign-requests.functions";
+import { listCampaignRequests, setCampaignRequestStatus, submitCampaignRequest } from "./campaign-requests.functions";
+
+describe("listCampaignRequests", () => {
+  const all = Array.from({ length: 2300 }, (_, i) => ({ id: `r${i}` }));
+  function mockRows() {
+    const q = { order: () => q, eq: () => q, range: async (from: number, to: number) => ({ data: all.slice(from, to + 1), error: null }) };
+    mocks.select.mockReturnValue(q);
+  }
+
+  it("lets an admin read every request, paged past PostgREST's 1,000-row cap", async () => {
+    mockRows();
+    mocks.email = "admin@example.com";
+    const rows = await listCampaignRequests({ data: {} });
+    expect(rows).toHaveLength(2300);
+    expect(mocks.requireAdmin).toHaveBeenCalled();
+  });
+
+  it("lets the Results pilot read without admin, checked on the signed session email", async () => {
+    mockRows();
+    mocks.requireAdmin.mockClear();
+    mocks.email = "Gaurav.Khandelwal@ekstepplus.org";
+    await expect(listCampaignRequests({ data: {} })).resolves.toHaveLength(2300);
+    expect(mocks.requireAdmin).not.toHaveBeenCalled();
+    expect(mocks.requireSessionRead).toHaveBeenCalled();
+  });
+
+  it("refuses any other read role", async () => {
+    mockRows();
+    mocks.email = "jfc@example.com";
+    mocks.requireAdmin.mockRejectedValueOnce(new Error("Unauthorized"));
+    await expect(listCampaignRequests({ data: {} })).rejects.toThrow("Unauthorized");
+  });
+});
 
 describe("campaign request status transitions", () => {
   it("updates only a pending request so it cannot be approved twice", async () => {

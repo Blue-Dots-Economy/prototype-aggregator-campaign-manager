@@ -21,9 +21,11 @@ export function setConcurrencyCap(n: number) {
 }
 
 export function useConcurrencyCap(): number {
-  const [v, setV] = useState<number>(() => getConcurrencyCap());
+  // Start from the default so server and first client render match; read localStorage after mount.
+  const [v, setV] = useState<number>(CONCURRENCY_CAP_DEFAULT);
   useEffect(() => {
     const onChange = () => setV(getConcurrencyCap());
+    onChange();
     window.addEventListener("rozgar:cap", onChange);
     window.addEventListener("storage", onChange);
     return () => {

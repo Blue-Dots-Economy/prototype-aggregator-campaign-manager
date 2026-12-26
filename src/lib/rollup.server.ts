@@ -39,7 +39,16 @@ export async function loadArmMembers(input: { instance: string; aggregatorId?: s
   const aggregatorId = input.aggregatorId && input.coordinatorId
     ? await assertCoordinatorInAggregator(input.instance, input.aggregatorId, input.coordinatorId)
     : input.aggregatorId ?? null;
-  const { data, error } = await blueDotsClient(input.instance).rpc("get_bluedot_members", { p_instance: input.instance, p_org_id: aggregatorId, p_coordinator_id: input.coordinatorId ?? null, p_kind: input.kind });
-  if (error) throw new Error("Couldn't load participants");
-  return (data ?? []).map((m: { id: string; joined: string; kind: "seeker" | "provider"; applications: number; live_postings: number; lifecycle: RollupMember["lifecycle"] }) => ({ id: m.id, joined: m.joined, kind: m.kind, applications: Number(m.applications), livePostings: Number(m.live_postings), lifecycle: m.lifecycle }));
+  const client = blueDotsClient(input.instance);
+  const args = { p_instance: input.instance, p_org_id: aggregatorId, p_coordinator_id: input.coordinatorId ?? null, p_kind: input.kind };
+  const data: Array<{ id: string; joined: string; kind: "seeker" | "provider"; applications: number; live_postings: number; lifecycle: RollupMember["lifecycle"] }> = [];
+  // PostgREST caps the RPC result at 1,000 rows: page it with a stable (kind, id) order until an empty page.
+  for (let from = 0; ; ) {
+    const { data: page, error } = await client.rpc("get_bluedot_members", args).order("kind").order("id").range(from, from + 999);
+    if (error) throw new Error("Couldn't load participants");
+    if (!page || page.length === 0) break;
+    data.push(...page);
+    from += page.length;
+  }
+  return data.map((m) => ({ id: m.id, joined: m.joined, kind: m.kind, applications: Number(m.applications), livePostings: Number(m.live_postings), lifecycle: m.lifecycle }));
 }

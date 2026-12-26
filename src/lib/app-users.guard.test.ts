@@ -8,14 +8,16 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 
 const rpc = vi.hoisted(() => vi.fn(async () => ({ error: null })));
+const guardUsers = vi.hoisted(() => ({ list: [{ email: "me@x.org", role: "admin", active: true }] }));
+const update = vi.hoisted(() => vi.fn(() => ({ eq: async () => ({ error: null }) })));
 vi.mock("./write-auth.server", () => ({ requireAdmin: async () => "me@x.org" }));
 vi.mock("@/lib/db.server", () => ({ sbForAuth: () => ({
-  rpc, from: () => ({ select: () => Object.assign(Promise.resolve({ data: [{ email: "me@x.org", role: "admin", active: true }], error: null }), {
+  rpc, from: () => ({ update, select: () => Object.assign(Promise.resolve({ data: guardUsers.list, error: null }), {
     eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
   }) }),
 }) }));
 
-import { assertAdminChangeAllowed, assertPasswordRule, upsertAppUser } from "./app-users.functions";
+import { assertAdminChangeAllowed, assertPasswordRule, setAppUserActive, upsertAppUser } from "./app-users.functions";
 
 const users = [
   { email: "me@x.org", role: "admin", active: true },
@@ -83,5 +85,18 @@ describe("upsertAppUser", () => {
   it("trims the email but keeps its case", async () => {
     await upsertAppUser({ data: { user: { email: "  New@X.org ", role: "jfc", password: "12345678" } } } as never);
     expect(rpc).toHaveBeenCalledWith("upsert_app_user", expect.objectContaining({ _email: "New@X.org", _role: "jfc" }));
+  });
+});
+
+describe("last active admin guard on the server paths", () => {
+  it("refuses deactivating or demoting the last active admin, whatever the email case", async () => {
+    guardUsers.list = [{ email: "me@x.org", role: "user", active: true }, { email: "Last@X.org", role: "admin", active: true }];
+    rpc.mockClear();
+    await expect(upsertAppUser({ data: { user: { email: "last@x.org", role: "admin", active: false, password: "12345678" } } } as never)).rejects.toThrow(/no active admin/);
+    await expect(upsertAppUser({ data: { user: { email: "LAST@x.org", role: "jfc", active: true, password: "12345678" } } } as never)).rejects.toThrow(/no active admin/);
+    await expect(setAppUserActive({ data: { email: "last@X.ORG", active: false } } as never)).rejects.toThrow(/no active admin/);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    guardUsers.list = [{ email: "me@x.org", role: "admin", active: true }];
   });
 });

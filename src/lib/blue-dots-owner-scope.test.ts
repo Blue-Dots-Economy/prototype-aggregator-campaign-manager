@@ -31,10 +31,16 @@ beforeEach(() => {
   vi.stubEnv("NEW_SUPABASE_SERVICE_ROLE_KEY", "test-only");
   mocks.verify.mockResolvedValue({ payload: { email: "owner@example.com" } });
   mocks.actor.mockResolvedValue({ data: { role: "owner", district: "Ghaziabad", node_name: "org-a", active: true }, error: null });
-  mocks.rpc.mockImplementation(async (name: string) => name === "get_bluedot_rollup"
-    ? { data: [arm("org-a", "arm-1"), arm("org-a", "arm-2"), arm("org-b", "arm-3")], error: null }
-    : { data: [], error: null });
+  mocks.rpc.mockImplementation((name: string) => name === "get_bluedot_rollup"
+    ? Promise.resolve({ data: [arm("org-a", "arm-1"), arm("org-a", "arm-2"), arm("org-b", "arm-3")], error: null })
+    : members([]));
 });
+
+/** The member RPC is paged with .order().range(); slice `rows` the way PostgREST would. */
+function members(rows: Array<Record<string, unknown>>) {
+  const q = { order: () => q, range: async (from: number, to: number) => ({ data: rows.slice(from, to + 1), error: null }) };
+  return q;
+}
 
 describe("owner coordinator scope", () => {
   it("keeps the verified owner scope without querying the obsolete table", async () => {
@@ -52,6 +58,14 @@ describe("owner coordinator scope", () => {
   it("supports an owner registered by arm ID and verifies membership before member reads", async () => {
     await loadArmMembers({ instance: "UP", aggregatorId: "arm-1", coordinatorId: "arm-2", kind: "all" });
     expect(mocks.rpc).toHaveBeenCalledWith("get_bluedot_members", { p_instance: "UP", p_org_id: "org-a", p_coordinator_id: "arm-2", p_kind: "all" });
+  });
+
+  it("pages the member RPC past PostgREST's 1,000-row cap", async () => {
+    const rows = Array.from({ length: 2500 }, (_, i) => ({ id: `m${i}`, joined: "2026-12-01", kind: "seeker", applications: 1, live_postings: 0, lifecycle: "active" }));
+    mocks.rpc.mockImplementation(() => members(rows));
+    const out = await loadArmMembers({ instance: "UP", aggregatorId: "org-a", kind: "all" });
+    expect(out).toHaveLength(2500);
+    expect(out[2499]).toMatchObject({ id: "m2499", applications: 1, livePostings: 0 });
   });
 
   it("rejects an unknown or foreign arm before the member RPC", async () => {

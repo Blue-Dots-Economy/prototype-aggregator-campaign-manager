@@ -101,6 +101,19 @@ describe("KKB master-sheet sync", () => {
     ]);
   });
 
+  it("stores a blank call duration as null and keeps a real 0", async () => {
+    limit.mockResolvedValue({ data: [
+      { id: 1, call_duration_seconds: null },
+      { id: 2, call_duration_seconds: " " },
+      { id: 3, call_duration_seconds: 0 },
+      { id: 4, call_duration_seconds: "1,200" },
+    ], error: null });
+    await performMastersheetSync({ source: "KA" });
+    const rows = rowUpsert.mock.calls[0]?.[0] as Array<{ call_duration_seconds: number | null; data: { call_duration_seconds: number | null } }>;
+    expect(rows.map((r) => r.call_duration_seconds)).toEqual([null, null, 0, 1200]);
+    expect(rows.map((r) => r.data.call_duration_seconds)).toEqual([null, null, 0, 1200]);
+  });
+
   it("retries without an optional column the source sheet lacks", async () => {
     limit
       .mockResolvedValueOnce({ data: null, error: { message: "column kkb_mastersheet.primary_topic does not exist" } })

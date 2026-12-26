@@ -52,6 +52,12 @@ function asNum(v: unknown): number {
   const n = Number(String(v).replace(/[,%]/g, ""));
   return Number.isFinite(n) ? n : 0;
 }
+/** Blank or unparseable cell = null (as the Sheets sync stores it); a real 0 stays 0. */
+function asNumOrNull(v: unknown): number | null {
+  if (v == null || String(v).trim() === "") return null;
+  const n = Number(String(v).replace(/[,%]/g, ""));
+  return Number.isFinite(n) ? n : null;
+}
 function asArr(v: unknown): unknown[] {
   if (Array.isArray(v)) return v;
   if (v == null) return [];
@@ -101,7 +107,7 @@ function mapMaster(m: Record<string, unknown>, src: Source, nowIso: string) {
     language: String(m.bot_language ?? ""),
     call_id: callId,
     phone: String(m.phone ?? m.phone_number ?? ""),
-    call_duration_seconds: asNum(m.call_duration_seconds),
+    call_duration_seconds: asNumOrNull(m.call_duration_seconds),
     call_datetime_ist: "",
     call_outcome: String(m.call_outcome ?? ""),
     call_answered: asBool(m.call_answered),
@@ -149,7 +155,7 @@ function mapMaster(m: Record<string, unknown>, src: Source, nowIso: string) {
     campaign_type: String(m.campaign_name ?? ""),
     language: String(m.bot_language ?? ""),
     phone: String(m.phone ?? m.phone_number ?? ""),
-    call_duration_seconds: Number.isFinite(asNum(m.call_duration_seconds)) ? asNum(m.call_duration_seconds) : null,
+    call_duration_seconds: asNumOrNull(m.call_duration_seconds),
     applications_count: Number.isFinite(asNum(m.applications_count)) ? asNum(m.applications_count) : null,
     data,
   };

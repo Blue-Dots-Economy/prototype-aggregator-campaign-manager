@@ -5,7 +5,7 @@ export interface CalledBefore { phone: string; batchId: string; at: string }
 
 const PAGE = 1000;
 const CHUNK = 500;
-const ID_CHUNK = 200; // keeps the .in() URL short even with 5,000 recent batches
+const ID_CHUNK = 200; // keeps the .in() URL short however many recent batches there are
 
 export async function findCalledBefore(phones: string[], days = 7, now = new Date()): Promise<CalledBefore[]> {
   if (!phones.length || !process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return [];
@@ -13,14 +13,21 @@ export async function findCalledBefore(phones: string[], days = 7, now = new Dat
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const since = new Date(now.getTime() - days * 86_400_000).toISOString();
-  const { data: batches, error } = await c
-    .from("launched_batches")
-    .select("batch_id,created_at")
-    .gte("created_at", since)
-    // shortcut: one capped read of recent batches; page it if a week ever holds more than 5,000 launches.
-    .limit(5000);
-  if (error) throw new Error(error.message);
-  const when = new Map((batches ?? []).map((b) => [String(b.batch_id), String(b.created_at)]));
+  const when = new Map<string, string>();
+  // PostgREST caps a read at 1,000 rows: page with a stable order until an empty page.
+  for (let from = 0; ; ) {
+    const { data: batches, error } = await c
+      .from("launched_batches")
+      .select("batch_id,created_at")
+      .gte("created_at", since)
+      .order("created_at")
+      .order("batch_id")
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(error.message);
+    for (const b of batches ?? []) when.set(String(b.batch_id), String(b.created_at));
+    if (!batches || batches.length === 0) break;
+    from += batches.length;
+  }
   if (!when.size) return [];
   const ids = [...when.keys()];
   const latest = new Map<string, CalledBefore>();

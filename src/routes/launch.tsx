@@ -908,9 +908,9 @@ function LaunchWizard() {
                 <Field label="Cohort intent" value={cohortIntent === "drive" ? "Drive Applications" : "Fill Missing Information"} />
                 <Field label="Cohort filter" value={cohortIntent === "drive" ? profileStatuses.join(", ") : `Confidence ${confidenceBand}`} />
               </>
-            ) : (
+            ) : source === "upload" ? (
               <Field label="File" value={file?.name ?? "—"} />
-            )}
+            ) : null}
             <Field label="Region" value={launchRegion} />
             <Field label="Language" value={regionInfo.language || "—"} />
             <Field label="City campaign" value={regionInfo.city || "—"} />
@@ -918,7 +918,7 @@ function LaunchWizard() {
             <Field label="Campaign date" value={campaignDate} />
             <Field label="Campaign type" value={campaignType} />
             <Field label="Contacts" value={source === "cohort" ? String(cohortContacts.length) : source === "pick" ? String(pickCount) : `${uploadRows.length} of ${report?.total ?? 0}`} />
-            <Field label="Will skip" value={String((report?.invalid ?? 0) + (report?.valid ?? 0) - uploadRows.length)} />
+            {source === "upload" && <Field label="Will skip" value={String((report?.invalid ?? 0) + (report?.valid ?? 0) - uploadRows.length)} />}
             <Field label="Days" value={dayLabels(schedule.days)} />
             <Field label="Time window" value={`${schedule.startTime}–${schedule.endTime}`} />
             <Field label="Timezone" value={schedule.timezone} />
@@ -1065,7 +1065,7 @@ function LaunchWizard() {
               </AlertDialogContent>
             </AlertDialog>
             {launchError && (
-              <div className="rounded-md bg-red-500/15 text-red-700 dark:text-red-400 px-3 py-2 text-sm flex items-start gap-2">
+              <div role="alert" className="rounded-md bg-red-500/15 text-red-700 dark:text-red-400 px-3 py-2 text-sm flex items-start gap-2">
                 <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
                 <div className="whitespace-pre-line">{launchError}</div>
               </div>
@@ -1184,7 +1184,7 @@ function UploadStep({
           <div className="rounded-lg border bg-card p-3">
             <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Region from file name (check it)</div>
             <Select value={region} onValueChange={setRegion}>
-              <SelectTrigger className="h-8"><SelectValue placeholder="Pick the region" /></SelectTrigger>
+              <SelectTrigger className="h-8" aria-label="Region"><SelectValue placeholder="Pick the region" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="GZB">GZB · Hindi · Ghaziabad</SelectItem>
               </SelectContent>

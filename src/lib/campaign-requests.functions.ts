@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { isResultsPilot } from "@/auth/permissions";
 
 async function sb() {
   const { sbForAuth } = await import("@/lib/db.server");
@@ -73,17 +74,32 @@ export const submitCampaignRequest = createServerFn({ method: "POST" })
 export const listCampaignRequests = createServerFn({ method: "GET" })
   .inputValidator((data: { status?: string; program?: string }) => data)
   .handler(async ({ data }) => {
-    const { requireSessionRead } = await import("./write-auth.server");
-    await requireSessionRead();
+    // Every city's requests (with requester emails): admins and the Results pilot only.
+    const { requireAdmin, requireSessionRead, verifySessionEmail } = await import("./write-auth.server");
+    let email: string;
+    try { email = await verifySessionEmail(); } catch { throw new Error("Unauthorized"); }
+    if (isResultsPilot(email)) await requireSessionRead();
+    else await requireAdmin();
     const client = await sb();
-    let q = client.from("campaign_requests")
-      .select("id,created_at,updated_at,program,agent_id,agent_name,batch_name,campaign_day,campaign_date,campaign_type,region,language,city_campaign,channel,source,cohort_intent,cohort_filters,contact_count,schedule,concurrency,max_retries,retry_after_hrs,selected_statuses,requested_by,status,reviewer_email,batch_id,decline_reason,note")
-      .order("created_at", { ascending: false });
-    if (data?.status) q = q.eq("status", data.status);
-    if (data?.program) q = q.eq("program", data.program);
-    const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
-    return rows ?? [];
+    const readPage = (from: number) => {
+      let q = client.from("campaign_requests")
+        .select("id,created_at,updated_at,program,agent_id,agent_name,batch_name,campaign_day,campaign_date,campaign_type,region,language,city_campaign,channel,source,cohort_intent,cohort_filters,contact_count,schedule,concurrency,max_retries,retry_after_hrs,selected_statuses,requested_by,status,reviewer_email,batch_id,decline_reason,note")
+        .order("created_at", { ascending: false })
+        .order("id");
+      if (data?.status) q = q.eq("status", data.status);
+      if (data?.program) q = q.eq("program", data.program);
+      return q.range(from, from + 999);
+    };
+    const rows: NonNullable<Awaited<ReturnType<typeof readPage>>["data"]> = [];
+    // PostgREST caps a read at 1,000 rows: page with a stable order until an empty page.
+    for (let from = 0; ; ) {
+      const { data: page, error } = await readPage(from);
+      if (error) throw new Error(error.message);
+      if (!page || page.length === 0) break;
+      rows.push(...page);
+      from += page.length;
+    }
+    return rows;
   });
 
 export const updateCampaignRequest = createServerFn({ method: "POST" })

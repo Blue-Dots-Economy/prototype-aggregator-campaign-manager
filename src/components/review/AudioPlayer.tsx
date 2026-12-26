@@ -38,6 +38,22 @@ export function AudioPlayer({ src, companyName, duration, datetime }: AudioPlaye
     return SPEEDS.includes(v) ? v : 1;
   });
   const [speedOpen, setSpeedOpen] = useState(false);
+  const speedMenuRef = useRef<HTMLDivElement | null>(null);
+
+  // Close the speed menu on an outside click or Escape.
+  useEffect(() => {
+    if (!speedOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!speedMenuRef.current?.contains(e.target as Node)) setSpeedOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSpeedOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [speedOpen]);
 
   useEffect(() => {
     const a = audioRef.current;
@@ -125,7 +141,7 @@ export function AudioPlayer({ src, companyName, duration, datetime }: AudioPlaye
           {fmt(current)} / {fmt(dur)}
         </span>
 
-        <div className="relative">
+        <div ref={speedMenuRef} className="relative">
           <button
             type="button"
             onClick={() => setSpeedOpen((v) => !v)}

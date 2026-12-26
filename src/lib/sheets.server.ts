@@ -94,7 +94,7 @@ export async function readStagingCallIds(
   }
 
   const tabPrefix = quoteTab(tab);
-  const headerUrl = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${tabPrefix}A1:ZZ1`;
+  const headerUrl = valuesUrl(sheetId, `${tabPrefix}A1:ZZ1`);
   const headerRes = await fetch(headerUrl, { headers: { authorization: `Bearer ${token}` } });
   if (!headerRes.ok) throw new Error(`Sheets header read failed (${headerRes.status})`);
   const headerJson = (await headerRes.json()) as { values?: string[][] };
@@ -104,7 +104,7 @@ export async function readStagingCallIds(
   const callIdCol = norm.indexOf("call_id");
   if (callIdCol < 0) return { existing: new Set(), rowByCallId: new Map(), hasHeaders: true, headers };
   const letter = colLetter(callIdCol);
-  const colUrl = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${tabPrefix}${letter}2:${letter}200000`;
+  const colUrl = valuesUrl(sheetId, `${tabPrefix}${letter}2:${letter}200000`);
   const colRes = await fetch(colUrl, { headers: { authorization: `Bearer ${token}` } });
   if (!colRes.ok) throw new Error(`Sheets call_id read failed (${colRes.status})`);
   const colJson = (await colRes.json()) as { values?: unknown[][] };
@@ -132,7 +132,7 @@ export async function writeStagingHeaders(
   const token = await getAccessToken(RW_SCOPE);
   const tabPrefix = quoteTab(tab);
   const endCol = colLetter(headers.length - 1);
-  const clearUrl = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${tabPrefix}A1:ZZ1:clear`;
+  const clearUrl = valuesUrl(sheetId, `${tabPrefix}A1:ZZ1`) + `:clear`;
   const clearRes = await fetch(clearUrl, {
     method: "POST",
     headers: {
@@ -146,7 +146,7 @@ export async function writeStagingHeaders(
     throw new Error(`Sheets header clear failed (${clearRes.status}): ${text.slice(0, 300)}`);
   }
   const url =
-    `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${tabPrefix}A1:${endCol}1` +
+    valuesUrl(sheetId, `${tabPrefix}A1:${endCol}1`) +
     `?valueInputOption=RAW`;
   const res = await fetch(url, {
     method: "PUT",
@@ -173,7 +173,7 @@ export async function appendStagingRows(
   const tabPrefix = quoteTab(tab);
   // append to A1 — the API finds the next empty row in the table.
   const url =
-    `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${tabPrefix}A1:append` +
+    valuesUrl(sheetId, `${tabPrefix}A1`) + `:append` +
     `?valueInputOption=RAW&insertDataOption=INSERT_ROWS`;
   const res = await fetch(url, {
     method: "POST",
@@ -236,6 +236,11 @@ function colLetter(i: number): string {
     n = Math.floor((n - 1) / 26);
   }
   return s;
+}
+
+/** A values URL; the range is encoded so tab names with # ? / % & or spaces reach the right tab. */
+export function valuesUrl(sheetId: string, range: string): string {
+  return `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encodeURIComponent(range)}`;
 }
 
 function quoteTab(tab: string): string {
@@ -306,7 +311,7 @@ async function readSheetForTab(
 ): Promise<SheetReadResult> {
 
   const tabPrefix = quoteTab(tab);
-  const headerUrl = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${tabPrefix}A1:ZZ1`;
+  const headerUrl = valuesUrl(sheetId, `${tabPrefix}A1:ZZ1`);
   const headerRes = await fetch(headerUrl, { headers: { authorization: `Bearer ${token}` } });
   if (!headerRes.ok) {
     const text = await headerRes.text();
@@ -373,7 +378,7 @@ async function readSheetForTab(
 export async function getSheetRowCount(sheetId: string, tab: string): Promise<number> {
   const token = await getAccessToken();
   const tabPrefix = quoteTab(tab);
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${tabPrefix}A2:A200000?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE`;
+  const url = valuesUrl(sheetId, `${tabPrefix}A2:A200000`) + `?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE`;
   const res = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
   if (!res.ok) return 0;
   const data = (await res.json()) as { values?: unknown[][] };
@@ -471,7 +476,7 @@ export async function getCallDetail(
   }
   const tabPrefix = quoteTab(tab);
 
-  const headerUrl = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${tabPrefix}A1:ZZ1`;
+  const headerUrl = valuesUrl(sheetId, `${tabPrefix}A1:ZZ1`);
   let headerRes = await fetch(headerUrl, { headers: { authorization: `Bearer ${token}` } });
   if (!headerRes.ok) {
     const text = await headerRes.text();
@@ -480,7 +485,7 @@ export async function getCallDetail(
       if (tabs.length === 0) throw new Error("Spreadsheet has no tabs");
       tab = tabs[0];
       headerRes = await fetch(
-        `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${quoteTab(tab)}A1:ZZ1`,
+        valuesUrl(sheetId, `${quoteTab(tab)}A1:ZZ1`),
         { headers: { authorization: `Bearer ${token}` } },
       );
       if (!headerRes.ok) throw new Error(`Sheets read failed (${headerRes.status})`);
@@ -496,7 +501,7 @@ export async function getCallDetail(
 
   const prefix2 = quoteTab(tab);
   const idColLetter = colLetter(callIdCol);
-  const colUrl = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${prefix2}${idColLetter}2:${idColLetter}200000?valueRenderOption=FORMATTED_VALUE`; // as sync stored it
+  const colUrl = valuesUrl(sheetId, `${prefix2}${idColLetter}2:${idColLetter}200000`) + `?valueRenderOption=FORMATTED_VALUE`; // as sync stored it
   const colRes = await fetch(colUrl, { headers: { authorization: `Bearer ${token}` } });
   if (!colRes.ok) throw new Error(`Sheets read failed (${colRes.status})`);
   const colJson = (await colRes.json()) as { values?: unknown[][] };
@@ -511,7 +516,7 @@ export async function getCallDetail(
   if (rowIdx < 0) return null;
   const sheetRow = rowIdx + 2;
 
-  const fullUrl = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${prefix2}A${sheetRow}:ZZ${sheetRow}?valueRenderOption=UNFORMATTED_VALUE`;
+  const fullUrl = valuesUrl(sheetId, `${prefix2}A${sheetRow}:ZZ${sheetRow}`) + `?valueRenderOption=UNFORMATTED_VALUE`;
   const fullRes = await fetch(fullUrl, { headers: { authorization: `Bearer ${token}` } });
   if (!fullRes.ok) throw new Error(`Sheets read failed (${fullRes.status})`);
   const fullJson = (await fullRes.json()) as { values?: unknown[][] };
@@ -546,7 +551,7 @@ export async function readReviewedIdsForEmail(
     const token = await getAccessToken();
     const tabPrefix = quoteTab(tab);
     const headerRes = await fetch(
-      `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${tabPrefix}A1:ZZ1`,
+      valuesUrl(sheetId, `${tabPrefix}A1:ZZ1`),
       { headers: { authorization: `Bearer ${token}` } },
     );
     if (!headerRes.ok) return out;
@@ -559,7 +564,7 @@ export async function readReviewedIdsForEmail(
     if (emailCol < 0) return out;
     const endCol = colLetter(headers.length - 1);
     const res = await fetch(
-      `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${tabPrefix}A2:${endCol}200000?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE`,
+      valuesUrl(sheetId, `${tabPrefix}A2:${endCol}200000`) + `?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE`,
       { headers: { authorization: `Bearer ${token}` } },
     );
     if (!res.ok) return out;
@@ -589,7 +594,7 @@ export async function readAllReviewedIds(
     const token = await getAccessToken();
     const tabPrefix = quoteTab(tab);
     const headerRes = await fetch(
-      `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${tabPrefix}A1:ZZ1`,
+      valuesUrl(sheetId, `${tabPrefix}A1:ZZ1`),
       { headers: { authorization: `Bearer ${token}` } },
     );
     if (!headerRes.ok) return out;
@@ -601,7 +606,7 @@ export async function readAllReviewedIds(
     if (callIdCol < 0 && jobIdCol < 0) return out;
     const endCol = colLetter(headers.length - 1);
     const res = await fetch(
-      `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${tabPrefix}A2:${endCol}200000?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE`,
+      valuesUrl(sheetId, `${tabPrefix}A2:${endCol}200000`) + `?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE`,
       { headers: { authorization: `Bearer ${token}` } },
     );
     if (!res.ok) return out;
