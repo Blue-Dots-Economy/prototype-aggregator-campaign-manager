@@ -7,8 +7,8 @@ export const ROLE_ROUTES: Record<Role, string[]> = {
   jfc: ["/user-level-analysis", "/", "/campaigns", "/review", "/ecosystem-view"],
   jfc_readonly: ["/user-level-analysis", "/", "/campaigns", "/review", "/ecosystem-view"],
   // UP partners: all UP data, read-only, same pages as read-only JFC.
-  hhh: ["/user-level-analysis", "/", "/campaigns", "/review"],
-  samadhan: ["/user-level-analysis", "/", "/campaigns", "/review"],
+  hhh: ["/user-level-analysis", "/district", "/", "/campaigns", "/review"],
+  samadhan: ["/user-level-analysis", "/district", "/", "/campaigns", "/review"],
   coordinator: ["/user-level-analysis", "/", "/campaigns", "/review"],
   owner: ["/user-level-analysis", "/", "/campaigns", "/review"],
   ecosystem: ["/ecosystem-view", "/user-level-analysis", "/"],

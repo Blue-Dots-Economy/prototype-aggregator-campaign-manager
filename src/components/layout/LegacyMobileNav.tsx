@@ -15,6 +15,7 @@ import {
   LogOut,
   ChevronDown,
   ChevronRight,
+  MapPin,
 } from "lucide-react";
 import {
   Sheet,
@@ -43,6 +44,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     title: "",
     items: [
       { to: "/user-level-analysis", label: "My Bluedots", icon: Users },
+      { to: "/district", label: "District dashboard", icon: MapPin },
       {
         to: "/",
         label: "Campaign Overview",
