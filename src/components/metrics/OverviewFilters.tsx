@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
+import { istDateKey } from "@/lib/bluedots-v2.model";
 
 export type StateValue = "all" | "GZB" | "KA";
 export type CampaignTypeValue = "all" | "normal" | "higher_education";
@@ -51,6 +52,7 @@ export function OverviewFilters({
   showCampaignType = false,
   showChannel = false,
   allowAllTime = true,
+  showState = true,
 }: {
   value: OverviewFilterValue;
   onChange: (next: OverviewFilterValue) => void;
@@ -58,6 +60,8 @@ export function OverviewFilters({
   showChannel?: boolean;
   /** False on pages that always need a date range (Results compares with the period before). */
   allowAllTime?: boolean;
+  /** False for logins the server pins to one state; the caller shows that state instead. */
+  showState?: boolean;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -84,7 +88,7 @@ export function OverviewFilters({
     if (days === null) {
       onChange({ ...value, dateFrom: null, dateTo: null });
     } else {
-      const to = new Date();
+      const to = parseLocal(istDateKey(Date.now())); // today in IST, the data's calendar
       const from = subDays(to, days - 1);
       onChange({ ...value, dateFrom: fmt(from), dateTo: fmt(to) });
     }
@@ -94,14 +98,14 @@ export function OverviewFilters({
   const isClearable =
     value.dateFrom ||
     value.dateTo ||
-    value.state !== "all" ||
+    (showState && value.state !== "all") ||
     (showCampaignType && value.campaignType !== "all") ||
     (showChannel && value.channel !== "all");
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       {/* State segmented control */}
-      <div className="inline-flex rounded-md border border-border bg-card p-0.5 text-xs">
+      {showState && <div className="inline-flex rounded-md border border-border bg-card p-0.5 text-xs">
         {STATE_OPTIONS.map((opt) => {
           const active = value.state === opt.value;
           return (
@@ -120,7 +124,7 @@ export function OverviewFilters({
             </button>
           );
         })}
-      </div>
+      </div>}
 
       {/* Campaign type segmented control (KKB only) */}
       {showCampaignType && (

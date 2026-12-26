@@ -1,6 +1,7 @@
 export const ACTIVE_BATCH_STATUSES = new Set([
   "running", "scheduled", "processing", "in_progress", "in progress", "active",
   "queued", "pending", "started", "live",
+  "stopping", // calls still in flight, so the slots are still used
 ]);
 
 export function pickBatchConcurrency(item: Record<string, unknown> | null | undefined): number {

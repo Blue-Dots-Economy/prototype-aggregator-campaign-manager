@@ -2,7 +2,6 @@
 // a navy display value, a small trend line, the change against the previous period and a footnote.
 import type { ReactNode } from "react";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
-import { Area, AreaChart, ResponsiveContainer, YAxis } from "recharts";
 import { InfoTip } from "@/components/explain/InfoTip";
 import { cn } from "@/lib/utils";
 
@@ -50,12 +49,7 @@ export function KpiTile({
         </p>
         {showSpark ? (
           <div className="hidden h-6 w-12 shrink-0 sm:block" aria-hidden>
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={points.map((v, i) => ({ i, v }))} margin={{ top: 1, right: 0, bottom: 1, left: 0 }}>
-                <YAxis hide domain={["dataMin", "dataMax"]} />
-                <Area type="monotone" dataKey="v" stroke={color} fill={color} fillOpacity={0.15} strokeWidth={1.5} isAnimationActive={false} />
-              </AreaChart>
-            </ResponsiveContainer>
+            <Sparkline points={points} color={color} />
           </div>
         ) : null}
       </div>
@@ -69,6 +63,19 @@ export function KpiTile({
       </div>
       {footnote ? <p className="mt-1.5 text-xs text-muted-foreground">{footnote}</p> : null}
     </div>
+  );
+}
+
+/** Tiny trend line, 48x24, scaled to the series' own min and max. Kept as plain SVG so this page does not load recharts. */
+function Sparkline({ points, color }: { points: number[]; color: string }) {
+  const min = Math.min(...points);
+  const span = Math.max(...points) - min || 1;
+  const xy = points.map((v, i) => `${(i / (points.length - 1)) * 48},${23 - ((v - min) / span) * 22}`).join(" ");
+  return (
+    <svg viewBox="0 0 48 24" preserveAspectRatio="none" className="h-full w-full">
+      <polygon points={`0,24 ${xy} 48,24`} fill={color} fillOpacity={0.15} />
+      <polyline points={xy} fill="none" stroke={color} strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+    </svg>
   );
 }
 

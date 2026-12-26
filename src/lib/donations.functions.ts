@@ -171,24 +171,25 @@ export const processZeffyWebhook = createServerFn({ method: "POST" })
       return { ok: true as const, ignored: true };
     }
 
-    // Match the paid submission: pending row for that email, else a previously seen payment id.
+    // Match the paid submission. A payment id seen before wins, so a retried delivery is not
+    // matched to a second pending row for the same email; else the newest pending row for that email.
     let matched: { id: string; plan: string; email: string; status: string } | null = null;
-    if (email) {
+    const paymentId = payment.id != null ? String(payment.id) : null;
+    if (paymentId) {
+      const { data: rows } = await supabaseAdmin
+        .from("donation_submissions")
+        .select("id, plan, email, status")
+        .eq("zeffy_payment_id", paymentId)
+        .limit(1);
+      matched = rows?.[0] ?? null;
+    }
+    if (!matched && email) {
       const { data: rows } = await supabaseAdmin
         .from("donation_submissions")
         .select("id, plan, email, status")
         .eq("email", email)
         .eq("status", "pending")
         .order("created_at", { ascending: false })
-        .limit(1);
-      matched = rows?.[0] ?? null;
-    }
-    const paymentId = payment.id != null ? String(payment.id) : null;
-    if (!matched && paymentId) {
-      const { data: rows } = await supabaseAdmin
-        .from("donation_submissions")
-        .select("id, plan, email, status")
-        .eq("zeffy_payment_id", paymentId)
         .limit(1);
       matched = rows?.[0] ?? null;
     }

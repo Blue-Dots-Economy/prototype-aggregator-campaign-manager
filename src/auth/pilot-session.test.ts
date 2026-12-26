@@ -56,6 +56,12 @@ describe("postLoginPath", () => {
   it("falls back to the landing page for a route the role cannot open", () => expect(postLoginPath(user, "/settings")).toBe("/"));
   it.each(["//evil.com", "/\\evil.com", "https://evil.com", "/login", undefined, 42])("ignores unsafe redirect %s", (r) =>
     expect(postLoginPath(admin, r)).toBe("/user-level-analysis"));
+  it("keeps the query string of an allowed deep link", () =>
+    expect(postLoginPath(user, "/campaigns?date=2026-12-01&region=KA")).toBe("/campaigns?date=2026-12-01&region=KA"));
+  it("checks access on the path, not the query", () => {
+    expect(postLoginPath(user, "/settings?x=1")).toBe("/");
+    expect(postLoginPath(admin, "/login?next=/settings")).toBe("/user-level-analysis");
+  });
   it("keeps pilot-only routes from non-pilot logins", () => expect(postLoginPath(admin, "/results")).toBe("/user-level-analysis"));
   it("keeps the Results pilot login on pilot routes", () => {
     const pilot = { role: "admin" as const, email: "gaurav.khandelwal@ekstepplus.org" };

@@ -1,6 +1,6 @@
 // Server-only: Raya line usage across every agent's active batches. Kept out of
 // concurrency.functions.ts so its database code never reaches the browser bundle.
-import { delay, rayaFetch } from "./raya-api";
+import { delay, listAllAgentBatches } from "./raya-api";
 import { ACTIVE_BATCH_STATUSES, pickBatchConcurrency } from "./concurrency.model";
 import { CONCURRENCY_CAP_DEFAULT } from "./concurrency.functions";
 
@@ -22,20 +22,13 @@ interface ActiveBatch {
 }
 
 /** Raya gives no "running only" filter or sort guarantee, so walk at most this many pages per agent. */
-export const MAX_BATCH_PAGES = 5;
+export const MAX_BATCH_PAGES = 20;
+const PAGE_SIZE = 100;
 
 async function rayaListAgentBatches(agentId: string): Promise<{ items: any[]; truncated: boolean }> {
-  const out: any[] = [];
-  for (let page = 1; page <= MAX_BATCH_PAGES; page++) {
-    const qs = new URLSearchParams({ agent_id: agentId, page: String(page), page_size: "100" });
-    const parsed = await rayaFetch(`/batch?${qs.toString()}`, { method: "GET" }) as any;
-    const items = parsed?.items ?? parsed?.data ?? parsed?.batches ?? (Array.isArray(parsed) ? parsed : null);
-    if (!Array.isArray(items)) throw new Error("Raya returned an invalid batch list");
-    out.push(...items);
-    if (items.length < 100) return { items: out, truncated: false };
-  }
+  const items = await listAllAgentBatches(agentId, PAGE_SIZE, MAX_BATCH_PAGES);
   // Cap hit: older batches were not checked, so usage is only partially known.
-  return { items: out, truncated: true };
+  return { items, truncated: items.length >= PAGE_SIZE * MAX_BATCH_PAGES };
 }
 
 function pickConcurrency(item: any): number {
@@ -58,8 +51,11 @@ export async function readConcurrencyUsage(cap: number = CONCURRENCY_CAP_DEFAULT
 
     const active: ActiveBatch[] = [];
     let partial = false;
+    // An agent saved under both KKB and DKB must count its batches once.
+    const seen = new Set<string>();
+    const uniqueAgents = (agents ?? []).filter((a) => !seen.has(a.agent_id) && Boolean(seen.add(a.agent_id)));
     // Sequential to respect Raya's API request-rate limit; avoid parallel bursts across agents.
-    for (const a of agents ?? []) {
+    for (const a of uniqueAgents) {
       try {
         const { items, truncated } = await rayaListAgentBatches(a.agent_id);
         if (truncated) partial = true;
@@ -98,4 +94,18 @@ export async function readConcurrencyUsage(cap: number = CONCURRENCY_CAP_DEFAULT
       partial,
       ...(partial ? { error: "Some agents could not be checked; available concurrency is unknown." } : {}),
     };
+}
+
+const USAGE_TTL_MS = 30_000;
+const usageCache = new Map<number, { at: number; p: ReturnType<typeof readConcurrencyUsage> }>();
+
+/** Same as readConcurrencyUsage, shared for 30 s per cap. Results with an error are not kept. Launch checks call the uncached one. */
+export function readConcurrencyUsageCached(cap: number = CONCURRENCY_CAP_DEFAULT) {
+  const hit = usageCache.get(cap);
+  if (hit && Date.now() - hit.at < USAGE_TTL_MS) return hit.p;
+  const fresh = readConcurrencyUsage(cap);
+  usageCache.set(cap, { at: Date.now(), p: fresh });
+  const drop = () => { if (usageCache.get(cap)?.p === fresh) usageCache.delete(cap); };
+  void fresh.then((r) => { if (r.error) drop(); }, drop);
+  return fresh;
 }

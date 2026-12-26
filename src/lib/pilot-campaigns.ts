@@ -147,7 +147,7 @@ export function mergeCampaigns(results: CampaignListItem[], requests: RequestRow
   const usedBatches = new Set<string>();
   for (const q of requests) {
     if (q.status === "pending") { rows.push(fromRequest(q, "planned", null)); continue; }
-    if (q.status === "declined") { rows.push(fromRequest(q, "declined", null)); continue; }
+    if (q.status === "declined" || q.status === "rejected") { rows.push(fromRequest(q, "declined", null)); continue; }
     if (q.batch_id) usedBatches.add(q.batch_id);
     const done = q.campaign_type ? findFinished(finished, q) : undefined;
     if (done && !done.request) {

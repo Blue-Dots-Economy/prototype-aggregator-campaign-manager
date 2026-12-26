@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/accordion";
 import { toast } from "sonner";
 import { CheckCircle2, AlertCircle, Gauge, ExternalLink, ShieldAlert } from "lucide-react";
-import { getConcurrencyCap, setConcurrencyCap } from "@/lib/concurrency-cap";
+import { CONCURRENCY_CAP_DEFAULT, getConcurrencyCap, setConcurrencyCap } from "@/lib/concurrency-cap";
 import { ConnectionsSection } from "@/components/settings/ConnectionsSection";
 import { AgentsSection } from "@/components/settings/AgentsSection";
 import { useAuth } from "@/auth/context";
@@ -120,12 +120,12 @@ function GeneralSettings() {
                 id="cap"
                 type="number"
                 min={1}
-                max={500}
+                max={CONCURRENCY_CAP_DEFAULT}
                 value={capText}
                 onChange={(e) => {
                   setCapText(e.target.value);
                   const n = Math.round(Number(e.target.value));
-                  if (n >= 1) setCap(Math.min(500, n));
+                  if (n >= 1) setCap(Math.min(CONCURRENCY_CAP_DEFAULT, n));
                 }}
                 onBlur={() => setCapText(String(cap))}
               />
@@ -139,7 +139,7 @@ function GeneralSettings() {
           </Button>
         </div>
         <p className="text-[11px] text-muted-foreground mt-2">
-          Raya's default account limit is 20 concurrent calls. Adjust if your plan allows more.
+          Raya's default account limit is 20 concurrent calls. You can lower the cap; launches never go above 20.
         </p>
       </Panel>
 

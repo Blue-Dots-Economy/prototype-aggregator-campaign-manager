@@ -99,7 +99,7 @@ export function CampaignVerdictDkb({ campaign, region, filters }: Props) {
     channel,
   });
 
-  const causes = useDkbCampaignInsights(campaign, { dateFrom, dateTo, channel });
+  const causes = useDkbCampaignInsights(campaign, { state: baselineState, dateFrom, dateTo, channel });
 
   const { worked, didnt, phaseShare, sampleCalls } = useMemo(() => {
     const cm = (campaignAgg.data?.metrics ?? {}) as Metrics;
@@ -130,6 +130,7 @@ export function CampaignVerdictDkb({ campaign, region, filters }: Props) {
   }, [campaignAgg.data, regionAgg.data, causes.data]);
 
   if (causes.isError) return <ErrorState title="Campaign insights could not be loaded" message="Drop causes are unavailable, so this verdict is not shown as complete." onRetry={() => void causes.refetch()} />;
+  if (campaignAgg.isError || campaignAgg.data?.error) return <ErrorState title="Campaign insights could not be loaded" message="This campaign's data is unavailable, so no verdict is shown." onRetry={() => void campaignAgg.refetch()} />;
   if (regionAgg.isError || regionAgg.data?.error) return <ErrorState title="Campaign insights could not be loaded" message="The baseline data is unavailable, so no verdict is shown." onRetry={() => void regionAgg.refetch()} />;
   if (campaignAgg.isLoading || regionAgg.isLoading || causes.isLoading) return <Skeleton className="h-40 rounded-xl" />;
   if (!campaignAgg.data || !regionAgg.data) return null;
@@ -172,12 +173,14 @@ export function CampaignVerdictDkb({ campaign, region, filters }: Props) {
           title="What worked well"
           findings={worked}
           whyFor={(f) => whyFor(f, "worked")}
+          scopeWord={scopeWord}
         />
         <VerdictCard
           side="didnt"
           title="What didn't work"
           findings={didnt}
           whyFor={(f) => whyFor(f, "didnt")}
+          scopeWord={scopeWord}
         />
       </div>
       <p className="text-[11px] text-muted-foreground">
@@ -198,11 +201,13 @@ function VerdictCard({
   title,
   findings,
   whyFor,
+  scopeWord,
 }: {
   side: "worked" | "didnt";
   title: string;
   findings: Finding[];
   whyFor: (f: Finding) => string | null;
+  scopeWord: string;
 }) {
   const explain = useExplain();
   const isGood = side === "worked";
@@ -222,7 +227,7 @@ function VerdictCard({
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
       </div>
       {findings.length === 0 ? (
-        <p className="text-sm text-muted-foreground">In line with region average.</p>
+        <p className="text-sm text-muted-foreground">In line with {scopeWord} average.</p>
       ) : (
         <ul className="space-y-3">
           {findings.map((f) => {

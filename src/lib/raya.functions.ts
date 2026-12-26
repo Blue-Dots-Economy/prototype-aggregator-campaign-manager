@@ -176,36 +176,6 @@ export const validateContacts = createServerFn({ method: "POST" })
   });
 
 
-// ---------- updateBatch ----------
-export const rayaUpdateBatch = createServerFn({ method: "POST" })
-  .inputValidator(
-    (data: {
-      batchId: string;
-      name?: string;
-      schedule?: RayaSchedule;
-      maxRetries?: number;
-      retryAfterHrs?: number;
-      concurrency?: number;
-    }) => {
-      if (!data.batchId) throw new Error("Missing batch id.");
-      return data;
-    },
-  )
-  .handler(async ({ data }) => {
-    const { requireLaunch } = await import("./write-auth.server");
-    await requireLaunch();
-    const body: Record<string, any> = {};
-    if (data.name) body.name = data.name;
-    if (data.schedule) body.schedule = data.schedule;
-    if (typeof data.maxRetries === "number") body.max_retries = data.maxRetries;
-    if (typeof data.retryAfterHrs === "number") body.retry_after_hrs = data.retryAfterHrs;
-    if (typeof data.concurrency === "number") body.concurrency = data.concurrency;
-    return (await rayaFetch(`/batch/${encodeURIComponent(data.batchId)}`, {
-      method: "PATCH",
-      json: body,
-    })) as Record<string, any>;
-  });
-
 // ---------- stopBatch ----------
 export const rayaStopBatch = createServerFn({ method: "POST" })
   .inputValidator((data: { batchId: string }) => {
@@ -245,7 +215,7 @@ export const rayaFindBatchByName = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { requireWriteAccess } = await import("./write-auth.server");
     await requireWriteAccess();
-    const matches: Array<{ batchId: string; batchName: string }> = [];
+    const matches: Array<{ batchId: string; batchName: string; createdAt: string | null }> = [];
     for (let page = 1; page <= 100; page++) {
       const qs = new URLSearchParams({ agent_id: data.agentId, page: String(page), page_size: "100" });
       const raw = await rayaFetch(`/batch?${qs.toString()}`, { method: "GET" }) as any;
@@ -255,7 +225,7 @@ export const rayaFindBatchByName = createServerFn({ method: "GET" })
         const name = String(item?.name ?? item?.batch_name ?? "");
         if (name !== data.batchName) continue;
         const id = String(item?.id ?? item?.batch_id ?? item?.batchId ?? "");
-        if (id) matches.push({ batchId: id, batchName: name });
+        if (id) matches.push({ batchId: id, batchName: name, createdAt: item?.created_at ?? item?.createdAt ?? null });
       }
       if (items.length < 100) return { matches, complete: true };
       await delay(400);

@@ -2,7 +2,8 @@
 
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
-import { delay, rayaFetch } from "./raya-api";
+import { delay, listAllAgentBatches, rayaFetch } from "./raya-api";
+import { hasHubliLaunchMarker } from "./raya-launch-policy";
 import type { ProgramId } from "@/programs/registry";
 
 function sb() {
@@ -128,14 +129,32 @@ export const listProgramLiveBatches = createServerFn({ method: "GET" })
       return { ok: false as const, batches: [] as LiveBatch[], error: "RAYA_API_KEY not set" };
     }
     // Raya is read one bot at a time (rate limit), so several viewers or tabs share one read for 20 s.
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    const scopeState = (await campaignReadScope({} as { state?: string })).state;
     const hit = liveListCache.get(data.program);
-    if (hit && Date.now() - hit.at < LIVE_LIST_TTL_MS) return hit.p;
-    const p = readLiveBatches(data.program);
-    liveListCache.set(data.program, { at: Date.now(), p });
-    void p.then((r) => { if (!r.ok && liveListCache.get(data.program)?.p === p) liveListCache.delete(data.program); },
-      () => { if (liveListCache.get(data.program)?.p === p) liveListCache.delete(data.program); });
-    return p;
+    let p: ReturnType<typeof readLiveBatches>;
+    if (hit && Date.now() - hit.at < LIVE_LIST_TTL_MS) p = hit.p;
+    else {
+      const fresh = readLiveBatches(data.program);
+      p = fresh;
+      liveListCache.set(data.program, { at: Date.now(), p: fresh });
+      void fresh.then((r) => { if (!r.ok && liveListCache.get(data.program)?.p === fresh) liveListCache.delete(data.program); },
+        () => { if (liveListCache.get(data.program)?.p === fresh) liveListCache.delete(data.program); });
+    }
+    return scopeState === "GZB" ? onlyGzbBatches(await p) : scopeState === "KA" ? onlyKaBatches(await p) : p;
   });
+
+/** Ghaziabad-scoped logins (campaignReadScope) see no KA bot or batch: the cache is shared, so filter per request. */
+export function onlyGzbBatches<T extends { batches: LiveBatch[]; failedAgents?: string[] }>(r: T): T {
+  const isKa = (b: LiveBatch) => [b.agentName, b.agentId, b.batchName].some(hasHubliLaunchMarker);
+  return { ...r, batches: r.batches.filter((b) => !isKa(b)), ...(r.failedAgents ? { failedAgents: r.failedAgents.filter((n) => !hasHubliLaunchMarker(n)) } : {}) };
+}
+
+/** Karnataka-scoped logins (VoiceEra) see only KA bots and batches. */
+export function onlyKaBatches<T extends { batches: LiveBatch[]; failedAgents?: string[] }>(r: T): T {
+  const isKa = (b: LiveBatch) => [b.agentName, b.agentId, b.batchName].some(hasHubliLaunchMarker);
+  return { ...r, batches: r.batches.filter(isKa), ...(r.failedAgents ? { failedAgents: r.failedAgents.filter(hasHubliLaunchMarker) } : {}) };
+}
 
 const LIVE_LIST_TTL_MS = 20_000;
 const liveListCache = new Map<string, { at: number; p: ReturnType<typeof readLiveBatches> }>();
@@ -155,10 +174,8 @@ async function readLiveBatches(program: ProgramId) {
     const failedAgents: string[] = [];
     for (const a of agents ?? []) {
       try {
-        const qs = new URLSearchParams({ agent_id: a.agent_id, page_size: "50" });
-        const parsed = (await rayaFetch(`/batch?${qs.toString()}`, { method: "GET" })) as any;
-        const items: any[] =
-          parsed?.items ?? parsed?.data ?? parsed?.batches ?? (Array.isArray(parsed) ? parsed : []);
+        // One page is enough to show: the full history would bloat the Campaigns page.
+        const items = await listAllAgentBatches(a.agent_id, 100, 1);
         for (const it of items) {
           const b = toLiveBatch(it, a.agent_id, a.name ?? a.agent_id);
           if (b.batchId) all.push(b);

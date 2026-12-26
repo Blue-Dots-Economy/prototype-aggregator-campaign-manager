@@ -3,6 +3,7 @@ import { Database, FilterX } from "lucide-react";
 import { Panel } from "@/components/Panel";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/auth/context";
 
 export type EmptyReason = "no_connections" | "no_snapshot" | "no_results";
 
@@ -12,6 +13,7 @@ export interface NoDataStateProps {
 }
 
 export function NoDataState({ reason = "no_connections", onClearFilters }: NoDataStateProps) {
+  const { session } = useAuth();
   if (reason === "no_results") {
     return (
       <Panel title="No data for the selected filters">
@@ -54,13 +56,19 @@ export function NoDataState({ reason = "no_connections", onClearFilters }: NoDat
         <div className="rounded-full bg-brand-soft p-3 text-brand">
           <Database className="h-6 w-6" />
         </div>
-        <p className="text-sm text-muted-foreground max-w-md">
-          No data yet — connect a sheet in{" "}
-          <Link to="/settings" className="text-brand underline">
-            Settings
-          </Link>{" "}
-          to start seeing live KPIs, charts and call rows here.
-        </p>
+        {session?.role === "admin" ? (
+          <p className="text-sm text-muted-foreground max-w-md">
+            No data yet — connect a sheet in{" "}
+            <Link to="/settings" className="text-brand underline">
+              Settings
+            </Link>{" "}
+            to start seeing live KPIs, charts and call rows here.
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground max-w-md">
+            No data yet. An admin needs to connect a data source before KPIs, charts and call rows show here.
+          </p>
+        )}
       </div>
     </Panel>
   );

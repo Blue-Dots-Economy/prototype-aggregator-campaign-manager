@@ -99,6 +99,8 @@ export function CampaignVerdict({ campaign, region, filters }: Props) {
   const dateFrom = filters?.dateFrom ?? null;
   const dateTo = filters?.dateTo ?? null;
   const channel = filters?.channel ?? "all";
+  const regionLabel = region ?? "program";
+  const scopeWord = region ? "region" : "program";
 
   // Read the campaign's own region: KA campaigns live in the KA project, which "all" may not include.
   const campaignAgg = useProgramAggregates(config, {
@@ -117,7 +119,7 @@ export function CampaignVerdict({ campaign, region, filters }: Props) {
     campaignType: "all",
     channel,
   });
-  const causes = useCampaignInsights(campaign, { dateFrom, dateTo, channel });
+  const causes = useCampaignInsights(campaign, { state: region ?? "all", dateFrom, dateTo, channel });
 
 
   const { worked, didnt, phaseShare, hiTop, sampleCalls } = useMemo(() => {
@@ -149,8 +151,8 @@ export function CampaignVerdict({ campaign, region, filters }: Props) {
     };
   }, [campaignAgg.data, regionAgg.data, causes.data]);
 
-  if (!region) return null;
   if (causes.isError) return <ErrorState title="Campaign insights could not be loaded" message="Drop causes are unavailable, so this verdict is not shown as complete." onRetry={() => void causes.refetch()} />;
+  if (campaignAgg.isError || campaignAgg.data?.error) return <ErrorState title="Campaign insights could not be loaded" message="This campaign's data is unavailable, so no verdict is shown." onRetry={() => void campaignAgg.refetch()} />;
   if (regionAgg.isError || regionAgg.data?.error) return <ErrorState title="Campaign insights could not be loaded" message="The baseline data is unavailable, so no verdict is shown." onRetry={() => void regionAgg.refetch()} />;
   if (campaignAgg.isLoading || regionAgg.isLoading || causes.isLoading) return <Skeleton className="h-40 rounded-xl" />;
   if (!campaignAgg.data || !regionAgg.data) return null;
@@ -182,11 +184,11 @@ export function CampaignVerdict({ campaign, region, filters }: Props) {
     if (side === "didnt") {
       const p = worstPhaseGap();
       if (!p) return null;
-      return `${Math.round(p.camp)}% dropped at ${p.label} vs ${Math.round(p.reg)}% in region.`;
+      return `${Math.round(p.camp)}% dropped at ${p.label} vs ${Math.round(p.reg)}% in ${scopeWord}.`;
     }
     const p = bestPhaseGap();
     if (!p) return null;
-    return `only ${Math.round(p.camp)}% dropped at ${p.label} vs ${Math.round(p.reg)}% in region.`;
+    return `only ${Math.round(p.camp)}% dropped at ${p.label} vs ${Math.round(p.reg)}% in ${scopeWord}.`;
   };
 
   return (
@@ -197,21 +199,23 @@ export function CampaignVerdict({ campaign, region, filters }: Props) {
           title="What worked well"
           findings={worked}
           whyFor={(f) => whyFor(f, "worked")}
+          scopeWord={scopeWord}
         />
         <VerdictCard
           side="didnt"
           title="What didn't work"
           findings={didnt}
           whyFor={(f) => whyFor(f, "didnt")}
+          scopeWord={scopeWord}
         />
       </div>
       <p className="text-[11px] text-muted-foreground">
         {explain ? (
           <TermLabel id="campaign-verdict">
-            Based on {sampleCalls.toLocaleString()} calls · compared to {region} across all its campaigns. ± is the relative difference, not percentage points.
+            Based on {sampleCalls.toLocaleString()} calls · compared to {regionLabel} across all its campaigns. ± is the relative difference, not percentage points.
           </TermLabel>
         ) : (
-          <>Based on {sampleCalls.toLocaleString()} calls · compared to {region} average.</>
+          <>Based on {sampleCalls.toLocaleString()} calls · compared to {regionLabel} average.</>
         )}
       </p>
     </div>
@@ -223,11 +227,13 @@ function VerdictCard({
   title,
   findings,
   whyFor,
+  scopeWord,
 }: {
   side: "worked" | "didnt";
   title: string;
   findings: Finding[];
   whyFor: (f: Finding) => string | null;
+  scopeWord: string;
 }) {
   const explain = useExplain();
   const isGood = side === "worked";
@@ -247,7 +253,7 @@ function VerdictCard({
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
       </div>
       {findings.length === 0 ? (
-        <p className="text-sm text-muted-foreground">In line with region average.</p>
+        <p className="text-sm text-muted-foreground">In line with {scopeWord} average.</p>
       ) : (
         <ul className="space-y-3">
           {findings.map((f) => {
@@ -264,7 +270,7 @@ function VerdictCard({
                     </div>
                   </div>
                   <span
-                    title={explain ? "Relative difference vs region" : undefined}
+                    title={explain ? `Relative difference vs ${scopeWord}` : undefined}
                     className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${chipTone}`}
                   >
                     {fmtDelta(f.deltaPct)}

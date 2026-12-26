@@ -157,7 +157,7 @@ function TranscriptReview() {
   const callContext = useMemo(() => parseCallContext(detailQuery.data?.call_transcript), [detailQuery.data]);
   const recordingUrl = detailQuery.data?.call_recording_url;
 
-  const existing = useExistingReviews(call?.call_id || callId, call?.job_id || null);
+  const existing = useExistingReviews(call?.call_id || callId, call?.job_id || null, dataset);
   const existingReviews = existing.data ?? [];
 
   const [issues, setIssues] = useState<string[]>([]);
@@ -235,6 +235,9 @@ function TranscriptReview() {
     };
     try {
       await submitFn({ data: { review } });
+      // Mark the call reviewed at once so the hub never shows it as pending while the refetch runs.
+      qc.setQueryData<Array<{ call_id: string | null; job_id: string | null; reviewer_email: string | null }>>(
+        ["review-map"], (old) => (old ? [...old, { call_id: review.call_id, job_id: review.job_id, reviewer_email: reviewerEmail }] : old));
       // review-map is not mounted here and uses refetchOnMount: false, so force a refetch now.
       qc.invalidateQueries({ queryKey: ["review-map"], refetchType: "all" });
       qc.invalidateQueries({ queryKey: ["existing-reviews", callIdStr, jobIdStr] });
@@ -244,7 +247,8 @@ function TranscriptReview() {
       playSwoosh();
       if (bulkMode) {
         const raw = sessionStorage.getItem("bulk_review_queue");
-        const queue: string[] = raw ? JSON.parse(raw) : [];
+        // Unique ids: a repeated id would send "next" back to an earlier call.
+        const queue: string[] = raw ? [...new Set<string>(JSON.parse(raw))] : [];
         const idx = queue.indexOf(callId);
         const next = idx >= 0 && idx < queue.length - 1 ? queue[idx + 1] : null;
         const remaining = queue.length - (idx + 1);
@@ -290,8 +294,10 @@ function TranscriptReview() {
     if (!bulkMode) return null;
     try {
       const raw = sessionStorage.getItem("bulk_review_queue");
-      const queue: string[] = raw ? JSON.parse(raw) : [];
-      const idx = Math.max(0, queue.indexOf(callId));
+      const queue: string[] = raw ? [...new Set<string>(JSON.parse(raw))] : [];
+      const idx = queue.indexOf(callId);
+      // A call outside the queue (opened directly) has no "n of N" position.
+      if (idx < 0) return null;
       const next = idx < queue.length - 1 ? queue[idx + 1] : null;
       return { idx, total: queue.length, next };
     } catch { return null; }
@@ -431,6 +437,13 @@ function TranscriptReview() {
             </div>
           </Collapsible>
 
+          {existing.isError && (
+            <ErrorState
+              title="Previous reviews"
+              message={`Couldn't load previous reviews: ${existing.error instanceof Error ? existing.error.message : "unknown error"}`}
+              onRetry={() => void existing.refetch()}
+            />
+          )}
           {existingReviews.length > 0 && (
             <div className="rounded-xl border border-border bg-card p-4">
               <Label className="text-sm font-semibold">Previous reviews</Label>

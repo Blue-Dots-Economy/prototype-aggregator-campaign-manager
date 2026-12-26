@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { fetchNorthStar, saveNorthStar } from "@/lib/north-star.functions";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/auth/context";
-import { isDistrictReadOnly } from "@/auth/permissions";
+import { canSyncSnapshot } from "@/auth/permissions";
 import { toast } from "sonner";
 import { TermLabel } from "@/components/explain/TermLabel";
 
@@ -28,7 +28,8 @@ function statusColor(value: number | null, threshold: number | null): string {
 
 export function NorthStarMetrics({ program, m }: { program: string; m: Record<string, number> }) {
   const { session } = useAuth();
-  const readOnly = session?.role === "voicera" || isDistrictReadOnly(session?.role);
+  // Same logins saveNorthStar refuses: read-only, VoiceEra and Ghaziabad-scoped.
+  const readOnly = !canSyncSnapshot(session?.role, session?.district);
   const qc = useQueryClient();
   const fetchFn = useServerFn(fetchNorthStar);
   const saveFn = useServerFn(saveNorthStar);
@@ -58,11 +59,16 @@ export function NorthStarMetrics({ program, m }: { program: string; m: Record<st
     return { ...d, value, threshold };
   });
 
-  const commit = (key: string) => {
+  const commit = (key: string, input: HTMLInputElement, current: number | null) => {
     const raw = drafts[key];
     if (raw === undefined) return;
+    setDrafts(({ [key]: _done, ...rest }) => rest);
+    // Unparseable text ("1e", "--") reads as "" here; never save it as a cleared target.
+    if (input.validity.badInput) return;
     const parsed = raw.trim() === "" ? null : Number(raw);
-    save.mutate({ key, threshold: parsed != null && Number.isFinite(parsed) ? parsed : null });
+    const threshold = parsed != null && Number.isFinite(parsed) ? parsed : null;
+    if (threshold === current) return;
+    save.mutate({ key, threshold });
   };
 
   return (
@@ -94,7 +100,7 @@ export function NorthStarMetrics({ program, m }: { program: string; m: Record<st
                     type="number"
                     defaultValue={it.threshold ?? ""}
                     onChange={(e) => setDrafts((d) => ({ ...d, [it.key]: e.target.value }))}
-                    onBlur={() => commit(it.key)}
+                    onBlur={(e) => commit(it.key, e.currentTarget, it.threshold)}
                     onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
                     placeholder="—"
                     className="w-14 rounded border border-input bg-background px-1.5 py-0.5 text-right text-xs"

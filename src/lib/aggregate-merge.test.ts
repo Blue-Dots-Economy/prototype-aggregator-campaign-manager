@@ -30,6 +30,13 @@ describe("mergeAggregates", () => {
     expect(out.regions).toEqual([{ region: "GZB", count: 4 }, { region: "KA", count: 6 }]);
     expect(out.dropAnalysis).toEqual([{ stage: "s", reason: "r", gzb: 2, ka: 3, total: 5 }]);
   });
+  it("recomputes kpi percentages from merged counts", () => {
+    const out = mergeAggregates(
+      agg({ kpis: { total_calls: 10, answered: 5, answered_pct: 50, engaged: 1, engaged_pct: 10 } }),
+      agg({ kpis: { total_calls: 30, answered: 3, answered_pct: 10, engaged: 3, engaged_pct: 10 } }),
+    );
+    expect(out.kpis).toMatchObject({ total_calls: 40, answered_pct: 20, engaged_pct: 10 });
+  });
 });
 
 describe("mergeDropAnalysis", () => {
@@ -67,12 +74,13 @@ describe("mergeCallIds and pickDropCauses", () => {
 });
 
 describe("mergePayloads", () => {
-  it("flags Hubli as missing when its project returns no rows", () => {
+  it("flags Hubli as missing only when its read fails, not when it is empty", () => {
     const base = { source: "snapshot" as const, hasSnapshot: true, totalRows: 5, snapshotRowCount: 5, connectionCount: 1, lastSyncedAt: null, syncStatus: "ok",
       aggregates: { kpis: {}, perDay: [], drops: [], intents: [], regions: [], phases: [], jobStatus: [], outcomes: [], dkbIntents: [], dropAnalysis: [] }, metricGroups: [], metrics: {}, campaigns: [] };
     const out = mergePayloads(base, { ...base, source: "empty", hasSnapshot: false, totalRows: 0, emptyReason: "no_snapshot" });
     expect(out.totalRows).toBe(5);
-    expect(out.missingSource).toBe("Hubli-Dharwad");
+    expect(out.missingSource).toBeUndefined();
+    expect(mergePayloads(base, { ...base, error: "boom" }).missingSource).toBe("Hubli-Dharwad");
   });
 
   it("keeps the main sync time when the KA project has no sync row", () => {

@@ -289,8 +289,11 @@ export async function deleteSheetTab(sheetId: string, title: string): Promise<bo
   return res.ok;
 }
 
-function isRangeParseError(msg: string): boolean {
-  return /Unable to parse range|INVALID_ARGUMENT/i.test(msg);
+// A page past the last row is end of data, not a bad tab name.
+const GRID_LIMIT_RE = /exceeds grid limits/i;
+
+export function isRangeParseError(msg: string): boolean {
+  return !GRID_LIMIT_RE.test(msg) && /Unable to parse range|INVALID_ARGUMENT/i.test(msg);
 }
 
 async function readSheetForTab(
@@ -333,17 +336,20 @@ async function readSheetForTab(
     `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values:batchGet?` +
     ranges.map((r) => `ranges=${encodeURIComponent(r)}`).join("&") +
     `&majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`;
+  const keptHeaders: string[] = [];
+  for (const [s, e] of groups) for (let i = s; i <= e; i++) keptHeaders.push(allHeaders[i]);
+
   const res = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
   if (!res.ok) {
     const text = await res.text();
+    if (res.status === 400 && GRID_LIMIT_RE.test(text)) {
+      return { headers: keptHeaders, rows: [], rowCount: 0, effectiveTab: tab };
+    }
     throw new Error(`Sheets read failed (${res.status}): ${text.slice(0, 300)}`);
   }
   const data = (await res.json()) as { valueRanges?: Array<{ values?: unknown[][] }> };
   const segments = (data.valueRanges ?? []).map((vr) => vr.values ?? []);
   const rowCount = segments.reduce((m, s) => Math.max(m, s.length), 0);
-
-  const keptHeaders: string[] = [];
-  for (const [s, e] of groups) for (let i = s; i <= e; i++) keptHeaders.push(allHeaders[i]);
 
   const rows: string[][] = new Array(rowCount);
   for (let r = 0; r < rowCount; r++) {
@@ -490,7 +496,7 @@ export async function getCallDetail(
 
   const prefix2 = quoteTab(tab);
   const idColLetter = colLetter(callIdCol);
-  const colUrl = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${prefix2}${idColLetter}2:${idColLetter}200000?valueRenderOption=UNFORMATTED_VALUE`;
+  const colUrl = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${prefix2}${idColLetter}2:${idColLetter}200000?valueRenderOption=FORMATTED_VALUE`; // as sync stored it
   const colRes = await fetch(colUrl, { headers: { authorization: `Bearer ${token}` } });
   if (!colRes.ok) throw new Error(`Sheets read failed (${colRes.status})`);
   const colJson = (await colRes.json()) as { values?: unknown[][] };

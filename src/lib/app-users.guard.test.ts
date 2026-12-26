@@ -7,7 +7,15 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 
-import { assertAdminChangeAllowed, assertPasswordRule } from "./app-users.functions";
+const rpc = vi.hoisted(() => vi.fn(async () => ({ error: null })));
+vi.mock("./write-auth.server", () => ({ requireAdmin: async () => "me@x.org" }));
+vi.mock("@/lib/db.server", () => ({ sbForAuth: () => ({
+  rpc, from: () => ({ select: () => Object.assign(Promise.resolve({ data: [{ email: "me@x.org", role: "admin", active: true }], error: null }), {
+    eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+  }) }),
+}) }));
+
+import { assertAdminChangeAllowed, assertPasswordRule, upsertAppUser } from "./app-users.functions";
 
 const users = [
   { email: "me@x.org", role: "admin", active: true },
@@ -28,6 +36,10 @@ describe("assertAdminChangeAllowed", () => {
   it("blocks a change that leaves zero active admins", () => {
     expect(() => assertAdminChangeAllowed("me@x.org", [{ email: "a@x.org", role: "admin", active: true }], { email: "a@x.org", active: false })).toThrow(/no active admin/);
     expect(() => assertAdminChangeAllowed("me@x.org", [{ email: "a@x.org", role: "admin", active: true }], { email: "a@x.org", role: "user", active: true })).toThrow(/no active admin/);
+  });
+  it("matches stored mixed-case emails when counting admins", () => {
+    expect(() => assertAdminChangeAllowed("me@x.org", [{ email: "Last@X.org", role: "admin", active: true }], { email: "Last@X.org", active: false })).toThrow(/no active admin/);
+    expect(() => assertAdminChangeAllowed("me@x.org", [{ email: "Me@X.org", role: "admin", active: true }, ...users.slice(1)], { email: "Me@X.org", active: false })).toThrow(/yourself/);
   });
   it("allows deactivating another admin when one remains, and normal users", () => {
     expect(() => assertAdminChangeAllowed("me@x.org", users, { email: "other@x.org", active: false })).not.toThrow();
@@ -60,5 +72,16 @@ describe("assertPasswordRule", () => {
 
   it("allows an existing-user password with at least 8 characters", () => {
     expect(() => assertPasswordRule(false, "12345678")).not.toThrow();
+  });
+});
+
+describe("upsertAppUser", () => {
+  it("rejects an unknown role", async () => {
+    await expect(upsertAppUser({ data: { user: { email: "a@x.org", role: "superuser" } } } as never)).rejects.toThrow(/Unknown role/);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it("trims the email but keeps its case", async () => {
+    await upsertAppUser({ data: { user: { email: "  New@X.org ", role: "jfc", password: "12345678" } } } as never);
+    expect(rpc).toHaveBeenCalledWith("upsert_app_user", expect.objectContaining({ _email: "New@X.org", _role: "jfc" }));
   });
 });

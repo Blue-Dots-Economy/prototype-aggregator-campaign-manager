@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef } from "react";
+import { Fragment, useEffect, useMemo, useRef } from "react";
 import { ArrowLeft, ChevronDown } from "lucide-react";
 import type { ChannelValue } from "@/components/metrics/OverviewFilters";
 import { format } from "date-fns";
@@ -164,6 +164,8 @@ function CampaignReviewDetail() {
         </div>
       )}
 
+      {/* Keyed by campaign identity: a switch remounts, so placeholder data never shows the previous campaign. */}
+      <Fragment key={campaignKey(current)}>
       {config.id === "kkb" && (
         <>
           <CampaignSuccess
@@ -205,6 +207,7 @@ function CampaignReviewDetail() {
         campaign={current.campaignType}
         comparison={{ mode: "state-average", region, label }}
       />
+      </Fragment>
 
 
     </div>

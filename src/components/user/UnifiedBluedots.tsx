@@ -471,25 +471,48 @@ function Stats({ label, period, items }: { label: string; period: string; items:
   </div>;
 }
 
-export function UnifiedBluedots({ district, readOnly: _readOnly = false, title = "My Blue Dots" }: { district: string; readOnly?: boolean; title?: string }) {
+const SOURCES = ["all", "voice", "qr", "bulk", "self"] as const;
+type Saved = { time: Filters["time"]; custom: { from: string; to: string }; view: View; source: (typeof SOURCES)[number] };
+// Period, view and source survive a refresh or Back in this tab (sessionStorage), per page and district.
+function readSaved(key: string): Partial<Saved> {
+  try {
+    const v = JSON.parse(window.sessionStorage.getItem(key) ?? "{}") as Partial<Saved>;
+    return {
+      time: PERIODS.some(([k]) => k === v.time) ? v.time : undefined,
+      custom: typeof v.custom?.from === "string" && typeof v.custom?.to === "string" ? { from: v.custom.from, to: v.custom.to } : undefined,
+      view: v.view === "seeker" || v.view === "provider" ? v.view : undefined,
+      source: SOURCES.includes(v.source as Saved["source"]) ? v.source : undefined,
+    };
+  } catch { return {}; }
+}
+
+export function UnifiedBluedots({ district, readOnly: _readOnly = false, title = "My Blue Dots", jfcArea = false }: { district: string; readOnly?: boolean; title?: string; /** UP JFC login: the server limits it to Ghaziabad + Noida coordinators. */ jfcArea?: boolean }) {
   const instance = instanceOf(district) ?? "UP";
+  const jfcUp = jfcArea && instance === "UP";
+  const storeKey = `bluedots_filters_${title}_${district}`;
+  const [saved] = useState(() => readSaved(storeKey));
   const [level, setLevel] = useState<Level>("org");
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [filters, setFilters] = useState<Filters>({ time: "last_15_days", signal: "all", status: "all" });
-  const [custom, setCustom] = useState({ from: "", to: "" });
+  const [filters, setFilters] = useState<Filters>({ time: saved.time ?? "last_15_days", signal: "all", status: "all" });
+  const [custom, setCustom] = useState(saved.custom ?? { from: "", to: "" });
   const [area, setArea] = useState<Area>("all");
-  const [view, setView] = useState<View>("provider");
-  const [source, setSource] = useState<"all" | "voice" | "qr" | "bulk" | "self">("all");
+  const [view, setView] = useState<View>(saved.view ?? "provider");
+  const [source, setSource] = useState<Saved["source"]>(saved.source ?? "all");
+  useEffect(() => {
+    try { window.sessionStorage.setItem(storeKey, JSON.stringify({ time: filters.time, custom, view, source } satisfies Saved)); } catch { /* ignore */ }
+  }, [storeKey, filters.time, custom, view, source]);
   const [find, setFind] = useState("");
   const currentIstDate = useCurrentIstDate();
-  const scope = useMemo(() => ({ ...(filters.time === "custom" ? customRange(custom.from, custom.to) : timeRange(filters.time, Date.now())), source: source === "all" ? null : source }), [filters.time, custom, source, currentIstDate]);
+  const scope = useMemo(() => ({ ...(filters.time === "custom" ? customRange(custom.from, custom.to) : timeRange(filters.time, Date.now())), source: view !== "seeker" || source === "all" ? null : source }), [filters.time, custom, source, view, currentIstDate]);
   // Organisation and coordinator names only; every number comes from the one live read below.
   const live = useLiveRollup(instance);
   const extrasFn = useServerFn(fetchDistrictExtras);
-  const extrasQ = useQuery({ queryKey: ["district-extras", instance, scope.from ?? "", scope.to ?? "", scope.source ?? ""], queryFn: () => extrasFn({ data: { instance, ...scope } }), placeholderData: (prev, prevQuery) => prevQuery?.queryKey[1] === instance ? prev : undefined, staleTime: 5 * 60_000, retry: 1 });
+  // Set by Refresh only, so that one read skips the server's 2-minute shared table cache.
+  const freshNext = useRef(false);
+  const extrasQ = useQuery({ queryKey: ["district-extras", instance, scope.from ?? "", scope.to ?? "", scope.source ?? ""], queryFn: () => { const fresh = freshNext.current; freshNext.current = false; return extrasFn({ data: { instance, ...scope, fresh } }); }, placeholderData: (prev, prevQuery) => prevQuery?.queryKey[1] === instance ? prev : undefined, staleTime: 5 * 60_000, retry: 1 });
   const extras = extrasQ.data;
   const ev = (n?: number) => n !== undefined ? fmt(n) : extrasQ.isError ? "—" : "…";
-  const windowed = filters.time !== "all" || source !== "all";
+  const windowed = !!scope.from || !!scope.to || source !== "all";
   const gzbCoords = useMemo(() => new Set(extras?.gzbCoords ?? []), [extras?.gzbCoords]);
   const toggle = (id: string) => setOpen(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   // Rows with nothing to show in this view are hidden; organisation rows add up all their coordinators.
@@ -520,7 +543,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
   // Totals add up every coordinator of the organisations in the chosen area, shown or not.
   const total = useMemo(() => extras ? (area === "all" ? sumArms(Object.values(extras.arms)) : sumArms(live.orgs.filter(o => isGzb(o, gzbCoords) === (area === "gzb")).flatMap(o => o.coordinators.map(c => extras.arms[c.id])))) : undefined, [extras, area, live.orgs, gzbCoords]);
   const periodLabel = filters.time === "custom" ? (custom.from && custom.to ? `${custom.from} to ${custom.to}` : custom.from ? `from ${custom.from}` : custom.to ? `until ${custom.to}` : "All time") : PERIODS.find(([k]) => k === filters.time)?.[1] ?? "";
-  const areaLabel = instance === "UP" ? { all: "All UP", gzb: "Ghaziabad", tpa: "UP TPA" }[area] : district;
+  const areaLabel = instance === "UP" ? { all: jfcUp ? "Ghaziabad + Noida" : "All UP", gzb: "Ghaziabad", tpa: jfcUp ? "Noida" : "UP TPA" }[area] : district;
   const T = total?.seekers, E = total?.employers, P = total?.posts, F = T?.fields;
   const avgComp = F?.total ? Math.round((F.role + F.location + F.experience + F.age + F.education) / (5 * F.total) * 100) : null;
 
@@ -541,11 +564,13 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
       : [{ key: o.id, a: o, depth: 0, openId: o.id }, ...(open.has(o.id) || (!!needle && !hit(o.name)) ? o.coords.map(c => ({ key: c.id, a: c, depth: 1, openId: c.id, drillOf: c })) : [])])
     : shownCoords.map(c => ({ key: c.id, a: c, depth: 0, openId: c.id, drillOf: c }));
   if (level !== "qr" && unlinked && (!needle || hit(unlinked.name))) entries.push({ key: UNATTRIBUTED, a: unlinked, depth: 0, openId: UNATTRIBUTED, flat: true });
-  const activeCount = Number(!!needle) + Number(filters.time !== "last_15_days") + Number(source !== "all") + Number(area !== "all") ;
+  // Not while the first read of counts is in flight, when QR rows are still empty.
+  const noEntries = entries.length === 0 && !extrasQ.isPending;
+  const activeCount = Number(!!needle) + Number(filters.time !== "last_15_days" && (filters.time !== "custom" || !!custom.from || !!custom.to)) + Number(view === "seeker" && source !== "all") + Number(area !== "all") ;
   return <TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError}><QrFieldsCtx.Provider value={extras?.qrFields}><section className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h1 className="text-2xl font-bold sm:text-3xl">{title}</h1><p className="text-sm text-muted-foreground">{areaLabel} · {fmt(orgs.length)} organisations in this scope</p></div>
-      <div className="flex items-center gap-3"><Freshness updatedAt={extrasQ.dataUpdatedAt ? new Date(extrasQ.dataUpdatedAt).toISOString() : null} error={live.refreshError} /><Button variant="outline" size="sm" onClick={() => { live.refresh(); void extrasQ.refetch(); }} disabled={extrasQ.isFetching}><RefreshCw className={cn("mr-2 h-4 w-4", extrasQ.isFetching && "animate-spin")} />Refresh</Button></div>
+      <div className="flex items-center gap-3"><Freshness updatedAt={extrasQ.dataUpdatedAt ? new Date(extrasQ.dataUpdatedAt).toISOString() : null} error={live.refreshError} /><Button variant="outline" size="sm" onClick={() => { live.refresh(); freshNext.current = true; void extrasQ.refetch(); }} disabled={extrasQ.isFetching}><RefreshCw className={cn("mr-2 h-4 w-4", extrasQ.isFetching && "animate-spin")} />Refresh</Button></div>
     </div>
 
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-3 py-3">
@@ -558,7 +583,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
     </div>
 
     <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card px-3 py-2.5">
-      {instance === "UP" ? <FilterMenu label="District" value={area} options={[["all", "All UP"], ["gzb", "Ghaziabad"], ["tpa", "UP TPA"]]} onValueChange={setArea} /> : <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1 text-xs font-medium"><MapPin className="h-3.5 w-3.5" />{district}</span>}
+      {instance === "UP" ? <FilterMenu label="District" value={area} options={[["all", jfcUp ? "Ghaziabad + Noida" : "All UP"], ["gzb", "Ghaziabad"], ["tpa", jfcUp ? "Noida" : "UP TPA"]]} onValueChange={setArea} /> : <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1 text-xs font-medium"><MapPin className="h-3.5 w-3.5" />{district}</span>}
       <FilterMenu label="Level" value={level} options={[["org", "Organisation"], ["coord", "Coordinator"], ["qr", "QR code"]]} onValueChange={setLevel} active={false} />
       {view === "seeker" && <FilterMenu label="Source" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Self sign-up"]]} onValueChange={setSource} />}
       <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder="Find an organisation or coordinator" aria-label="Find an organisation or coordinator" className="h-8 w-full pl-7 text-xs sm:w-56" /></label>
@@ -566,6 +591,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
       {activeCount > 0 && <Button variant="ghost" className="inline-flex h-auto items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs text-muted-foreground hover:border-border hover:bg-transparent hover:text-foreground" onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); }}><X className="h-3 w-3" />{activeCount} active · Clear</Button>}
     </div>
 
+    <div className={cn("space-y-6", extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
     {view === "provider" ? <>
       <Funnel label="MSME funnel" period={periodLabel} steps={[
         { label: "New MSMEs", value: E?.joined ?? null, help: HELP.providers, note: "Each business counted once" },
@@ -581,12 +607,14 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
         { label: "Average completeness", value: avgComp === null ? (T ? "—" : ev()) : `${avgComp}%`, help: HELP.completeness },
       ]} />
     </>}
-    {extrasQ.isError && !extras && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">Couldn't load the counts{extrasQ.error instanceof Error ? `: ${extrasQ.error.message}` : ""}. Use Refresh to try again.</p>}
+    </div>
+    {extrasQ.isError && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{extras ? "Couldn't refresh; showing earlier numbers" : "Couldn't load the counts"}{extrasQ.error instanceof Error ? `: ${extrasQ.error.message}` : ""}. Use Refresh to try again.</p>}
 
     <div className={cn("space-y-2 md:hidden", extrasQ.isFetching && "opacity-60 transition-opacity")}>
       {entries.map(e => <MobileCard key={e.key} a={e.a} depth={e.depth} open={open.has(e.openId)} onToggle={() => toggle(e.openId)} view={view} expandable={!e.flat}>
         {e.drillOf && open.has(e.openId) && <div className="overflow-x-auto border-t"><table className="w-full text-sm"><tbody>{drill(e.drillOf)}</tbody></table></div>}
       </MobileCard>)}
+      {noEntries && <p className="rounded-xl border bg-card px-3 py-6 text-center text-sm text-muted-foreground">No organisations or coordinators match.</p>}
     </div>
     <div className={cn("hidden overflow-auto rounded-xl border bg-card md:block", extrasQ.isFetching && "opacity-60 transition-opacity")}>
       <table className="w-full text-sm">
@@ -604,6 +632,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
             <AggRow a={e.a} depth={e.depth} open={open.has(e.openId)} onToggle={() => toggle(e.openId)} view={view} expandable={!e.flat} />
             {e.drillOf && open.has(e.openId) && drill(e.drillOf)}
           </Fragment>)}
+          {noEntries && <tr><td colSpan={view === "provider" ? 8 : 7} className="px-3 py-6 text-center text-muted-foreground">No organisations or coordinators match.</td></tr>}
         </tbody>
       </table>
     </div>

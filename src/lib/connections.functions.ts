@@ -18,9 +18,9 @@ export interface SheetConnection {
   created_at: string;
 }
 
-async function getServerSupabase() {
+async function getServerSupabase(program?: string) {
   const { sbFor } = await import("@/lib/db.server");
-  return sbFor();
+  return sbFor(program);
 }
 
 export const listConnections = createServerFn({ method: "GET" })
@@ -28,7 +28,7 @@ export const listConnections = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { requireSessionRead } = await import("./write-auth.server");
     await requireSessionRead();
-    const sb = await getServerSupabase();
+    const sb = await getServerSupabase(data.program);
     const { data: rows, error } = await sb
       .from("sheet_connections")
       .select("*")
@@ -43,7 +43,7 @@ export const createConnection = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requireAdmin } = await import("./write-auth.server");
     await requireAdmin();
-    const sb = await getServerSupabase();
+    const sb = await getServerSupabase(data.program);
     const { data: row, error } = await sb
       .from("sheet_connections")
       .insert({
@@ -61,11 +61,11 @@ export const createConnection = createServerFn({ method: "POST" })
   });
 
 export const updateConnection = createServerFn({ method: "POST" })
-  .inputValidator((d: { id: string; enabled?: boolean; name?: string; tab_name?: string | null }) => d)
+  .inputValidator((d: { id: string; program?: ProgramId; enabled?: boolean; name?: string; tab_name?: string | null }) => d)
   .handler(async ({ data }) => {
     const { requireAdmin } = await import("./write-auth.server");
     await requireAdmin();
-    const sb = await getServerSupabase();
+    const sb = await getServerSupabase(data.program);
     const patch: Record<string, unknown> = {};
     if (data.enabled !== undefined) patch.enabled = data.enabled;
     if (data.name !== undefined) patch.name = data.name;
@@ -81,11 +81,11 @@ export const updateConnection = createServerFn({ method: "POST" })
   });
 
 export const deleteConnection = createServerFn({ method: "POST" })
-  .inputValidator((d: { id: string }) => d)
+  .inputValidator((d: { id: string; program?: ProgramId }) => d)
   .handler(async ({ data }) => {
     const { requireAdmin } = await import("./write-auth.server");
     await requireAdmin();
-    const sb = await getServerSupabase();
+    const sb = await getServerSupabase(data.program);
     const { error } = await sb.from("sheet_connections").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -106,15 +106,17 @@ export const listSheetTabsFn = createServerFn({ method: "POST" })
   });
 
 export const testConnection = createServerFn({ method: "POST" })
-  .inputValidator((d: { id?: string; sheet_id: string; tab_name?: string }) => d)
+  .inputValidator((d: { id?: string; program?: ProgramId; sheet_id: string; tab_name?: string }) => d)
   .handler(async ({ data }) => {
     const { requireAdmin } = await import("./write-auth.server");
     await requireAdmin();
-    const { readSheet } = await import("./sheets.server");
+    const { readSheet, assertConfiguredSyncTab } = await import("./sheets.server");
     try {
       const result = await readSheet(data.sheet_id, data.tab_name);
+      // A renamed tab must not silently switch to the first tab.
+      assertConfiguredSyncTab(data.tab_name, result.effectiveTab);
       if (data.id) {
-        const sb = await getServerSupabase();
+        const sb = await getServerSupabase(data.program);
         const patch: Record<string, unknown> = {
           status: "connected",
           row_count: result.rowCount,
@@ -135,7 +137,7 @@ export const testConnection = createServerFn({ method: "POST" })
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (data.id) {
-        const sb = await getServerSupabase();
+        const sb = await getServerSupabase(data.program);
         await sb
           .from("sheet_connections")
           .update({ status: "error", last_error: msg, last_synced_at: new Date().toISOString() })
@@ -151,7 +153,7 @@ export const revalidateConnections = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requireAdmin } = await import("./write-auth.server");
     await requireAdmin();
-    const sb = await getServerSupabase();
+    const sb = await getServerSupabase(data.program);
     const { data: rows } = await sb
       .from("sheet_connections")
       .select("*")
@@ -161,10 +163,11 @@ export const revalidateConnections = createServerFn({ method: "POST" })
     if (list.length === 0 || !process.env.GOOGLE_SERVICE_ACCOUNT_JSON) {
       return { checked: 0 };
     }
-    const { readSheet } = await import("./sheets.server");
+    const { readSheet, assertConfiguredSyncTab } = await import("./sheets.server");
     for (const c of list) {
       try {
         const result = await readSheet(c.sheet_id, c.tab_name ?? undefined);
+        assertConfiguredSyncTab(c.tab_name, result.effectiveTab);
         const patch: Record<string, unknown> = {
           status: "connected",
           row_count: result.rowCount,
@@ -283,7 +286,7 @@ export const getCallDetailFn = createServerFn({ method: "POST" })
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     const scope = await campaignReadScope(data) as typeof data & SheetReadScope;
     data = scope;
-    const sb = await getServerSupabase();
+    const sb = await getServerSupabase(data.program);
     const { data: conns } = await sb
       .from("sheet_connections")
       .select("*")
@@ -332,7 +335,7 @@ export const fetchProgramRows = createServerFn({ method: "GET" })
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     const scope = await campaignReadScope(data) as typeof data & SheetReadScope;
     data = scope;
-    const sb = await getServerSupabase();
+    const sb = await getServerSupabase(data.program);
     const { data: conns, error } = await sb
       .from("sheet_connections")
       .select("*")
@@ -350,13 +353,14 @@ export const fetchProgramRows = createServerFn({ method: "GET" })
       };
     }
 
-    const { readSheet } = await import("./sheets.server");
+    const { readSheet, assertConfiguredSyncTab } = await import("./sheets.server");
     const out: CallRow[] = [];
     const seen = new Set<string>();
     const errors: { id: string; name: string; message: string }[] = [];
     for (const c of list) {
       try {
         const { headers, rows, effectiveTab } = await readSheet(c.sheet_id, c.tab_name ?? undefined);
+        assertConfiguredSyncTab(c.tab_name, effectiveTab);
         for (const r of rows) {
           const mapped = mapRow(headers, r);
           if (!withinSheetScope(mapped, scope)) continue;

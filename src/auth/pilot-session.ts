@@ -52,13 +52,15 @@ export function postLoginPath(
   const landing = landingFor(session.role, session.district, session.email);
   // Internal paths only: no "//host", no backslash tricks, no bouncing back to a sign-in page.
   if (typeof redirect !== "string" || !redirect.startsWith("/") || redirect.startsWith("//") || redirect.includes("\\")) return landing;
-  if (redirect === "/login" || redirect === "/auth/callback" || redirect === "/coordinator-login") return landing;
+  // The redirect may carry a ?query; access rules look at the path only.
+  const path = redirect.split(/[?#]/)[0];
+  if (path === "/login" || path === "/auth/callback" || path === "/coordinator-login") return landing;
   // Same rule as AuthGate in __root.tsx.
-  const isAtlas = redirect === "/atlas" || redirect.startsWith("/atlas/");
+  const isAtlas = path === "/atlas" || path.startsWith("/atlas/");
   const allowed = isAtlas
     ? canAccessAtlas(session.role, session.email)
     : isResultsPilot(session.email)
-      ? isResultsPilotRoute(redirect)
-      : !isResultsPilotRoute(redirect) && canAccess(session.role, redirect);
+      ? isResultsPilotRoute(path)
+      : !isResultsPilotRoute(path) && canAccess(session.role, path, session.district);
   return allowed ? redirect : landing;
 }

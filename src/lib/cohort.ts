@@ -34,12 +34,22 @@ export function buildCohort(seekers: Seeker[], opts: CohortOpts): CohortContact[
     const band = opts.confidenceBand ?? "low";
     picked = withPhone.filter((s) => confidenceBandOf(mockConfidence(s)) === band);
   }
-  return picked.map((s) => ({
-    contact_name: s.name || "Seeker",
-    contact_phone: (s.phone ?? "").replace(/\D/g, "").slice(-10),
-    country_code: "91",
-    seeker_id: s.id,
-    role: s.role,
-    location: s.location,
-  }));
+  // Same rule as validateContacts: one bad number makes Raya reject the whole batch,
+  // and a phone shared by two profiles must be dialled once.
+  const seen = new Set<string>();
+  const out: CohortContact[] = [];
+  for (const s of picked) {
+    const phone = (s.phone ?? "").replace(/\D/g, "").slice(-10);
+    if (!/^[6-9]\d{9}$/.test(phone) || seen.has(phone)) continue;
+    seen.add(phone);
+    out.push({
+      contact_name: s.name || "Seeker",
+      contact_phone: phone,
+      country_code: "91",
+      seeker_id: s.id,
+      role: s.role,
+      location: s.location,
+    });
+  }
+  return out;
 }

@@ -35,6 +35,7 @@ import { NorthStarTrend } from "@/components/metrics/NorthStarTrend";
 import { fetchFunnelCallIds } from "@/lib/snapshot.functions";
 import { fetchAllReviewedCallIds } from "@/lib/review.functions";
 import { useAuth } from "@/auth/context";
+import { isGhaziabadScoped } from "@/auth/permissions";
 import type { OverviewFilterValue } from "@/components/metrics/OverviewFilters";
 import { TermLabel } from "@/components/explain/TermLabel";
 import { useExplain } from "@/components/explain/ExplainContext";
@@ -168,6 +169,10 @@ export function ProgramAnalytics({
     ? prevQuery.data?.metrics
     : undefined;
   const comparisonQuery = comparison ? stateAvgQuery : prevFilters ? prevQuery : null;
+  // DKB high-intent calls are summed per day; the previous period sums the same way (not against an all-time baseline).
+  const prevHighIntentCalls = !comparison && prevFilters && prevQuery.data
+    ? (prevQuery.data.aggregates?.perDay ?? []).reduce((sum, p) => sum + (p.high_intent ?? 0), 0)
+    : null;
 
   const perDay = data?.aggregates?.perDay ?? [];
   const perDayRollup = useMemo(() => {
@@ -192,12 +197,14 @@ export function ProgramAnalytics({
     return <ErrorState title="Call data could not be loaded" message="The campaign data is unavailable. Please try again." onRetry={() => void query.refetch()} />;
   }
 
-  const hasActiveFilters =
-    filters.state !== "all" ||
+  const otherFilters =
     Boolean(filters.dateFrom) ||
     Boolean(filters.dateTo) ||
     (!isDkb && filters.campaignType !== "all") ||
     (filters.channel != null && filters.channel !== "all");
+  const hasActiveFilters = filters.state !== "all" || otherFilters;
+  // The server pins GZB-scoped logins to Ghaziabad; that state is not a filter the user can clear.
+  const hasOwnFilters = filters.state !== (isGhaziabadScoped(session?.role, session?.district) ? "GZB" : "all") || otherFilters;
   const isEmpty = !data || data.source === "empty" || data.totalRows === 0;
   if (isEmpty) {
     const reason =
@@ -205,7 +212,7 @@ export function ProgramAnalytics({
     return (
       <NoDataState
         reason={reason}
-        onClearFilters={hasActiveFilters ? onClearFilters : undefined}
+        onClearFilters={hasOwnFilters ? onClearFilters : undefined}
       />
     );
   }
@@ -231,6 +238,9 @@ export function ProgramAnalytics({
       return;
     }
     let ids: string[] = [];
+    // Start the reviewed-ids lookup alongside the cohort read instead of after it.
+    const reviewedP = action === "review" ? fetchAllReviewed({ data: { program: config.id as "kkb" | "dkb" } }) : null;
+    reviewedP?.catch(() => { /* handled below */ });
     try {
       const res = await fetchIds({
         data: {
@@ -254,18 +264,20 @@ export function ProgramAnalytics({
       return;
     }
     if (action === "review") {
-      let queue = ids;
+      // A repeated id would make the bulk queue loop back to an earlier call.
+      const unique = [...new Set(ids)];
+      let queue = unique;
       try {
-        const reviewed = await fetchAllReviewed({ data: { program: config.id as "kkb" | "dkb" } });
+        const reviewed = await reviewedP!;
         const done = new Set(reviewed);
-        const remaining = ids.filter((id) => !done.has(id));
+        const remaining = unique.filter((id) => !done.has(id));
         if (remaining.length === 0) {
-          toast.success(`All ${ids.length.toLocaleString()} call${ids.length === 1 ? "" : "s"} in this cohort have already been reviewed`);
+          toast.success(`All ${unique.length.toLocaleString()} call${unique.length === 1 ? "" : "s"} in this cohort have already been reviewed`);
           return;
         }
         queue = remaining;
       } catch { /* if the lookup fails, fall back to the full cohort */ }
-      const skipped = ids.length - queue.length;
+      const skipped = unique.length - queue.length;
       try { window.sessionStorage.setItem("bulk_review_queue", JSON.stringify(queue)); } catch { /* ignore */ }
       toast.success(
         `Reviewing ${queue.length.toLocaleString()} call${queue.length === 1 ? "" : "s"}`,
@@ -305,6 +317,7 @@ export function ProgramAnalytics({
           )}
         </div>
       )}
+      {durationsQuery.isError && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 px-3 py-2 text-sm text-muted-foreground"><span>Funnel stage durations could not be loaded.</span><Button size="sm" variant="outline" onClick={() => void durationsQuery.refetch()}>Retry</Button></div>}
       {hasMetrics ? (
         isDkb ? (
           <DkbOverviewMetrics
@@ -312,6 +325,7 @@ export function ProgramAnalytics({
             previous={prevMetrics as unknown as DkbMetrics | undefined}
             compareCounts={!comparison}
             perDay={perDayRollup}
+            previousHighIntent={prevHighIntentCalls}
             comparisonLabel={comparisonLabel}
             onFunnelStageClick={handleStageClick}
             stageDurations={stageDurations}

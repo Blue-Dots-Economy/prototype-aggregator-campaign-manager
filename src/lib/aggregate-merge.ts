@@ -49,8 +49,14 @@ export function mergeAggregates(a: ProgramAggregates, b: ProgramAggregates): Pro
     (r) => String(r.date),
     ["rows", "answered", "engaged", "converted", "new_jobs", "high_intent"],
   ).map((r) => ({ ...r, answered_pct: Number(r.rows) > 0 ? Math.round((100 * Number(r.answered)) / Number(r.rows)) : 0 })) as unknown as ProgramAggregates["perDay"];
+  const kpis = sumNumbers(a.kpis, b.kpis);
+  // Percentages do not add up: recompute them from the merged counts.
+  const total = Number(kpis.total_calls ?? kpis.total_rows) || 0;
+  for (const [pctKey, countKey] of [["answered_pct", "answered"], ["engaged_pct", "engaged"]] as const) {
+    if (pctKey in kpis && countKey in kpis) kpis[pctKey] = total > 0 ? Math.round((100 * Number(kpis[countKey])) / total) : 0;
+  }
   return {
-    kpis: sumNumbers(a.kpis, b.kpis),
+    kpis,
     perDay,
     drops: byCount<ProgramAggregates["drops"][number]>("reason")(a.drops, b.drops),
     intents: byCount<ProgramAggregates["intents"][number]>("score")(a.intents, b.intents),
@@ -77,8 +83,8 @@ export function mergePayloads(main: AggregatePayload, extra: AggregatePayload): 
   if (main.error) return main;
   // A failed Hubli read keeps the main numbers and marks the sync partial, so the page says data is incomplete.
   if (extra.error) return { ...main, syncStatus: worse(main.syncStatus, "partial"), missingSource: "Hubli-Dharwad" };
-  // Hubli answered with no rows: still say so, never drop it silently.
-  if (extra.source !== "snapshot") return { ...main, missingSource: "Hubli-Dharwad" };
+  // Hubli answered with no rows for these filters: nothing failed, so keep main as is (no "could not be loaded" banner).
+  if (extra.source !== "snapshot") return main;
   if (main.source !== "snapshot") return extra;
   const aggregates = mergeAggregates(main.aggregates, extra.aggregates);
   const totalRows = Number(aggregates.kpis.total_calls ?? 0);

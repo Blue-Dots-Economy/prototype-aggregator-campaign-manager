@@ -84,13 +84,13 @@ export function CampaignSuccessDkb({
     const items = list.data ?? [];
     if (!campaignDate) return null;
     const sameType = items
-      .filter((c) => c.campaignType === campaign && !!c.campaignDate)
+      .filter((c) => c.campaignType === campaign && (c.region ?? null) === region && !!c.campaignDate)
       .slice()
       .sort((a, b) => (a.campaignDate ?? "").localeCompare(b.campaignDate ?? ""));
     const earlier = sameType.filter((c) => (c.campaignDate ?? "") < campaignDate);
     if (earlier.length === 0) return null;
     return earlier[earlier.length - 1];
-  }, [list.data, campaign, campaignDate]);
+  }, [list.data, campaign, region, campaignDate]);
 
   const prevAgg = useProgramAggregates(config, {
     state: prevEntry?.region ?? "all",
@@ -108,9 +108,9 @@ export function CampaignSuccessDkb({
 
   if (list.isError) return <ErrorState title="Campaign comparison could not be loaded" message="The earlier-campaign list is unavailable. Retry before calculating this verdict." onRetry={() => void list.refetch()} />;
   // Never judge against a baseline that is still loading or failed to load.
-  const baselines = prevEntry ? [regionAgg, prevAgg] : [regionAgg];
+  const baselines = prevEntry ? [thisAgg, regionAgg, prevAgg] : [thisAgg, regionAgg];
   if (baselines.some((q) => q.isError || q.data?.error)) return <ErrorState title="Campaign comparison could not be loaded" message="The baseline data is unavailable. Retry before calculating this verdict." onRetry={() => baselines.forEach((q) => void q.refetch())} />;
-  if (list.isLoading || thisAgg.isLoading || baselines.some((q) => q.isLoading)) return <Skeleton className="h-40 rounded-xl" />;
+  if (list.isLoading || baselines.some((q) => q.isLoading)) return <Skeleton className="h-40 rounded-xl" />;
   if (!thisM || !thisM.totalCalls) return null;
 
   const thisScore = score(thisM);
@@ -146,7 +146,11 @@ export function CampaignSuccessDkb({
     : c1Pass
       ? `Beat the previous campaign (${humanizeCampaignType(prevEntry!.campaignType)})`
       : `Below the previous campaign (${humanizeCampaignType(prevEntry!.campaignType)})`;
-  const c2Detail = c2Pass ? `Above the ${regionLabel} average` : `Below the ${regionLabel} average`;
+  const c2Detail = !c2Applicable
+    ? "No region baseline"
+    : c2Pass
+      ? `Above the ${regionLabel} average`
+      : `Below the ${regionLabel} average`;
   const c3Detail = c3Pass
     ? `Significant outcome (${newJobs.toLocaleString()} new jobs + ${active.toLocaleString()} ${explain ? "still hiring" : "refreshed"})`
     : `Weak outcome (${newJobs.toLocaleString()} new jobs + ${active.toLocaleString()} ${explain ? "still hiring" : "refreshed"})`;

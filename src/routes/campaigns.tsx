@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { format } from "date-fns";
@@ -90,10 +90,22 @@ function CompletedCampaigns() {
   const { config } = useProgram();
   const isDkb = config.id === "dkb";
   const successLabel = isDkb ? "Active providers" : "Converted";
-  const [channel, setChannel] = useState<"all" | "outbound" | "inbound">("all");
-  const { data, isLoading, isError, refetch } = useCampaignList(config, { channel });
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
+  // Channel, search and page live in sessionStorage so Back from a campaign returns to the same list.
+  const saved = (k: string) => (typeof window !== "undefined" ? window.sessionStorage.getItem(`campaigns_${k}`) : null);
+  const [channel, setChannel] = useState<"all" | "outbound" | "inbound">(() => {
+    const v = saved("channel");
+    return v === "outbound" || v === "inbound" ? v : "all";
+  });
+  const { data, isLoading, isError, refetch, isPlaceholderData } = useCampaignList(config, { channel });
+  const [search, setSearch] = useState(() => saved("search") ?? "");
+  const [page, setPage] = useState(() => Math.max(1, Number(saved("page")) || 1));
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem("campaigns_channel", channel);
+      window.sessionStorage.setItem("campaigns_search", search);
+      window.sessionStorage.setItem("campaigns_page", String(page));
+    } catch { /* ignore */ }
+  }, [channel, search, page]);
   const [view, setView] = useState<"list" | "calendar">("calendar");
   useEffect(() => {
     const saved = typeof window !== "undefined" ? window.localStorage.getItem("campaigns_view") : null;
@@ -102,7 +114,11 @@ function CompletedCampaigns() {
   useEffect(() => {
     if (typeof window !== "undefined") window.localStorage.setItem("campaigns_view", view);
   }, [view]);
-  useEffect(() => { setPage(1); }, [search]);
+  const listMounted = useRef(false);
+  useEffect(() => {
+    if (!listMounted.current) { listMounted.current = true; return; }
+    setPage(1);
+  }, [search, channel]);
 
   const { recent, all } = useMemo(() => {
     const items = (data ?? []).slice();
@@ -171,7 +187,7 @@ function CompletedCampaigns() {
       </div>
       {isLoading && !data ? <LoadingState /> : isError ? (
         <ErrorState title="Completed campaigns could not be loaded" message="The campaign list is unavailable. Please try again." onRetry={() => void refetch()} />
-      ) : view === "calendar" ? (
+      ) : <div className={cn(isPlaceholderData && "opacity-50 transition-opacity")} aria-busy={isPlaceholderData}>{view === "calendar" ? (
         <CampaignCalendar campaigns={all} channel={channel} />
       ) : (
         <>
@@ -187,9 +203,9 @@ function CompletedCampaigns() {
               <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">All campaigns</h3>
               {all.length > PAGE_SIZE && (
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={clampedPage <= 1} className="inline-flex items-center gap-0.5 rounded-md border border-border px-2 py-1 disabled:opacity-40 hover:bg-muted"><ChevronLeft className="h-3.5 w-3.5" /> Prev</button>
+                  <button onClick={() => setPage(Math.max(1, clampedPage - 1))} disabled={clampedPage <= 1} className="inline-flex items-center gap-0.5 rounded-md border border-border px-2 py-1 disabled:opacity-40 hover:bg-muted"><ChevronLeft className="h-3.5 w-3.5" /> Prev</button>
                   <span className="tabular-nums">Page {clampedPage} of {pageCount}</span>
-                  <button onClick={() => setPage((p) => Math.min(pageCount, p + 1))} disabled={clampedPage >= pageCount} className="inline-flex items-center gap-0.5 rounded-md border border-border px-2 py-1 disabled:opacity-40 hover:bg-muted">Next <ChevronRight className="h-3.5 w-3.5" /></button>
+                  <button onClick={() => setPage(Math.min(pageCount, clampedPage + 1))} disabled={clampedPage >= pageCount} className="inline-flex items-center gap-0.5 rounded-md border border-border px-2 py-1 disabled:opacity-40 hover:bg-muted">Next <ChevronRight className="h-3.5 w-3.5" /></button>
                 </div>
               )}
             </div>
@@ -201,7 +217,7 @@ function CompletedCampaigns() {
             {all.length > 0 && <p className="text-[11px] text-muted-foreground text-right tabular-nums">{all.length} campaign{all.length === 1 ? "" : "s"}</p>}
           </div>
         </>
-      )}
+      )}</div>}
     </section>
   );
 }
@@ -383,7 +399,7 @@ function LiveBatchDetailDialog({ batch, program, onClose }: { batch: LiveBatch |
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-3xl">
-        <DialogHeader><DialogTitle className="flex items-center gap-3"><span>{batch?.batchName || "Batch"}</span>{batch && <Badge variant="outline" className={statusBadgeClass(status)}>{isRunning ? "● Live" : status || "—"}</Badge>}<span className="ml-auto text-[11px] font-normal text-muted-foreground">{query.isFetching ? "Refreshing…" : `Updated ${agoSec}s ago`}</span></DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle className="flex items-center gap-3"><span>{batch?.batchName || "Batch"}</span>{batch && <Badge variant="outline" className={statusBadgeClass(status)}>{isRunning ? "● Live" : status || "—"}</Badge>}{canStop && <span className="ml-auto text-[11px] font-normal text-muted-foreground">{query.isFetching ? "Refreshing…" : `Updated ${agoSec}s ago`}</span>}</DialogTitle></DialogHeader>
         {!batch ? null : (
           <div className="space-y-5">
             <div><div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground tabular-nums"><span>{estimated && dialed === 0 ? "No counts from Raya yet" : `${estimated ? "≈" : ""}${dialed} / ${total || "?"} dialed`}</span><span>{estimated ? "≈" : ""}{p}%</span></div><Progress value={p} className="h-2" /></div>
@@ -400,7 +416,7 @@ function LiveBatchDetailDialog({ batch, program, onClose }: { batch: LiveBatch |
           </div>
         )}
         <DialogFooter className="mt-4 flex items-center justify-between gap-2 sm:justify-between">
-          <div className="flex items-center gap-3"><p className="text-[11px] text-muted-foreground">Auto-refresh every 12s while tab is visible.</p></div>
+          <div className="flex items-center gap-3">{canStop && <p className="text-[11px] text-muted-foreground">Auto-refresh every 12s while tab is visible.</p>}</div>
           {isRunning && canStop && (confirmStop ? (<div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">Stop this campaign?</span><Button size="sm" variant="ghost" onClick={() => setConfirmStop(false)}>Cancel</Button><Button size="sm" variant="destructive" disabled={stopMut.isPending} onClick={() => stopMut.mutate()}>{stopMut.isPending ? "Stopping…" : "Confirm stop"}</Button></div>) : <Button size="sm" variant="destructive" onClick={() => setConfirmStop(true)}>Stop campaign</Button>)}
         </DialogFooter>
       </DialogContent>

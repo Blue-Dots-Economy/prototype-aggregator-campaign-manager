@@ -41,9 +41,10 @@ export async function assertRayaLaunchAllowed(input: RayaLaunchPolicyInput): Pro
   // Always check the stored agent name too: a client-sent agentName must not replace it.
   if (input.agentId) {
     const { sbFor } = await import("./db.server");
-    const { data: agent, error } = await sbFor().from("program_agents").select("agent_id,name").eq("agent_id", input.agentId).maybeSingle();
+    // An agent can be saved under both KKB and DKB, so check every stored row.
+    const { data: agents, error } = await sbFor().from("program_agents").select("agent_id,name").eq("agent_id", input.agentId);
     if (error) throw new Error(error.message);
-    if (agent) refusal = rayaLaunchRefusal({ ...input, agentName: agent.name });
+    for (const agent of agents ?? []) refusal ??= rayaLaunchRefusal({ ...input, agentName: agent.name });
   }
   if (refusal) throw new Error(refusal);
 }
@@ -133,6 +134,16 @@ export async function createRayaBatch(data: CreateRayaBatchInput): Promise<Creat
   };
 }
 
+// shortcut: in-process only, multi-instance needs a DB lock.
+let launchLock: Promise<unknown> = Promise.resolve();
+function withLaunchLock<T>(fn: () => Promise<T>): Promise<T> {
+  // A hung earlier launch must not block every later one: wait at most 90 s for it.
+  const prev = Promise.race([launchLock, new Promise((r) => setTimeout(r, 90_000))]);
+  const run = prev.then(fn, fn);
+  launchLock = run.catch(() => undefined);
+  return run;
+}
+
 /** Shared server implementation behind rayaStartBatch; authorization stays in its caller. */
 export async function startRayaBatch(data: StartRayaBatchInput): Promise<Record<string, any>> {
   // Check the client's fields and the stored batch context separately, so neither can mask the other.
@@ -141,19 +152,22 @@ export async function startRayaBatch(data: StartRayaBatchInput): Promise<Record<
   const { CONCURRENCY_CAP_DEFAULT } = await import("./concurrency.functions");
   const { readConcurrencyUsage } = await import("./concurrency-usage.server");
   const { checkLaunchCapacity } = await import("./launch-safety");
-  const usage = await readConcurrencyUsage(CONCURRENCY_CAP_DEFAULT);
-  // A retried start of this same batch must not count its own lines against it.
-  const used = usage.batches.filter((b) => b.batchId !== data.batchId).reduce((s, b) => s + b.concurrency, 0);
-  const capacity = checkLaunchCapacity(data.concurrency, { used, partial: usage.partial }, CONCURRENCY_CAP_DEFAULT);
-  if (!capacity.ok) throw new Error(capacity.reason);
-  await delay(1_500);
-  const body: Record<string, any> = {};
-  if (data.schedule) body.schedule = data.schedule;
-  if (typeof data.maxRetries === "number") body.max_retries = data.maxRetries;
-  if (typeof data.retryAfterHrs === "number") body.retry_after_hrs = data.retryAfterHrs;
-  body.concurrency = data.concurrency;
-  body.selected_statuses = data.selectedStatuses && data.selectedStatuses.length ? data.selectedStatuses : ["Pending"];
-  return (await rayaFetch(`/batch/${encodeURIComponent(data.batchId)}/start`, {
-    method: "POST", json: body,
-  })) as Record<string, any>;
+  // Serialize capacity check + start so two launches cannot both pass the same check.
+  return withLaunchLock(async () => {
+    await delay(1_500);
+    const usage = await readConcurrencyUsage(CONCURRENCY_CAP_DEFAULT);
+    // A retried start of this same batch must not count its own lines against it.
+    const used = usage.batches.filter((b) => b.batchId !== data.batchId).reduce((s, b) => s + b.concurrency, 0);
+    const capacity = checkLaunchCapacity(data.concurrency, { used, partial: usage.partial }, CONCURRENCY_CAP_DEFAULT);
+    if (!capacity.ok) throw new Error(capacity.reason);
+    const body: Record<string, any> = {};
+    if (data.schedule) body.schedule = data.schedule;
+    if (typeof data.maxRetries === "number") body.max_retries = data.maxRetries;
+    if (typeof data.retryAfterHrs === "number") body.retry_after_hrs = data.retryAfterHrs;
+    body.concurrency = data.concurrency;
+    body.selected_statuses = data.selectedStatuses && data.selectedStatuses.length ? data.selectedStatuses : ["Pending"];
+    return (await rayaFetch(`/batch/${encodeURIComponent(data.batchId)}/start`, {
+      method: "POST", json: body,
+    })) as Record<string, any>;
+  });
 }

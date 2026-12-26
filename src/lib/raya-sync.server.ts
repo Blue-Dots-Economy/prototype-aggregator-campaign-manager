@@ -429,6 +429,7 @@ async function syncBatches(
   fetcher: Fetcher,
 ): Promise<{ count: number; complete: boolean; error: string | null }> {
   let count = 0;
+  const seen = new Set<string>();
   for (let page = 1; ; page += 1) {
     if (now() >= deadline) return { count, complete: false, error: "Time budget reached while refreshing batches" };
     try {
@@ -442,7 +443,13 @@ async function syncBatches(
         if (error) throw new Error(error.message);
         count += rows.length;
       }
-      if (items.length === 0) return { count, complete: true, error: null };
+      // Stop on an empty page, or a repeated page if Raya ignores `page`.
+      let fresh = 0;
+      for (const row of rows) {
+        const id = String(row.batch_id);
+        if (!seen.has(id)) { seen.add(id); fresh += 1; }
+      }
+      if (items.length === 0 || fresh === 0) return { count, complete: true, error: null };
     } catch (error) {
       return { count, complete: false, error: errorText(error) };
     }

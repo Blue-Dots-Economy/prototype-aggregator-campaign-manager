@@ -4,7 +4,7 @@ vi.mock("@tanstack/react-start", () => ({ createServerFn: () => { const b = { in
 vi.mock("./write-auth.server", () => ({ requireSessionRead: async () => "voicera@example.com" }));
 vi.mock("./blue-dots-auth.server", () => ({ campaignReadScope: mocks.scope }));
 vi.mock("./db.server", () => ({ sbFor: () => ({ from: () => ({ select: () => ({ eq: (_key: string, value: unknown) => { mocks.query(value); return { eq: async () => ({ data: [{ id: "s", name: "sheet", sheet_id: "sheet" }], error: null }) }; } }), update: () => ({ eq: async () => ({ error: null }) }) }) }) }));
-vi.mock("./sheets.server", () => ({ readSheet: mocks.sheet, getCallDetail: mocks.detail }));
+vi.mock("./sheets.server", () => ({ readSheet: mocks.sheet, getCallDetail: mocks.detail, assertConfiguredSyncTab: () => {} }));
 import { fetchProgramRows, getCallDetailFn } from "./connections.functions";
 beforeEach(() => {
   vi.resetAllMocks(); vi.stubEnv("GOOGLE_SERVICE_ACCOUNT_JSON", "test");

@@ -55,6 +55,11 @@ describe("mergeCampaigns", () => {
     expect(rows).toHaveLength(6);
   });
 
+  it("treats a rejected request like a declined one", () => {
+    const [row] = mergeCampaigns([], [request("x", "rejected")], []);
+    expect(row.stage).toBe("declined");
+  });
+
   it("counts tabs, with declined only under All", () => {
     expect(countTabs(rows)).toEqual({ planned: 1, scheduled: 1, running: 2, finished: 1, all: 6 });
   });

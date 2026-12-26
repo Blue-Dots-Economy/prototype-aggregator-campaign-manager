@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Play, Pause, MicOff, Gauge } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 interface AudioPlayerProps {
   src?: string;
@@ -48,6 +49,9 @@ export function AudioPlayer({ src, companyName, duration, datetime }: AudioPlaye
   useEffect(() => {
     setPlaying(false);
     setCurrent(0);
+    // Next call in bulk review reuses this player: drop the previous call's length.
+    setDur(duration || 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
 
   const pct = useMemo(() => (dur > 0 ? (current / dur) * 100 : 0), [current, dur]);
@@ -64,7 +68,7 @@ export function AudioPlayer({ src, companyName, duration, datetime }: AudioPlaye
   const toggle = () => {
     const a = audioRef.current;
     if (!a) return;
-    if (a.paused) a.play(); else a.pause();
+    if (a.paused) a.play().catch((e: unknown) => (e as Error)?.name !== "AbortError" && toast.error("Couldn't play this recording. The link may have expired.")); else a.pause();
   };
 
   const seek = (v: number) => {
@@ -151,7 +155,7 @@ export function AudioPlayer({ src, companyName, duration, datetime }: AudioPlaye
         ref={audioRef}
         src={src}
         preload="metadata"
-        onLoadedMetadata={(e) => setDur(e.currentTarget.duration || duration || 0)}
+        onLoadedMetadata={(e) => { e.currentTarget.playbackRate = speed; setDur(e.currentTarget.duration || duration || 0); }}
         onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}

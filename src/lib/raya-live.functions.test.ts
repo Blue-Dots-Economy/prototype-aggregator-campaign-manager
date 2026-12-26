@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractStatusCounts, summarizeLiveContacts } from "./raya-live.functions";
+import { extractStatusCounts, onlyGzbBatches, onlyKaBatches, summarizeLiveContacts, type LiveBatch } from "./raya-live.functions";
 
 describe("live batch dialed counts", () => {
   it("uses exact batch-level status counts when available", () => {
@@ -34,5 +34,29 @@ describe("live batch dialed counts", () => {
   it("keeps a complete contact sample exact", () => {
     const summary = summarizeLiveContacts(null, [{ status: "Pending" }, { status: "Completed", duration: 10 }], 2);
     expect(summary).toMatchObject({ total: 2, pending: 1, completed: 1, dialed: 1, estimated: false });
+  });
+});
+
+describe("Ghaziabad-scoped live batches", () => {
+  it("drops KA bots and batches but keeps GZB ones", () => {
+    const b = (agentName: string, batchName = "run") => ({ agentName, agentId: "a1", batchName }) as LiveBatch;
+    const out = onlyGzbBatches({
+      batches: [b("KKB Hindi GZB"), b("TRRAIN Kannada"), b("Hindi bot", "Hubli day 2"), b("Kanpur Hindi")],
+      failedAgents: ["TRRAIN Kannada", "Hindi bot"],
+    });
+    expect(out.batches.map((x) => x.agentName)).toEqual(["KKB Hindi GZB", "Kanpur Hindi"]);
+    expect(out.failedAgents).toEqual(["Hindi bot"]);
+  });
+});
+
+describe("Karnataka-scoped live batches", () => {
+  it("keeps only KA bots and batches", () => {
+    const b = (agentName: string, batchName = "run") => ({ agentName, agentId: "a1", batchName }) as LiveBatch;
+    const out = onlyKaBatches({
+      batches: [b("KKB Hindi GZB"), b("TRRAIN Kannada"), b("Hindi bot", "Hubli day 2"), b("Kanpur Hindi")],
+      failedAgents: ["TRRAIN Kannada", "Hindi bot"],
+    });
+    expect(out.batches.map((x) => x.agentName)).toEqual(["TRRAIN Kannada", "Hindi bot"]);
+    expect(out.failedAgents).toEqual(["TRRAIN Kannada"]);
   });
 });

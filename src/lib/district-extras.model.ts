@@ -70,13 +70,15 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
   const keyOf = (orgId: string | null, sourceId?: string | null) => by === "qr" ? sourceId || NO_QR : armKey(orgId);
   // Coordinator arms also get the unattributed arm, so people with no coordinator still count in totals.
   const arms: Record<string, ArmCounts> = Object.fromEntries([...coordIds, ...(by === "coord" ? [UNATTRIBUTED] : [])].map(id => [id, emptyArm()]));
+  // By QR, a source id that is not one of the district's links (deleted or out-of-area) counts under NO_QR, not nowhere.
+  const armAt = (key: string | undefined) => key === undefined ? undefined : arms[key] ?? (by === "qr" ? arms[NO_QR] : undefined);
   const byUser = new Map<string, ExtrasProfile[]>();
   for (const p of profiles) { const l = byUser.get(p.created_by) ?? []; l.push(p); byUser.set(p.created_by, l); }
   const latest = new Map<string, number>();
   for (const a of applies) latest.set(a.source_item_owner, Math.max(latest.get(a.source_item_owner) ?? 0, Date.parse(a.created_at) || 0));
 
   for (const u of users) {
-    const arm = arms[keyOf(u.onboarded_by_org_id, u.onboarded_source_id)];
+    const arm = armAt(keyOf(u.onboarded_by_org_id, u.onboarded_source_id));
     if (!arm || !v2DateInScope(u.created_at, scope)) continue;
     if (scope.source && sourceOf(u.onboarded_via) !== scope.source) continue;
     if (scope.qr && u.onboarded_source_id !== scope.qr) continue;
@@ -97,7 +99,7 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
   const armOf = new Map(provs.map(p => [p.id, keyOf(p.onboarded_by_org_id, p.onboarded_source_id)]));
   const joined = new Set<string>();
   for (const p of provs) {
-    const arm = arms[keyOf(p.onboarded_by_org_id, p.onboarded_source_id)];
+    const arm = armAt(keyOf(p.onboarded_by_org_id, p.onboarded_source_id));
     if (!arm || !v2DateInScope(p.created_at ?? null, scope)) continue;
     joined.add(p.id);
     arm.employers.joined++;
@@ -106,7 +108,7 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
   const withLive = new Set<string>(), anyLive = new Set<string>(), periodLive = new Set<string>();
   let listings = 0, vacancies = 0;
   for (const j of postings) {
-    const arm = arms[armOf.get(j.created_by) ?? ""];
+    const arm = armAt(armOf.get(j.created_by));
     if (!arm) continue;
     arm.posts.total++;
     if (j.is_default_geo === false) arm.posts.located++;

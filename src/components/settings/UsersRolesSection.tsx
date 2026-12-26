@@ -103,7 +103,8 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
       return upsertFn({
         data: {
           user: {
-            email: form.email.trim().toLowerCase(),
+            // Edits must keep the stored (case-sensitive) email, or the upsert adds a duplicate row.
+            email: editingEmail ?? email,
             name: form.name,
             role: form.role,
             district: form.district === NONE ? "" : form.district,
@@ -331,7 +332,7 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
                 className="mt-1"
-                placeholder={editingEmail ? "Leave blank to keep existing password" : "Optional"}
+                placeholder={editingEmail ? "Leave blank to keep existing password" : "At least 8 characters"}
               />
             </div>
             <div className="sm:col-span-2 flex items-center gap-2">

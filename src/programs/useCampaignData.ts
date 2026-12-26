@@ -9,6 +9,8 @@ export function useCampaignData(config: ProgramConfig): {
   isLoading: boolean;
   source: "sheets" | "empty";
   connectionCount: number;
+  isError: boolean;
+  error: Error | null;
 } {
   const fn = useServerFn(fetchProgramRows);
   const query = useQuery({
@@ -22,6 +24,8 @@ export function useCampaignData(config: ProgramConfig): {
       isLoading: false,
       source: query.data.source,
       connectionCount: query.data.connectionCount,
+      isError: query.isError,
+      error: query.error,
     };
   }
   return {
@@ -29,5 +33,7 @@ export function useCampaignData(config: ProgramConfig): {
     isLoading: query.isLoading,
     source: "empty",
     connectionCount: 0,
+    isError: query.isError,
+    error: query.error,
   };
 }

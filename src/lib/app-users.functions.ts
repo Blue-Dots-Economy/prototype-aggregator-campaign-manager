@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { ROLE_ROUTES } from "@/auth/permissions";
 
 async function sb() {
   const { sbForAuth } = await import("./db.server");
@@ -41,11 +42,12 @@ export function assertAdminChangeAllowed(
   users: Pick<AppUser, "email" | "role" | "active">[],
   target: { email: string; role?: string; active: boolean },
 ): void {
-  const email = target.email.trim().toLowerCase();
-  const stillAdmin = target.active && (target.role ?? users.find((u) => u.email === email)?.role) === "admin";
+  // Compare case-insensitively: stored emails keep their case, the session email is lowercased.
+  const same = (a: string) => a.trim().toLowerCase() === target.email.trim().toLowerCase();
+  const stillAdmin = target.active && (target.role ?? users.find((u) => same(u.email))?.role) === "admin";
   if (stillAdmin) return;
-  if (email === callerEmail.trim().toLowerCase()) throw new Error("You cannot remove your own admin access or deactivate yourself.");
-  const remaining = users.filter((u) => u.email !== email && u.role === "admin" && u.active).length;
+  if (same(callerEmail)) throw new Error("You cannot remove your own admin access or deactivate yourself.");
+  const remaining = users.filter((u) => !same(u.email) && u.role === "admin" && u.active).length;
   if (remaining === 0) throw new Error("This would leave no active admin. Make someone else admin first.");
 }
 
@@ -60,11 +62,13 @@ export const upsertAppUser = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ ok: boolean }> => {
     const { requireAdmin } = await import("./write-auth.server");
     const caller = await requireAdmin();
-    const u = data.user;
+    // Trim only: app_users.email is case-sensitive, so lowercasing would duplicate an existing mixed-case row.
+    const u = { ...data.user, email: data.user.email?.trim() };
     if (!u.email || !u.role) throw new Error("Email and role are required.");
+    if (!Object.hasOwn(ROLE_ROUTES, u.role)) throw new Error("Unknown role.");
     const { data: existingUser, error: existingUserError } = await (await sb()).from("app_users")
       .select("email")
-      .eq("email", u.email.trim().toLowerCase())
+      .eq("email", u.email) // same key upsert_app_user writes
       .maybeSingle();
     if (existingUserError) throw new Error(existingUserError.message);
     assertPasswordRule(!existingUser, u.password);
@@ -87,7 +91,7 @@ export const setAppUserActive = createServerFn({ method: "POST" })
     if (!data.active) assertAdminChangeAllowed(caller, await loadAdminGuardUsers(), { email: data.email, active: false });
     const { error } = await (await sb()).from("app_users")
       .update({ active: data.active, updated_at: new Date().toISOString() })
-      .eq("email", data.email.trim().toLowerCase());
+      .eq("email", data.email.trim()); // case-sensitive key, as in upsertAppUser
     if (error) throw new Error(error.message);
     return { ok: true };
   });

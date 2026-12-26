@@ -95,9 +95,11 @@ function DonationPage() {
                 <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
                   <Label htmlFor="paysTowards" className="text-sm font-medium">Vad betalar du för?</Label>
                   <Input id="paysTowards" value={form.paysTowards} onChange={set("paysTowards")} placeholder="T.ex. avgift, material, resa" />
-                  <p className="text-xs text-muted-foreground">
-                    Månadsbetalning: 250 kr/månad i 10 månader.
-                  </p>
+                  {plan === "monthly" && (
+                    <p className="text-xs text-muted-foreground">
+                      Månadsbetalning: 250 kr/månad i 10 månader.
+                    </p>
+                  )}
                 </div>
               )}
             </fieldset>

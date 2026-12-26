@@ -26,6 +26,7 @@ import {
 import type { ProgramConfig, ProgramId } from "./registry";
 import { toast } from "sonner";
 import { useAuth } from "@/auth/context";
+import { canSyncSnapshot } from "@/auth/permissions";
 
 
 export interface OverviewFilters {
@@ -262,14 +263,14 @@ export function useAutoFreshness(programId: ProgramId, lastSyncedAt: string | nu
   const { session } = useAuth();
   const sync = useSyncProgram(programId);
   useEffect(() => {
-    if (session?.role === "voicera") return;
+    if (!canSyncSnapshot(session?.role, session?.district)) return;
     if (sync.isPending) return;
     if (shouldAutoSync(lastSyncedAt, loaded, Date.now(), STALE_AFTER_MS)) {
       sync.mutate({ silent: true });
     }
     // We intentionally only re-run when the program, the timestamp or the load state changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [programId, lastSyncedAt, loaded, session?.role]);
+  }, [programId, lastSyncedAt, loaded, session?.role, session?.district]);
   return sync;
 }
 
@@ -311,7 +312,7 @@ export function useReviewCalls(dataset: ReviewDataset, opts?: { enabled?: boolea
     },
     enabled: opts?.enabled ?? true,
     staleTime: 60_000,
-    gcTime: 5 * 60_000,
+    gcTime: 30 * 60_000,
     placeholderData: (previous, previousQuery) => keepPreviousForKey(previous, previousQuery, dataset),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -372,7 +373,7 @@ export function useReviewMap() {
     queryKey: ["review-map"],
     queryFn: () => fn({}),
     staleTime: 60_000,
-    gcTime: 5 * 60_000,
+    gcTime: 30 * 60_000,
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -382,7 +383,7 @@ export function useReviewMap() {
   });
 }
 
-export function useExistingReviews(callId?: string | null, jobId?: string | null) {
+export function useExistingReviews(callId?: string | null, jobId?: string | null, dataset?: ReviewDataset) {
   const fn = useServerFn(fetchExistingReviews);
   const enabled = Boolean((callId ?? "").trim() || (jobId ?? "").trim());
   return useQuery<
@@ -396,8 +397,8 @@ export function useExistingReviews(callId?: string | null, jobId?: string | null
       created_at: string;
     }>
   >({
-    queryKey: ["existing-reviews", callId ?? null, jobId ?? null],
-    queryFn: () => fn({ data: { callId: callId ?? null, jobId: jobId ?? null } }),
+    queryKey: ["existing-reviews", callId ?? null, jobId ?? null, dataset ?? null],
+    queryFn: () => fn({ data: { callId: callId ?? null, jobId: jobId ?? null, dataset } }),
     enabled,
     staleTime: 60_000,
     gcTime: 5 * 60_000,

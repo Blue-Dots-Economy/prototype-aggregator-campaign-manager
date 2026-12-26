@@ -11,8 +11,6 @@ import {
   TrendingUp,
   Activity,
   RefreshCw,
-  Languages,
-  Moon,
   Search,
   ChevronDown,
   Info,
@@ -131,7 +129,7 @@ function UserLevelAnalysis() {
     return <CoordinatorBluedots coordName={session.nodeName ?? "My list"} district={session.district} />;
   }
   if ((session?.role === "jfc" || session?.role === "jfc_readonly" || session?.role === "hhh" || session?.role === "samadhan" || session?.role === "user") && session.district) {
-    return <UnifiedBluedots district={session.district} readOnly={session.role !== "jfc"} />;
+    return <UnifiedBluedots district={session.district} readOnly={session.role !== "jfc"} jfcArea={session.role === "jfc"} />;
   }
   // Only district-wide roles can read the live list; without a district the server refuses it.
   if (session && session.role !== "ecosystem" && !session.district) {
@@ -518,42 +516,10 @@ function LiveBluedots() {
               />
             </PopoverContent>
           </Popover>
-          <Button className="gap-2">
-            <UserPlus className="h-4 w-4" />
-            Add Participants
-          </Button>
-          <Button variant="outline" className="gap-2">
-            <Languages className="h-4 w-4" />
-            English
-          </Button>
-          <Button variant="outline" size="icon">
-            <Moon className="h-4 w-4" />
-          </Button>
         </div>
       </div>
 
-      {/* Radius metrics banner */}
-      <div className="rounded-xl border bg-card p-5 flex flex-col sm:flex-row items-start sm:items-center gap-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 flex-1">
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 rounded-xl bg-violet-500/15 flex items-center justify-center text-violet-600 dark:text-violet-400">
-              <Search className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Avg Job Search Radius</div>
-              <div className="text-xl font-semibold text-muted-foreground">Coming soon</div>
-            </div>
-          </div>
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 rounded-xl bg-emerald-500/15 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-              <Send className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Avg Job Application Radius</div>
-              <div className="text-xl font-semibold text-muted-foreground">Coming soon</div>
-            </div>
-          </div>
-        </div>
+      <div className="flex justify-end">
         <Button variant="outline" className="gap-2" onClick={() => refetch()} disabled={isFetching}>
           <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
           Refresh
@@ -927,7 +893,6 @@ function LiveBluedots() {
                 <TableHead rowSpan={2} className="align-middle border-l">
                   User Status
                 </TableHead>
-                <TableHead rowSpan={2} className="align-middle">Recommended Action</TableHead>
               </TableRow>
               <TableRow className="bg-muted/40 hover:bg-muted/40">
                 <TableHead className="text-xs uppercase tracking-wider border-l">Total</TableHead>
@@ -1001,20 +966,12 @@ function LiveBluedots() {
                         </Tooltip>
                       </TooltipProvider>
                     </TableCell>
-                    <TableCell>
-                      <span
-                        className="text-xs px-3 py-1 rounded-full border bg-muted/30 text-muted-foreground italic cursor-not-allowed"
-                        title="Recommended actions are coming soon"
-                      >
-                        Coming soon
-                      </span>
-                    </TableCell>
                   </TableRow>
                 );
               })}
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center text-sm text-muted-foreground py-10">
+                  <TableCell colSpan={8} className="text-center text-sm text-muted-foreground py-10">
                     No seekers match your filters.
                   </TableCell>
                 </TableRow>

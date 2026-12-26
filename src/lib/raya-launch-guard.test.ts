@@ -42,6 +42,10 @@ vi.mock("./db.server", () => ({
             : table === "launched_batches" ? registry.batches[id] ?? null : null,
           error: null,
         }),
+        then: (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) => Promise.resolve({
+          data: table === "program_agents" && registry.agents[id] ? [registry.agents[id]] : [],
+          error: null,
+        }).then(resolve, reject),
       };
       return q;
     },
@@ -49,7 +53,7 @@ vi.mock("./db.server", () => ({
 }));
 
 import { createRayaBatch, startRayaBatch } from "./raya-launch.server";
-import { rayaInitiateCall, rayaStopBatch, rayaUpdateBatch } from "./raya.functions";
+import { rayaInitiateCall, rayaStopBatch } from "./raya.functions";
 import { createMasterBatch } from "./master-cohort.functions";
 
 const message = "Hubli-Dharwad campaigns are not scheduled from this dashboard.";
@@ -112,11 +116,10 @@ describe("new Raya launch city guard", () => {
 });
 
 describe("existing Hubli batch controls", () => {
-  it("still allows stop and update", async () => {
+  it("still allows stop", async () => {
     await expect(rayaStopBatch({ data: { batchId: "hubli-batch" } } as never)).resolves.toMatchObject({ status: "started" });
-    await expect(rayaUpdateBatch({ data: { batchId: "hubli-batch", concurrency: 2 } } as never)).resolves.toMatchObject({ status: "started" });
     expect(mocks.raya.mock.calls.map((call) => call[0])).toEqual([
-      "/batch/hubli-batch/stop", "/batch/hubli-batch",
+      "/batch/hubli-batch/stop",
     ]);
   });
 });

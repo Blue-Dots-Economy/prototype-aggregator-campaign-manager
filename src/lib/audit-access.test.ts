@@ -5,12 +5,13 @@ vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
 } }));
 vi.mock("./write-auth.server", () => ({ requireLaunch: auth.launch, requireAdmin: auth.admin, requireSessionRead: auth.read }));
 vi.mock("./raya-api", async (original) => ({ ...await original<typeof import("./raya-api")>(), rayaFetch: auth.raya }));
-import { rayaCreateBatch, rayaStartBatch, rayaInitiateCall, rayaUpdateBatch, rayaStopBatch, rayaGetBatchContacts } from "./raya.functions";
+import { rayaCreateBatch, rayaStartBatch, rayaInitiateCall, rayaStopBatch, rayaGetBatchContacts } from "./raya.functions";
 import { getBatchLiveDetail } from "./raya-live.functions";
 import * as master from "./master-cohort.functions";
 import { recordLaunchedBatch } from "./launched-batches.functions";
-import { dispatchVoiceCampaign, sendEmailCampaign } from "./campaign-manager.functions";
+import { dispatchVoiceCampaign, sendEmailCampaign, requestPiiExport, getCampaignJob, listCampaignJobs } from "./campaign-manager.functions";
 import { setExportTarget } from "./raya-export.functions";
+import { loadAgent } from "./agents.functions";
 beforeEach(() => { vi.resetAllMocks(); auth.launch.mockRejectedValue(new Error("Unauthorized")); auth.admin.mockRejectedValue(new Error("Unauthorized")); });
 describe("audit endpoint access", () => {
   for (const [name, fn, data] of [
@@ -21,6 +22,9 @@ describe("audit endpoint access", () => {
     ["record", recordLaunchedBatch, { batchId: "b", program: "kkb" }],
     ["voice campaign", dispatchVoiceCampaign, { itemIds: ["i"], content: { agent_id: "a" } }],
     ["email campaign", sendEmailCampaign, { itemIds: ["i"], content: { subject: "s", body_markdown: "b" } }],
+    ["pii export", requestPiiExport, { itemIds: ["i"] }],
+    ["campaign job", getCampaignJob, { channel: "export", jobId: "j" }],
+    ["campaign jobs", listCampaignJobs, { channel: "export" }],
   ] as const) it(`${name} requires admin before data or calls`, async () => {
     await expect(fn({ data } as never)).rejects.toThrow("Unauthorized");
     expect(auth.admin).toHaveBeenCalledOnce();
@@ -28,7 +32,6 @@ describe("audit endpoint access", () => {
     expect(auth.raya).not.toHaveBeenCalled();
   });
   for (const [name, fn, data] of [
-    ["update", rayaUpdateBatch, { batchId: "b" }],
     ["stop", rayaStopBatch, { batchId: "b" }],
     ["contacts", rayaGetBatchContacts, { batchId: "b" }],
     ["live detail", getBatchLiveDetail, { batchId: "b" }],
@@ -41,6 +44,12 @@ describe("audit endpoint access", () => {
   it("export target settings require admin", async () => {
     await expect(setExportTarget({ data: { program: "kkb", sheetUrlOrId: "invalid" } })).rejects.toThrow("Unauthorized");
     expect(auth.admin).toHaveBeenCalledOnce();
+  });
+  it("agent probe requires admin and returns only ok/name", async () => {
+    await expect(loadAgent({ data: { agentId: "a" } } as never)).rejects.toThrow("Unauthorized");
+    expect(auth.raya).not.toHaveBeenCalled();
+    auth.admin.mockResolvedValue("admin@example.com"); auth.raya.mockResolvedValue({ agent: { name: "Bot", secret: "x" } });
+    expect(await loadAgent({ data: { agentId: "a" } } as never)).toEqual({ ok: true, name: "Bot" });
   });
   it("no longer exposes the unbounded private master resolver", () => {
     expect(master).not.toHaveProperty("resolveMasterCohort");

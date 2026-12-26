@@ -12,7 +12,7 @@ import { fetchCallsList, CALLS_PAGE, type CallsCity, type CallsProgram, type Cal
 import { lastDays } from "@/lib/results-home";
 import { cn } from "@/lib/utils";
 
-const fmtDur = (s: number | null) => (s == null ? "–" : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`);
+const fmtDur = (s: number | null) => { if (s == null) return "–"; const t = Math.round(s); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
 const control = "h-9 w-full rounded-md border bg-background px-3 text-sm";
 
 export function CallsPage() {

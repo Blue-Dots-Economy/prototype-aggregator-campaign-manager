@@ -138,6 +138,7 @@ function ProgramAgents({ program }: { program: ProgramId }) {
               <Button
                 variant="ghost"
                 size="sm"
+                disabled={remove.isPending}
                 onClick={() => {
                   if (confirm(`Remove "${a.name || a.agent_id}"?`)) remove.mutate(a.id);
                 }}

@@ -320,6 +320,39 @@ describe("watermark and resume", () => {
     });
   });
 
+  it("stops the pass on a detail 5xx without recording a per-call failure", async () => {
+    const { db, writes } = agentDb();
+    mocks.fetch.mockImplementation(async (path: string) => {
+      if (path.startsWith("/call?")) {
+        const offset = new URLSearchParams(path.split("?")[1]).get("offset") ?? "";
+        return offset === "0"
+          ? { calls: [call(1, "2026-12-14T11:00:00Z", "Completed"), call(2, "2026-12-14T10:00:00Z", "Completed")], total: 2 }
+          : { calls: [], total: 2 };
+      }
+      if (path === "/call/uuid-1") throw new RayaApiError(503, { message: "Unavailable" }, "Raya API 503: Unavailable");
+      if (path.startsWith("/call/uuid-")) return { call_transcript: [], call_output: { call_engaged: true } };
+      if (path.startsWith("/batch?")) return { items: [] };
+      throw new Error(`Unexpected fetch: ${path}`);
+    });
+    // A Raya outage must not burn the capped per-call retries; the next run retries the page.
+    const result = await syncRayaAgent(db, agent, undefined, { full: false, deadline: Date.now() + 10_000 });
+    expect(result.complete).toBe(false);
+    expect(writes.find((write) => write.table === "rpc:record_raya_call_detail_failure")).toBeUndefined();
+  });
+
+  it("stops the batch refresh on a repeated full page", async () => {
+    const { db } = agentDb();
+    const fullPage = Array.from({ length: 100 }, (_, index) => ({ id: `batch-${index}`, status: "completed" }));
+    mocks.fetch.mockImplementation(async (path: string) => {
+      if (path.startsWith("/call?")) return { calls: [], total: 0 };
+      if (path.startsWith("/batch?")) return { batches: fullPage };
+      throw new Error(`Unexpected fetch: ${path}`);
+    });
+    const result = await syncRayaAgent(db, agent, undefined, { full: false, deadline: Date.now() + 10_000 });
+    expect(result).toMatchObject({ batches: 200, complete: true, error: null });
+    expect(mocks.fetch.mock.calls.filter(([path]) => String(path).startsWith("/batch?"))).toHaveLength(2);
+  });
+
   it("derives detail fields and stages without changing transcript tool messages", async () => {
     const { db, writes } = agentDb();
     const transcript = [

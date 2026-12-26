@@ -318,7 +318,7 @@ export function LegacySidebar() {
             <span role="alert">Could not load sheet connections</span>
           ) : enabled.length === 0 ? (
             <>
-              No sheets connected{pilotOnly ? null : <> · <Link to="/settings" className="underline">add one</Link></>}
+              No sheets connected{!showSettings ? null : <> · <Link to="/settings" className="underline">add one</Link></>}
             </>
           ) : (
             <>

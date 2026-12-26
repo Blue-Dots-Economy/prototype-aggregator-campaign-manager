@@ -354,7 +354,7 @@ function CitySplit({ gzb, ka, loading, failed, onPick }: { gzb: Partial<Record<P
                 const k = data.kkb?.metrics; const d = data.dkb?.metrics;
                 const calls = num(k, "totalCalls") + num(d, "totalCalls");
                 const answered = num(k, "answeredCalls") + num(d, "answeredCalls");
-                const missing = data.kkb?.missingSource || data.kkb?.error;
+                const missing = data.kkb?.missingSource || data.kkb?.error || data.dkb?.missingSource || data.dkb?.error;
                 return (
                   <tr key={key} className="border-t">
                     <td className="px-4 py-2">

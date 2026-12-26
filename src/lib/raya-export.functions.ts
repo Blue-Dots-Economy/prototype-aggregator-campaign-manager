@@ -528,9 +528,9 @@ function buildRow(contact: any, lastCall: any, ctx: BuildCtx): string[] | null {
     program: ctx.program,
   });
   const region = {
-    region: String(lm.region ?? detectedRegion.region),
-    language: String(lm.language ?? detectedRegion.language),
-    city: String(lm.cityCampaign ?? detectedRegion.city),
+    region: String(lm.region || detectedRegion.region),
+    language: String(lm.language || detectedRegion.language),
+    city: String(lm.cityCampaign || detectedRegion.city),
   };
 
   // ============================================================
@@ -672,8 +672,9 @@ function buildRow(contact: any, lastCall: any, ctx: BuildCtx): string[] | null {
 // ---------- fetch all batch contacts ----------
 async function fetchAllBatchContacts(batchId: string): Promise<any[]> {
   const pageSize = 200;
-  const maxPages = 20;
+  const maxPages = 250; // safety cap only (50,000 contacts)
   const out: any[] = [];
+  const seen = new Set<string>();
   for (let page = 1; page <= maxPages; page++) {
     const qs = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
     const res = (await rayaFetch(
@@ -682,11 +683,21 @@ async function fetchAllBatchContacts(batchId: string): Promise<any[]> {
     )) as any;
     const items: any[] =
       res?.contacts ?? res?.items ?? res?.data ?? (Array.isArray(res) ? res : []);
-    out.push(...items);
-    if (items.length < pageSize) break;
+    const fresh = items.filter((it: any) => {
+      const id = String(it?.id ?? it?.contact_id ?? it?.uuid ?? "");
+      if (!id) return true;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+    out.push(...fresh);
+    if (items.length < pageSize) return out;
+    // A full page with nothing new means paging stalled; don't export a partial batch.
+    if (fresh.length === 0) throw new Error(`Batch ${batchId}: contact paging repeated a page; export stopped to avoid partial data.`);
     await delay(500);
   }
-  return out;
+  // Never report success on a truncated contact list.
+  throw new Error(`Batch ${batchId} has more than ${maxPages * pageSize} contacts; export stopped to avoid partial data.`);
 }
 
 async function fetchCallDetail(callId: string): Promise<any | null> {
@@ -694,6 +705,8 @@ async function fetchCallDetail(callId: string): Promise<any | null> {
   try {
     return (await rayaFetch(`/call/${encodeURIComponent(callId)}`, { method: "GET" })) as any;
   } catch (e) {
+    // Still rate-limited after retries: fail the export rather than write rows with blank call output.
+    if ((e as { status?: number })?.status === 429) throw e;
     console.warn("[raya-export] call detail unavailable", callId, e instanceof Error ? e.message : String(e));
     return null;
   }
@@ -758,10 +771,20 @@ export const exportBatchToStaging = createServerFn({ method: "POST" })
     if (!process.env.RAYA_API_KEY) throw new Error("RAYA_API_KEY not set");
 
     const c = sb();
+    // Look up launch-time metadata for this batch.
+    const { data: lb, error: lbError } = await c
+      .from("launched_batches")
+      .select("*")
+      .eq("batch_id", data.batchId)
+      .maybeSingle();
+    // A failed read must not fall through to the upsert below and overwrite real launch metadata.
+    if (lbError) throw new Error(lbError.message);
+    // The batch's own program wins over the page it was exported from (an agent can serve both).
+    const program: ProgramId = ((lb as { program?: string } | null)?.program as ProgramId) || data.program;
     const { data: target, error: te } = await c
       .from("program_export_targets")
       .select("*")
-      .eq("program", data.program)
+      .eq("program", program)
       .maybeSingle();
     if (te) throw new Error(te.message);
     if (!target || !target.sheet_id) {
@@ -785,8 +808,8 @@ export const exportBatchToStaging = createServerFn({ method: "POST" })
       );
     }
 
-    const config = registry[data.program];
-    if (!config) throw new Error(`Unknown program: ${data.program}`);
+    const config = registry[program];
+    if (!config) throw new Error(`Unknown program: ${program}`);
     const columns = config.columns;
     const tab = "Sheet1";
     const sheetId = target.sheet_id;
@@ -797,50 +820,51 @@ export const exportBatchToStaging = createServerFn({ method: "POST" })
     let existing: Set<string> = new Set();
     let rowByCallId: Map<string, number> = new Map();
     let hasHeaders = false;
+    let headerClash = false;
     try {
       const r = await readStagingCallIds(sheetId, tab);
       existing = r.existing;
       rowByCallId = r.rowByCallId;
       hasHeaders = r.hasHeaders;
       if (r.hasHeaders && r.headers.join("\u001f") !== columns.join("\u001f")) {
-        await writeStagingHeaders(sheetId, tab, columns);
+        // Rewriting only the header over existing rows would shift every column's meaning.
+        // Without a call_id column the rows cannot be counted, so treat them as present.
+        if (existing.size > 0 || !r.headers.some((h) => normalize(h) === "call_id")) headerClash = true;
+        else await writeStagingHeaders(sheetId, tab, columns);
       }
       try { await deleteSheetTab(sheetId, "Staging"); } catch { /* ignore */ }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       await c.from("program_export_targets")
         .update({ last_error: msg })
-        .eq("program", data.program);
+        .eq("program", program);
       throw new Error(`Staging sheet not accessible: ${msg}. Share it with the service account as Editor.`);
+    }
+    if (headerClash) {
+      const msg = `Staging sheet ${tab} has data under different columns than ${program} uses. Move those rows to another tab or point Settings at an empty sheet, then export again.`;
+      await c.from("program_export_targets").update({ last_error: msg }).eq("program", program);
+      throw new Error(msg);
     }
     if (!hasHeaders) {
       await writeStagingHeaders(sheetId, tab, columns);
     }
 
-    // Look up launch-time metadata for this batch.
-    const { data: lb, error: lbError } = await c
-      .from("launched_batches")
-      .select("*")
-      .eq("batch_id", data.batchId)
-      .maybeSingle();
-    // A failed read must not fall through to the upsert below and overwrite real launch metadata.
-    if (lbError) throw new Error(lbError.message);
     const contacts = await fetchAllBatchContacts(data.batchId);
     const sampleContact = contacts.find((contact) => pickLastCall(contact)) ?? contacts[0] ?? {};
     const detected = detectRegionForContact(sampleContact, {
       batchName: data.batchName ?? (lb as any)?.batch_name ?? "",
       agentName: data.agentName ?? (lb as any)?.agent_name ?? "",
-      program: data.program,
+      program: program,
     });
-    const campaignDay = (lb as any)?.campaign_day ?? await nextCampaignDay(c, data.program);
-    const language = (lb as any)?.language ?? detected.language;
+    const campaignDay = (lb as any)?.campaign_day ?? await nextCampaignDay(c, program);
+    const language = (lb as any)?.language || detected.language;
     const launchMeta: LaunchMeta = {
       campaignDay,
       campaignDate: (lb as any)?.campaign_date ?? null,
-      campaignType: (lb as any)?.campaign_type ?? campaignTypeFor(data.program, language, campaignDay),
+      campaignType: (lb as any)?.campaign_type ?? campaignTypeFor(program, language, campaignDay),
       language,
-      cityCampaign: (lb as any)?.city_campaign ?? detected.city,
-      region: (lb as any)?.region ?? detected.region,
+      cityCampaign: (lb as any)?.city_campaign || detected.city,
+      region: (lb as any)?.region || detected.region,
       batchName: (lb as any)?.batch_name ?? data.batchName ?? null,
       agentName: (lb as any)?.agent_name ?? data.agentName ?? null,
     };
@@ -848,7 +872,7 @@ export const exportBatchToStaging = createServerFn({ method: "POST" })
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { error: metaError } = await supabaseAdmin.from("launched_batches").upsert({
         batch_id: data.batchId,
-        program: data.program,
+        program: program,
         agent_name: launchMeta.agentName,
         batch_name: launchMeta.batchName,
         campaign_day: launchMeta.campaignDay,
@@ -884,7 +908,7 @@ export const exportBatchToStaging = createServerFn({ method: "POST" })
 
     const ctx: BuildCtx = {
       columns,
-      program: data.program,
+      program: program,
       batchName: data.batchName ?? launchMeta.batchName ?? "",
       agentName: data.agentName ?? launchMeta.agentName ?? "",
       launchMeta,
@@ -899,6 +923,7 @@ export const exportBatchToStaging = createServerFn({ method: "POST" })
     let skippedNoId = 0;
     const selectedCalls = contacts.map((contact) => pickLastCall(contact));
     const enrichedCalls: Array<any | null> = new Array(contacts.length).fill(null);
+    const detailMissing: boolean[] = new Array(contacts.length).fill(false);
     let nextContact = 0;
     const enrichWorker = async () => {
       while (nextContact < contacts.length) {
@@ -910,7 +935,9 @@ export const exportBatchToStaging = createServerFn({ method: "POST" })
           continue;
         }
         const callId = asStr(call?.uuid ?? call?.id ?? call?.execution_id ?? "");
-        enrichedCalls[index] = mergeCallDetail(call, await fetchCallDetail(callId));
+        const detail = await fetchCallDetail(callId);
+        detailMissing[index] = !detail;
+        enrichedCalls[index] = mergeCallDetail(call, detail);
       }
     };
     await Promise.all(Array.from({ length: Math.min(4, contacts.length) }, enrichWorker));
@@ -930,7 +957,8 @@ export const exportBatchToStaging = createServerFn({ method: "POST" })
       if (existing.has(callId)) {
         skippedDup++;
         const rowNumber = rowByCallId.get(callId);
-        if (rowNumber) updates.push({ rowNumber, values: row });
+        // Without the call detail the row lacks call_output: never overwrite a staged row with it.
+        if (rowNumber && !detailMissing[index]) updates.push({ rowNumber, values: row });
         continue;
       }
       existing.add(callId);
@@ -939,16 +967,17 @@ export const exportBatchToStaging = createServerFn({ method: "POST" })
 
     let appended = 0;
     let updated = 0;
-    if (rows.length > 0) {
-      appended = await appendStagingRows(sheetId, tab, rows);
-    }
+    // Update first: precomputed row numbers must not be shifted by the INSERT_ROWS append.
     if (updates.length > 0) {
       updated = await updateStagingRows(sheetId, tab, updates);
+    }
+    if (rows.length > 0) {
+      appended = await appendStagingRows(sheetId, tab, rows);
     }
 
     await c.from("program_export_targets")
       .update({ last_exported_at: new Date().toISOString(), last_error: null })
-      .eq("program", data.program);
+      .eq("program", program);
 
     return {
       appended,

@@ -139,4 +139,15 @@ describe("districtExtras by QR", () => {
     expect(r.arms.q2.employers).toMatchObject({ joined: 1, withLiveJob: 1, livePosts: 1, openings: 5 });
     expect(r.arms[NO_QR].employers.joined).toBe(0);
   });
+
+  it("puts seekers and MSMEs whose QR is not a district link under NO_QR", () => {
+    const users = [{ ...u("a"), onboarded_source_id: "gone" }];
+    const providers = [{ id: "p1", onboarded_by_org_id: "c1", created_at: "2026-12-12T00:00:00Z", onboarded_source_id: "gone" }];
+    const postings = [{ created_by: "p1", created_at: "2026-12-12T00:00:00Z", lifecycle_status: "live", positions: 3 }, { created_by: "stranger", created_at: "2026-12-12T00:00:00Z", lifecycle_status: "live", positions: 9 }];
+    const r = districtExtras(users, [], [], postings, providers, ["q1", NO_QR], {}, NOW, "qr");
+    expect(r.arms[NO_QR].seekers.signedUp).toBe(1);
+    expect(r.arms[NO_QR].employers).toMatchObject({ joined: 1, livePosts: 1, openings: 3 });
+    expect(r.listings).toBe(1);
+    expect(r.arms.q1.seekers.signedUp).toBe(0);
+  });
 });

@@ -29,6 +29,14 @@ function asNum(v: string | undefined): number {
   const n = Number(String(v).replace(/[,%]/g, ""));
   return Number.isFinite(n) ? n : 0;
 }
+// Blank or unreadable -> NaN (stored as null, so it stays out of the average); "h:mm:ss"/"mm:ss" -> seconds.
+function asDurationSeconds(v: string | undefined): number {
+  const s = String(v ?? "").trim();
+  if (!s) return NaN;
+  if (/^\d+(:\d{1,2}){1,2}$/.test(s)) return s.split(":").reduce((acc, part) => acc * 60 + Number(part), 0);
+  const n = Number(s.replace(/,/g, ""));
+  return Number.isFinite(n) ? n : NaN;
+}
 function asJsonArr(v: string | undefined): unknown[] {
   if (!v) return [];
   const s = String(v).trim();
@@ -87,11 +95,12 @@ function mapRow(headers: string[], values: string[]): CallRow {
     language: get("language") ?? "",
     call_id: get("call_id") ?? "",
     phone: get("phone") ?? get("contact_phone") ?? "",
-    call_duration_seconds: asNum(get("call_duration_seconds")),
+    call_duration_seconds: asDurationSeconds(get("call_duration_seconds")),
     call_datetime_ist: get("call_datetime_ist") ?? "",
     call_outcome: get("call_outcome") ?? "",
     call_answered:
-      get("call_answered") !== undefined ? asYesNoBool(get("call_answered")) : answeredFromStatus,
+      // A blank call_answered cell says nothing; fall back to call_status.
+      (get("call_answered") ?? "").trim() !== "" ? asYesNoBool(get("call_answered")) : answeredFromStatus,
     call_engaged: asYesNoBool(get("call_engaged")),
     applied_to_job: asYesNoBool(get("applied_to_job")),
     applications_count: asNum(get("applications_count")),
@@ -292,8 +301,8 @@ export const performSync = createServerOnlyFn(async (program: ProgramId, opts?: 
           const connSeen = new Set<string>();
           const existingHashes = new Map<string, string | null>();
           let connReadOk = true;
-          let totalMappedForConn = 0;
           let effectiveTabForConn: string | null = null;
+          let connCounted = false;
           try {
             // Existing hashes for THIS connection only (keyed by call_id).
             // Paginate with .range() — PostgREST caps single responses (~1000 rows).
@@ -336,6 +345,8 @@ export const performSync = createServerOnlyFn(async (program: ProgramId, opts?: 
               const nowIso = new Date().toISOString();
               const toUpsert: UpsertRow[] = [];
               for (let i = 0; i < rows.length; i++) {
+                // Blank spacer rows would otherwise become synthetic "<conn>:<index>" calls.
+                if (rows[i].every((v) => !v.trim())) continue;
                 const mapped = mapRow(headers, rows[i]);
                 const callId = mapped.call_id?.trim() || `${c.id}:${pageStart - 2 + i}`;
                 if (connSeen.has(callId)) continue;
@@ -396,7 +407,6 @@ export const performSync = createServerOnlyFn(async (program: ProgramId, opts?: 
                 .update({ updated_at: new Date().toISOString() })
                 .eq("program", program);
 
-              totalMappedForConn += rows.length;
               // Google trims trailing blank rows, so only an empty page proves completion.
               pageStart += PAGE;
             }
@@ -422,11 +432,14 @@ export const performSync = createServerOnlyFn(async (program: ProgramId, opts?: 
               }
             }
 
-            totalRows += connSeen.size;
+            // A failed or empty read keeps its rows in call_rows, so count those too.
+            totalRows += connReadOk && connSeen.size > 0 ? connSeen.size : existingHashes.size;
+            connCounted = true;
 
             const patch: Record<string, unknown> = {
               status: connReadOk ? "connected" : "error",
-              row_count: totalMappedForConn,
+              // Distinct calls read: blank spacer rows and repeated call_ids are not rows in call_rows.
+              row_count: connSeen.size,
               last_error: connReadOk ? null : (errors[errors.length - 1]?.message ?? "sync error"),
               last_synced_at: new Date().toISOString(),
             };
@@ -437,6 +450,7 @@ export const performSync = createServerOnlyFn(async (program: ProgramId, opts?: 
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             errors.push({ id: c.id, name: c.name, message: msg });
+            if (!connCounted) totalRows += existingHashes.size;
             await client
               .from("sheet_connections")
               .update({
@@ -742,7 +756,8 @@ export const fetchProgramSyncInfo = createServerFn({ method: "GET" })
       if (error) throw new Error(error.message);
       return row as { last_synced_at: string | null; status: string | null } | null;
     };
-    const main = await read(state);
+    // VoiceEra reads only KA; a KA project with no sync row falls back to the main project's row instead of "never".
+    const main = (await read(state)) ?? (state === "KA" ? await read("all").catch(() => null) : null);
     // The KA project may have no sync row; then the main row alone decides.
     const ka = (await addsKaToAll(program, state)) ? await read("KA").catch(() => null) : null;
     const times = [main?.last_synced_at, ka?.last_synced_at].filter((t): t is string => !!t).sort();
@@ -908,7 +923,7 @@ export const fetchKkbDropAnalysis = createServerFn({ method: "GET" })
     };
     if (!(await addsKaToAll("kkb", state))) return load(state);
     // A failed Hubli read leaves the Ghaziabad heatmap; a failed main read still throws as before.
-    const [main, ka] = await Promise.all([load(state), load("KA").catch(() => null)]);
+    const [main, ka] = await Promise.all([load(state), load("KA").catch((e) => { console.error("[kkb-drop-analysis] KA project read failed", e); return null; })]);
     return ka ? mergeDropAnalysis(main, ka) : main;
   });
 
@@ -1072,7 +1087,7 @@ export const fetchCampaignDropCauses = createServerFn({ method: "GET" })
     };
     if (!(await addsKaToAll("kkb", state))) return load(state);
     // A campaign runs in one city, so its causes come from whichever project holds its calls.
-    const [main, ka] = await Promise.all([load(state), load("KA").catch(() => null)]);
+    const [main, ka] = await Promise.all([load(state), load("KA").catch((e) => { console.error("[kkb-drop-causes] KA project read failed", e); return null; })]);
     return ka ? pickDropCauses(main, ka) : main;
   });
 
@@ -1159,7 +1174,7 @@ export const fetchFunnelCallIds = createServerFn({ method: "GET" })
     };
     // Main read errors reach the caller; only the optional Hubli (KA) read may fail quietly.
     if (!(await addsKaToAll(data.program, state))) return await load(state);
-    const [main, ka] = await Promise.all([load(state), load("KA").catch(() => null)]);
+    const [main, ka] = await Promise.all([load(state), load("KA").catch((e) => { console.error("[funnel-call-ids] KA project read failed", e); return null; })]);
     return ka ? mergeCallIds(main, ka) : main;
   });
 
@@ -1213,7 +1228,10 @@ export const fetchFunnelDurations = createServerFn({ method: "GET" })
     // Main read errors reach the caller; only the optional Hubli (KA) reads may fail quietly.
     if (!(await addsKaToAll(data.program, state))) return await load(state);
     const [main, ka, wMain, wKa] = await Promise.all([
-      load(state), load("KA").catch(() => null), weights(state).catch(() => ({})), weights("KA").catch(() => ({})),
+      load(state),
+      load("KA").catch((e) => { console.error("[funnel-durations] KA project read failed", e); return null; }),
+      weights(state).catch((e) => { console.error("[funnel-durations] weights read failed", e); return {}; }),
+      weights("KA").catch((e) => { console.error("[funnel-durations] KA weights read failed", e); return {}; }),
     ]);
     return ka ? mergeDurations(main, ka, wMain, wKa) : main;
   });
@@ -1245,8 +1263,11 @@ export const fetchKkbCallOutcomes = createServerFn({ method: "GET" })
         .map((r) => ({ outcome: String(r.outcome ?? "Unknown"), n: Number(r.n ?? 0) || 0 }));
     };
     // Main read errors reach the UI alert; only the optional Hubli (KA) read may fail quietly.
-    const rows = (await addsKaToAll("kkb", state)) ? (await Promise.all([load(state), load("KA").catch(() => [])])).flat() : await load(state);
+    const rows = (await addsKaToAll("kkb", state)) ? (await Promise.all([load(state), load("KA").catch((e) => { console.error("[kkb-call-outcomes] KA project read failed", e); return []; })])).flat() : await load(state);
     const byOutcome = new Map<string, number>();
     for (const r of rows) byOutcome.set(r.outcome, (byOutcome.get(r.outcome) ?? 0) + r.n);
     return [...byOutcome].map(([outcome, n]) => ({ outcome, n })).sort((a, b) => b.n - a.n);
   });
+
+// Exported for unit tests only.
+export { mapRow as mapRowForTest };

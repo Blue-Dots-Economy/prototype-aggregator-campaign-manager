@@ -2,7 +2,7 @@ import { Upload, Rocket, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProgram } from "@/programs/context";
 import { useAuth } from "@/auth/context";
-import { isDistrictReadOnly, isResultsPilot } from "@/auth/permissions";
+import { canSyncSnapshot, isDistrictReadOnly, isResultsPilot } from "@/auth/permissions";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { LegacyMobileNav as MobileNav } from "./LegacyMobileNav";
 import { AccountMenu } from "./AccountMenu";
@@ -64,7 +64,7 @@ export function LegacyTopBar() {
             >
               {isSyncing ? "Updating…" : `Updated ${ago}`}
             </span>
-            {session?.role !== "voicera" && <Button
+            {canSyncSnapshot(session?.role, session?.district) && <Button
               variant="outline"
               size="sm"
               className="gap-1.5"

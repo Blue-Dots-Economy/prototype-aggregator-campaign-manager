@@ -28,7 +28,7 @@ export function PickAudience({ program, onResolved }: { program: "kkb" | "dkb"; 
 
   const filters: MasterFilters = useMemo(() => ({
     program, confidenceMin, maxCampaigns, cooldownDays,
-    region: region || null, status: null,
+    region: region || null,
   }), [program, confidenceMin, maxCampaigns, cooldownDays, region]);
 
   useEffect(() => {

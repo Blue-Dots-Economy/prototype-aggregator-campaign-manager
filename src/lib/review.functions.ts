@@ -204,10 +204,14 @@ export const fetchReviewCallsByIds = createServerFn({ method: "GET" })
 /** Single-call fetch for the transcript review page — avoids loading the whole table. */
 export const fetchReviewCall = createServerFn({ method: "GET" })
   .inputValidator((data: { dataset: ReviewDataset; callId: string }) => data)
-  .handler(async ({ data }): Promise<Record<string, string> | null> => {
+  .handler(async ({ data }): Promise<Record<string, string> | null> => (await loadReviewCall(data)).row);
+
+/** One call row under the caller's read scope (VoiceEra, Ghaziabad logins). `dataset` is the scoped dataset. */
+async function loadReviewCall(data: { dataset: ReviewDataset; callId: string }): Promise<{ dataset: ReviewDataset; row: Record<string, string> | null }> {
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     const scope = await campaignReadScope({ cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined, ...data });
     data = scope;
+    const found = (row: Record<string, string> | null) => ({ dataset: scope.dataset, row });
     const region = scope.cityCampaign === "Hubli-Dharwad" ? "KA" : undefined;
     const client = await sb(data.dataset, region);
     const inCity = scope.cityCampaign ? await cityFilter(scope.dataset, scope.cityCampaign) : null;
@@ -225,20 +229,20 @@ export const fetchReviewCall = createServerFn({ method: "GET" })
       const { data: rows, error: fallbackError } = await scopedQuery().limit(1);
       if (fallbackError) throw new Error(fallbackError.message);
       const first = rows?.[0] as Record<string, unknown> | undefined;
-      return first ? mapReviewRow(first) : null;
+      return found(first ? mapReviewRow(first) : null);
     }
     if (!row) {
-      if (!(await hubliElsewhere(data.dataset, scope.cityCampaign))) return null;
+      if (!(await hubliElsewhere(data.dataset, scope.cityCampaign))) return found(null);
       // Not in the routed project: a Hubli call lives in the KA project.
       const ka = await sb(data.dataset, "KA");
       const { data: kaRows, error: kaError } = await ka.from("call_rows").select(REVIEW_COLS)
         .eq("program", data.dataset).eq("call_id", data.callId).eq("city_campaign", "Hubli-Dharwad").limit(1);
       if (kaError) throw new Error(kaError.message);
       const first = kaRows?.[0] as Record<string, unknown> | undefined;
-      return first ? mapReviewRow(first) : null;
+      return found(first ? mapReviewRow(first) : null);
     }
-    return mapReviewRow(row as unknown as Record<string, unknown>);
-  });
+    return found(mapReviewRow(row as unknown as Record<string, unknown>));
+}
 
 export const fetchCallDetail = createServerFn({ method: "GET" })
   // cityCampaign only routes the read (Hubli-Dharwad -> KA project); campaignReadScope still forces scoped logins.
@@ -292,7 +296,8 @@ async function findMasterRow(client: Awaited<ReturnType<typeof sb>>, dataset: Re
       continue;
     }
     const match = (data as MasterRow[] | null)?.[0];
-    if (match) return match;
+    // A row without transcript or recording is no answer: keep searching (other id column, project, sheet).
+    if (match && (String(match.call_transcript ?? "").trim() || String(match.call_recording_url ?? "").trim())) return match;
   }
   return null;
 }
@@ -308,8 +313,15 @@ async function loadCallDetail(data: { dataset: ReviewDataset; callId: string; ci
       .eq("program", data.dataset).eq("call_id", data.callId);
     if (scope.cityCampaign) query = (await cityFilter(scope.dataset, scope.cityCampaign))(query);
     if (scope.dateFrom) query = query.gte("campaign_date", scope.dateFrom);
-    const { data: row, error } = await query.order("id", { ascending: false }).limit(1).maybeSingle();
+    let { data: row, error } = await query.order("id", { ascending: false }).limit(1).maybeSingle();
     if (error) throw new Error(error.message);
+    if (!row && await hubliElsewhere(data.dataset, scope.cityCampaign)) {
+      // Under cutover the routed project holds Ghaziabad only; a Hubli call's transcript is in the KA project.
+      const ka = await sb(data.dataset, "KA");
+      ({ data: row, error } = await ka.from("call_rows").select("channel, city_campaign, data")
+        .eq("program", data.dataset).eq("call_id", data.callId).order("id", { ascending: false }).limit(1).maybeSingle());
+      if (error) throw new Error(error.message);
+    }
     if (scope.cityCampaign && !row) throw new Error("Call is outside your scope");
 
     // Prefer Supabase: the pipeline stores transcript/recording (and sometimes a
@@ -363,7 +375,7 @@ async function loadCallDetail(data: { dataset: ReviewDataset; callId: string; ci
   }
 }
 
-async function loadScopedReviewMap(scope: { dataset: ReviewDataset; cityCampaign: string; dateFrom: string }) {
+async function loadScopedReviewMap(scope: { dataset: ReviewDataset; cityCampaign: string; dateFrom?: string }) {
   type Row = { call_id: string | null; job_id: string | null; reviewer_email: string | null };
   const region = scope.cityCampaign === "Hubli-Dharwad" ? "KA" : undefined;
   const client = await sb(scope.dataset, region);
@@ -382,20 +394,35 @@ async function loadScopedReviewMap(scope: { dataset: ReviewDataset; cityCampaign
   }
   const ids = Array.from(new Set(reviews.map(r => r.call_id).filter((id): id is string => typeof id === "string" && id !== "")));
   const inScope = new Set<string>();
-  for (let i = 0; i < ids.length; i += 150) {
-    const { data: calls, error } = await client.from("call_rows").select("call_id")
-      .eq("program", scope.dataset).eq("city_campaign", scope.cityCampaign).gte("campaign_date", scope.dateFrom)
-      .in("call_id", ids.slice(i, i + 150));
-    if (error) throw new Error(error.message);
-    for (const c of (calls ?? []) as Array<{ call_id: string | null }>) if (c.call_id) inScope.add(c.call_id);
-  }
+  const inCity = await cityFilter(scope.dataset, scope.cityCampaign);
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += 150) chunks.push(ids.slice(i, i + 150));
+  let next = 0;
+  // 5 parallel workers, same as the targeted call fetch, instead of one round trip at a time.
+  const worker = async () => {
+    while (next < chunks.length) {
+      const chunk = chunks[next++];
+      let query = client.from("call_rows").select("call_id").eq("program", scope.dataset);
+      query = inCity(query);
+      if (scope.dateFrom) query = query.gte("campaign_date", scope.dateFrom);
+      const { data: calls, error } = await query.in("call_id", chunk);
+      if (error) throw new Error(error.message);
+      for (const c of (calls ?? []) as Array<{ call_id: string | null }>) if (c.call_id) inScope.add(c.call_id);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(5, chunks.length) }, worker));
   return reviews.filter(r => r.call_id != null && inScope.has(r.call_id));
 }
 
 export const fetchReviewMap = createServerFn({ method: "GET" }).handler(async () => {
   const { campaignReadScope } = await import("./blue-dots-auth.server");
-  const scope = await campaignReadScope({ cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined, dataset: "kkb" as ReviewDataset });
-  if (scope.cityCampaign && scope.dateFrom) return loadScopedReviewMap({ dataset: scope.dataset, cityCampaign: scope.cityCampaign, dateFrom: scope.dateFrom });
+  const scope = await campaignReadScope({ cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined, dataset: "dkb" as ReviewDataset });
+  if (scope.cityCampaign) {
+    // VoiceEra is forced to KKB; the Ghaziabad logins see both programs.
+    const cityCampaign = scope.cityCampaign;
+    const datasets = Array.from(new Set<ReviewDataset>(["kkb", scope.dataset]));
+    return (await Promise.all(datasets.map((dataset) => loadScopedReviewMap({ dataset, cityCampaign, dateFrom: scope.dateFrom })))).flat();
+  }
   const client = await sb();
   type Row = { call_id: string | null; job_id: string | null; reviewer_email: string | null };
   const out: Row[] = [];
@@ -461,7 +488,7 @@ export const fetchAllReviewedCallIds = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<string[]> => {
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     const scope = await campaignReadScope({ dataset: data.program, cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined });
-    if (scope.cityCampaign && scope.dateFrom) {
+    if (scope.cityCampaign) {
       const reviews = await loadScopedReviewMap({ dataset: scope.dataset, cityCampaign: scope.cityCampaign, dateFrom: scope.dateFrom });
       return Array.from(new Set(reviews.flatMap(r => r.call_id ? [r.call_id] : [])));
     }
@@ -496,18 +523,20 @@ export const fetchAllReviewedCallIds = createServerFn({ method: "GET" })
   });
 
 export const fetchExistingReviews = createServerFn({ method: "GET" })
-  .inputValidator((data: { callId?: string | null; jobId?: string | null }) => data)
+  .inputValidator((data: { callId?: string | null; jobId?: string | null; dataset?: ReviewDataset }) => data)
   .handler(async ({ data }) => {
     const client = await sb();
     const callId = (data.callId ?? "").trim();
     const jobId = (data.jobId ?? "").trim();
     const { campaignReadScope } = await import("./blue-dots-auth.server");
-    const scope = await campaignReadScope({ dataset: "kkb", cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined });
-    if (scope.cityCampaign && scope.dateFrom) {
+    const scope = await campaignReadScope({ dataset: (data.dataset === "dkb" ? "dkb" : "kkb") as ReviewDataset, cityCampaign: undefined as string | undefined, dateFrom: undefined as string | undefined });
+    if (scope.cityCampaign) {
       if (!callId) return [];
-      const source = await sb("kkb", scope.cityCampaign === "Hubli-Dharwad" ? "KA" : undefined);
-      const { data: calls, error } = await source.from("call_rows").select("call_id").eq("program", "kkb")
-        .eq("city_campaign", scope.cityCampaign).gte("campaign_date", scope.dateFrom).eq("call_id", callId).limit(1);
+      const source = await sb(scope.dataset, scope.cityCampaign === "Hubli-Dharwad" ? "KA" : undefined);
+      let callQuery = source.from("call_rows").select("call_id").eq("program", scope.dataset);
+      callQuery = (await cityFilter(scope.dataset, scope.cityCampaign))(callQuery);
+      if (scope.dateFrom) callQuery = callQuery.gte("campaign_date", scope.dateFrom);
+      const { data: calls, error } = await callQuery.eq("call_id", callId).limit(1);
       if (error) throw new Error(error.message);
       if (!calls?.length) return [];
     }
@@ -584,6 +613,14 @@ export const submitReview = createServerFn({ method: "POST" })
     const problem = checkReviewFields(data.review);
     if (problem) throw new Error(problem);
     const review: ReviewInput = { review_type: "transcript", ...data.review, company_name: "", reviewer_email: reviewerEmail, reviewer_name: reviewerEmail, contact_phone: null };
+    // Reload the call under the reviewer's read scope; call metadata comes from the server row, not the browser.
+    const { dataset, row: call } = await loadReviewCall({ dataset: review.dataset, callId: String(review.call_id ?? "").trim() });
+    if (!call) throw new Error("Call not found or outside your scope");
+    Object.assign(review, {
+      dataset, call_id: call.call_id, job_id: call.job_id || call.call_id,
+      campaign_day: call.campaign_day, campaign_type: call.campaign_type, language: call.language,
+      city_campaign: call.city_campaign, call_outcome: call.call_outcome, job_status_in_master: call.job_status,
+    });
     // The phone never travels through the browser: read it here for the review row and sheet.
     if (review.call_id) {
       try {

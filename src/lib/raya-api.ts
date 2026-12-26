@@ -16,7 +16,7 @@ export const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve
 function retryAfterMs(header: string | null): number | null {
   if (!header) return null;
   const seconds = Number(header);
-  if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000;
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
   const dateMs = Date.parse(header);
   if (Number.isFinite(dateMs)) return Math.max(0, dateMs - Date.now());
   return null;
@@ -105,4 +105,28 @@ export async function rayaFetch(
   }
 
   return parsed;
+}
+// Every batch of one agent, page by page: an agent with more batches than one page could
+// otherwise hide a running batch (its concurrency would go uncounted). Stops on a short page,
+// or on a page with no new batch ids in case the endpoint ignores `page`.
+export async function listAllAgentBatches(agentId: string, pageSize = 100, maxPages = 20): Promise<any[]> {
+  const all: any[] = [];
+  const seen = new Set<string>();
+  for (let page = 1; page <= maxPages; page++) {
+    const qs = new URLSearchParams({ agent_id: agentId, page: String(page), page_size: String(pageSize) });
+    const parsed = (await rayaFetch(`/batch?${qs.toString()}`, { method: "GET" })) as any;
+    const items = parsed?.items ?? parsed?.data ?? parsed?.batches ?? (Array.isArray(parsed) ? parsed : null);
+    if (!Array.isArray(items)) throw new Error("Raya returned an invalid batch list");
+    const fresh = items.filter((it: any) => {
+      const id = String(it?.id ?? it?.batch_id ?? it?.batchId ?? it?.uuid ?? "");
+      if (!id) return true; // keep it: an active batch without an id still uses concurrency
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+    all.push(...fresh);
+    if (items.length < pageSize || fresh.length === 0) break;
+    if (page < maxPages) await delay(400); // same spacing as the other paged Raya reads
+  }
+  return all;
 }

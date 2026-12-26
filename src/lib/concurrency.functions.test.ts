@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ raya: vi.fn(), agents: vi.fn() }));
+const mocks = vi.hoisted(() => ({ list: vi.fn(), agents: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
     const builder = { inputValidator: () => builder, handler: (fn: unknown) => fn };
     return builder;
   },
 }));
-vi.mock("./raya-api", () => ({ rayaFetch: mocks.raya, delay: vi.fn() }));
+vi.mock("./raya-api", () => ({ listAllAgentBatches: mocks.list, delay: vi.fn() }));
 vi.mock("./write-auth.server", () => ({ requireSessionRead: vi.fn(async () => "reader@example.com") }));
 vi.mock("@/lib/db.server", () => ({
   sbFor: () => ({ from: () => ({ select: mocks.agents }) }),
@@ -34,18 +34,38 @@ describe("concurrency usage fail-closed behavior", () => {
 
   it("marks usage partial instead of skipping a failed agent", async () => {
     mocks.agents.mockResolvedValue({ data: [{ program: "kkb", agent_id: "agent-1", name: "Agent" }], error: null });
-    mocks.raya.mockRejectedValue(new Error("Raya unavailable"));
+    mocks.list.mockRejectedValue(new Error("Raya unavailable"));
     expect(await getConcurrencyUsage({ data: {} })).toMatchObject({ available: null, partial: true });
   });
 
-  it("pages beyond the first 100 batches", async () => {
+  it("reads every page of an agent's batches and counts stopping batches", async () => {
     mocks.agents.mockResolvedValue({ data: [{ program: "kkb", agent_id: "agent-1", name: "Agent" }], error: null });
-    mocks.raya
-      .mockResolvedValueOnce({ items: Array.from({ length: 100 }, () => ({ status: "completed" })) })
-      .mockResolvedValueOnce({ items: [{ id: "active-1", name: "Active", status: "running", concurrency: 4 }] });
+    mocks.list.mockResolvedValue([
+      { status: "completed", concurrency: 9 },
+      { id: "active-1", name: "Active", status: "running", concurrency: 4 },
+      { id: "stop-1", name: "Stopping", status: "stopping", concurrency: 2 },
+    ]);
     const result = await getConcurrencyUsage({ data: { cap: 20 } });
-    expect(result).toMatchObject({ used: 4, available: 16, partial: false });
-    expect(mocks.raya).toHaveBeenCalledTimes(2);
-    expect(mocks.raya.mock.calls[1]?.[0]).toContain("page=2");
+    expect(result).toMatchObject({ used: 6, available: 14, partial: false });
+    expect(mocks.list).toHaveBeenCalledWith("agent-1", 100, 20);
+  });
+
+  it("marks usage partial when the page cap is hit", async () => {
+    mocks.agents.mockResolvedValue({ data: [{ program: "kkb", agent_id: "agent-1", name: "Agent" }], error: null });
+    mocks.list.mockResolvedValue(Array.from({ length: 2000 }, () => ({ status: "completed" })));
+    expect(await getConcurrencyUsage({ data: { cap: 20, fresh: true } })).toMatchObject({ available: null, partial: true });
+  });
+
+  it("shares a good read for 30 s unless fresh is asked, and counts a twice-saved agent once", async () => {
+    mocks.agents.mockResolvedValue({ data: [
+      { program: "kkb", agent_id: "agent-1", name: "Agent" },
+      { program: "dkb", agent_id: "agent-1", name: "Agent" },
+    ], error: null });
+    mocks.list.mockResolvedValue([{ id: "active-1", status: "running", concurrency: 4 }]);
+    expect(await getConcurrencyUsage({ data: { cap: 7 } })).toMatchObject({ used: 4, available: 3 });
+    expect(await getConcurrencyUsage({ data: { cap: 7 } })).toMatchObject({ used: 4 });
+    expect(mocks.list).toHaveBeenCalledTimes(1);
+    await getConcurrencyUsage({ data: { cap: 7, fresh: true } });
+    expect(mocks.list).toHaveBeenCalledTimes(2);
   });
 });

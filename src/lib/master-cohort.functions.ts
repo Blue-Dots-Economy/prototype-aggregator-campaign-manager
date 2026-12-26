@@ -7,7 +7,6 @@ export interface MasterFilters {
   maxCampaigns?: number | null;
   cooldownDays?: number | null;
   region?: string | null;
-  status?: string | null;
   limit?: number | null;
 }
 
@@ -30,11 +29,12 @@ function rpcArgs(f: MasterFilters) {
 export const previewMasterCohort = createServerFn({ method: "POST" })
   .inputValidator((d: MasterFilters) => d)
   .handler(async ({ data }) => {
-    const { requireLaunch } = await import("./write-auth.server");
-    await requireLaunch();
+    // Audience preview is part of launching, which is admin-only.
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const { masterClient } = await import("./master-cohort.server");
     const client = masterClient();
-    if (!client) return { available: false, total: 0, confidenceAvailable: false, sample: [] as PreviewSampleRow[], regions: [] as string[], statuses: [] as string[] };
+    if (!client) return { available: false, total: 0, confidenceAvailable: false, sample: [] as PreviewSampleRow[], regions: [] as string[] };
     const { data: res, error } = await client.rpc("pick_preview", rpcArgs(data));
     if (error) throw new Error(error.message);
     const p = (res ?? {}) as { count?: number; regions?: string[]; confidenceAvailable?: boolean; sample?: PreviewSampleRow[] };
@@ -44,7 +44,6 @@ export const previewMasterCohort = createServerFn({ method: "POST" })
       confidenceAvailable: !!p.confidenceAvailable,
       sample: Array.isArray(p.sample) ? p.sample : [],
       regions: Array.isArray(p.regions) ? p.regions : [],
-      statuses: [] as string[],
     };
   });
 

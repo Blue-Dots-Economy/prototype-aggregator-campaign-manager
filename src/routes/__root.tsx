@@ -145,6 +145,7 @@ import { postLoginPath } from "../auth/pilot-session";
 
 function AuthGate({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const searchStr = useRouterState({ select: (s) => s.location.searchStr });
   const redirect = useRouterState({ select: (s) => (s.location.search as { redirect?: unknown }).redirect });
   const { isAuthenticated, hydrated, session } = useAuth();
   const navigate = useNavigate();
@@ -158,11 +159,11 @@ function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!hydrated) return;
     // Keep the deep link so sign-in can return to it (internal paths only).
-    if (!isAuthenticated && !isLogin && !isPublic) navigate({ to: "/login", search: pathname.startsWith("/") && !pathname.startsWith("//") ? { redirect: pathname } : {} });
+    if (!isAuthenticated && !isLogin && !isPublic) navigate({ to: "/login", search: pathname.startsWith("/") && !pathname.startsWith("//") ? { redirect: pathname + (searchStr ?? "") } : {} });
     // The sign-in page navigates itself once its reveal circle covers the screen.
     else if (isAuthenticated && isLogin && !signInTransition.active && session) navigate({ to: postLoginPath(session, redirect) });
     else if (isAuthenticated && !allowed) navigate({ to: landingFor(role, session?.district, session?.email) });
-  }, [hydrated, isAuthenticated, isPublic, isLogin, allowed, role, navigate, session, redirect, pathname]);
+  }, [hydrated, isAuthenticated, isPublic, isLogin, allowed, role, navigate, session, redirect, pathname, searchStr]);
 
   if (!hydrated) return null;
   if (isPublic || isLogin) return <>{children}</>;

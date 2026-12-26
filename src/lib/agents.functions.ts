@@ -17,12 +17,12 @@ async function sb() {
   return sbFor();
 }
 
-async function rayaGetAgent(agentId: string): Promise<{ ok: true; name: string; raw: any } | { ok: false; error: string }> {
+async function rayaGetAgent(agentId: string): Promise<{ ok: true; name: string } | { ok: false; error: string }> {
   try {
     const parsed = await rayaFetch(`/agent/${encodeURIComponent(agentId)}`, { method: "GET" }) as any;
     const a = (parsed?.agent ?? parsed?.data ?? parsed) as any;
     const name = String(a?.name ?? a?.agent_name ?? a?.title ?? "Unnamed agent");
-    return { ok: true, name, raw: a };
+    return { ok: true, name };
   } catch (e) {
     if (e instanceof RayaApiError && e.status === 404) return { ok: false, error: `Agent not found (404): ${agentId}` };
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
@@ -35,8 +35,8 @@ export const loadAgent = createServerFn({ method: "POST" })
     return d;
   })
   .handler(async ({ data }) => {
-    const { requireSessionRead } = await import("./write-auth.server");
-    await requireSessionRead();
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     return rayaGetAgent(data.agentId.trim());
   });
 

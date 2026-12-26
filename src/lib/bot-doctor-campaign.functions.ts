@@ -29,14 +29,15 @@ export const fetchBotDoctor = createServerFn({ method: "GET" })
     const email = await requireSessionRead();
     if (!isResultsPilot(email)) throw new Error("Unauthorized");
 
-    const { sbForRead } = await import("./db.server");
+    const { sbForRead, usesSecondProject } = await import("./db.server");
     const { summarise } = await import("./bot-doctor/campaign");
     const programs = data.program === "all" ? (["kkb", "dkb"] as const) : [data.program as "kkb" | "dkb"];
     // KKB Hubli-Dharwad rows live in the KA project; sbForRead falls back to the main one without its key.
     type Source = { p: "kkb" | "dkb"; client: ReturnType<typeof sbForRead>; city: string | null };
     const sources = programs.flatMap((p): Source[] => {
       if (data.state === "KA") return [{ p, client: sbForRead(p, "KA"), city: CITY.KA }];
-      if (data.state === "GZB") return [{ p, client: sbForRead(p), city: CITY.GZB }];
+      // The Ghaziabad-only project holds many calls with no city (see rpcRegion in snapshot.functions), so a city filter there drops them.
+      if (data.state === "GZB") return [{ p, client: sbForRead(p), city: usesSecondProject(p) ? null : CITY.GZB }];
       return p === "kkb" ? [{ p, client: sbForRead(p), city: null }, { p, client: sbForRead(p, "KA"), city: CITY.KA }] : [{ p, client: sbForRead(p), city: null }];
     });
     const perSource = Math.ceil(DOCTOR_CAP / sources.length);

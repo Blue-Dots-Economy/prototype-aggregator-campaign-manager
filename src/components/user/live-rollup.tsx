@@ -15,6 +15,8 @@ export function useLiveRollup(instance: string, aggregatorId?: string, coordinat
   const refresh = useMutation({ mutationFn: async () => {
     await cache.invalidateQueries({ queryKey: ["live-blue-dots"] });
     await cache.invalidateQueries({ queryKey: ["blue-dots-members"] });
+    // Drill-down rows under each coordinator (UnifiedBluedots).
+    await Promise.all(["scoped-seekers", "scoped-providers", "provider-fields", "coord-qrs"].map((k) => cache.invalidateQueries({ queryKey: [k] })));
   } });
   const query = useInfiniteQuery({
     queryKey: ["live-blue-dots", instance, aggregatorId ?? "", coordinatorId ?? "", scope.from ?? "", scope.to ?? "", scope.source ?? ""], initialPageParam: 0,

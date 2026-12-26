@@ -31,8 +31,22 @@ export interface CampaignRequestInput {
   note?: string | null;
 }
 
+const MAX_REQUEST_CONTACTS = 20000;
+const inRange = (v: number | null | undefined, min: number, max: number) =>
+  v == null || (typeof v === "number" && Number.isFinite(v) && v >= min && v <= max);
+
 export const submitCampaignRequest = createServerFn({ method: "POST" })
-  .inputValidator((data: { request: CampaignRequestInput }) => data)
+  .inputValidator((data: { request: CampaignRequestInput }) => {
+    const r = data?.request;
+    if (!r || (r.program !== "kkb" && r.program !== "dkb")) throw new Error("Unknown program.");
+    if (!inRange(r.concurrency, 1, 20)) throw new Error("Concurrency must be between 1 and 20.");
+    if (!inRange(r.max_retries, 0, 10)) throw new Error("Max retries must be between 0 and 10.");
+    if (!inRange(r.retry_after_hrs, 0, 168)) throw new Error("Retry after must be between 0 and 168 hours.");
+    if (!Array.isArray(r.contacts ?? []) || (r.contacts?.length ?? 0) > MAX_REQUEST_CONTACTS) {
+      throw new Error(`A request can hold at most ${MAX_REQUEST_CONTACTS} contacts.`);
+    }
+    return data;
+  })
   .handler(async ({ data }): Promise<{ ok: boolean; id: string | null }> => {
     const { requireWriteAccess } = await import("./write-auth.server");
     const requestedBy = await requireWriteAccess();
@@ -87,11 +101,18 @@ export const updateCampaignRequest = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+// The statuses a pending request can move to (see requestKind in pilot-calendar.ts).
+const REQUEST_STATUSES = new Set(["approved", "declined", "rejected", "launched", "scheduled"]);
+
 export const setCampaignRequestStatus = createServerFn({ method: "POST" })
-  .inputValidator((data: { id: string; status: string; reviewer_email?: string; batch_id?: string; decline_reason?: string }) => data)
+  .inputValidator((data: { id: string; status: string; reviewer_email?: string; batch_id?: string; decline_reason?: string }) => {
+    if (!REQUEST_STATUSES.has(data.status)) throw new Error(`Unknown request status "${data.status}".`);
+    return data;
+  })
   .handler(async ({ data }): Promise<{ ok: boolean }> => {
-    const { requireWriteAccess } = await import("./write-auth.server");
-    const reviewerEmail = await requireWriteAccess();
+    // Approving or launching a request is a launch decision, and launching is admin-only.
+    const { requireAdmin } = await import("./write-auth.server");
+    const reviewerEmail = await requireAdmin();
     const client = await sb();
     const patch: Record<string, unknown> = { status: data.status, updated_at: new Date().toISOString(), reviewer_email: reviewerEmail };
     if (data.batch_id) patch["batch_id"] = data.batch_id;

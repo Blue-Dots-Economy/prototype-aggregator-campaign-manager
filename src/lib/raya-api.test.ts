@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { rayaFetch } from "./raya-api";
+import { listAllAgentBatches, rayaFetch } from "./raya-api";
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 it("does not sleep through a Retry-After beyond the run deadline", async () => {
   vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-14T12:00:00Z")); vi.stubEnv("RAYA_API_KEY", "test-key");
@@ -25,4 +25,22 @@ it("caps long Retry-After sleeps at twelve seconds without a run deadline", asyn
   await vi.advanceTimersByTimeAsync(11_999); expect(fetch).toHaveBeenCalledOnce();
   await vi.advanceTimersByTimeAsync(1); await expect(promise).resolves.toEqual({});
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+function stubBatchPages(pages: Record<string, unknown[]>) {
+  vi.stubEnv("RAYA_API_KEY", "test-key");
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    const page = new URL(url).searchParams.get("page") ?? "1";
+    return new Response(JSON.stringify({ items: pages[page] ?? [] }), { status: 200 });
+  }));
+}
+
+it("listAllAgentBatches reads every page until a short one", async () => {
+  stubBatchPages({ "1": [{ id: "a" }, { id: "b" }], "2": [{ id: "c" }] });
+  expect((await listAllAgentBatches("agent", 2)).map((b) => b.id)).toEqual(["a", "b", "c"]);
+});
+
+it("listAllAgentBatches stops when the endpoint ignores page and repeats the same batches", async () => {
+  stubBatchPages({ "1": [{ id: "a" }, { id: "b" }], "2": [{ id: "a" }, { id: "b" }] });
+  expect((await listAllAgentBatches("agent", 2, 5)).map((b) => b.id)).toEqual(["a", "b"]);
 });

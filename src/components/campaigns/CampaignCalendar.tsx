@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   addMonths,
@@ -10,6 +10,7 @@ import {
   startOfMonth,
   startOfWeek,
   subMonths,
+  addDays,
 } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { humanizeCampaignType } from "@/lib/campaign-name";
@@ -52,7 +53,8 @@ function parseCampaignDate(s: string | null): Date | null {
 function regionKey(region: string | null): "gzb" | "ka" | "other" {
   const r = (region ?? "").trim().toLowerCase();
   if (r.includes("gzb") || r.includes("ghaziabad")) return "gzb";
-  if (r === "ka" || r.includes("kanpur") || r.includes("karnataka")) return "ka";
+  // "ka" only as its own token, so names like "kanpur" stay out of KA.
+  if (/(^|[^a-z])ka([^a-z]|$)/.test(r) || /hubli|dharwad|kannada|karnataka/.test(r)) return "ka";
   return "other";
 }
 
@@ -99,6 +101,8 @@ export function CampaignCalendar({
   const [monthOffset, setMonthOffset] = useState(0);
   const baseMonth = useMemo(() => startOfMonth(latest ?? new Date()), [latest]);
   const month = addMonths(baseMonth, monthOffset);
+  // New data (program, channel, search) jumps back to its latest month.
+  useEffect(() => { setMonthOffset(0); }, [baseMonth.getTime()]);
 
   const today = useMemo(() => {
     const t = new Date();
@@ -110,7 +114,8 @@ export function CampaignCalendar({
   const gridStart = startOfWeek(startOfMonth(month), { weekStartsOn: 0 });
   const gridEnd = endOfWeek(endOfMonth(month), { weekStartsOn: 0 });
   const days: Date[] = [];
-  for (let d = gridStart; d <= gridEnd; d = new Date(d.getTime() + 86400000)) {
+  // addDays, not +24h: a DST change would repeat or skip a day for viewers outside India.
+  for (let d = gridStart; d <= gridEnd; d = addDays(d, 1)) {
     days.push(new Date(d.getFullYear(), d.getMonth(), d.getDate()));
   }
 
@@ -139,6 +144,10 @@ export function CampaignCalendar({
       region: regionSearch(c.region),
     },
   });
+
+  if (campaigns.length === 0) {
+    return <p className="rounded-xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">No campaigns match.</p>;
+  }
 
   return (
     <div className="space-y-4">

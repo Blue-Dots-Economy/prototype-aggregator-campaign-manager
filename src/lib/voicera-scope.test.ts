@@ -165,6 +165,22 @@ describe("VoiceEra server scope", () => {
     expect(calls.in).toHaveBeenCalledWith("call_id", ["c1"]);
     expect(mocks.sheet).not.toHaveBeenCalled();
   });
+  it("scopes Ghaziabad logins' reviews by city alone (they have no date bound)", async () => {
+    await signed("hhh");
+    const reviews = query({ data: [{ call_id: "c1", job_id: null, reviewer_email: "r@example.invalid" }], error: null });
+    const calls = query({ data: [], error: null });
+    mocks.query.mockReturnValueOnce(reviews).mockReturnValueOnce(query({ data: [], error: null })).mockReturnValue(calls);
+    expect(await fetchAllReviewedCallIds({ data: { program: "kkb" } })).toEqual([]);
+    expect(calls.or).toHaveBeenCalledWith("city_campaign.eq.Ghaziabad,city_campaign.eq.Samadhan,language.ilike.hindi");
+    expect(calls.gte).not.toHaveBeenCalled();
+    expect(mocks.sheet).not.toHaveBeenCalled();
+    mocks.query.mockReset();
+    const outside = query({ data: [], error: null });
+    mocks.query.mockReturnValue(outside);
+    expect(await fetchExistingReviews({ data: { callId: "hubli-call", dataset: "dkb" } })).toEqual([]);
+    expect(outside.eq).toHaveBeenCalledWith("program", "dkb");
+    expect(mocks.query).not.toHaveBeenCalledWith("transcript_reviews");
+  });
   it("scopes campaign lists and causes while denying VoiceEra DKB breakdowns", async () => {
     await fetchCampaignList({ data: { program: "dkb", state: "GZB", dateFrom: "2020-01-01" } });
     await fetchCampaignDropCauses({ data: { campaign: "selected-campaign", state: "GZB", dateFrom: "2020-01-01" } });
@@ -186,7 +202,8 @@ describe("VoiceEra server scope", () => {
     mocks.query.mockReturnValue(chain);
     vi.stubEnv("KA_SUPABASE_URL", "https://source.example.invalid");
     vi.stubEnv("KA_SUPABASE_SERVICE_ROLE_KEY", "test-key");
-    const first = query({ data: [], error: null });
+    // A master row with a blank transcript and recording is skipped like a miss.
+    const first = query({ data: [{ call_transcript: " ", call_summary: "", call_recording_url: null }], error: null });
     const second = query({ data: [{ call_transcript: "test transcript", call_summary: "test summary", call_recording_url: "test recording" }], error: null });
     mocks.master.mockReturnValueOnce(first).mockReturnValueOnce(second);
     expect(await fetchCallDetail({ data: { dataset: "kkb", callId: "ka-call" } })).toEqual({ call_transcript: "test transcript", final_summary: "test summary", call_recording_url: "test recording", effectiveTab: "ka_master" });

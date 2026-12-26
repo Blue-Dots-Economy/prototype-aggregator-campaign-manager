@@ -55,6 +55,7 @@ export function CampaignSuccess({
   const dateFrom = filters?.dateFrom ?? null;
   const dateTo = filters?.dateTo ?? null;
   const channel = filters?.channel ?? "all";
+  const regionLabel = region ?? "program";
 
   // Read the campaign's own region: KA campaigns live in the KA project, which "all" may not include.
   const thisAgg = useProgramAggregates(config, {
@@ -79,13 +80,13 @@ export function CampaignSuccess({
     const items = list.data ?? [];
     if (!language || !campaignDate) return null;
     const sameLang = items
-      .filter((c) => (c.language ?? null) === language && !!c.campaignDate)
+      .filter((c) => (c.language ?? null) === language && (c.region ?? null) === region && !!c.campaignDate)
       .slice()
       .sort((a, b) => (a.campaignDate ?? "").localeCompare(b.campaignDate ?? ""));
     const earlier = sameLang.filter((c) => (c.campaignDate ?? "") < campaignDate);
     if (earlier.length === 0) return null;
     return earlier[earlier.length - 1];
-  }, [list.data, language, campaignDate]);
+  }, [list.data, language, region, campaignDate]);
 
   const prevAgg = useProgramAggregates(config, {
     state: prevEntry?.region ?? "all",
@@ -101,12 +102,11 @@ export function CampaignSuccess({
   const regionM = regionAgg.data?.metrics as Partial<KkbMetrics> | undefined;
   const prevM = prevEntry ? (prevAgg.data?.metrics as Partial<KkbMetrics> | undefined) : undefined;
 
-  if (!region) return null;
   if (list.isError) return <ErrorState title="Campaign comparison could not be loaded" message="The earlier-campaign list is unavailable. Retry before calculating this verdict." onRetry={() => void list.refetch()} />;
   // Never judge against a baseline that is still loading or failed to load.
-  const baselines = prevEntry ? [regionAgg, prevAgg] : [regionAgg];
+  const baselines = prevEntry ? [thisAgg, regionAgg, prevAgg] : [thisAgg, regionAgg];
   if (baselines.some((q) => q.isError || q.data?.error)) return <ErrorState title="Campaign comparison could not be loaded" message="The baseline data is unavailable. Retry before calculating this verdict." onRetry={() => baselines.forEach((q) => void q.refetch())} />;
-  if (list.isLoading || thisAgg.isLoading || baselines.some((q) => q.isLoading)) return <Skeleton className="h-40 rounded-xl" />;
+  if (list.isLoading || baselines.some((q) => q.isLoading)) return <Skeleton className="h-40 rounded-xl" />;
   if (!thisM || !thisM.totalCalls) return null;
 
   const thisScore = score(thisM);
@@ -143,9 +143,11 @@ export function CampaignSuccess({
     : c1Pass
       ? `Beat the previous campaign (${humanizeCampaignType(prevEntry!.campaignType)})`
       : `Below the previous campaign (${humanizeCampaignType(prevEntry!.campaignType)})`;
-  const c2Detail = c2Pass
-    ? `Above the ${region} average`
-    : `Below the ${region} average`;
+  const c2Detail = !c2Applicable
+    ? "No region baseline"
+    : c2Pass
+      ? `Above the ${regionLabel} average`
+      : `Below the ${regionLabel} average`;
   const c3Detail = c3Pass
     ? `Significant applications (${applicationsTotal.toLocaleString()} attempts · ${submitted.toLocaleString()} submitted + ${blocked.toLocaleString()} blocked)`
     : `Few applications (${applicationsTotal.toLocaleString()} attempts · ${submitted.toLocaleString()} submitted + ${blocked.toLocaleString()} blocked)`;

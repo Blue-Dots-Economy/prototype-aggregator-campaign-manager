@@ -75,7 +75,7 @@ export async function saveLaunchedBatch(data: RecordLaunchedBatchInput): Promise
   if (error) throw new Error(error.message);
 
   if (Array.isArray(data.inputRows) && data.inputRows.length > 0) {
-    const rows = data.inputRows.map((r) => {
+    let rows = data.inputRows.map((r) => {
       const phone = normalizePhone(r.normalized_phone ?? r.contact_phone ?? r.phone ?? r.mobile ?? r.phone_number);
       if (!phone) return null;
       return {
@@ -89,6 +89,9 @@ export async function saveLaunchedBatch(data: RecordLaunchedBatchInput): Promise
         updated_at: new Date().toISOString(),
       };
     }).filter(Boolean);
+    // Postgres rejects an upsert that hits the same (batch_id, phone) twice: keep the first.
+    const seenPhones = new Set<string>();
+    rows = rows.filter((r) => !seenPhones.has(r!.normalized_phone) && !!seenPhones.add(r!.normalized_phone));
     if (rows.length > 0) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { error: inputError } = await supabaseAdmin.from("launched_batch_inputs").upsert(rows as any[], { onConflict: "batch_id,normalized_phone" });

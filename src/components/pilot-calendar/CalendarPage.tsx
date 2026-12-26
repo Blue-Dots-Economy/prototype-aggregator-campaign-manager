@@ -258,7 +258,7 @@ function NeedsAttention({ rows, today }: { rows: RequestRow[]; today: string }) 
             <li
               key={r.id}
               className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-sm"
-              aria-label={[fmtDay(day), name, r.agent_name ?? "No agent", day && day <= today ? "Overdue" : null, "Waiting for review"].filter(Boolean).join(", ")}
+              aria-label={[fmtDay(day), name, r.agent_name ?? "No agent", day && day < today ? "Overdue" : null, "Waiting for review"].filter(Boolean).join(", ")}
             >
               <span className="w-24 shrink-0 font-medium tabular-nums">{fmtDay(day)}</span>
               <span className="min-w-0 flex-1 truncate">
@@ -268,7 +268,7 @@ function NeedsAttention({ rows, today }: { rows: RequestRow[]; today: string }) 
                   {r.agent_name ?? "No agent"}
                 </span>
               </span>
-              {day && day <= today ? (
+              {day && day < today ? (
                 <span className="rounded bg-amber-100 px-1.5 text-xs font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
                   Overdue
                 </span>

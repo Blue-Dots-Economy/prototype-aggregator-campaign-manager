@@ -56,6 +56,8 @@ describe("Ecosystem View is off for UP partner logins", () => {
     expect(canAccess("hhh", "/ecosystem-view")).toBe(false);
     expect(canAccess("samadhan", "/ecosystem-view")).toBe(false);
     expect(canAccess("jfc", "/ecosystem-view", "Ghaziabad")).toBe(false);
+    expect(canAccess("jfc", "/ecosystem-view", "GZB")).toBe(false);
+    expect(canAccess("jfc", "/ecosystem-view", "UP")).toBe(true);
     expect(canAccess("jfc", "/ecosystem-view", "Hubli-Dharwad")).toBe(true);
     expect(canAccess("jfc", "/ecosystem-view", null)).toBe(true);
     expect(canAccess("jfc", "/campaigns", "Ghaziabad")).toBe(true);

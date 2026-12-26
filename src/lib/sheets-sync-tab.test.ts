@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertConfiguredSyncTab } from "./sheets.server";
+import { assertConfiguredSyncTab, isRangeParseError } from "./sheets.server";
 
 describe("sheet sync tab protection", () => {
   it("rejects a fallback tab when the configured tab was renamed", () => {
@@ -10,5 +10,12 @@ describe("sheet sync tab protection", () => {
     expect(() => assertConfiguredSyncTab("Configured", "Configured")).not.toThrow();
     expect(() => assertConfiguredSyncTab("", "First tab")).not.toThrow();
     expect(() => assertConfiguredSyncTab(null, "First tab")).not.toThrow();
+  });
+});
+
+describe("sheet range errors", () => {
+  it("treats a page past the grid as end of data, not a bad tab", () => {
+    expect(isRangeParseError('{"error":{"code":400,"message":"Range (\'Calls\'!A2001:Z4000) exceeds grid limits. Max rows: 2000","status":"INVALID_ARGUMENT"}}')).toBe(false);
+    expect(isRangeParseError("Unable to parse range: 'Missing'!A1:ZZ1")).toBe(true);
   });
 });

@@ -105,6 +105,9 @@ export const exchangeCoordinatorCode = createServerFn({ method: "POST" })
     const district = String(claims.district ?? claims.city_campaign ?? "").trim() || null;
     const name = (claims.name as string) ?? (claims.given_name as string) ?? null;
 
+    // Check before setting the cookie, so a rejected token leaves no 8h coordinator cookie behind.
+    if (!email) throw new Error("Coordinator token has no email");
+
     const sessionVal = JSON.stringify({
       access_token: tok.access_token,
       refresh_token: tok.refresh_token ?? null,
@@ -170,6 +173,8 @@ export const sendEmailCampaign = createServerFn({ method: "POST" })
 export const requestPiiExport = createServerFn({ method: "POST" })
   .inputValidator((d: { itemIds: string[]; metadata?: CmMetadata; idempotencyKey?: string }) => d)
   .handler(async ({ data }) => {
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const key = data.idempotencyKey || crypto.randomUUID();
     return cmCampaignPost("/v1/campaign/export", { item_ids: data.itemIds, metadata: data.metadata ?? [], content: {} }, key);
   });
@@ -177,6 +182,8 @@ export const requestPiiExport = createServerFn({ method: "POST" })
 export const getCampaignJob = createServerFn({ method: "GET" })
   .inputValidator((d: { channel: "voice" | "email" | "export"; jobId: string }) => d)
   .handler(async ({ data }) => {
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const token = await getCoordinatorAccessToken();
     const res = await fetch(`${UAT_API_BASE}/v1/campaign/${data.channel}/${encodeURIComponent(data.jobId)}`, { headers: { authorization: `Bearer ${token}` } });
     const text = await res.text();
@@ -187,6 +194,8 @@ export const getCampaignJob = createServerFn({ method: "GET" })
 export const listCampaignJobs = createServerFn({ method: "GET" })
   .inputValidator((d: { channel: "voice" | "email" | "export"; limit?: number; cursor?: string }) => d)
   .handler(async ({ data }) => {
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
     const token = await getCoordinatorAccessToken();
     const qs = new URLSearchParams();
     if (data.limit) qs.set("limit", String(data.limit));

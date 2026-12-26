@@ -10,7 +10,8 @@ export function getConcurrencyCap(): number {
   if (typeof window === "undefined") return CONCURRENCY_CAP_DEFAULT;
   const raw = localStorage.getItem(KEY);
   const n = raw ? Number(raw) : NaN;
-  return Number.isFinite(n) && n > 0 ? n : CONCURRENCY_CAP_DEFAULT;
+  // The server never launches above CONCURRENCY_CAP_DEFAULT, so a higher stored cap would only overstate free lines.
+  return Number.isFinite(n) && n > 0 ? Math.min(n, CONCURRENCY_CAP_DEFAULT) : CONCURRENCY_CAP_DEFAULT;
 }
 
 export function setConcurrencyCap(n: number) {

@@ -74,6 +74,22 @@ function durationBucket(sec: number, bucket: string): boolean {
   return true;
 }
 
+function SelectFilter({ value, onChange, options, placeholder }: { value: string; onChange: (v: string) => void; options: string[]; placeholder: string }) {
+  return (
+  <Select value={value} onValueChange={onChange}>
+    <SelectTrigger className="h-9 w-full">
+      <span className="truncate text-sm">
+        <span className="text-muted-foreground">{placeholder}: </span>
+        <span className="font-medium text-foreground">{value}</span>
+      </span>
+    </SelectTrigger>
+    <SelectContent>
+      {options.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+    </SelectContent>
+  </Select>
+);
+}
+
 function StatCard({ label, value, tone }: { label: React.ReactNode; value: number | string; tone?: string }) {
   return (
     <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
@@ -107,7 +123,14 @@ function ReviewHub() {
     return buildStatusMap(mapQuery.data, email);
   }, [mapQuery.data, email]);
 
-  const [page, setPage] = useState(1);
+  const pageKey = `${FILTER_KEY}_${dataset}_page`;
+  const [page, setPage] = useState(() => {
+    if (typeof window === "undefined") return 1;
+    return Math.max(1, Number(window.sessionStorage.getItem(pageKey)) || 1);
+  });
+  useEffect(() => {
+    try { window.sessionStorage.setItem(pageKey, String(page)); } catch { /* ignore */ }
+  }, [page, pageKey]);
   const PAGE_SIZE = 20;
   const [filters, setFilters] = useState<Filters>(() => {
     if (typeof window === "undefined") return DEFAULT_FILTERS;
@@ -136,7 +159,12 @@ function ReviewHub() {
   }, [dataset]);
   // Clearing the search box releases a prefilled cohort.
   useEffect(() => { if (!filters.search.trim()) setCohortIds(null); }, [filters.search]);
-  useEffect(() => { setPage(1); }, [filters]);
+  // Reset to page 1 only when filters change after mount, so returning from a call keeps the page.
+  const filtersMounted = useRef(false);
+  useEffect(() => {
+    if (!filtersMounted.current) { filtersMounted.current = true; return; }
+    setPage(1);
+  }, [filters]);
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setFilters((f) => ({ ...f, [k]: v }));
 
   useEffect(() => {
@@ -172,7 +200,7 @@ function ReviewHub() {
 
   // Drop saved values that no longer exist in the loaded data (stale session filters, removed date control).
   useEffect(() => {
-    if (!calls) return;
+    if (!calls || useTargeted) return;
     setFilters((f) => {
       const keep = (v: string, list: string[]) => (v === "All" || list.includes(v) ? v : "All");
       const next: Filters = {
@@ -187,7 +215,7 @@ function ReviewHub() {
       };
       return JSON.stringify(next) === JSON.stringify(f) ? f : next;
     });
-  }, [calls, options]);
+  }, [calls, options, useTargeted]);
 
   const searchTokens = useMemo(() =>
     filters.search.toLowerCase().split(/[\s,;\n\r\t]+/).filter(Boolean)
@@ -301,15 +329,12 @@ function ReviewHub() {
   }, [preTab, statusMap]);
 
   const startBulk = () => {
+    if (!statusMap) return;
     const pending = filtered
-      .filter((c) => !statusMap?.get(getReviewKey(c))?.is_reviewed)
-      .slice()
-      .sort((a, b) => {
-        const dt = parseIst(b.call_datetime_ist) - parseIst(a.call_datetime_ist);
-        if (dt) return dt;
-        return (Number(b.call_duration_seconds) || 0) - (Number(a.call_duration_seconds) || 0);
-      });
-    const ids = pending.map((c) => String(c.call_id || c.job_id || "")).filter(Boolean);
+      .filter((c) => !statusMap?.get(getReviewKey(c))?.is_reviewed);
+    // Same order as the list on screen, so "Call 1 of N" is the top card.
+    // Unique ids: a repeated id would make "next" loop on the same call.
+    const ids = [...new Set(pending.map((c) => String(c.call_id || c.job_id || "")).filter(Boolean))];
     if (ids.length === 0) return;
     try { window.sessionStorage.setItem(BULK_KEY, JSON.stringify(ids)); } catch { /* ignore */ }
     navigate({ to: "/review/$callId", params: { callId: ids[0] }, search: { bulk: "1", ds: dataset } });
@@ -334,19 +359,6 @@ function ReviewHub() {
     );
   }
 
-  const SelectFilter = ({ value, onChange, options, placeholder }: { value: string; onChange: (v: string) => void; options: string[]; placeholder: string }) => (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="h-9 w-full">
-        <span className="truncate text-sm">
-          <span className="text-muted-foreground">{placeholder}: </span>
-          <span className="font-medium text-foreground">{value}</span>
-        </span>
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-      </SelectContent>
-    </Select>
-  );
 
   return (
     <div className="space-y-6">
@@ -387,7 +399,7 @@ function ReviewHub() {
           <Input
             value={filters.search}
             onChange={(e) => set("search", e.target.value)}
-            placeholder="Search by Call ID or Job ID — paste multiple separated by spaces, commas, or new lines"
+            placeholder="Search by Call ID — paste multiple separated by spaces, commas, or new lines"
             className="pl-9"
           />
         </div>
@@ -420,10 +432,20 @@ function ReviewHub() {
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={() => { setFilters({ ...DEFAULT_FILTERS, tab: filters.tab }); setCohortIds(null); }}
+            className="text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            Clear filters
+          </button>
           {!isDistrictReadOnly(session?.role) && !voicera && <button
             type="button"
             onClick={startBulk}
-            className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
+            // Without the review map every call looks pending, so wait for it.
+            disabled={!statusMap}
+            title={statusMap ? undefined : "Loading review status…"}
+            className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Layers className="h-4 w-4" />
             Bulk Review
@@ -442,7 +464,7 @@ function ReviewHub() {
           </div>
         ) : (
           <>
-            {filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((c) => (
+            {filtered.slice((Math.min(page, Math.ceil(filtered.length / PAGE_SIZE)) - 1) * PAGE_SIZE, Math.min(page, Math.ceil(filtered.length / PAGE_SIZE)) * PAGE_SIZE).map((c) => (
               <CallCard
                 key={String(c.call_id || c.job_id)}
                 call={c}
@@ -464,7 +486,7 @@ function ReviewHub() {
                   <div className="inline-flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      onClick={() => setPage(Math.max(1, current - 1))}
                       disabled={current <= 1}
                       className="rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
                     >
@@ -475,7 +497,7 @@ function ReviewHub() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      onClick={() => setPage(Math.min(totalPages, current + 1))}
                       disabled={current >= totalPages}
                       className="rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
                     >

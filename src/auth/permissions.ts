@@ -1,4 +1,5 @@
 import type { Role } from "@/auth/context";
+import { instanceOf } from "@/lib/district-instance";
 
 // Route prefixes each role may open. "*" = everything.
 export const ROLE_ROUTES: Record<Role, string[]> = {
@@ -40,7 +41,7 @@ export function landingFor(role: Role | undefined, district?: string | null, ema
 export function canAccess(role: Role | undefined, pathname: string, district?: string | null): boolean {
   if (!role) return false;
   // Ghaziabad JFC login has no Ecosystem View (Gaurav, 2026-12-24); other JFCs keep it.
-  if (role === "jfc" && district === "Ghaziabad" && (pathname === "/ecosystem-view" || pathname.startsWith("/ecosystem-view/"))) return false;
+  if (role === "jfc" && /ghaz|^gzb$/i.test((district ?? "").trim()) && (pathname === "/ecosystem-view" || pathname.startsWith("/ecosystem-view/"))) return false;
   const allowed = ROLE_ROUTES[role] ?? [];
   if (allowed.includes("*")) return true;
   return allowed.some((r) =>
@@ -55,6 +56,14 @@ export function isAtlasPilot(email?: string | null) {
 /** Read-only district logins: read-only JFC and the UP partners HHH and Samadhan. */
 export function isDistrictReadOnly(role: string | null | undefined) {
   return role === "jfc_readonly" || role === "hhh" || role === "samadhan";
+}
+/** Logins whose campaign reads the server pins to Ghaziabad (mirrors campaignReadScope's ghaziabadScope). */
+export function isGhaziabadScoped(role: string | null | undefined, district?: string | null) {
+  return role === "hhh" || role === "samadhan" || (role === "jfc" && instanceOf(district) === "UP");
+}
+/** Logins syncProgramSnapshot accepts: read-only, VoiceEra and Ghaziabad-scoped logins are refused there. */
+export function canSyncSnapshot(role: string | null | undefined, district?: string | null) {
+  return !!role && !isDistrictReadOnly(role) && role !== "voicera" && !isGhaziabadScoped(role, district);
 }
 export function canAccessAtlas(role: Role | undefined, email?: string | null) {
   return role === "admin" || isAtlasPilot(email);

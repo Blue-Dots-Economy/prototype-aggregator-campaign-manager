@@ -301,6 +301,7 @@ export function DkbOverviewMetrics({
   previous,
   compareCounts = true,
   perDay,
+  previousHighIntent = null,
   comparisonLabel,
   onFunnelStageClick,
   stageDurations,
@@ -310,6 +311,8 @@ export function DkbOverviewMetrics({
   /** False when `previous` is a region all-time baseline: only rates/averages compare fairly. */
   compareCounts?: boolean;
   perDay?: DailyPoint[];
+  /** Previous period's high-intent calls, summed per day like the current value. */
+  previousHighIntent?: number | null;
   comparisonLabel?: string;
   onFunnelStageClick?: (key: string, action: "copy" | "review") => void;
   stageDurations?: Record<string, number>;
@@ -324,7 +327,7 @@ export function DkbOverviewMetrics({
       ? (previous.productiveCalls / previous.totalCalls) * 100
       : null;
   const highIntentTotal = (perDay ?? []).reduce((sum, p) => sum + (p.high_intent ?? 0), 0);
-  const prevHighIntent: number | null = null;
+  const prevHighIntent = compareCounts ? previousHighIntent : null;
 
   const [dview, setDview] = useState<"providers" | "openings" | "calls">("providers");
   const funnelData = m.providerFunnel ?? [];
@@ -392,7 +395,7 @@ export function DkbOverviewMetrics({
               />
               <MetricCard
                 term="dkb-high-intent"
-                legacyLabel="High intent providers"
+                legacyLabel="High-intent calls"
                 value={highIntentTotal}
                 sub={previous ? undefined : "Intent score ≥ 5"}
                 previous={prevHighIntent}

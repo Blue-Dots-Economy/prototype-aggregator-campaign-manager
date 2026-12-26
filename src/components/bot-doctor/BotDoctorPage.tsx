@@ -28,7 +28,9 @@ export function BotDoctorPage() {
   const [open, setOpen] = useState<string | null>(null);
   const [call, setCall] = useState<{ program: "kkb" | "dkb"; callId: string } | null>(null);
   const fn = useServerFn(fetchBotDoctor);
+  const valid = !!filters.from && !!filters.to && filters.from <= filters.to;
   const q = useQuery({
+    enabled: valid,
     queryKey: ["bot-doctor-campaign", filters],
     queryFn: () => fn({ data: filters }),
     staleTime: 5 * 60_000,
@@ -79,7 +81,9 @@ export function BotDoctorPage() {
         </label>
       </div>
 
-      {q.isError ? (
+      {!valid ? (
+        <p className="text-sm text-muted-foreground">Pick a valid date range: From must be on or before To.</p>
+      ) : q.isError ? (
         <Alert variant="destructive">
           <AlertDescription className="flex items-center justify-between gap-3">
             <span>Bot Doctor could not load: {(q.error as Error).message}</span>

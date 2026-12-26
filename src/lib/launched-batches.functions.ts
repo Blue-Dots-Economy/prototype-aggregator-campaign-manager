@@ -38,12 +38,13 @@ export const getNextCampaignDay = createServerFn({ method: "GET" })
     const { requireSessionRead } = await import("./write-auth.server");
     await requireSessionRead();
     const c = sb();
-    const { data: rows } = await c
+    const { data: rows, error } = await c
       .from("launched_batches")
       .select("campaign_day")
       .eq("program", data.program)
       .order("created_at", { ascending: false })
       .limit(50);
+    if (error) throw new Error(error.message); // never guess "Day 1" on a failed read
     let maxN = 0;
     for (const r of rows ?? []) {
       const m = String((r as any).campaign_day ?? "").match(/(\d+)/);

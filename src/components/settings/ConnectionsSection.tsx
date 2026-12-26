@@ -117,25 +117,26 @@ function ProgramConnections({ program }: { program: ProgramId }) {
     qc.invalidateQueries({ queryKey: ["program-rows", program] });
   };
 
-  useEffect(() => {
-    let cancelled = false;
-    revalidateFn({ data: { program } })
-      .then((res) => {
-        if (!cancelled && res.checked > 0) invalidate();
-      })
-      .catch(() => { /* surfaced per-row */ });
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [program]);
+  // Background re-check at most every 10 min per program; the per-row refresh button stays manual.
+  useQuery({
+    queryKey: ["connections-revalidate", program],
+    queryFn: async () => {
+      const res = await revalidateFn({ data: { program } });
+      if (res.checked > 0) invalidate();
+      return res.checked;
+    },
+    staleTime: 10 * 60_000,
+    retry: false, // errors are surfaced per-row
+  });
 
   const toggle = useMutation({
     mutationFn: (vars: { id: string; enabled: boolean }) =>
-      updateFn({ data: vars }),
+      updateFn({ data: { ...vars, program } }),
     onSuccess: invalidate,
     onError: (e) => toast.error(e instanceof Error ? e.message : String(e)),
   });
   const remove = useMutation({
-    mutationFn: (id: string) => deleteFn({ data: { id } }),
+    mutationFn: (id: string) => deleteFn({ data: { id, program } }),
     onSuccess: () => {
       invalidate();
       toast.success("Connection removed");
@@ -144,7 +145,7 @@ function ProgramConnections({ program }: { program: ProgramId }) {
   });
   const refresh = useMutation({
     mutationFn: (c: SheetConnection) =>
-      testFn({ data: { id: c.id, sheet_id: c.sheet_id, tab_name: c.tab_name ?? undefined } }),
+      testFn({ data: { id: c.id, program, sheet_id: c.sheet_id, tab_name: c.tab_name ?? undefined } }),
     onSuccess: (res) => {
       invalidate();
       if (res.ok) toast.success(`Connected · ${res.rowCount} rows`);
@@ -298,7 +299,7 @@ function TabPicker({
         if (cancelled) return;
         if (res.ok) {
           setTabs(res.tabs);
-          if (!value && res.tabs.length > 0) onChange(res.tabs[0]);
+          if (!res.tabs.includes(value)) onChange(res.tabs[0] ?? "");
         } else {
           setTabs([]);
           setErr(res.error);
@@ -365,6 +366,7 @@ function ConnectDialog({ program, onCreated }: { program: ProgramId; onCreated: 
   const [tab, setTab] = useState("");
   const [testResult, setTestResult] = useState<{ ok: boolean; rows?: number; error?: string } | null>(null);
   const [testing, setTesting] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const createFn = useServerFn(createConnection);
   const testFn = useServerFn(testConnection);
@@ -387,6 +389,7 @@ function ConnectDialog({ program, onCreated }: { program: ProgramId; onCreated: 
 
   const onSave = async () => {
     if (!name || !sheetId) return toast.error("Name and sheet are required");
+    setSaving(true);
     try {
       await createFn({ data: { program, name, sheet_id: sheetId, tab_name: tab || undefined } });
       toast.success("Connection added");
@@ -395,6 +398,8 @@ function ConnectDialog({ program, onCreated }: { program: ProgramId; onCreated: 
       onCreated();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -440,7 +445,8 @@ function ConnectDialog({ program, onCreated }: { program: ProgramId; onCreated: 
             {testing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             Test connection
           </Button>
-          <Button onClick={onSave} className="bg-brand hover:bg-brand/90">
+          <Button onClick={onSave} disabled={saving} className="bg-brand hover:bg-brand/90">
+            {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             Add connection
           </Button>
         </DialogFooter>
@@ -474,9 +480,10 @@ function EditConnectionDialog({
   const onSave = async () => {
     setSaving(true);
     try {
-      await updateFn({ data: { id: connection.id, name, tab_name: tab || null } });
+      await updateFn({ data: { id: connection.id, program: connection.program, name, tab_name: tab || null } });
+      onSaved(); // the edit is saved even if the follow-up test throws
       const res = await testFn({
-        data: { id: connection.id, sheet_id: connection.sheet_id, tab_name: tab || undefined },
+        data: { id: connection.id, program: connection.program, sheet_id: connection.sheet_id, tab_name: tab || undefined },
       });
       if (res.ok) toast.success(`Connected · ${res.rowCount} rows`);
       else toast.error(res.error);

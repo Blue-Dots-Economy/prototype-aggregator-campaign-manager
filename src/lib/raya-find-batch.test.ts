@@ -17,9 +17,9 @@ describe("ambiguous Raya create recovery", () => {
   it("finds one exact batch-name match beyond the first page", async () => {
     mocks.raya
       .mockResolvedValueOnce({ items: Array.from({ length: 100 }, () => ({ id: "other", name: "Other" })) })
-      .mockResolvedValueOnce({ items: [{ id: "batch-1", batch_name: "Campaign" }] });
+      .mockResolvedValueOnce({ items: [{ id: "batch-1", batch_name: "Campaign", created_at: "2026-12-25T10:00:00Z" }] });
     const result = await rayaFindBatchByName({ data: { agentId: "agent-1", batchName: "Campaign" } });
-    expect(result).toEqual({ complete: true, matches: [{ batchId: "batch-1", batchName: "Campaign" }] });
+    expect(result).toEqual({ complete: true, matches: [{ batchId: "batch-1", batchName: "Campaign", createdAt: "2026-12-25T10:00:00Z" }] });
     expect(mocks.raya.mock.calls[1]?.[0]).toContain("page=2");
   });
 

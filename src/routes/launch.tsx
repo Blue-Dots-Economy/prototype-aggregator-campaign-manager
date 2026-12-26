@@ -2,7 +2,7 @@ import { istDateKey } from "@/lib/bluedots-v2.model";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useProgram } from "@/programs/context";
 import { useProgramOverrides } from "@/lib/program-overrides";
 import {
@@ -118,7 +118,6 @@ function LaunchWizard() {
   const [pickMaxCampaigns, setPickMaxCampaigns] = useState<number | null>(null);
   const [pickCooldownDays, setPickCooldownDays] = useState<number | null>(null);
   const [pickRegion, setPickRegion] = useState<string>("");
-  const [pickStatus, setPickStatus] = useState<string>("");
   const [pickCount, setPickCount] = useState(0);
   const [cohortIntent, setCohortIntent] = useState<CohortIntent>("drive");
   const [profileStatuses, setProfileStatuses] = useState<string[]>(["Active", "At Risk"]);
@@ -129,6 +128,7 @@ function LaunchWizard() {
 
   const [schedule, setSchedule] = useState<ScheduleState>(() => makeDefaultSchedule());
   const [concurrency, setConcurrency] = useState(5);
+  const qc = useQueryClient();
   const [maxRetries, setMaxRetries] = useState(2);
   const [retryAfterHrs, setRetryAfterHrs] = useState(24);
   const [selectedStatuses, setSelectedStatuses] = useState<string[]>(["Pending"]);
@@ -140,6 +140,7 @@ function LaunchWizard() {
   const [batchId, setBatchId] = useState<string | null>(null);
   const [startStatus, setStartStatus] = useState<string | null>(null);
   const [launchError, setLaunchError] = useState<string | null>(null);
+  const [recordWarning, setRecordWarning] = useState<string | null>(null);
   const [startPending, setStartPending] = useState(false);
   const [createUncertain, setCreateUncertain] = useState(false);
   const [requested, setRequested] = useState(false);
@@ -153,7 +154,7 @@ function LaunchWizard() {
   const WINDOW_ENDED = "Today's calling window has ended. Go back to Schedule and pick a new time.";
   const windowEnded = scheduleNote === WINDOW_ENDED;
   const { session } = useAuth();
-  const canDirectLaunch = session?.role === "admin" || session?.role === "jfc";
+  const canDirectLaunch = session?.role === "admin"; // the server allows only admins to create or start a batch
 
   const listAgentsFn = useServerFn(listProgramAgents);
   const validateFn = useServerFn(validateContacts);
@@ -165,7 +166,7 @@ function LaunchWizard() {
   const submitRequestFn = useServerFn(submitCampaignRequest);
   const createMasterBatchFn = useServerFn(createMasterBatch);
   const nextDayFn = useServerFn(getNextCampaignDay);
-  const usage = useConcurrencyUsage({ enabled: !launching });
+  const usage = useConcurrencyUsage({ enabled: !launching, fresh: true });
   const refreshUsage = useRefreshConcurrency();
   // The server refuses a start above its own cap, whatever cap Settings stores locally.
   const available = usage.data?.available == null ? null : Math.max(0, Math.min(usage.data.available, SERVER_LINE_CAP - (usage.data.used ?? 0)));
@@ -240,8 +241,13 @@ function LaunchWizard() {
   }, [campaignType]);
 
 
-  // Sync chosen program back to global context so the rest of the dashboard follows.
-  useEffect(() => { if (program !== ctxProgram) setProgramId(program); }, [program, ctxProgram, setProgramId]);
+  // Sidebar KKB/DKB switch: follow it on the first step only. Later steps hold a file, agent or batch checked for this program.
+  useEffect(() => {
+    if (ctxProgram === program) return;
+    if (step > 0 || launching || batchId || requesting || requested) setProgramId(program);
+    else setProgram(ctxProgram);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ctxProgram]);
 
   const agentsQuery = useQuery({
     queryKey: ["program-agents", program],
@@ -295,7 +301,6 @@ function LaunchWizard() {
     maxCampaigns: pickMaxCampaigns,
     cooldownDays: pickCooldownDays,
     region: pickRegion || null,
-    status: pickStatus || null,
   });
 
   const onFile = useCallback(async (f: File) => {
@@ -411,6 +416,7 @@ function LaunchWizard() {
           selected_statuses: selectedStatuses, requested_by: session?.email ?? "",
         } } });
         setRequested(true);
+        void qc.invalidateQueries({ queryKey: ["campaign-requests"] });
         toast.success("Request saved. An admin or district lead launches it; tell them it is waiting.");
       } catch (e) { toast.error(e instanceof Error ? e.message : "Request failed"); }
       return;
@@ -459,6 +465,7 @@ function LaunchWizard() {
         },
       });
       setRequested(true);
+      void qc.invalidateQueries({ queryKey: ["campaign-requests"] });
       toast.success("Request saved. An admin or district lead launches it; tell them it is waiting.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Request failed");
@@ -497,8 +504,30 @@ function LaunchWizard() {
       toast.error(msg);
       return;
     }
-    setLaunching(true); setLaunchError(null); setStartPending(false); setStartStatus(null);
+    // The cached usage can be up to a minute old; re-read it so another launch can't push the account over the cap.
+    // Mark launching first so a second click during the re-read can't start a second batch.
+    setLaunching(true);
+    const re = await usage.refetch();
+    const fresh = re.isError || re.data?.available == null || re.data.partial === true || re.data.error
+      ? null
+      : Math.max(0, Math.min(re.data.available, SERVER_LINE_CAP - (re.data.used ?? 0)));
+    if (fresh == null || concurrency > fresh) {
+      const msg = fresh == null
+        ? "Concurrency usage could not be verified. Use Refresh concurrency before launching."
+        : `Only ${fresh} concurrency available — reduce concurrency or stop a running batch.`;
+      setLaunchError(msg);
+      toast.error(msg);
+      setLaunching(false);
+      return;
+    }
+    setLaunchError(null); setRecordWarning(null); setStartPending(false); setStartStatus(null);
     let reconcileCreate = false;
+    // shortcut: compares Raya's clock to this browser's, with 5 min slack; a server-side timestamp would be exact.
+    const attemptStartedAt = Date.now() - 5 * 60_000;
+    const recordFailed = (e: unknown) => {
+      console.error("recordLaunchedBatch failed", e);
+      setRecordWarning(`The batch was created, but its campaign details were not saved (${e instanceof Error ? e.message : "unknown error"}). Results and the staging export may miss its day, city and language.`);
+    };
     try {
       if (source === "pick") {
         if (pickCount === 0) { toast.error("Pick an audience first."); setLaunching(false); return; }
@@ -508,7 +537,7 @@ function LaunchWizard() {
         setBatchId(id);
         try {
           await recordBatchFn({ data: { batchId: id, program, agentId, agentName, batchName, campaignDay, campaignDate, campaignType, language: regionInfo.language, cityCampaign: regionInfo.city, region: launchRegion, inputRows: [] } });
-        } catch (e) { console.error("recordLaunchedBatch failed", e); }
+        } catch (e) { recordFailed(e); }
         await startCreatedBatch(id, created.count);
         return;
       }
@@ -556,7 +585,7 @@ function LaunchWizard() {
           },
         });
       } catch (e) {
-        console.error("recordLaunchedBatch failed", e);
+        recordFailed(e);
       }
       await startCreatedBatch(id, contacts.length);
     } catch (e) {
@@ -564,7 +593,11 @@ function LaunchWizard() {
       if (reconcileCreate) {
         try {
           const lookup = await findBatchFn({ data: { agentId, batchName } });
-          if (lookup.complete && lookup.matches.length === 1) {
+          // Only a batch made by this attempt counts; an older batch with the same name is not ours.
+          const ours = lookup.matches.filter((m) => m.createdAt == null || Date.parse(m.createdAt) >= attemptStartedAt);
+          if (lookup.complete && lookup.matches.length === 1 && ours.length === 0) {
+            msg += `\nRaya has an older batch ${lookup.matches[0].batchId} with this name, not created by this launch. Rename the batch before retrying.`;
+          } else if (lookup.complete && lookup.matches.length === 1) {
             const existing = lookup.matches[0];
             setBatchId(existing.batchId);
             setStartPending(true);
@@ -579,7 +612,7 @@ function LaunchWizard() {
                   inputRows: source === "pick" ? [] : buildContacts(),
                 },
               });
-            } catch (recordError) { console.error("recordLaunchedBatch recovery failed", recordError); }
+            } catch (recordError) { recordFailed(recordError); }
           } else if (!lookup.complete || lookup.matches.length > 1) {
             setCreateUncertain(true);
             msg += "\nThe create result could not be verified uniquely. Rename the batch or verify it in Raya before retrying.";
@@ -649,7 +682,7 @@ function LaunchWizard() {
             {(["kkb", "dkb"] as ProgramId[]).map((p) => (
               <button
                 key={p}
-                onClick={() => setProgram(p)}
+                onClick={() => { setProgram(p); setProgramId(p); }}
                 className={cn(
                   "rounded-xl border-2 p-5 text-left transition-colors",
                   program === p ? "border-brand bg-brand-soft" : "border-border bg-card hover:bg-muted/40",
@@ -755,8 +788,6 @@ function LaunchWizard() {
               setCooldownDays={(v) => { setPickCooldownDays(v); setPickCount(0); }}
               regionFilter={pickRegion}
               setRegionFilter={(v) => { setPickRegion(v); setPickCount(0); }}
-              statusFilter={pickStatus}
-              setStatusFilter={(v) => { setPickStatus(v); setPickCount(0); }}
               onResolved={setPickCount}
             />
           ) : (
@@ -1039,6 +1070,12 @@ function LaunchWizard() {
                 <div className="whitespace-pre-line">{launchError}</div>
               </div>
             )}
+            {recordWarning && (
+              <div role="alert" className="rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 px-3 py-2 text-sm flex items-start gap-2">
+                <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                <div className="whitespace-pre-line">{recordWarning}</div>
+              </div>
+            )}
           </div>
         </Panel>
       )}
@@ -1052,7 +1089,7 @@ function LaunchWizard() {
             Next <ChevronRight className="ml-1 h-4 w-4" />
           </Button>
         ) : (
-          <Button variant="outline" onClick={() => { fileValidationRef.current++; setStep(0); setBatchId(null); setStartStatus(null); setStartPending(false); setCreateUncertain(false); setValidating(false); setFile(null); setParsed(null); setReport(null); setRequested(false); setLaunchError(null); setSource("upload"); setStopped(false); setLeaveOutRepeats(true); setScheduleNote(null); }}>
+          <Button variant="outline" onClick={() => { fileValidationRef.current++; setStep(0); setBatchId(null); setStartStatus(null); setStartPending(false); setCreateUncertain(false); setValidating(false); setFile(null); setParsed(null); setReport(null); setRequested(false); setLaunchError(null); setRecordWarning(null); setSource("upload"); setStopped(false); setLeaveOutRepeats(true); setScheduleNote(null); nextDayFn({ data: { program } }).then((r) => setCampaignDay(r.next)).catch(() => {}); }}>
             Start over
           </Button>
         )}
@@ -1373,15 +1410,13 @@ function CohortStep({
 
 function PickDataStep({
   program, confidenceMin, setConfidenceMin, maxCampaigns, setMaxCampaigns,
-  cooldownDays, setCooldownDays, regionFilter, setRegionFilter,
-  statusFilter, setStatusFilter, onResolved,
+  cooldownDays, setCooldownDays, regionFilter, setRegionFilter, onResolved,
 }: {
   program: ProgramId;
   confidenceMin: number | null; setConfidenceMin: (v: number | null) => void;
   maxCampaigns: number | null; setMaxCampaigns: (v: number | null) => void;
   cooldownDays: number | null; setCooldownDays: (v: number | null) => void;
   regionFilter: string; setRegionFilter: (v: string) => void;
-  statusFilter: string; setStatusFilter: (v: string) => void;
   onResolved: (count: number) => void;
 }) {
   const previewFn = useServerFn(previewMasterCohort);
@@ -1390,8 +1425,7 @@ function PickDataStep({
     program: program as "kkb" | "dkb",
     confidenceMin, maxCampaigns, cooldownDays,
     region: regionFilter || null,
-    status: statusFilter || null,
-  }), [program, confidenceMin, maxCampaigns, cooldownDays, regionFilter, statusFilter]);
+  }), [program, confidenceMin, maxCampaigns, cooldownDays, regionFilter]);
 
   const previewQuery = useQuery({
     queryKey: ["master-cohort-preview", filters],
@@ -1429,16 +1463,6 @@ function PickDataStep({
             <SelectContent>
               <SelectItem value="__all">All regions</SelectItem>
               {(preview?.regions ?? []).filter((region) => !hasHubliLaunchMarker(region)).map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-        <div>
-          <Label className="text-xs">Status</Label>
-          <Select value={statusFilter || "__all"} onValueChange={(v) => setStatusFilter(v === "__all" ? "" : v)}>
-            <SelectTrigger className="mt-1"><SelectValue placeholder="All statuses" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">All statuses</SelectItem>
-              {(preview?.statuses ?? []).map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>

@@ -237,6 +237,8 @@ export function LegacyMobileNav() {
               <button
                 key={id}
                 onClick={() => setProgramId(id)}
+                // Same lock as the desktop sidebar: My Bluedots is not split by program.
+                disabled={pathname === "/user-level-analysis"}
                 aria-pressed={programId === id}
                 aria-label={`Show ${id.toUpperCase()} program`}
                 className={cn(

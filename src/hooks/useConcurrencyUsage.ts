@@ -20,12 +20,12 @@ export interface ConcurrencyUsage {
   partial?: boolean;
 }
 
-export function useConcurrencyUsage(options: { enabled?: boolean } = {}) {
+export function useConcurrencyUsage(options: { enabled?: boolean; fresh?: boolean } = {}) {
   const cap = useConcurrencyCap();
   const fn = useServerFn(getConcurrencyUsage);
   return useQuery<ConcurrencyUsage>({
-    queryKey: ["concurrency-usage", cap],
-    queryFn: () => fn({ data: { cap } }) as Promise<ConcurrencyUsage>,
+    queryKey: ["concurrency-usage", cap, !!options.fresh],
+    queryFn: () => fn({ data: { cap, fresh: options.fresh } }) as Promise<ConcurrencyUsage>,
     enabled: options.enabled ?? true,
     staleTime: 60_000,
     refetchInterval: false,

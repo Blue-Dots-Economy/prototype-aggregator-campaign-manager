@@ -173,7 +173,7 @@ function Results({ config, c, data }: { config: ProgramConfig; c: CampaignRow; d
   const m = data.metrics;
   const dkb = config.id === "dkb";
   const days = callsPerDay(data.aggregates.perDay);
-  const perDay = data.aggregates.perDay.slice().sort((a, b) => (a.date || a.day).localeCompare(b.date || b.day));
+  const perDay = data.aggregates.perDay.slice().sort((a, b) => (a.date || a.day || "").localeCompare(b.date || b.day || ""));
   const spark = (f: (r: (typeof perDay)[number]) => number) => (perDay.length >= 2 ? perDay.map(f) : undefined);
   const calls = num(m, "totalCalls");
   const answered = num(m, "answeredCalls");
