@@ -30,13 +30,22 @@ function newEnvPresent(): boolean {
   return !!(url && key);
 }
 
+// Service-role clients hold no per-user state (no session), so one per project is reused across
+// requests instead of building a new client for every query (supabaseAdmin is a singleton too).
+const clients = new Map<string, SupabaseClient>();
+function cachedClient(url: string, key: string): SupabaseClient {
+  const id = `${url}\n${key}`;
+  let c = clients.get(id);
+  if (!c) clients.set(id, (c = createClient(url, key, OPTS)));
+  return c;
+}
 function currentClient(): SupabaseClient {
-  return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, OPTS);
+  return cachedClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
 }
 function secondClient(): SupabaseClient | null {
   const { url, key } = upProjectEnv();
   if (!url || !key) return null;
-  return createClient(url, key, OPTS);
+  return cachedClient(url, key);
 }
 // KA source project (esbp / campaign-manager-ka). Holds the Karnataka (Hubli-Dharwad) KKB
 // data plus a ported read model (call_rows view + aggregate RPCs). KA-scoped KKB reads come
@@ -46,7 +55,7 @@ function kaReadClient(): SupabaseClient | null {
   const url = process.env.KA_SUPABASE_URL;
   const key = process.env.KA_SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return null;
-  return createClient(url, key, OPTS);
+  return cachedClient(url, key);
 }
 // Only the signed-session email counts; the client-written rozgar_auth cookie can be forged.
 // write-auth records it per request after verifying bd_session; before that (or on cron paths)

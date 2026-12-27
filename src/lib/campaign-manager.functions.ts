@@ -144,6 +144,8 @@ type CmMetadata = Array<{ key: string; value: string }>;
 
 // Lightweight, non-sensitive: does a coordinator session exist, and for which org? (never returns tokens)
 export const getCoordinatorSession = createServerFn({ method: "GET" }).handler(async () => {
+  const { requireSessionRead } = await import("./write-auth.server");
+  await requireSessionRead();
   const raw = getCookie("cm_tokens");
   if (!raw) return { signedIn: false as const };
   try {
@@ -152,6 +154,11 @@ export const getCoordinatorSession = createServerFn({ method: "GET" }).handler(a
   } catch { return { signedIn: false as const }; }
 });
 
+// Campaign-manager jobs below have no UI caller (2026-12-27). They stay admin-only on purpose:
+// identity comes from the signed bd_session (requireAdmin), and cm_tokens is only the upstream
+// API credential. exchangeCoordinatorCode deletes bd_session, so no browser holds both cookies
+// today and these always fail closed. Before wiring a UI, add a way for an admin to attach a
+// coordinator token without dropping bd_session; never accept cm_tokens as identity here.
 export const dispatchVoiceCampaign = createServerFn({ method: "POST" })
   .inputValidator((d: { itemIds: string[]; content: { agent_id: string; batch_name?: string; variables?: string[]; schedule?: string; max_retries?: number; retry_after_hrs?: number; max_concurrent_calls?: number; selected_statuses?: string[] }; metadata?: CmMetadata; idempotencyKey?: string }) => d)
   .handler(async ({ data }) => {

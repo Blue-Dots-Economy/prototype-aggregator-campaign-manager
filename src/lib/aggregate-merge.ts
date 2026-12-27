@@ -153,3 +153,9 @@ export function mergeDurations(a: Record<string, number>, b: Record<string, numb
 export function pickDropCauses(a: CampaignDropCausesPayload, b: CampaignDropCausesPayload): CampaignDropCausesPayload {
   return b.sampleCalls > a.sampleCalls ? b : a;
 }
+
+/** Adds the optional Hubli (KA) leg. A failed leg (null) keeps the main data and sets kaUnavailable,
+ *  so the page can say Hubli is missing instead of showing UP-only numbers as complete. */
+export function withKa<T extends object>(main: T, ka: T | null, merge: (a: T, b: T) => T): T & { kaUnavailable?: boolean } {
+  return ka ? merge(main, ka) : { ...main, kaUnavailable: true };
+}

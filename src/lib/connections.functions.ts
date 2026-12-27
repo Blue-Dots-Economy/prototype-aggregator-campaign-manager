@@ -281,8 +281,7 @@ function mapRow(headers: string[], values: string[]): CallRow {
 export const getCallDetailFn = createServerFn({ method: "POST" })
   .inputValidator((d: { program: ProgramId; call_id: string }) => d)
   .handler(async ({ data }) => {
-    const { requireSessionRead } = await import("./write-auth.server");
-    await requireSessionRead();
+    // campaignReadScope runs the same session and role check as requireSessionRead, so one call covers both.
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     const scope = await campaignReadScope(data) as typeof data & SheetReadScope;
     data = scope;
@@ -330,8 +329,7 @@ function toClientRow(row: CallRow): CallRow {
 export const fetchProgramRows = createServerFn({ method: "GET" })
   .inputValidator((d: { program: ProgramId }) => d)
   .handler(async ({ data }) => {
-    const { requireSessionRead } = await import("./write-auth.server");
-    await requireSessionRead();
+    // campaignReadScope runs the same session and role check as requireSessionRead, so one call covers both.
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     const scope = await campaignReadScope(data) as typeof data & SheetReadScope;
     data = scope;

@@ -123,14 +123,13 @@ export const listProgramLiveBatches = createServerFn({ method: "GET" })
     return d;
   })
   .handler(async ({ data }) => {
-    const { requireSessionRead } = await import("./write-auth.server");
-    await requireSessionRead();
+    // campaignReadScope runs the same session and role check as requireSessionRead, so one call covers both.
+    const { campaignReadScope } = await import("./blue-dots-auth.server");
+    const scopeState = (await campaignReadScope({} as { state?: string })).state;
     if (!process.env.RAYA_API_KEY) {
       return { ok: false as const, batches: [] as LiveBatch[], error: "RAYA_API_KEY not set" };
     }
     // Raya is read one bot at a time (rate limit), so several viewers or tabs share one read for 20 s.
-    const { campaignReadScope } = await import("./blue-dots-auth.server");
-    const scopeState = (await campaignReadScope({} as { state?: string })).state;
     const hit = liveListCache.get(data.program);
     let p: ReturnType<typeof readLiveBatches>;
     if (hit && Date.now() - hit.at < LIVE_LIST_TTL_MS) p = hit.p;

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData, type UseQueryResult } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   fetchProgramAggregates,
@@ -12,8 +12,9 @@ import {
   type AggregatePayload,
   type KkbDropAnalysisPayload,
   fetchKkbCallOutcomes,
-  type CampaignListItem,
-  type CallOutcomeCount,
+  type CampaignListPayload,
+  type CallOutcomesPayload,
+  type FunnelDurationsPayload,
 } from "@/lib/snapshot.functions";
 import {
   fetchReviewCalls,
@@ -53,6 +54,11 @@ export function dedupeByCallId<T extends Record<string, string>>(rows: T[]): T[]
     seen.add(r.call_id);
     return true;
   });
+}
+
+/** Keeps `data` in the shape callers already use and lifts the server's "Hubli read failed" flag beside it. */
+function liftKaFlag<P extends { kaUnavailable?: boolean }, R>(q: UseQueryResult<P>, pick: (p: P) => R) {
+  return { ...q, data: q.data === undefined ? undefined : pick(q.data), kaUnavailable: q.data?.kaUnavailable === true };
 }
 
 export function useProgramAggregates(config: ProgramConfig, filters?: OverviewFilters, enabled = true) {
@@ -112,7 +118,7 @@ export function useKkbCallOutcomes(filters?: OverviewFilters, enabled = true) {
   const campaignType = filters?.campaignType ?? "all";
   const campaign = filters?.campaign ?? null;
   const channel = filters?.channel ?? "all";
-  return useQuery<CallOutcomeCount[]>({
+  return liftKaFlag(useQuery<CallOutcomesPayload>({
     queryKey: ["kkb-call-outcomes", state, dateFrom, dateTo, campaignType, campaign, channel],
     queryFn: () => fn({ data: { state, dateFrom, dateTo, campaignType, campaign, channel } }),
     enabled,
@@ -124,7 +130,7 @@ export function useKkbCallOutcomes(filters?: OverviewFilters, enabled = true) {
     refetchOnMount: false,
     retry: 1,
     retryDelay: 1500,
-  });
+  }), (p) => p.outcomes);
 }
 
 export function useFunnelDurations(config: ProgramConfig, filters?: OverviewFilters) {
@@ -135,7 +141,7 @@ export function useFunnelDurations(config: ProgramConfig, filters?: OverviewFilt
   const campaignType = filters?.campaignType ?? "all";
   const campaign = filters?.campaign ?? null;
   const channel = filters?.channel ?? "all";
-  return useQuery<Record<string, number>>({
+  return liftKaFlag(useQuery<FunnelDurationsPayload>({
     queryKey: ["funnel-durations", config.id, state, dateFrom, dateTo, campaignType, campaign, channel],
     queryFn: () => fn({ data: { program: config.id, state, dateFrom, dateTo, campaignType, campaign, channel } }),
     staleTime: 5 * 60_000,
@@ -146,7 +152,7 @@ export function useFunnelDurations(config: ProgramConfig, filters?: OverviewFilt
     refetchOnMount: false,
     retry: 1,
     retryDelay: 1500,
-  });
+  }), (p) => p.durations);
 }
 
 export function useDkbDropAnalysis(filters?: OverviewFilters, enabled = true) {
@@ -182,7 +188,7 @@ export function useCampaignList(
   const dateFrom = filters?.dateFrom ?? null;
   const dateTo = filters?.dateTo ?? null;
   const channel = filters?.channel ?? "all";
-  return useQuery<CampaignListItem[]>({
+  return liftKaFlag(useQuery<CampaignListPayload>({
     queryKey: ["campaign-list", config.id, state, dateFrom, dateTo, channel],
     queryFn: () => fn({ data: { program: config.id, state, dateFrom, dateTo, channel } }),
     staleTime: 5 * 60_000,
@@ -193,7 +199,7 @@ export function useCampaignList(
     refetchOnMount: false,
     retry: 1,
     retryDelay: 1500,
-  });
+  }), (p) => p.items);
 }
 
 /** Last sync time for the top bar; a small read instead of the all-time aggregate. */

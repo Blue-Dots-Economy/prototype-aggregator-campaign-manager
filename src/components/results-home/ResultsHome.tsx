@@ -11,6 +11,7 @@ import { KpiStrip, KpiTile, Section } from "./KpiStrip";
 import { InfoTip } from "@/components/explain/InfoTip";
 import { OverviewFilters, type OverviewFilterValue } from "@/components/metrics/OverviewFilters";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { HubliUnavailableNotice } from "@/components/HubliUnavailableNotice";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { registry } from "@/programs/registry";
@@ -92,9 +93,8 @@ export function ResultsHome() {
         <OverviewFilters value={value} onChange={(v) => setValue(v.dateFrom || v.dateTo ? v : { ...v, dateFrom: blank().dateFrom, dateTo: blank().dateTo })} showChannel allowAllTime={false} />
       </div>
 
-      {missing ? (
-        <Alert><AlertDescription>{missing} calls could not be loaded, so these totals leave them out. Refresh to try again.</AlertDescription></Alert>
-      ) : null}
+      {/* missingSource is only ever Hubli-Dharwad. */}
+      {missing || kkbList.kaUnavailable ? <HubliUnavailableNotice /> : null}
 
       {failed ? (
         <Alert variant="destructive">

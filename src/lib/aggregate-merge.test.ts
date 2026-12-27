@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergePayloads, mergeAggregates, mergeCallIds, mergeDropAnalysis, mergeDurations, mergeMetrics, pickDropCauses } from "./aggregate-merge";
+import { mergePayloads, mergeAggregates, mergeCallIds, mergeDropAnalysis, mergeDurations, mergeMetrics, pickDropCauses, withKa } from "./aggregate-merge";
 import type { ProgramAggregates } from "./snapshot.functions";
 
 const agg = (over: Partial<ProgramAggregates>): ProgramAggregates => ({
@@ -88,5 +88,15 @@ describe("mergePayloads", () => {
       aggregates: { kpis: {}, perDay: [], drops: [], intents: [], regions: [], phases: [], jobStatus: [], outcomes: [], dkbIntents: [], dropAnalysis: [] }, metricGroups: [], metrics: {}, campaigns: [] };
     expect(mergePayloads(base, { ...base, lastSyncedAt: null }).lastSyncedAt).toBe("2026-12-18T01:00:00Z");
     expect(mergePayloads(base, { ...base, lastSyncedAt: "2026-12-17T01:00:00Z" }).lastSyncedAt).toBe("2026-12-17T01:00:00Z");
+  });
+});
+
+describe("withKa", () => {
+  const add = (a: { n: number }, b: { n: number }) => ({ n: a.n + b.n });
+  it("merges when the Hubli leg answered", () => {
+    expect(withKa({ n: 1 }, { n: 2 }, add)).toEqual({ n: 3 });
+  });
+  it("keeps main and flags kaUnavailable when the Hubli leg failed", () => {
+    expect(withKa({ n: 1 }, null, add)).toEqual({ n: 1, kaUnavailable: true });
   });
 });

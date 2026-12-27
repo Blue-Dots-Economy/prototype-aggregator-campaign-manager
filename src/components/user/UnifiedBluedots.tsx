@@ -26,8 +26,8 @@ const fmt = (n: number) => n.toLocaleString("en-IN");
 type Level = "org" | "coord" | "qr";
 type Agg = { id: string; name: string; ids: string[]; c?: ArmCounts };
 type View = "seeker" | "provider";
-function Seg<T extends string>({ value, options, onChange, size = "sm" }: { value: T; options: [T, string][]; onChange: (v: T) => void; size?: "sm" | "lg" }) {
-  return <div className="inline-flex rounded-lg border bg-muted/40 p-0.5" role="group">{options.map(([v, t]) => <Button key={v} variant="ghost" aria-pressed={value === v} onClick={() => onChange(v)} className={cn("h-auto rounded-md font-medium text-muted-foreground hover:bg-transparent", size === "lg" ? "px-4 py-1.5 text-sm font-semibold" : "px-2.5 py-1 text-xs", value === v && "bg-background text-foreground shadow-sm hover:bg-background")}>{t}</Button>)}</div>;
+function Seg<T extends string>({ value, options, onChange, size = "sm", label }: { value: T; options: [T, string][]; onChange: (v: T) => void; size?: "sm" | "lg"; label: string }) {
+  return <div className="inline-flex rounded-lg border bg-muted/40 p-0.5" role="group" aria-label={label}>{options.map(([v, t]) => <Button key={v} variant="ghost" aria-pressed={value === v} onClick={() => onChange(v)} className={cn("h-auto rounded-md font-medium text-muted-foreground hover:bg-transparent", size === "lg" ? "px-4 py-1.5 text-sm font-semibold" : "px-2.5 py-1 text-xs", value === v && "bg-background text-foreground shadow-sm hover:bg-background")}>{t}</Button>)}</div>;
 }
 /** True once the counts read has failed: missing numbers then show "—" instead of loading forever. */
 const FailedCtx = createContext(false);
@@ -574,7 +574,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
     </div>
 
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-3 py-3">
-      <Seg value={view} options={[["seeker", "Seekers"], ["provider", "MSMEs"]]} onChange={v => { setView(v); if (v === "provider") setSource("all"); }} size="lg" />
+      <Seg value={view} options={[["seeker", "Seekers"], ["provider", "MSMEs"]]} onChange={v => { setView(v); if (v === "provider") setSource("all"); }} size="lg" label="Show seekers or MSMEs" />
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Showing</span>
         <FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} size="lg" />

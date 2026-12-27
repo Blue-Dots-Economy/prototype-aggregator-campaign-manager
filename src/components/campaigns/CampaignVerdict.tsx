@@ -5,6 +5,7 @@ import { useProgramAggregates, type OverviewFilters } from "@/programs/useProgra
 import { useCampaignInsights } from "@/programs/useCampaignInsights";
 import type { ProgramMetricsRaw } from "@/lib/snapshot.functions";
 import { ErrorState } from "@/components/EmptyState";
+import { HubliUnavailableNotice } from "@/components/HubliUnavailableNotice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TermLabel } from "@/components/explain/TermLabel";
 import { useExplain } from "@/components/explain/ExplainContext";
@@ -193,6 +194,7 @@ export function CampaignVerdict({ campaign, region, filters }: Props) {
 
   return (
     <div className="space-y-2">
+      {causes.data?.kaUnavailable && <HubliUnavailableNotice />}
       <div className="grid gap-3 md:grid-cols-2">
         <VerdictCard
           side="worked"

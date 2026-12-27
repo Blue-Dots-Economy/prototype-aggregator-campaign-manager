@@ -246,14 +246,18 @@ describe("VoiceEra server scope", () => {
       const item = (campaignType: string, region: string) => ({ campaignType, campaignDate: "2026-12-01", region, totalCalls: 1 });
       mocks.rpc.mockImplementation(async (_name: string, args: { _state: string }) =>
         args._state === "KA" ? { data: [item("hubli-new", "KA")], error: null } : { data: [item("gzb", "GZB"), item("hubli-stale", "KA")], error: null });
-      expect((await fetchCampaignList({ data: { program: "kkb" } })).map((c) => c.campaignType)).toEqual(["gzb", "hubli-new"]);
+      const ok = await fetchCampaignList({ data: { program: "kkb" } });
+      expect(ok.items.map((c) => c.campaignType)).toEqual(["gzb", "hubli-new"]);
+      expect(ok.kaUnavailable).toBeUndefined();
       mocks.rpc.mockImplementation(async (_name: string, args: { _state: string }) =>
         args._state === "KA" ? { data: null, error: { message: "KA down" } } : { data: [item("gzb", "GZB"), item("hubli-stale", "KA")], error: null });
-      expect((await fetchCampaignList({ data: { program: "kkb" } })).map((c) => c.campaignType)).toEqual(["gzb", "hubli-stale"]);
+      const down = await fetchCampaignList({ data: { program: "kkb" } });
+      expect(down.items.map((c) => c.campaignType)).toEqual(["gzb", "hubli-stale"]);
+      expect(down.kaUnavailable).toBe(true);
       mocks.rpc.mockImplementation(async (_name: string, args: { _state: string }) =>
         args._state === "KA" ? { data: [item("mixed", "KA")], error: null } : { data: [{ ...item("mixed", ""), region: null, totalCalls: 5 }], error: null });
       const mixed = await fetchCampaignList({ data: { program: "kkb" } });
-      expect(mixed.map((c) => [c.campaignType, c.totalCalls])).toEqual([["mixed", 5]]);
+      expect(mixed.items.map((c) => [c.campaignType, c.totalCalls])).toEqual([["mixed", 5]]);
     }
   });
   it("KKB all adds the KA project's Hubli totals only under cutover routing, and keeps main if KA fails", async () => {
@@ -285,7 +289,7 @@ describe("VoiceEra server scope", () => {
     // Call outcomes ("uploaded / not dialled") add up the same way.
     mocks.rpc.mockResolvedValue({ data: [{ outcome: "pending", n: 2 }, { outcome: "answered", n: 5 }], error: null });
     mocks.kaRpc.mockResolvedValue({ data: [{ outcome: "answered", n: 7 }], error: null });
-    expect(await fetchKkbCallOutcomes({ data: {} })).toEqual([{ outcome: "answered", n: 12 }, { outcome: "pending", n: 2 }]);
+    expect(await fetchKkbCallOutcomes({ data: {} })).toEqual({ outcomes: [{ outcome: "answered", n: 12 }, { outcome: "pending", n: 2 }] });
     mocks.rpc.mockResolvedValue(payload(68050, 100, 60));
     // KA failure: main numbers unchanged.
     mocks.kaRpc.mockResolvedValue({ data: null, error: { message: "KA down" } });
@@ -298,7 +302,7 @@ describe("VoiceEra server scope", () => {
     mocks.kaRpc.mockImplementation(async (name: string) => name === "get_funnel_call_ids" ? { data: { count: 2, ids: ["k1", "k2"] }, error: null }
       : name === "get_funnel_durations" ? { data: { picked: 30 }, error: null } : { data: { answeredCalls: 2 }, error: null });
     expect(await fetchFunnelCallIds({ data: { program: "kkb", stage: "picked" } })).toEqual({ count: 3, ids: ["g1", "k1", "k2"] });
-    expect(await fetchFunnelDurations({ data: { program: "kkb" } })).toEqual({ picked: 40 });
+    expect(await fetchFunnelDurations({ data: { program: "kkb" } })).toEqual({ durations: { picked: 40 } });
     mocks.rpc.mockReset();
     mocks.kaRpc.mockReset();
     // Main failure: stays a failure, never Hubli-only totals.
@@ -307,5 +311,25 @@ describe("VoiceEra server scope", () => {
     const failed = await fetchProgramAggregates({ data: { program: "kkb" } });
     expect(failed.error).toBe("main down");
     expect(failed.totalRows).toBe(0);
+  });
+  it("KKB all keeps the UP data and flags kaUnavailable when only the Hubli read fails", async () => {
+    await signed("admin");
+    vi.stubEnv("KA_SUPABASE_SERVICE_ROLE_KEY", "test");
+    mocks.second.mockReturnValue(true);
+    mocks.rpc.mockImplementation(async (name: string) => ({
+      get_funnel_call_ids: { data: { count: 1, ids: ["g1"] }, error: null },
+      get_funnel_durations: { data: { picked: 60 }, error: null },
+      get_kkb_call_outcomes: { data: [{ outcome: "answered", n: 5 }], error: null },
+      get_kkb_drop_analysis: { data: { stages: [{ key: "s", label: "S" }], buckets: [], maxCell: 0, grandTotal: 4 }, error: null },
+      get_campaign_drop_causes: { data: { sampleCalls: 9, region: "GZB", highIntentNonApply: { segment: 0, top: [] }, phaseShare: [] }, error: null },
+    } as Record<string, unknown>)[name] ?? { data: { answeredCalls: 1 }, error: null });
+    mocks.kaRpc.mockResolvedValue({ data: null, error: { message: "KA down" } });
+    expect(await fetchFunnelCallIds({ data: { program: "kkb", stage: "picked" } })).toEqual({ count: 1, ids: ["g1"], kaUnavailable: true });
+    expect(await fetchFunnelDurations({ data: { program: "kkb" } })).toEqual({ durations: { picked: 60 }, kaUnavailable: true });
+    expect(await fetchKkbCallOutcomes({ data: {} })).toEqual({ outcomes: [{ outcome: "answered", n: 5 }], kaUnavailable: true });
+    expect(await fetchKkbDropAnalysis({ data: {} })).toMatchObject({ grandTotal: 4, kaUnavailable: true });
+    expect(await fetchCampaignDropCauses({ data: { campaign: "c" } })).toMatchObject({ sampleCalls: 9, kaUnavailable: true });
+    // A state filter never reads KA, so it is never flagged.
+    expect((await fetchKkbCallOutcomes({ data: { state: "GZB" } })).kaUnavailable).toBeUndefined();
   });
 });

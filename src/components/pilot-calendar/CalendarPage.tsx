@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PageHeader } from "@/components/explain/PageHeader";
 import { Panel } from "@/components/Panel";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { HubliUnavailableNotice } from "@/components/HubliUnavailableNotice";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -100,6 +101,8 @@ export function CalendarPage({ month, onMonth }: { month: string; onMonth: (mont
       <Legend />
 
       {requests.data ? <NeedsAttention rows={needsAttention(requests.data, today)} today={today} /> : null}
+
+      {!failed && kkb.kaUnavailable ? <HubliUnavailableNotice /> : null}
 
       {failed ? (
         <Alert variant="destructive">

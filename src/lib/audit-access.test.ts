@@ -9,7 +9,7 @@ import { rayaCreateBatch, rayaStartBatch, rayaInitiateCall, rayaStopBatch, rayaG
 import { getBatchLiveDetail } from "./raya-live.functions";
 import * as master from "./master-cohort.functions";
 import { recordLaunchedBatch } from "./launched-batches.functions";
-import { dispatchVoiceCampaign, sendEmailCampaign, requestPiiExport, getCampaignJob, listCampaignJobs } from "./campaign-manager.functions";
+import { dispatchVoiceCampaign, sendEmailCampaign, requestPiiExport, getCampaignJob, listCampaignJobs, getCoordinatorSession } from "./campaign-manager.functions";
 import { setExportTarget } from "./raya-export.functions";
 import { loadAgent } from "./agents.functions";
 beforeEach(() => { vi.resetAllMocks(); auth.launch.mockRejectedValue(new Error("Unauthorized")); auth.admin.mockRejectedValue(new Error("Unauthorized")); });
@@ -50,6 +50,10 @@ describe("audit endpoint access", () => {
     expect(auth.raya).not.toHaveBeenCalled();
     auth.admin.mockResolvedValue("admin@example.com"); auth.raya.mockResolvedValue({ agent: { name: "Bot", secret: "x" } });
     expect(await loadAgent({ data: { agentId: "a" } } as never)).toEqual({ ok: true, name: "Bot" });
+  });
+  it("coordinator session probe needs a verified session", async () => {
+    auth.read.mockRejectedValue(new Error("Please sign in again"));
+    await expect((getCoordinatorSession as unknown as () => Promise<unknown>)()).rejects.toThrow("Please sign in again");
   });
   it("no longer exposes the unbounded private master resolver", () => {
     expect(master).not.toHaveProperty("resolveMasterCohort");

@@ -30,6 +30,7 @@ import { Panel } from "@/components/Panel";
 import { Button } from "@/components/ui/button";
 import { NoDataState, LoadingState, ErrorState } from "@/components/EmptyState";
 import { DropAnalysisHeatmap } from "@/components/metrics/DropAnalysisHeatmap";
+import { HubliUnavailableNotice, HUBLI_UNAVAILABLE_MESSAGE } from "@/components/HubliUnavailableNotice";
 import { NorthStarMetrics } from "@/components/metrics/NorthStarMetrics";
 import { NorthStarTrend } from "@/components/metrics/NorthStarTrend";
 import { fetchFunnelCallIds } from "@/lib/snapshot.functions";
@@ -255,6 +256,7 @@ export function ProgramAnalytics({
         },
       });
       ids = res?.ids ?? [];
+      if (res?.kaUnavailable) toast.warning(HUBLI_UNAVAILABLE_MESSAGE);
     } catch {
       toast.error("Couldn't fetch call IDs");
       return;
@@ -299,7 +301,8 @@ export function ProgramAnalytics({
 
   return (
     <div className="space-y-6">
-      {data.missingSource && <div role="alert" className="rounded-md border border-amber-500/30 px-3 py-2 text-sm text-muted-foreground">{data.missingSource} calls could not be loaded, so these totals leave them out. Refresh to try again.</div>}
+      {/* missingSource is only ever Hubli-Dharwad; the other flags come from the heatmap, durations and outcome reads. */}
+      {(data.missingSource || dropAnalysisQuery.data?.kaUnavailable || durationsQuery.kaUnavailable || callOutcomes.kaUnavailable) && <HubliUnavailableNotice />}
       {comparisonQuery && (comparisonQuery.isError || comparisonQuery.data?.error) && <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 px-3 py-2 text-sm text-muted-foreground"><span>The comparison period could not be loaded; current results are still shown.</span><Button size="sm" variant="outline" onClick={() => void comparisonQuery.refetch()}>Retry</Button></div>}
       {campaign && config.id === "kkb" && (
         <div className="flex justify-end">

@@ -15,6 +15,7 @@ import { useExplain } from "@/components/explain/ExplainContext";
 
 import { Panel } from "@/components/Panel";
 import { LoadingState, ErrorState } from "@/components/EmptyState";
+import { HubliUnavailableNotice } from "@/components/HubliUnavailableNotice";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -96,7 +97,7 @@ function CompletedCampaigns() {
     const v = saved("channel");
     return v === "outbound" || v === "inbound" ? v : "all";
   });
-  const { data, isLoading, isError, refetch, isPlaceholderData } = useCampaignList(config, { channel });
+  const { data, isLoading, isError, refetch, isPlaceholderData, kaUnavailable } = useCampaignList(config, { channel });
   const [search, setSearch] = useState(() => saved("search") ?? "");
   const [page, setPage] = useState(() => Math.max(1, Number(saved("page")) || 1));
   useEffect(() => {
@@ -187,6 +188,7 @@ function CompletedCampaigns() {
           </div>
         </div>
       </div>
+      {kaUnavailable && !isError && <HubliUnavailableNotice />}
       {isLoading && !data ? <LoadingState /> : isError ? (
         <ErrorState title="Completed campaigns could not be loaded" message="The campaign list is unavailable. Please try again." onRetry={() => void refetch()} />
       ) : <div className={cn(isPlaceholderData && "opacity-50 transition-opacity")} aria-busy={isPlaceholderData}>{view === "calendar" ? (

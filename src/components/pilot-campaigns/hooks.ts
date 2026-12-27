@@ -36,6 +36,7 @@ export function usePilotCampaignRows(config: ProgramConfig) {
     rows,
     loading: results.isLoading && !results.data,
     error: results.isError ? results.error : null,
+    kaUnavailable: results.kaUnavailable,
     refetch: () => void results.refetch(),
     requestsError: requests.isError ? (requests.error as Error).message : null,
     liveError,

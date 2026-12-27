@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/explain/PageHeader";
 import { Panel } from "@/components/Panel";
 import { ErrorState, LoadingState } from "@/components/EmptyState";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { HubliUnavailableNotice } from "@/components/HubliUnavailableNotice";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -21,7 +22,7 @@ import { StageBadge } from "./parts";
 export function PilotCampaignsPage() {
   const { programId, setProgramId } = useProgram();
   const config = registry[programId];
-  const { rows, loading, error, refetch, requestsError, liveError } = usePilotCampaignRows(config);
+  const { rows, loading, error, refetch, requestsError, liveError, kaUnavailable } = usePilotCampaignRows(config);
   const [tab, setTab] = useState<Tab>("all");
   const [text, setText] = useState("");
   const counts = useMemo(() => countTabs(rows), [rows]);
@@ -73,6 +74,7 @@ export function PilotCampaignsPage() {
           </div>
         }
       />
+      {kaUnavailable && !error ? <HubliUnavailableNotice /> : null}
       {requestsError ? (
         <Alert><AlertDescription>Planned and scheduled requests could not load ({requestsError}), so those tabs may be empty.</AlertDescription></Alert>
       ) : null}

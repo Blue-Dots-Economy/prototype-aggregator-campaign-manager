@@ -15,6 +15,7 @@ import { campaignKey, findListedCampaign, regionSearch } from "@/components/camp
 import { PageHeader } from "@/components/explain/PageHeader";
 import { useExplain } from "@/components/explain/ExplainContext";
 import { LoadingState, NoDataState, ErrorState } from "@/components/EmptyState";
+import { HubliUnavailableNotice } from "@/components/HubliUnavailableNotice";
 import {
   Select,
   SelectContent,
@@ -51,7 +52,7 @@ function CampaignReviewDetail() {
   const navigate = useNavigate();
   const explain = useExplain();
   const { config } = useProgram();
-  const { data: campaigns, isLoading, isError, refetch } = useCampaignList(config, { channel: channelFilter });
+  const { data: campaigns, isLoading, isError, refetch, kaUnavailable } = useCampaignList(config, { channel: channelFilter });
   // This campaign belongs to one program: switching KKB/DKB goes back to that program's list.
   const programAtOpen = useRef(config.id);
   useEffect(() => {
@@ -80,6 +81,8 @@ function CampaignReviewDetail() {
         >
           <ArrowLeft className="h-4 w-4" /> All campaigns
         </Link>
+        {/* A Hubli campaign is missing from the list when its read failed: say so instead of only "no results". */}
+        {kaUnavailable && <HubliUnavailableNotice />}
         <NoDataState reason="no_results" />
       </div>
     );

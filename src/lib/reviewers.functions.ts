@@ -17,6 +17,19 @@ const ECOSYSTEM_CREDENTIALS: Record<string, string> = {
   "ecosystem@bluedots.com": "456789",
 };
 
+/** True when the registry row for this email exists and has no password hash. Emails are matched
+ *  case-insensitively, like app_user_login. A failed lookup counts as "no password" so login fails closed. */
+export async function hasNoPassword(
+  client: { from: (t: string) => any },
+  email: string,
+): Promise<boolean> {
+  const pattern = email.replace(/[\\%_]/g, (c) => "\\" + c);
+  const { data, error } = await client.from("app_users").select("password_hash").ilike("email", pattern).limit(1);
+  if (error) return true;
+  const row = (data ?? [])[0] as { password_hash?: string | null } | undefined;
+  return !!row && !row.password_hash;
+}
+
 export const resolveLogin = createServerFn({ method: "POST" })
   .inputValidator((d: { email: string; password?: string }) => d)
   .handler(async ({ data }): Promise<{ role: "admin" | "user" | "ecosystem" | "jfc" | "jfc_readonly" | "hhh" | "samadhan" | "owner" | "coordinator" | "voicera" | null; name?: string | null; district?: string | null; program?: string | null; node_type?: string | null; node_name?: string | null }> => {
@@ -24,6 +37,10 @@ export const resolveLogin = createServerFn({ method: "POST" })
     const password = data.password || "";
     const client = await sb();
     try {
+      // An active registry account with no password must not sign in on email alone (Gaurav, 2026-12-27).
+      // It can still sign in when its built-in legacy password matches; otherwise it waits for an admin to set one.
+      const legacyMatch = (ADMIN_CREDENTIALS[email] ?? ECOSYSTEM_CREDENTIALS[email]) === password && password !== "";
+      if (!legacyMatch && (await hasNoPassword(client, email))) return { role: null };
       const { data: rows } = await client.rpc("app_user_login", { _email: email, _password: password || null });
       const row = (Array.isArray(rows) ? rows[0] : rows) as Record<string, string> | undefined;
       if (row?.role) {

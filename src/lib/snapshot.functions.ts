@@ -1,7 +1,7 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { CallRow } from "@/programs/data";
 import type { ProgramId } from "@/programs/registry";
-import { mergeCallIds, mergeDropAnalysis, mergeDurations, mergePayloads, pickDropCauses } from "./aggregate-merge";
+import { mergeCallIds, mergeDropAnalysis, mergeDurations, mergePayloads, pickDropCauses, withKa } from "./aggregate-merge";
 
 
 // `region` is the verified scope value ("KA"/"GZB"/"all") from campaignReadScope. KA-scoped
@@ -890,6 +890,8 @@ export interface KkbDropAnalysisPayload {
   }>;
   maxCell: number;
   grandTotal: number;
+  /** KKB "All states": the Hubli (KA) read failed, so these numbers are UP only. */
+  kaUnavailable?: boolean;
 }
 
 export const fetchKkbDropAnalysis = createServerFn({ method: "GET" })
@@ -924,7 +926,7 @@ export const fetchKkbDropAnalysis = createServerFn({ method: "GET" })
     if (!(await addsKaToAll("kkb", state))) return load(state);
     // A failed Hubli read leaves the Ghaziabad heatmap; a failed main read still throws as before.
     const [main, ka] = await Promise.all([load(state), load("KA").catch((e) => { console.error("[kkb-drop-analysis] KA project read failed", e); return null; })]);
-    return ka ? mergeDropAnalysis(main, ka) : main;
+    return withKa(main, ka, mergeDropAnalysis);
   });
 
 export const fetchDkbDropAnalysis = createServerFn({ method: "GET" })
@@ -961,6 +963,9 @@ export const fetchDkbDropAnalysis = createServerFn({ method: "GET" })
     }
   });
 
+/** Campaign list; kaUnavailable: KKB "All states" without its Hubli (KA) campaigns because that read failed. */
+export interface CampaignListPayload { items: CampaignListItem[]; kaUnavailable?: boolean }
+
 export interface CampaignListItem {
   campaignType: string;
   campaignDate: string | null;
@@ -977,7 +982,7 @@ export const fetchCampaignList = createServerFn({ method: "GET" })
   .inputValidator(
     (d: { program: ProgramId; state?: string; dateFrom?: string | null; dateTo?: string | null; channel?: string }) => d,
   )
-  .handler(async ({ data }): Promise<CampaignListItem[]> => {
+  .handler(async ({ data }): Promise<CampaignListPayload> => {
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     data = await campaignReadScope(data);
     try {
@@ -1002,8 +1007,10 @@ export const fetchCampaignList = createServerFn({ method: "GET" })
         ? list("KA").catch((e) => { console.error("[campaign-list] KA project read failed", e); return null; })
         : null;
       let rpcData = await list(state);
+      let kaUnavailable = false;
       if (kaRead) {
         const ka = await kaRead;
+        kaUnavailable = !ka;
         if (ka) {
           type Item = { region?: unknown; campaignType?: unknown; campaignDate?: unknown } | null;
           const key = (it: unknown) => `${String((it as Item)?.campaignType ?? "")}|${String((it as Item)?.campaignDate ?? "")}`;
@@ -1012,7 +1019,7 @@ export const fetchCampaignList = createServerFn({ method: "GET" })
           rpcData = [...rpcData.filter((it) => (it as Item)?.region !== "KA"), ...ka.filter((it) => !mixed.has(key(it)))];
         }
       }
-      return rpcData.flatMap((it): CampaignListItem[] => {
+      const items = rpcData.flatMap((it): CampaignListItem[] => {
         if (!it || typeof it !== "object") return [];
         const o = it as Record<string, unknown>;
         return [{
@@ -1027,6 +1034,7 @@ export const fetchCampaignList = createServerFn({ method: "GET" })
           converted: Number(o.converted ?? 0) || 0,
         }];
       });
+      return kaUnavailable ? { items, kaUnavailable } : { items };
     } catch (e) {
       throw e;
     }
@@ -1045,6 +1053,8 @@ export interface CampaignDropCausesPayload {
     campaignPct: number;
     regionPct: number;
   }>;
+  /** The Hubli (KA) read failed, so causes come from the UP project only. */
+  kaUnavailable?: boolean;
 }
 
 export const fetchCampaignDropCauses = createServerFn({ method: "GET" })
@@ -1088,7 +1098,7 @@ export const fetchCampaignDropCauses = createServerFn({ method: "GET" })
     if (!(await addsKaToAll("kkb", state))) return load(state);
     // A campaign runs in one city, so its causes come from whichever project holds its calls.
     const [main, ka] = await Promise.all([load(state), load("KA").catch((e) => { console.error("[kkb-drop-causes] KA project read failed", e); return null; })]);
-    return ka ? pickDropCauses(main, ka) : main;
+    return withKa(main, ka, pickDropCauses);
   });
 
 export interface DkbCampaignCausesPayload {
@@ -1148,7 +1158,7 @@ export const fetchFunnelCallIds = createServerFn({ method: "GET" })
       channel?: string;
     }) => d,
   )
-  .handler(async ({ data }): Promise<{ count: number; ids: string[] }> => {
+  .handler(async ({ data }): Promise<{ count: number; ids: string[]; kaUnavailable?: boolean }> => {
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     data = await campaignReadScope(data);
     const state = data.state && data.state !== "all" ? data.state : "all";
@@ -1175,8 +1185,11 @@ export const fetchFunnelCallIds = createServerFn({ method: "GET" })
     // Main read errors reach the caller; only the optional Hubli (KA) read may fail quietly.
     if (!(await addsKaToAll(data.program, state))) return await load(state);
     const [main, ka] = await Promise.all([load(state), load("KA").catch((e) => { console.error("[funnel-call-ids] KA project read failed", e); return null; })]);
-    return ka ? mergeCallIds(main, ka) : main;
+    return withKa(main, ka, mergeCallIds);
   });
+
+/** Average seconds per funnel stage; kaUnavailable: KKB "All states" without Hubli because its read failed. */
+export interface FunnelDurationsPayload { durations: Record<string, number>; kaUnavailable?: boolean }
 
 export const fetchFunnelDurations = createServerFn({ method: "GET" })
   .inputValidator(
@@ -1190,7 +1203,7 @@ export const fetchFunnelDurations = createServerFn({ method: "GET" })
       channel?: string;
     }) => d,
   )
-  .handler(async ({ data }): Promise<Record<string, number>> => {
+  .handler(async ({ data }): Promise<FunnelDurationsPayload> => {
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     data = await campaignReadScope(data);
     const state = data.state && data.state !== "all" ? data.state : "all";
@@ -1226,24 +1239,26 @@ export const fetchFunnelDurations = createServerFn({ method: "GET" })
       return out;
     };
     // Main read errors reach the caller; only the optional Hubli (KA) reads may fail quietly.
-    if (!(await addsKaToAll(data.program, state))) return await load(state);
+    if (!(await addsKaToAll(data.program, state))) return { durations: await load(state) };
     const [main, ka, wMain, wKa] = await Promise.all([
       load(state),
       load("KA").catch((e) => { console.error("[funnel-durations] KA project read failed", e); return null; }),
       weights(state).catch((e) => { console.error("[funnel-durations] weights read failed", e); return {}; }),
       weights("KA").catch((e) => { console.error("[funnel-durations] KA weights read failed", e); return {}; }),
     ]);
-    return ka ? mergeDurations(main, ka, wMain, wKa) : main;
+    return withKa({ durations: main }, ka && { durations: ka }, (a, b) => ({ durations: mergeDurations(a.durations, b.durations, wMain, wKa) }));
   });
 
 export interface CallOutcomeCount { outcome: string; n: number }
+/** kaUnavailable: KKB "All states" without Hubli outcomes because that read failed. */
+export interface CallOutcomesPayload { outcomes: CallOutcomeCount[]; kaUnavailable?: boolean }
 
 /** KKB-only: call_outcome breakdown honouring the same filters as the funnel. */
 export const fetchKkbCallOutcomes = createServerFn({ method: "GET" })
   .inputValidator(
     (d: { state?: string; dateFrom?: string | null; dateTo?: string | null; campaignType?: string; campaign?: string | null; channel?: string }) => d,
   )
-  .handler(async ({ data }): Promise<CallOutcomeCount[]> => {
+  .handler(async ({ data }): Promise<CallOutcomesPayload> => {
     const { campaignReadScope } = await import("./blue-dots-auth.server");
     data = await campaignReadScope(data);
     const state = data.state && data.state !== "all" ? data.state : "all";
@@ -1263,10 +1278,13 @@ export const fetchKkbCallOutcomes = createServerFn({ method: "GET" })
         .map((r) => ({ outcome: String(r.outcome ?? "Unknown"), n: Number(r.n ?? 0) || 0 }));
     };
     // Main read errors reach the UI alert; only the optional Hubli (KA) read may fail quietly.
-    const rows = (await addsKaToAll("kkb", state)) ? (await Promise.all([load(state), load("KA").catch((e) => { console.error("[kkb-call-outcomes] KA project read failed", e); return []; })])).flat() : await load(state);
+    const [main, ka] = (await addsKaToAll("kkb", state))
+      ? await Promise.all([load(state), load("KA").catch((e) => { console.error("[kkb-call-outcomes] KA project read failed", e); return null; })])
+      : [await load(state), []];
     const byOutcome = new Map<string, number>();
-    for (const r of rows) byOutcome.set(r.outcome, (byOutcome.get(r.outcome) ?? 0) + r.n);
-    return [...byOutcome].map(([outcome, n]) => ({ outcome, n })).sort((a, b) => b.n - a.n);
+    for (const r of [...main, ...(ka ?? [])]) byOutcome.set(r.outcome, (byOutcome.get(r.outcome) ?? 0) + r.n);
+    const outcomes = [...byOutcome].map(([outcome, n]) => ({ outcome, n })).sort((a, b) => b.n - a.n);
+    return ka ? { outcomes } : { outcomes, kaUnavailable: true };
   });
 
 // Exported for unit tests only.
