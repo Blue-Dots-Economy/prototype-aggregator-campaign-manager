@@ -1,0 +1,113 @@
+import { useState } from "react";
+import type { ColumnDef } from "./DataTable";
+import { DataTable } from "./DataTable";
+import { Panel } from "./ui";
+import { StatusBadge } from "./ui";
+import { Button } from "@/components/ui/button";
+import { fmtInt, plural } from "./format";
+import { ageSuffix, fmt1, showPileWarning, type MarketResult } from "./lib/logic";
+import { marketTag } from "./markets";
+import type { MarketSearch } from "./search";
+import { callText, callTone, type MarketView } from "./view";
+import { MarketLink } from "./MarketLink";
+
+const R = { align: "right" } as const;
+
+/** Every market with its seekers, demand and rate; the rest of the district last. */
+export function MarketsTable({ mv, search }: { mv: MarketView; search: MarketSearch }) {
+  const { result: r, view } = mv;
+  const [showEmpty, setShowEmpty] = useState(false);
+  const empty = r.markets.filter((m) => !m.isRest && m.seekers === 0 && m.demand === 0).length;
+  // Markets with no seekers and no postings only add rows; they stay a click away.
+  const rows =
+    showEmpty || empty === 0
+      ? r.markets
+      : r.markets.filter((m) => m.isRest || m.seekers > 0 || m.demand > 0);
+  const columns: ColumnDef<MarketResult>[] = [
+    {
+      accessorKey: "market",
+      header: "Market",
+      meta: { className: "min-w-40", sortFirst: "asc" },
+      cell: ({ row: { original: m } }) =>
+        m.isRest ? (
+          <span className="text-muted-foreground">Rest of {view.district}</span>
+        ) : (
+          <div>
+            <MarketLink id={m.market_id} search={search}>
+              {m.market}
+            </MarketLink>
+            <div className="max-w-64 truncate text-xs text-muted-foreground" title={m.localities}>
+              {m.localities}
+            </div>
+            {marketTag(m.market_id) && (
+              <div className="text-xs text-muted-foreground">{marketTag(m.market_id)}</div>
+            )}
+          </div>
+        ),
+    },
+    {
+      id: "call",
+      header: "Call",
+      accessorFn: (m) => (m.isRest ? "" : callText(m.call)),
+      cell: ({ row: { original: m } }) =>
+        m.isRest ? null : (
+          <div className="space-y-1">
+            <StatusBadge tone={callTone(m.call)}>
+              {callText(m.call)}
+            </StatusBadge>
+            {showPileWarning(m) && (
+              <div className="text-xs text-amber-700 dark:text-amber-400">{fmt1(m.pile!)}% on one spot</div>
+            )}
+          </div>
+        ),
+    },
+    {
+      accessorKey: "seekers",
+      header: "Seekers",
+      meta: { ...R, className: "hidden sm:table-cell" },
+      cell: ({ getValue }) => fmtInt(getValue<number>()),
+    },
+    {
+      accessorKey: "demand",
+      header: (view.measure === "openings" ? "Openings" : "Postings") + ageSuffix(view.age),
+      meta: { ...R, className: "hidden sm:table-cell" },
+      cell: ({ getValue }) => fmtInt(getValue<number>()),
+    },
+    {
+      accessorKey: "rate",
+      header: "Per 100 seekers",
+      meta: R,
+      cell: ({ getValue }) => fmt1(getValue<number>()),
+    },
+    {
+      accessorKey: "index",
+      header: "× district",
+      meta: { ...R, className: "hidden lg:table-cell" },
+      cell: ({ row: { original: m } }) => (m.isRest ? "" : `${fmt1(m.index)}×`),
+    },
+  ];
+  return (
+    <Panel
+      flush
+      title="Markets"
+      description={`Jobs per 100 seekers in each market against the district's ${fmt1(r.rate)}. Under 30 seekers is too few to call.`}
+    >
+      <DataTable
+        download={`markets-${view.district}`}
+        columns={columns}
+        data={rows}
+        getRowId={(m) => m.market_id}
+        caption={`Markets in ${view.district}`}
+      />
+      {empty > 0 && (
+        <div className="border-t px-4 py-2">
+          <Button variant="ghost" size="sm" onClick={() => setShowEmpty((v) => !v)}>
+            {showEmpty
+              ? "Hide markets with no data"
+              : `Show ${plural(empty, "market")} with no data`}
+          </Button>
+        </div>
+      )}
+    </Panel>
+  );
+}

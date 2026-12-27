@@ -30,9 +30,11 @@ import { Route as ResultsBotDoctorRouteImport } from './routes/results_.bot-doct
 import { Route as ResultsCalendarRouteImport } from './routes/results_.calendar'
 import { Route as ResultsCallsRouteImport } from './routes/results_.calls'
 import { Route as ResultsCampaignsRouteImport } from './routes/results_.campaigns'
+import { Route as ResultsMarketMapRouteImport } from './routes/results_.market-map'
 import { Route as ResultsQrAttributionRouteImport } from './routes/results_.qr-attribution'
 import { Route as ReviewCallIdRouteImport } from './routes/review_.$callId'
 import { Route as ResultsCampaignsCampaignRouteImport } from './routes/results_.campaigns_.$campaign'
+import { Route as ResultsMarketMapMarketIdRouteImport } from './routes/results_.market-map_.$marketId'
 import { Route as ApiPublicHooksRayaSyncRouteImport } from './routes/api/public/hooks/raya-sync'
 import { Route as ApiPublicHooksSyncSnapshotsRouteImport } from './routes/api/public/hooks/sync-snapshots'
 import { Route as ApiPublicHooksZeffyWebhookRouteImport } from './routes/api.public/hooks.zeffy-webhook'
@@ -142,6 +144,11 @@ const ResultsCampaignsRoute = ResultsCampaignsRouteImport.update({
   path: '/results/campaigns',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResultsMarketMapRoute = ResultsMarketMapRouteImport.update({
+  id: '/results_/market-map',
+  path: '/results/market-map',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResultsQrAttributionRoute = ResultsQrAttributionRouteImport.update({
   id: '/results_/qr-attribution',
   path: '/results/qr-attribution',
@@ -156,6 +163,12 @@ const ResultsCampaignsCampaignRoute =
   ResultsCampaignsCampaignRouteImport.update({
     id: '/results_/campaigns_/$campaign',
     path: '/results/campaigns/$campaign',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ResultsMarketMapMarketIdRoute =
+  ResultsMarketMapMarketIdRouteImport.update({
+    id: '/results_/market-map_/$marketId',
+    path: '/results/market-map/$marketId',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksRayaSyncRoute = ApiPublicHooksRayaSyncRouteImport.update({
@@ -198,9 +211,11 @@ export interface FileRoutesByFullPath {
   '/results/calendar': typeof ResultsCalendarRoute
   '/results/calls': typeof ResultsCallsRoute
   '/results/campaigns': typeof ResultsCampaignsRoute
+  '/results/market-map': typeof ResultsMarketMapRoute
   '/results/qr-attribution': typeof ResultsQrAttributionRoute
   '/review/$callId': typeof ReviewCallIdRoute
   '/results/campaigns/$campaign': typeof ResultsCampaignsCampaignRoute
+  '/results/market-map/$marketId': typeof ResultsMarketMapMarketIdRoute
   '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
   '/api/public/hooks/sync-snapshots': typeof ApiPublicHooksSyncSnapshotsRoute
   '/api/public/hooks/zeffy-webhook': typeof ApiPublicHooksZeffyWebhookRoute
@@ -227,9 +242,11 @@ export interface FileRoutesByTo {
   '/results/calendar': typeof ResultsCalendarRoute
   '/results/calls': typeof ResultsCallsRoute
   '/results/campaigns': typeof ResultsCampaignsRoute
+  '/results/market-map': typeof ResultsMarketMapRoute
   '/results/qr-attribution': typeof ResultsQrAttributionRoute
   '/review/$callId': typeof ReviewCallIdRoute
   '/results/campaigns/$campaign': typeof ResultsCampaignsCampaignRoute
+  '/results/market-map/$marketId': typeof ResultsMarketMapMarketIdRoute
   '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
   '/api/public/hooks/sync-snapshots': typeof ApiPublicHooksSyncSnapshotsRoute
   '/api/public/hooks/zeffy-webhook': typeof ApiPublicHooksZeffyWebhookRoute
@@ -257,9 +274,11 @@ export interface FileRoutesById {
   '/results_/calendar': typeof ResultsCalendarRoute
   '/results_/calls': typeof ResultsCallsRoute
   '/results_/campaigns': typeof ResultsCampaignsRoute
+  '/results_/market-map': typeof ResultsMarketMapRoute
   '/results_/qr-attribution': typeof ResultsQrAttributionRoute
   '/review_/$callId': typeof ReviewCallIdRoute
   '/results_/campaigns_/$campaign': typeof ResultsCampaignsCampaignRoute
+  '/results_/market-map_/$marketId': typeof ResultsMarketMapMarketIdRoute
   '/api/public/hooks/raya-sync': typeof ApiPublicHooksRayaSyncRoute
   '/api/public/hooks/sync-snapshots': typeof ApiPublicHooksSyncSnapshotsRoute
   '/api/public/hooks/zeffy-webhook': typeof ApiPublicHooksZeffyWebhookRoute
@@ -288,9 +307,11 @@ export interface FileRouteTypes {
     | '/results/calendar'
     | '/results/calls'
     | '/results/campaigns'
+    | '/results/market-map'
     | '/results/qr-attribution'
     | '/review/$callId'
     | '/results/campaigns/$campaign'
+    | '/results/market-map/$marketId'
     | '/api/public/hooks/raya-sync'
     | '/api/public/hooks/sync-snapshots'
     | '/api/public/hooks/zeffy-webhook'
@@ -317,9 +338,11 @@ export interface FileRouteTypes {
     | '/results/calendar'
     | '/results/calls'
     | '/results/campaigns'
+    | '/results/market-map'
     | '/results/qr-attribution'
     | '/review/$callId'
     | '/results/campaigns/$campaign'
+    | '/results/market-map/$marketId'
     | '/api/public/hooks/raya-sync'
     | '/api/public/hooks/sync-snapshots'
     | '/api/public/hooks/zeffy-webhook'
@@ -346,9 +369,11 @@ export interface FileRouteTypes {
     | '/results_/calendar'
     | '/results_/calls'
     | '/results_/campaigns'
+    | '/results_/market-map'
     | '/results_/qr-attribution'
     | '/review_/$callId'
     | '/results_/campaigns_/$campaign'
+    | '/results_/market-map_/$marketId'
     | '/api/public/hooks/raya-sync'
     | '/api/public/hooks/sync-snapshots'
     | '/api/public/hooks/zeffy-webhook'
@@ -376,9 +401,11 @@ export interface RootRouteChildren {
   ResultsCalendarRoute: typeof ResultsCalendarRoute
   ResultsCallsRoute: typeof ResultsCallsRoute
   ResultsCampaignsRoute: typeof ResultsCampaignsRoute
+  ResultsMarketMapRoute: typeof ResultsMarketMapRoute
   ResultsQrAttributionRoute: typeof ResultsQrAttributionRoute
   ReviewCallIdRoute: typeof ReviewCallIdRoute
   ResultsCampaignsCampaignRoute: typeof ResultsCampaignsCampaignRoute
+  ResultsMarketMapMarketIdRoute: typeof ResultsMarketMapMarketIdRoute
   ApiPublicHooksRayaSyncRoute: typeof ApiPublicHooksRayaSyncRoute
   ApiPublicHooksSyncSnapshotsRoute: typeof ApiPublicHooksSyncSnapshotsRoute
   ApiPublicHooksZeffyWebhookRoute: typeof ApiPublicHooksZeffyWebhookRoute
@@ -533,6 +560,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResultsCampaignsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/results_/market-map': {
+      id: '/results_/market-map'
+      path: '/results/market-map'
+      fullPath: '/results/market-map'
+      preLoaderRoute: typeof ResultsMarketMapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/results_/qr-attribution': {
       id: '/results_/qr-attribution'
       path: '/results/qr-attribution'
@@ -552,6 +586,13 @@ declare module '@tanstack/react-router' {
       path: '/results/campaigns/$campaign'
       fullPath: '/results/campaigns/$campaign'
       preLoaderRoute: typeof ResultsCampaignsCampaignRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/results_/market-map_/$marketId': {
+      id: '/results_/market-map_/$marketId'
+      path: '/results/market-map/$marketId'
+      fullPath: '/results/market-map/$marketId'
+      preLoaderRoute: typeof ResultsMarketMapMarketIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/raya-sync': {
@@ -600,9 +641,11 @@ const rootRouteChildren: RootRouteChildren = {
   ResultsCalendarRoute: ResultsCalendarRoute,
   ResultsCallsRoute: ResultsCallsRoute,
   ResultsCampaignsRoute: ResultsCampaignsRoute,
+  ResultsMarketMapRoute: ResultsMarketMapRoute,
   ResultsQrAttributionRoute: ResultsQrAttributionRoute,
   ReviewCallIdRoute: ReviewCallIdRoute,
   ResultsCampaignsCampaignRoute: ResultsCampaignsCampaignRoute,
+  ResultsMarketMapMarketIdRoute: ResultsMarketMapMarketIdRoute,
   ApiPublicHooksRayaSyncRoute: ApiPublicHooksRayaSyncRoute,
   ApiPublicHooksSyncSnapshotsRoute: ApiPublicHooksSyncSnapshotsRoute,
   ApiPublicHooksZeffyWebhookRoute: ApiPublicHooksZeffyWebhookRoute,

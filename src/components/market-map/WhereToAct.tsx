@@ -1,0 +1,95 @@
+import type { ReactNode } from "react";
+import { Panel } from "./ui";
+import { StatusBadge, type Tone } from "./ui";
+import { fmtInt } from "./format";
+import { demandField, fmt1, showPileWarning } from "./lib/logic";
+import type { MarketSearch } from "./search";
+import { demandWord, type MarketView } from "./view";
+import { MarketLink } from "./MarketLink";
+
+type Point = { key: string; tone: Tone; label: string; body: ReactNode };
+
+/** What stands out: where jobs wait for people, where people wait for jobs, and what to doubt. */
+export function WhereToAct({ mv, search }: { mv: MarketView; search: MarketSearch }) {
+  const { result: r, view } = mv;
+  const word = demandWord(view);
+  const link = (id: string, name: string) => (
+    <MarketLink id={id} search={search} className="font-semibold text-brand-navy hover:underline">
+      {name}
+    </MarketLink>
+  );
+  const points: Point[] = [];
+  // Only a market above the district rate: the top-ranked one can sit at or below it.
+  if (r.top && r.top.index > 1)
+    points.push({
+      key: "top",
+      tone: "success",
+      label: "More jobs than seekers",
+      body: (
+        <>
+          {link(r.top.market_id, r.top.market)} has {fmt1(r.top.rate)} {word} per 100 seekers,{" "}
+          {fmt1(r.top.index)}× the district.
+        </>
+      ),
+    });
+  if (r.pocket)
+    points.push({
+      key: "pocket",
+      tone: "danger",
+      label: "More seekers than jobs",
+      body: (
+        <>
+          {link(r.pocket.market_id, r.pocket.market)} has {fmtInt(r.pocket.seekers)} seekers and
+          only {fmtInt(r.pocket.demand)} {word}.
+        </>
+      ),
+    });
+  for (const m of r.markets.filter(showPileWarning))
+    points.push({
+      key: `pile-${m.market_id}`,
+      tone: "warning",
+      label: "Seekers on one spot",
+      body: (
+        <>
+          {fmt1(m.pile!)}% of {link(m.market_id, m.market)}'s seekers sit on one 1 km spot, likely a
+          signup camp or college.
+        </>
+      ),
+    });
+  if (view.age === "all") {
+    const fresh = r.markets.reduce((s, m) => s + (m[demandField(view.measure, "30d")] || 0), 0);
+    const share = r.demand ? (100 * fresh) / r.demand : 0;
+    if (r.demand && share < 25)
+      points.push({
+        key: "fresh",
+        tone: "warning",
+        label: "Old demand",
+        body: (
+          <>
+            Only {fmt1(share)}% of these {word} are from the last 30 days; many may already be
+            filled.
+          </>
+        ),
+      });
+  }
+
+  return (
+    <Panel title="What stands out" description={`${view.district}, as the numbers stand now`}>
+      {points.length ? (
+        // Scrolls inside the panel at the height of the map beside it, so a long list never stretches the page.
+        <ul className="grid max-h-96 gap-2 overflow-y-auto pr-1 lg:max-h-[calc(clamp(520px,calc(100svh-17rem),600px)-5rem)]">
+          {points.map((p) => (
+            <li key={p.key} className="space-y-1 rounded-lg border bg-muted/30 p-3">
+              <StatusBadge tone={p.tone}>{p.label}</StatusBadge>
+              <p className="text-sm leading-snug text-foreground">{p.body}</p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Every market is near the district rate or has too few seekers to call.
+        </p>
+      )}
+    </Panel>
+  );
+}

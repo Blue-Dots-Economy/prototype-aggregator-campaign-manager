@@ -1,0 +1,142 @@
+import type { ColumnDef } from "./DataTable";
+import { DataTable } from "./DataTable";
+import { Panel } from "./ui";
+import { fmtInt } from "./format";
+import { Button } from "@/components/ui/button";
+import type { MarketData } from "./datasets";
+import { familyTotals, NO_ROLE } from "./lib/families";
+import { fmt1 } from "./lib/logic";
+import { demandWord, type MarketView } from "./view";
+
+type Row = {
+  family: string;
+  seekers: number;
+  demand: number;
+  rate: number;
+  hardJobs: number | null; // jobs (or their openings) with fewer than 5 seekers of this kind within 10 km
+  stranded: number | null; // seekers with no job of this kind within 10 km
+};
+
+const R = { align: "right" } as const;
+
+/**
+ * Seekers against jobs for each kind of work, in the district or one market. Kinds that say
+ * nothing about the work ("Open to anything", ...) sit at the bottom.
+ */
+export function WorkTable({
+  data,
+  mv,
+  marketId,
+  onPick,
+}: {
+  data: MarketData;
+  mv: MarketView;
+  marketId?: string;
+  onPick?: (family: string) => void;
+}) {
+  if (!data.families) return null;
+  const { view, base } = mv;
+  const pool = (data.pool ?? []).filter(
+    (p) => p.district === view.district && (!marketId || p.market_id === marketId),
+  );
+  const sum = (family: string, k: "hard_jobs" | "hard_openings" | "stranded_seekers") =>
+    data.pool ? pool.filter((p) => p.family === family).reduce((s, p) => s + p[k], 0) : null;
+  const rows: Row[] = familyTotals(data.families, view, marketId)
+    .filter((t) => t.seekers || t.demand)
+    .map((t) => ({
+      ...t,
+      hardJobs: sum(t.family, view.measure === "openings" ? "hard_openings" : "hard_jobs"),
+      stranded: sum(t.family, "stranded_seekers"),
+    }))
+    .sort(
+      (a, b) =>
+        Number(NO_ROLE.has(a.family)) - Number(NO_ROLE.has(b.family)) ||
+        b.seekers + b.demand - (a.seekers + a.demand),
+    );
+  const word = demandWord(view);
+  // The pool counts every live job: it has no 30-day cut.
+  const live = view.age === "30d" ? " (all live)" : "";
+  const columns: ColumnDef<Row>[] = [
+    {
+      accessorKey: "family",
+      header: "Kind of work",
+      meta: { className: "min-w-44", sortFirst: "asc" },
+      cell: ({ row: { original: r } }) =>
+        onPick && !NO_ROLE.has(r.family) ? (
+          <Button
+            variant="link"
+            className="h-auto p-0 font-medium"
+            onClick={() => onPick(r.family)}
+          >
+            {r.family}
+          </Button>
+        ) : (
+          <span className={NO_ROLE.has(r.family) ? "text-muted-foreground" : "font-medium"}>
+            {r.family}
+          </span>
+        ),
+    },
+    {
+      accessorKey: "seekers",
+      header: "Seekers",
+      meta: R,
+      cell: ({ getValue }) => fmtInt(getValue<number>()),
+    },
+    {
+      accessorKey: "demand",
+      header: view.measure === "openings" ? "Openings" : "Postings",
+      meta: R,
+      cell: ({ getValue }) => fmtInt(getValue<number>()),
+    },
+    {
+      accessorKey: "rate",
+      header: "Per 100 seekers",
+      meta: R,
+      cell: ({ row: { original: r } }) => {
+        const short = base.rate && r.seekers >= 30 && r.rate >= 2 * base.rate;
+        const over = base.rate && r.seekers >= 30 && r.rate <= 0.5 * base.rate;
+        return (
+          <span
+            className={
+              short ? "font-semibold text-emerald-700 dark:text-emerald-400" : over ? "font-semibold text-red-700 dark:text-red-400" : undefined
+            }
+          >
+            {fmt1(r.rate)}
+          </span>
+        );
+      },
+    },
+    ...(data.pool
+      ? ([
+          {
+            accessorKey: "hardJobs",
+            header: `Hard to fill${live}`,
+            meta: R,
+            cell: ({ getValue }) => fmtInt(getValue<number>()),
+          },
+          {
+            accessorKey: "stranded",
+            header: `Seekers with no job near${live}`,
+            meta: R,
+            cell: ({ getValue }) => fmtInt(getValue<number>()),
+          },
+        ] satisfies ColumnDef<Row>[])
+      : []),
+  ];
+  return (
+    <Panel
+      flush
+      title={marketId ? "Kinds of work here" : "Kinds of work"}
+      description={`Green: far more ${word} than seekers. Red: far more seekers. Hard to fill = under 5 matching seekers within 10 km.`}
+    >
+      <DataTable
+        download={`kinds-of-work-${marketId ?? view.district}`}
+        columns={columns}
+        data={rows}
+        getRowId={(r) => r.family}
+        caption="Seekers and jobs by kind of work"
+        maxHeight={480}
+      />
+    </Panel>
+  );
+}
