@@ -457,20 +457,6 @@ function Funnel({ label, period, steps, footnote }: { label: string; period: str
   </div>;
 }
 
-/** One card of headline numbers, side by side. */
-function Stats({ label, period, items }: { label: string; period: string; items: { label: string; value: string; help: string; note?: string }[] }) {
-  return <div className="overflow-hidden rounded-xl border bg-card">
-    <CardTitle label={label} period={period} />
-    <div className={cn("grid grid-cols-2 gap-px bg-border", items.length > 3 ? "md:grid-cols-4" : "md:grid-cols-3")}>
-      {items.map(it => <div key={it.label} className="bg-card p-4">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">{it.label}<Tip text={it.help} /></div>
-        <div className="mt-1 text-2xl font-bold tabular-nums">{it.value}</div>
-        {it.note && <div className="mt-1 text-[11px] text-muted-foreground">{it.note}</div>}
-      </div>)}
-    </div>
-  </div>;
-}
-
 const SOURCES = ["all", "voice", "qr", "bulk", "self"] as const;
 type Saved = { time: Filters["time"]; custom: { from: string; to: string }; view: View; source: (typeof SOURCES)[number] };
 // Period, view and source survive a refresh or Back in this tab (sessionStorage), per page and district.
@@ -511,7 +497,6 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
   const freshNext = useRef(false);
   const extrasQ = useQuery({ queryKey: ["district-extras", instance, scope.from ?? "", scope.to ?? "", scope.source ?? ""], queryFn: () => { const fresh = freshNext.current; freshNext.current = false; return extrasFn({ data: { instance, ...scope, fresh } }); }, placeholderData: (prev, prevQuery) => prevQuery?.queryKey[1] === instance ? prev : undefined, staleTime: 5 * 60_000, retry: 1 });
   const extras = extrasQ.data;
-  const ev = (n?: number) => n !== undefined ? fmt(n) : extrasQ.isError ? "—" : "…";
   const windowed = !!scope.from || !!scope.to || source !== "all";
   const gzbCoords = useMemo(() => new Set(extras?.gzbCoords ?? []), [extras?.gzbCoords]);
   const toggle = (id: string) => setOpen(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -573,22 +558,23 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
       <div className="flex items-center gap-3"><Freshness updatedAt={extrasQ.dataUpdatedAt ? new Date(extrasQ.dataUpdatedAt).toISOString() : null} error={live.refreshError} /><Button variant="outline" size="sm" onClick={() => { live.refresh(); freshNext.current = true; void extrasQ.refetch(); }} disabled={extrasQ.isFetching}><RefreshCw className={cn("mr-2 h-4 w-4", extrasQ.isFetching && "animate-spin")} />Refresh</Button></div>
     </div>
 
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-3 py-3">
-      <Seg value={view} options={[["seeker", "Seekers"], ["provider", "MSMEs"]]} onChange={v => { setView(v); if (v === "provider") setSource("all"); }} size="lg" label="Show seekers or MSMEs" />
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Showing</span>
-        <FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} size="lg" />
-        {filters.time === "custom" && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Input type="date" aria-label="From date" value={custom.from} max={custom.to || undefined} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} className="h-9 w-36 text-xs" />to<Input type="date" aria-label="To date" value={custom.to} min={custom.from || undefined} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} className="h-9 w-36 text-xs" /></span>}
+    {/* One toolbar: what to show and for when on top, then where and how to group it. */}
+    <div className="divide-y rounded-xl border bg-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-3 py-3">
+        <Seg value={view} options={[["seeker", "Seekers"], ["provider", "MSMEs"]]} onChange={v => { setView(v); if (v === "provider") setSource("all"); }} size="lg" label="Show seekers or MSMEs" />
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} size="lg" />
+          {filters.time === "custom" && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Input type="date" aria-label="From date" value={custom.from} max={custom.to || undefined} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} className="h-9 w-36 text-xs" />to<Input type="date" aria-label="To date" value={custom.to} min={custom.from || undefined} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} className="h-9 w-36 text-xs" /></span>}
+        </div>
       </div>
-    </div>
-
-    <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card px-3 py-2.5">
-      {instance === "UP" ? <FilterMenu label="District" value={area} options={[["all", jfcUp ? "Ghaziabad + Noida" : "All UP"], ["gzb", "Ghaziabad"], ["tpa", jfcUp ? "Noida" : "UP TPA"]]} onValueChange={setArea} /> : <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1 text-xs font-medium"><MapPin className="h-3.5 w-3.5" />{district}</span>}
-      <FilterMenu label="Level" value={level} options={[["org", "Organisation"], ["coord", "Coordinator"], ["qr", "QR code"]]} onValueChange={setLevel} active={false} />
-      {view === "seeker" && <FilterMenu label="Source" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Self sign-up"]]} onValueChange={setSource} />}
-      <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder="Find an organisation or coordinator" aria-label="Find an organisation or coordinator" className="h-8 w-full pl-7 text-xs sm:w-56" /></label>
-      <span className="flex-1" />
-      {activeCount > 0 && <Button variant="ghost" className="inline-flex h-auto items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs text-muted-foreground hover:border-border hover:bg-transparent hover:text-foreground" onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); }}><X className="h-3 w-3" />{activeCount} active · Clear</Button>}
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+        {instance === "UP" ? <FilterMenu label="District" value={area} options={[["all", jfcUp ? "Ghaziabad + Noida" : "All UP"], ["gzb", "Ghaziabad"], ["tpa", jfcUp ? "Noida" : "UP TPA"]]} onValueChange={setArea} /> : <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1 text-xs font-medium"><MapPin className="h-3.5 w-3.5" />{district}</span>}
+        <FilterMenu label="Group by" value={level} options={[["org", "Organisation"], ["coord", "Coordinator"], ["qr", "QR code"]]} onValueChange={setLevel} active={false} />
+        {view === "seeker" && <FilterMenu label="Source" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Self sign-up"]]} onValueChange={setSource} />}
+        <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder="Find an organisation or coordinator" aria-label="Find an organisation or coordinator" className="h-9 w-full pl-7 text-xs sm:w-64" /></label>
+        <span className="flex-1" />
+        {activeCount > 0 && <Button variant="ghost" className="inline-flex h-auto items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs text-muted-foreground hover:border-border hover:bg-transparent hover:text-foreground" onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); }}><X className="h-3 w-3" />{activeCount} active · Clear</Button>}
+      </div>
     </div>
 
     <div className={cn("space-y-6", extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
@@ -600,12 +586,11 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
         { label: "Live vacancies", value: E?.openings ?? null, help: HELP.employerOpenings, note: E?.livePosts ? `${(E.openings / E.livePosts).toFixed(1)} people wanted per posting` : undefined },
       ]} footnote={E && P && (P.periodMsmes !== E.withLiveJob || P.periodLive !== E.livePosts || P.periodOpenings !== E.openings) ? `Counting MSMEs that joined earlier too, ${fmt(P.periodMsmes)} MSMEs have ${fmt(P.periodLive)} live postings created in this period, with ${fmt(P.periodOpenings)} vacancies.` : undefined} />
     </> : <>
-      <Stats label="Seekers" period={periodLabel} items={[
-        { label: "Unique seekers joined", value: ev(T?.signedUp), help: HELP.seekers },
-        { label: "Profiles created (unique)", value: ev(T?.started), help: HELP.people, note: T ? `${fmt(T.live)} live · ${fmt(T.started - T.live)} draft (not published yet)` : undefined },
-        { label: "Live profiles missing location", value: ev(F && F.total - F.location), help: HELP.location },
-        { label: "Average completeness", value: avgComp === null ? (T ? "—" : ev()) : `${avgComp}%`, help: HELP.completeness },
-      ]} />
+      <Funnel label="Seeker funnel" period={periodLabel} steps={[
+        { label: "Unique seekers joined", value: T?.signedUp ?? null, help: HELP.seekers, note: "Each person counted once" },
+        { label: "Created a profile", value: T?.started ?? null, help: HELP.people, note: T ? `${T.signedUp ? Math.round(T.started / T.signedUp * 100) : 0}% of seekers joined · ${fmt(T.signedUp - T.started)} have no profile yet` : undefined },
+        { label: "Live profiles", value: T?.live ?? null, help: HELP.live, note: T ? `${fmt(T.started - T.live)} still in draft (not published)` : undefined },
+      ]} footnote={T && F ? <>Live profiles missing location: <strong className="text-foreground">{fmt(F.total - F.location)}</strong> · Average completeness: <strong className="text-foreground">{avgComp === null ? "—" : `${avgComp}%`}</strong> <Tip text={HELP.completeness} /></> : undefined} />
     </>}
     </div>
     {extrasQ.isError && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{extras ? "Couldn't refresh; showing earlier numbers" : "Couldn't load the counts"}{extrasQ.error instanceof Error ? `: ${extrasQ.error.message}` : ""}. Use Refresh to try again.</p>}

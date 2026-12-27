@@ -69,6 +69,9 @@ import { useAuth } from "@/auth/context";
 import { UnifiedBluedots } from "@/components/user/UnifiedBluedots";
 import { AggregatorBluedots } from "@/components/user/AggregatorBluedots";
 import { CoordinatorBluedots } from "@/components/user/CoordinatorBluedots";
+import { AreaView, AREA_LEVELS, AREA_PERIODS, type AreaSearch } from "@/components/user/AreaView";
+import { isDay } from "@/lib/district-dashboard.model";
+import { useNavigate } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/user-level-analysis")({
   head: () => ({ meta: [
@@ -79,6 +82,16 @@ export const Route = createFileRoute("/user-level-analysis")({
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
+  // "by=area" opens the By area view (admin, HHH, Samadhan); the rest belongs to that view.
+  validateSearch: (s: Record<string, unknown>): AreaSearch & { by?: "area" } => ({
+    by: s.by === "area" ? "area" : undefined,
+    tab: s.tab === "jobs" || s.tab === "seekers" || s.tab === "top" ? s.tab : undefined,
+    period: AREA_PERIODS.some(p => p.value === s.period) ? (s.period as AreaSearch["period"]) : undefined,
+    from: isDay(s.from) ? s.from : undefined,
+    to: isDay(s.to) ? s.to : undefined,
+    path: typeof s.path === "string" && s.path.length < 600 ? s.path : undefined,
+    see: AREA_LEVELS.includes(s.see as never) ? (s.see as AreaSearch["see"]) : undefined,
+  }),
   component: UserLevelAnalysis,
 });
 
@@ -121,14 +134,14 @@ function MetricTile({
 
 function UserLevelAnalysis() {
   const { session } = useAuth();
-  if (session?.role === "admin") return <AdminDistrictBluedots district={session.district} />;
+  if (session?.role === "admin" || session?.role === "hhh" || session?.role === "samadhan") return <TwoViews />;
   if (session?.role === "owner" && session.district) {
     return <AggregatorBluedots orgName={session.nodeName ?? "Your organisation"} district={session.district} />;
   }
   if (session?.role === "coordinator" && session.district) {
     return <CoordinatorBluedots coordName={session.nodeName ?? "My list"} district={session.district} />;
   }
-  if ((session?.role === "jfc" || session?.role === "jfc_readonly" || session?.role === "hhh" || session?.role === "samadhan" || session?.role === "user") && session.district) {
+  if ((session?.role === "jfc" || session?.role === "jfc_readonly" || session?.role === "user") && session.district) {
     return <UnifiedBluedots district={session.district} readOnly={session.role !== "jfc"} jfcArea={session.role === "jfc"} />;
   }
   // Only district-wide roles can read the live list; without a district the server refuses it.
@@ -140,16 +153,39 @@ function UserLevelAnalysis() {
   return <LiveBluedots />;
 }
 
-function AdminDistrictBluedots({ district }: { district?: string | null }) {
-  const [selected, setSelected] = useState(() => /hubli|dharwad|karnataka|^ka$/i.test(district ?? "") ? "Hubli-Dharwad" : "Ghaziabad");
+/** Admin, HHH and Samadhan: one My Bluedots page with two views of the same Blue Dots, by organisation or by area. */
+function TwoViews() {
+  const { session } = useAuth();
+  const by = Route.useSearch({ select: s => s.by });
+  const navigate = useNavigate({ from: "/user-level-analysis" });
+  const isAdmin = session?.role === "admin";
+  const [selected, setSelected] = useState(() => /hubli|dharwad|karnataka|^ka$/i.test(session?.district ?? "") ? "Hubli-Dharwad" : "Ghaziabad");
+  const views = [["org", "By organisation"], ["area", "By area"]] as const;
   return <div className="space-y-4">
-    <div className="max-w-xs"><Select value={selected} onValueChange={setSelected}>
-      <SelectTrigger aria-label="District"><SelectValue /></SelectTrigger>
-      <SelectContent><SelectItem value="Ghaziabad">Ghaziabad</SelectItem><SelectItem value="Hubli-Dharwad">Hubli-Dharwad</SelectItem></SelectContent>
-    </Select></div>
-    {/* key: a fresh view per district, so filters from the other district never empty it */}
-    <UnifiedBluedots key={selected} district={selected} />
+    <div className="flex flex-wrap items-center gap-3">
+      <div role="tablist" aria-label="View My Bluedots by" className="inline-flex rounded-lg border bg-muted/40 p-1">
+        {views.map(([v, label]) => {
+          const on = (by ?? "org") === v;
+          return <button key={v} type="button" role="tab" aria-selected={on} onClick={() => void navigate({ search: v === "area" ? { by: "area" } : {}, replace: true })}
+            className={cn("min-h-9 rounded-md px-4 text-sm font-medium transition-colors", on ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{label}</button>;
+        })}
+      </div>
+      {isAdmin && by !== "area" && <div className="w-48"><Select value={selected} onValueChange={setSelected}>
+        <SelectTrigger aria-label="District"><SelectValue /></SelectTrigger>
+        <SelectContent><SelectItem value="Ghaziabad">Ghaziabad</SelectItem><SelectItem value="Hubli-Dharwad">Hubli-Dharwad</SelectItem></SelectContent>
+      </Select></div>}
+    </div>
+    {by === "area"
+      ? <AreaView />
+      : isAdmin
+        // key: a fresh view per district, so filters from the other district never empty it
+        ? <UnifiedBluedots key={selected} district={selected} />
+        : session?.district ? <UnifiedBluedots district={session.district} readOnly /> : <NoDistrict />}
   </div>;
+}
+
+function NoDistrict() {
+  return <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">My Bluedots is not available for this sign-in yet: no district is linked to it. Ask an admin to set your district.</div>;
 }
 
 function LiveBluedots() {
