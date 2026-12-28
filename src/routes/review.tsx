@@ -400,6 +400,7 @@ function ReviewHub() {
             value={filters.search}
             onChange={(e) => set("search", e.target.value)}
             placeholder="Search by Call ID — paste multiple separated by spaces, commas, or new lines"
+            aria-label="Search by Call ID or Job ID"
             className="pl-9"
           />
         </div>

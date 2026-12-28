@@ -37,7 +37,8 @@ export function CallDrawer({ program, callId, cityCampaign, open, onOpenChange }
               {turns.length === 0 ? <p className="text-sm text-muted-foreground">No transcript stored for this call.</p> : (
                 <ol className="space-y-2">
                   {turns.map((t, i) => {
-                    const bot = /bot|assistant/i.test(t.speaker);
+                    // Same rule as the review page: "Speaker 1" / "1" is the bot in some transcripts.
+                    const bot = /bot|assistant|speaker 1/i.test(t.speaker) || t.speaker.trim() === "1";
                     return (
                       <li key={i} className={cn("max-w-[85%] rounded-lg px-3 py-2 text-sm", bot ? "bg-accent text-accent-foreground" : "ml-auto bg-muted")}>
                         <p className="mb-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{bot ? "Bot" : "Person"}{t.no_audio ? " · no audio" : ""}</p>

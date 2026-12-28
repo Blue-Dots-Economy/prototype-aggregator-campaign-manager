@@ -52,7 +52,8 @@ export function assertAdminChangeAllowed(
 }
 
 async function loadAdminGuardUsers() {
-  const { data, error } = await (await sb()).from("app_users").select("email,role,active");
+  // Only admins matter to the guard; filtering also keeps them under PostgREST's 1,000-row cap.
+  const { data, error } = await (await sb()).from("app_users").select("email,role,active").eq("role", "admin");
   if (error) throw new Error(error.message);
   return (data ?? []) as Pick<AppUser, "email" | "role" | "active">[];
 }

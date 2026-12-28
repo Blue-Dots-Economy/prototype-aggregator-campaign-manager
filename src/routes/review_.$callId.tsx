@@ -482,8 +482,8 @@ function TranscriptReview() {
           <div className="rounded-xl border border-border bg-card p-4">
             <Label className="text-sm font-semibold">Flag a specific turn</Label>
             <div className="mt-3 flex gap-2">
-              <Select value={flagTurn} onValueChange={setFlagTurn}><SelectTrigger className="w-28"><SelectValue placeholder="Turn" /></SelectTrigger><SelectContent>{transcript.map((_, i) => <SelectItem key={i + 1} value={String(i + 1)}>Turn {i + 1}</SelectItem>)}</SelectContent></Select>
-              <Input value={flagNote} onChange={(e) => setFlagNote(e.target.value)} placeholder="Describe the issue…" className="flex-1" />
+              <Select value={flagTurn} onValueChange={setFlagTurn}><SelectTrigger className="w-28" aria-label="Turn to flag"><SelectValue placeholder="Turn" /></SelectTrigger><SelectContent>{transcript.map((_, i) => <SelectItem key={i + 1} value={String(i + 1)}>Turn {i + 1}</SelectItem>)}</SelectContent></Select>
+              <Input value={flagNote} onChange={(e) => setFlagNote(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addFlag(); } }} placeholder="Describe the issue…" aria-label="Turn flag note" className="flex-1" />
               <Button type="button" onClick={addFlag} size="icon" variant="outline" className="shrink-0" aria-label="Add turn flag"><Plus className="h-4 w-4" /></Button>
             </div>
             {flags.length > 0 && (

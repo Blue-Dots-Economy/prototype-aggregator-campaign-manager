@@ -184,7 +184,7 @@ function CompletedCampaigns() {
           </div>
           <div className="relative w-72 max-w-full">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by campaign name" className="pl-8 h-9" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by campaign name" aria-label="Search completed campaigns" className="pl-8 h-9" />
           </div>
         </div>
       </div>
@@ -307,7 +307,7 @@ function LiveBatchesSection({ program, onOpen }: { program: "kkb" | "dkb"; onOpe
             )}
             <div className="relative w-56">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search batches" className="pl-8 h-8 text-xs" />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search batches" aria-label="Search live batches" className="pl-8 h-8 text-xs" />
             </div>
           </div>
         ) : null
@@ -329,12 +329,12 @@ function LiveBatchesSection({ program, onOpen }: { program: "kkb" | "dkb"; onOpe
               <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Active · {active.length}</h3>
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{active.map((b) => <LiveBatchCard key={b.batchId} batch={b} onOpen={() => onOpen(b)} />)}</div>
             </div>
-          ) : (
+          ) : search && inactive.length === 0 ? null : (
             <p className="text-sm text-muted-foreground">No active or scheduled batches right now.</p>
           )}
           {inactive.length > 0 && (
             <div className="space-y-2">
-              <button onClick={() => setShowInactive((v) => !v)} className="flex w-full items-center justify-between rounded-md border border-border bg-muted/40 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:bg-muted">
+              <button type="button" aria-expanded={showInactive} onClick={() => setShowInactive((v) => !v)} className="flex w-full items-center justify-between rounded-md border border-border bg-muted/40 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:bg-muted">
                 <span>Inactive / completed · {inactive.length}</span>
                 <ChevronDown className={cn("h-4 w-4 transition-transform", showInactive && "rotate-180")} />
               </button>

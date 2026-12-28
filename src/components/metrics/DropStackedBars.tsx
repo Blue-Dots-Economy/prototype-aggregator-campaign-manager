@@ -15,7 +15,7 @@ const REASON_COLORS: Record<string, string> = {
 const FALLBACK = "#cbd5e1";
 const colorFor = (reason: string) => REASON_COLORS[reason] ?? FALLBACK;
 
-const fmt = (n: number) => n.toLocaleString();
+const fmt = (n: number) => n.toLocaleString("en-IN");
 
 export function DropStackedBars({
   rows,

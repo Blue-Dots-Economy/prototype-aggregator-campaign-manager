@@ -8,7 +8,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useAuth } from "@/auth/context";
+import { useAuth, type Role } from "@/auth/context";
+
+// Every role, so a JFC or partner login is never labelled "Reviewer".
+const ROLE_LABEL: Record<Role, string> = {
+  admin: "Admin",
+  jfc: "JFC",
+  jfc_readonly: "JFC (read-only)",
+  hhh: "HHH (read-only)",
+  samadhan: "Samadhan (read-only)",
+  voicera: "VoiceEra (read-only)",
+  owner: "Owner",
+  coordinator: "Coordinator",
+  ecosystem: "Ecosystem",
+  user: "Reviewer",
+};
 
 export function AccountMenu() {
   const { session, logout } = useAuth();
@@ -32,7 +46,7 @@ export function AccountMenu() {
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel className="flex flex-col gap-0.5">
           <span className="truncate text-sm font-medium text-foreground">{session.email}</span>
-          <span className="text-xs font-normal text-muted-foreground">{session.role === "admin" ? "Admin" : session.role === "ecosystem" ? "Ecosystem" : "Reviewer"}</span>
+          <span className="text-xs font-normal text-muted-foreground">{ROLE_LABEL[session.role] ?? session.role}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem

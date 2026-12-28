@@ -22,8 +22,12 @@ describe("one-RPC scoped seekers", () => {
     expect(result.capped).toBe(true);
     expect(rpc).toHaveBeenCalledWith("get_bluedot_seekers", { p_instance: "KA", p_coordinator: "arm-id", p_from: null, p_to: null, p_source: null, p_limit: 1001 });
   });
-  it("does not mark exactly 1000 rows capped", async () => {
+  it("marks exactly 1000 rows capped: PostgREST max-rows drops the sentinel row", async () => {
     rpc.mockResolvedValue({ data: Array.from({ length: 1000 }, () => row), error: null });
+    expect((await loadScopedSeekers("UP", "arm-id")).capped).toBe(true);
+  });
+  it("does not mark 999 rows capped", async () => {
+    rpc.mockResolvedValue({ data: Array.from({ length: 999 }, () => row), error: null });
     expect((await loadScopedSeekers("UP", "arm-id")).capped).toBe(false);
   });
   it("returns an empty result for null RPC data", async () => {
@@ -45,10 +49,10 @@ describe("capped scoped providers", () => {
     expect(result.rows).toHaveLength(1000);
     expect(result.capped).toBe(true);
   });
-  it("does not cap an exact 1000-row provider response", async () => {
+  it("caps an exact 1000-row provider response (max-rows drops the sentinel)", async () => {
     const provider = { item_id: "provider", joined: null, provider_signal: "Strong", completeness: 100, status: "Active", postings: 2, live: 1, applications: 0, source: "QR" };
     rpc.mockResolvedValue({ data: Array.from({ length: 1000 }, () => provider), error: null });
-    expect((await loadScopedProviders("UP", "arm-id")).capped).toBe(false);
+    expect((await loadScopedProviders("UP", "arm-id")).capped).toBe(true);
   });
 });
 

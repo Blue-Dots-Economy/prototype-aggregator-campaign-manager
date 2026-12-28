@@ -17,7 +17,7 @@ export type AreaSearch = { tab?: View; period?: PeriodKey; from?: string; to?: s
 type Search = { tab: View; period: PeriodKey; from?: string; to?: string; path?: string; see?: Level };
 export const AREA_PERIODS: { value: PeriodKey; label: string }[] = [
   { value: "today", label: "Today" }, { value: "last7", label: "Last 7 days" }, { value: "this_week", label: "This week" },
-  { value: "this_month", label: "This month" }, { value: "last_month", label: "Last month" }, { value: "all", label: "All time" }, { value: "custom", label: "Pick dates" },
+  { value: "this_month", label: "This month" }, { value: "last_month", label: "Last month" }, { value: "all", label: "All time" }, { value: "custom", label: "Custom dates" },
 ];
 export const AREA_LEVELS: Level[] = ["district", "zone", "agg", "coord", "qr"];
 
@@ -34,13 +34,13 @@ export function AreaView() {
   const q = useQuery({ queryKey: ["district-dashboard"], queryFn: () => fn(), staleTime: 5 * 60_000 });
   const model = useMemo(() => (q.data ? buildModel(q.data) : null), [q.data]);
   if (q.isError) return (
-    <div className="mx-auto max-w-xl p-6 text-sm">
+    <div role="alert" className="rounded-xl border bg-card p-6 text-sm">
       <p className="mb-3">{/Unauthorized/.test(String(q.error)) ? "The area view is open to EkStep, HHH and Samadhan logins." : "Couldn't load the area view."}</p>
       <Button variant="outline" size="sm" onClick={() => void q.refetch()}><RefreshCw className="mr-1.5 h-3.5 w-3.5" />Try again</Button>
     </div>
   );
   if (!model) return (
-    <div className="space-y-3 p-4" aria-busy="true" aria-label="Loading the area view">
+    <div className="space-y-3" aria-busy="true" aria-label="Loading the area view">
       <div className="h-10 w-2/3 animate-pulse rounded bg-muted" /><div className="h-12 animate-pulse rounded bg-muted" />
       <div className="grid grid-cols-3 gap-3">{[0, 1, 2].map(i => <div key={i} className="h-20 animate-pulse rounded bg-muted" />)}</div>
       {[0, 1, 2, 3, 4, 5].map(i => <div key={i} className="h-9 animate-pulse rounded bg-muted" />)}
@@ -67,7 +67,7 @@ function Dashboard({ m }: { m: Model }) {
   const periodText = pending ? `${fmtWindow(w)} (pick both dates)` : fmtWindow(w, m.data.firstDay);
   const periodLabel = pending ? "Last 7 days" : AREA_PERIODS.find(p => p.value === search.period)!.label;
   const keep = underPath(m, path);
-  const rootLabel = login === "hhh" ? GZB : login === "samadhan" ? "Samadhan districts" : "All districts";
+  const rootLabel = login === "hhh" ? GZB : login === "samadhan" ? "Samadhan districts" : "All UP districts";
   const crumbs = [rootLabel, ...path.map(s => labelOf(m, s.level, s.key))];
   const area = crumbs[crumbs.length - 1];
   const tab: Tab = search.tab === "seekers" ? "seekers" : "jobs";
@@ -91,12 +91,15 @@ function Dashboard({ m }: { m: Model }) {
   const stale = m.data.dataTill ? now - Date.parse(m.data.dataTill) > 36 * 3_600_000 : false;
   const drill = (key: string) => {
     if (!nextLevel(see, key)) return;
+    setFind("");
     set({ path: showPath([...path, { level: see, key }]), see: undefined });
   };
-  const goTo = (i: number) => set({ path: showPath(path.slice(0, i)), see: undefined });
+  // The find box filters one level's names; it is cleared when the table moves to another level.
+  const goTo = (i: number) => { setFind(""); set({ path: showPath(path.slice(0, i)), see: undefined }); };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 p-3 sm:p-5">
+    <div className="space-y-4">
+      <div><h1 className="text-2xl font-bold sm:text-3xl">My Blue Dots</h1><p className="text-sm text-muted-foreground">By area · {rootLabel}</p></div>
       {/* Header, one line: open today follows the login and the drill-down, never the period. */}
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span className="text-sm font-medium">Open today · {area}</span>
@@ -105,9 +108,9 @@ function Dashboard({ m }: { m: Model }) {
             className="rounded-md border-2 border-blue-700 px-3 py-1 text-left dark:border-blue-400">
             <span className={`block text-lg font-semibold tabular-nums leading-tight ${BLUE}`}>{fmtNum(open.vacancies)}</span><span className="text-xs text-muted-foreground">Open vacancies</span>
           </button>
-          <button type="button" onClick={() => setDrawer({ title: "Job seeker profiles", where: area, period: "Open today", items: itemsFor(m, "seekers", "profiles", null, keep), splitLevel: see, filters })}
+          <button type="button" onClick={() => setDrawer({ title: "Live profiles", where: area, period: "Open today", items: itemsFor(m, "seekers", "profiles", null, keep), splitLevel: see, filters })}
             className="rounded-md border px-3 py-1 text-left">
-            <span className="block text-lg font-semibold tabular-nums leading-tight">{fmtNum(open.profiles)}</span><span className="text-xs text-muted-foreground">Job seeker profiles</span>
+            <span className="block text-lg font-semibold tabular-nums leading-tight">{fmtNum(open.profiles)}</span><span className="text-xs text-muted-foreground">Live profiles</span>
           </button>
         </div>
         <span className="ml-auto text-xs text-muted-foreground">Viewing as {LOGIN_LABEL[login]}</span>
@@ -151,7 +154,7 @@ function Dashboard({ m }: { m: Model }) {
           <Cards m={m} tab={tab} w={w} prevW={prevW} keep={keep} allTime={!w} onOpen={(metric, title) => openDrawer(title, metric, keep, area, see)} />
           <TableBlock
             m={m} tab={tab} path={path} see={see} below={below} w={w} details={details} find={find} crumbs={crumbs} periodTag={`${periodLabel} · ${periodText}`}
-            onFind={setFind} onDetails={setDetails} onSee={l => set({ see: l })} onBack={() => goTo(path.length - 1)} onCrumb={goTo} onDrill={drill}
+            onFind={setFind} onDetails={setDetails} onSee={l => { setFind(""); set({ see: l }); }} onBack={() => goTo(path.length - 1)} onCrumb={goTo} onDrill={drill}
             onPeriodTag={() => pickerRef.current?.focus()} onQr={setQr} onDownload={() => setDl(true)}
             onNumber={(title, metric, rowKeep, where, split) => openDrawer(title, metric, rowKeep, where, split)}
           />
@@ -182,13 +185,13 @@ function Cards({ m, tab, w, prevW, keep, allTime, onOpen }: { m: Model; tab: Tab
   const prev = (metric: Metric) => (prevW && !allTime ? val(metric, prevW) : null);
   const cards: { metric: Metric; title: string; hint: string; call?: Metric; callText?: string }[] = tab === "jobs"
     ? [
-      { metric: "vacancies", title: "Vacancies", hint: "Openings on job posts added in the period that are open on the DPG today" },
-      { metric: "posts", title: "Job posts", hint: "Job posts added in the period that are open today" },
-      { metric: "msmes", title: "MSMEs joined", hint: "Employers who joined in the period", call: "callM", callText: "have no open job post" },
+      { metric: "vacancies", title: "Live vacancies", hint: "Openings on job posts added in the period that are open on the DPG today" },
+      { metric: "posts", title: "Live postings", hint: "Job posts added in the period that are open today" },
+      { metric: "msmes", title: "New MSMEs", hint: "Employers who joined in the period", call: "callM", callText: "have no open job post" },
     ]
     : [
-      { metric: "profiles", title: "Profiles", hint: `Profiles added in the period that are open today; ${fmtNum(val("usable"))} job seekers have a usable profile` },
-      { metric: "joined", title: "Job seekers joined", hint: "Job seekers who joined in the period", call: "callS", callText: "have no usable profile" },
+      { metric: "profiles", title: "Live profiles added", hint: `Profiles added in the period that are open today; ${fmtNum(val("usable"))} job seekers have a usable profile` },
+      { metric: "joined", title: "Unique seekers joined", hint: "Job seekers who joined in the period", call: "callS", callText: "have no usable profile" },
     ];
   return (
     <div className={`grid gap-2 ${tab === "jobs" ? "grid-cols-3" : "grid-cols-2"}`}>
@@ -283,7 +286,7 @@ function TableBlock(p: TableProps) {
           <thead className="bg-muted/40 text-xs text-muted-foreground">
             <tr>
               <th scope="col" className="px-3 py-2 text-left font-medium">{LEVEL_LABEL[see]}</th>
-              <th scope="col" className="px-3 py-2 text-right font-medium">{tab === "jobs" ? "Open vacancies added" : "Profiles"}</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">{tab === "jobs" ? "Live vacancies" : "Live profiles added"}</th>
               {p.details && fields.map(f => <th key={f.bit} scope="col" className="hidden px-2 py-2 text-right font-medium sm:table-cell">{f.label}</th>)}
               {see === "qr" && <th scope="col" className="w-10 px-2 py-2"><span className="sr-only">QR code</span></th>}
             </tr>
@@ -328,7 +331,7 @@ function downloadChoices(m: Model, tab: Tab, path: Step[], see: Level, w: Return
       const f = fieldShares(m, tab, w, k);
       return [label, total(itemsFor(m, tab, main, w, k)), ...fields.map((_, i) => pct(f.have[i], f.of) ?? "")];
     };
-    return { name: "This table", columns: [LEVEL_LABEL[see], tab === "jobs" ? "Open vacancies added" : "Profiles", ...fields.map(f => `${f.label} %`)],
+    return { name: "This table", columns: [LEVEL_LABEL[see], tab === "jobs" ? "Live vacancies" : "Live profiles added", ...fields.map(f => `${f.label} %`)],
       rows: [line("Total", keepPath), ...rows.map(r => line(r.label, x => keepPath(x) && keyOf(m, x, see) === r.key))] };
   };
   const qrs = () => {

@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
 import { useProgram } from "@/programs/context";
+import type { ProgramConfig } from "@/programs/registry";
 import { useProgramAggregates, type OverviewFilters } from "@/programs/useProgramAggregates";
 import { useDkbCampaignInsights } from "@/programs/useDkbCampaignInsights";
 import type { DkbMetrics } from "@/components/metrics/program-overviews";
@@ -68,11 +69,14 @@ interface Props {
   campaign: string;
   region: string | null;
   filters?: Pick<OverviewFilters, "dateFrom" | "dateTo" | "channel">;
+  /** The campaign's own program when it can differ from the selected one (pilot page ?program=). */
+  config?: ProgramConfig;
 }
 
-export function CampaignVerdictDkb({ campaign, region, filters }: Props) {
+export function CampaignVerdictDkb({ campaign, region, filters, config: programConfig }: Props) {
   const explain = useExplain();
-  const { config } = useProgram();
+  const ctx = useProgram();
+  const config = programConfig ?? ctx.config;
   const dateFrom = filters?.dateFrom ?? null;
   const dateTo = filters?.dateTo ?? null;
   const channel = filters?.channel ?? "all";
@@ -186,10 +190,10 @@ export function CampaignVerdictDkb({ campaign, region, filters }: Props) {
       <p className="text-[11px] text-muted-foreground">
         {explain ? (
           <TermLabel id="campaign-verdict">
-            Based on {sampleCalls.toLocaleString()} calls · compared to {regionLabel} across all its campaigns. ± is the relative difference, not percentage points.
+            Based on {sampleCalls.toLocaleString("en-IN")} calls · compared to {regionLabel} across all its campaigns. ± is the relative difference, not percentage points.
           </TermLabel>
         ) : (
-          <>Based on {sampleCalls.toLocaleString()} calls · compared to {regionLabel} average.</>
+          <>Based on {sampleCalls.toLocaleString("en-IN")} calls · compared to {regionLabel} average.</>
         )}
       </p>
     </div>

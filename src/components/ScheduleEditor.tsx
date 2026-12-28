@@ -98,6 +98,7 @@ export function ScheduleEditor({
               <button
                 key={d.v}
                 type="button"
+                aria-pressed={on}
                 onClick={() => toggleDay(d.v)}
                 className={cn(
                   "h-8 min-w-10 px-2 rounded-md text-xs font-medium border transition-colors",

@@ -13,7 +13,8 @@ const update = vi.hoisted(() => vi.fn(() => ({ eq: async () => ({ error: null })
 vi.mock("./write-auth.server", () => ({ requireAdmin: async () => "me@x.org" }));
 vi.mock("@/lib/db.server", () => ({ sbForAuth: () => ({
   rpc, from: () => ({ update, select: () => Object.assign(Promise.resolve({ data: guardUsers.list, error: null }), {
-    eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+    // eq("role", "admin") is awaited by the guard read; eq("email", …).maybeSingle() by the existing-user check.
+    eq: () => Object.assign(Promise.resolve({ data: guardUsers.list, error: null }), { maybeSingle: async () => ({ data: null, error: null }) }),
   }) }),
 }) }));
 

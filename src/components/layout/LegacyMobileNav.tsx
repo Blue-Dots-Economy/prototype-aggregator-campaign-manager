@@ -240,7 +240,7 @@ export function LegacyMobileNav() {
                 aria-pressed={programId === id}
                 aria-label={`Show ${id.toUpperCase()} program`}
                 className={cn(
-                  "flex-1 text-xs font-medium py-1.5 rounded-md uppercase tracking-wide transition-colors",
+                  "flex-1 text-xs font-medium py-1.5 rounded-md uppercase tracking-wide transition-colors disabled:cursor-not-allowed disabled:opacity-40",
                   programId === id
                     ? "bg-background text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground"

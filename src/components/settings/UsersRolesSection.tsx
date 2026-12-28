@@ -53,6 +53,11 @@ const ROLE_OPTIONS = [
 
 const NONE = "__none__";
 
+/** Keeps a stored value that is not in the fixed list (e.g. district "Ghaziabad"), so Edit never shows a blank select. */
+function ExtraItem({ value, known }: { value: string; known: string[] }) {
+  return value !== NONE && !known.includes(value) ? <SelectItem value={value}>{value}</SelectItem> : null;
+}
+
 type FormState = {
   email: string;
   name: string;
@@ -284,6 +289,7 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
                   {ROLE_OPTIONS.map((r) => (
                     <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
                   ))}
+                  <ExtraItem value={form.role} known={ROLE_OPTIONS.map((r) => r.value)} />
                 </SelectContent>
               </Select>
             </div>
@@ -295,6 +301,7 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
                   <SelectItem value={NONE}>None</SelectItem>
                   <SelectItem value="KA">KA</SelectItem>
                   <SelectItem value="GZB">GZB</SelectItem>
+                  <ExtraItem value={form.district} known={["KA", "GZB"]} />
                 </SelectContent>
               </Select>
             </div>
@@ -306,6 +313,7 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
                   <SelectItem value={NONE}>None</SelectItem>
                   <SelectItem value="KKB">KKB</SelectItem>
                   <SelectItem value="DKB">DKB</SelectItem>
+                  <ExtraItem value={form.program} known={["KKB", "DKB"]} />
                 </SelectContent>
               </Select>
             </div>
@@ -317,6 +325,7 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
                   <SelectItem value={NONE}>None</SelectItem>
                   <SelectItem value="College">College</SelectItem>
                   <SelectItem value="Association">Association</SelectItem>
+                  <ExtraItem value={form.node_type} known={["College", "Association"]} />
                 </SelectContent>
               </Select>
             </div>

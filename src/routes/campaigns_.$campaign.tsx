@@ -14,7 +14,7 @@ import { humanizeCampaignType } from "@/lib/campaign-name";
 import { campaignKey, findListedCampaign, regionSearch } from "@/components/campaigns/campaign-identity";
 import { PageHeader } from "@/components/explain/PageHeader";
 import { useExplain } from "@/components/explain/ExplainContext";
-import { LoadingState, NoDataState, ErrorState } from "@/components/EmptyState";
+import { LoadingState, ErrorState } from "@/components/EmptyState";
 import { HubliUnavailableNotice } from "@/components/HubliUnavailableNotice";
 import {
   Select,
@@ -83,7 +83,11 @@ function CampaignReviewDetail() {
         </Link>
         {/* A Hubli campaign is missing from the list when its read failed: say so instead of only "no results". */}
         {kaUnavailable && <HubliUnavailableNotice />}
-        <NoDataState reason="no_results" />
+        {/* Not "no calls match the filters": this page has no filters, the campaign itself is missing. */}
+        <div className="rounded-2xl border border-dashed border-border bg-muted/20 p-10 text-center">
+          <p className="text-sm font-medium">Campaign not found</p>
+          <p className="mt-1 text-xs text-muted-foreground">It may belong to the other program{channel && channel !== "all" ? `, have no ${channel} calls` : ""}, or the link is out of date.</p>
+        </div>
       </div>
     );
   }

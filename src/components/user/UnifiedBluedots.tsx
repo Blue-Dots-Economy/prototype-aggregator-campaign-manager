@@ -15,6 +15,7 @@ import { fetchDistrictExtras } from "@/lib/district-extras.functions";
 import { isGzbPlace, NO_QR, UNATTRIBUTED, sumArms, type ArmCounts, type ArmSeekers, type QrFields } from "@/lib/district-extras.model";
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
 import { instanceOf } from "@/lib/district-instance";
+import { fmtDay, fmtWindow } from "@/lib/district-dashboard.model";
 
 type Status = ScopedSeekerRow["status"];
 const SIGNAL: Record<ScopedSeekerRow["profileSignal"], string> = {
@@ -169,10 +170,16 @@ function timeRange(key: Exclude<Filters["time"], "custom">, now: number): { from
   const range = v2TimeRange(key, now);
   return key === "today" || key === "last_15_days" || key === "this_week" || key === "this_month" ? { ...range, to: null } : range;
 }
-/** Custom period: whole IST days from `from` to `to`, both included. */
-function customRange(from: string, to: string): { from: string | null; to: string | null } {
+/** Custom period: whole IST days from `from` to `to`, both included; dates typed the wrong way round are swapped. */
+export function customRange(from: string, to: string): { from: string | null; to: string | null } {
+  if (from && to && from > to) [from, to] = [to, from];
   const start = from ? Date.parse(`${from}T00:00:00+05:30`) : NaN, end = to ? Date.parse(`${to}T00:00:00+05:30`) + 86_400_000 : NaN;
   return { from: Number.isFinite(start) ? new Date(start).toISOString() : null, to: Number.isFinite(end) ? new Date(end).toISOString() : null };
+}
+/** "1 Dec to 5 Dec 2026" for a custom period, en-IN style like the By area view. */
+export function customLabel(from: string, to: string): string {
+  if (from && to && from > to) [from, to] = [to, from];
+  return from && to ? fmtWindow({ from, to }) : from ? `from ${fmtDay(from)}` : to ? `until ${fmtDay(to)}` : "All time";
 }
 const PERIODS: [Filters["time"], string][] = [["today", "Today"], ["yesterday", "Yesterday"], ["this_week", "This week"], ["last_week", "Last week"], ["last_15_days", "Last 15 days"], ["this_month", "This month"], ["last_month", "Last month"], ["all", "All time"], ["custom", "Custom dates"]];
 type Area = "all" | "gzb" | "tpa";
@@ -458,8 +465,8 @@ function Funnel({ label, period, steps, footnote }: { label: string; period: str
 }
 
 const SOURCES = ["all", "voice", "qr", "bulk", "self"] as const;
-type Saved = { time: Filters["time"]; custom: { from: string; to: string }; view: View; source: (typeof SOURCES)[number] };
-// Period, view and source survive a refresh or Back in this tab (sessionStorage), per page and district.
+type Saved = { time: Filters["time"]; custom: { from: string; to: string }; view: View; source: (typeof SOURCES)[number]; area: Area };
+// Period, view, source and district survive a refresh or Back in this tab (sessionStorage), per page and district.
 function readSaved(key: string): Partial<Saved> {
   try {
     const v = JSON.parse(window.sessionStorage.getItem(key) ?? "{}") as Partial<Saved>;
@@ -468,6 +475,7 @@ function readSaved(key: string): Partial<Saved> {
       custom: typeof v.custom?.from === "string" && typeof v.custom?.to === "string" ? { from: v.custom.from, to: v.custom.to } : undefined,
       view: v.view === "seeker" || v.view === "provider" ? v.view : undefined,
       source: SOURCES.includes(v.source as Saved["source"]) ? v.source : undefined,
+      area: v.area === "all" || v.area === "gzb" || v.area === "tpa" ? v.area : undefined,
     };
   } catch { return {}; }
 }
@@ -481,12 +489,12 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState<Filters>({ time: saved.time ?? "last_15_days", signal: "all", status: "all" });
   const [custom, setCustom] = useState(saved.custom ?? { from: "", to: "" });
-  const [area, setArea] = useState<Area>("all");
+  const [area, setArea] = useState<Area>(saved.area ?? "all");
   const [view, setView] = useState<View>(saved.view ?? "provider");
   const [source, setSource] = useState<Saved["source"]>(saved.source ?? "all");
   useEffect(() => {
-    try { window.sessionStorage.setItem(storeKey, JSON.stringify({ time: filters.time, custom, view, source } satisfies Saved)); } catch { /* ignore */ }
-  }, [storeKey, filters.time, custom, view, source]);
+    try { window.sessionStorage.setItem(storeKey, JSON.stringify({ time: filters.time, custom, view, source, area } satisfies Saved)); } catch { /* ignore */ }
+  }, [storeKey, filters.time, custom, view, source, area]);
   const [find, setFind] = useState("");
   const currentIstDate = useCurrentIstDate();
   const scope = useMemo(() => ({ ...(filters.time === "custom" ? customRange(custom.from, custom.to) : timeRange(filters.time, Date.now())), source: view !== "seeker" || source === "all" ? null : source }), [filters.time, custom, source, view, currentIstDate]);
@@ -527,7 +535,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
   const unlinked = extras && area === "all" && hasCounts(extras.arms[UNATTRIBUTED], view, windowed) ? { id: UNATTRIBUTED, name: "Not linked to an organisation", ids: [UNATTRIBUTED], c: extras.arms[UNATTRIBUTED] } : null;
   // Totals add up every coordinator of the organisations in the chosen area, shown or not.
   const total = useMemo(() => extras ? (area === "all" ? sumArms(Object.values(extras.arms)) : sumArms(live.orgs.filter(o => isGzb(o, gzbCoords) === (area === "gzb")).flatMap(o => o.coordinators.map(c => extras.arms[c.id])))) : undefined, [extras, area, live.orgs, gzbCoords]);
-  const periodLabel = filters.time === "custom" ? (custom.from && custom.to ? `${custom.from} to ${custom.to}` : custom.from ? `from ${custom.from}` : custom.to ? `until ${custom.to}` : "All time") : PERIODS.find(([k]) => k === filters.time)?.[1] ?? "";
+  const periodLabel = filters.time === "custom" ? customLabel(custom.from, custom.to) : PERIODS.find(([k]) => k === filters.time)?.[1] ?? "";
   const areaLabel = instance === "UP" ? { all: jfcUp ? "Ghaziabad + Noida" : "All UP", gzb: "Ghaziabad", tpa: jfcUp ? "Noida" : "UP TPA" }[area] : district;
   const T = total?.seekers, E = total?.employers, P = total?.posts, F = T?.fields;
   const avgComp = F?.total ? Math.round((F.role + F.location + F.experience + F.age + F.education) / (5 * F.total) * 100) : null;
@@ -621,6 +629,6 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
         </tbody>
       </table>
     </div>
-    <p className="text-xs text-muted-foreground">Numbers are live for the chosen period, and the rows add up to the cards. {level === "qr" ? "QR rows count the people and MSMEs who signed up through each QR link." : "Open a row to see its QR codes and people."}</p>
+    <p className="text-xs text-muted-foreground">Numbers are live for the chosen period, and the rows add up to the cards. {level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link.${area === "all" ? "" : " People who joined without a QR link are in the cards but have no row here."}` : "Open a row to see its QR codes and people."}</p>
   </section></QrFieldsCtx.Provider></FailedCtx.Provider></TooltipProvider>;
 }

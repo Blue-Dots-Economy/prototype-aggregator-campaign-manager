@@ -79,7 +79,7 @@ export function NorthStarMetrics({ program, m }: { program: string; m: Record<st
           North Star Metrics
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[400px] p-0">
+      <PopoverContent align="end" className="w-[400px] max-w-[calc(100vw-2rem)] p-0">
         <div className="flex items-center justify-between border-b border-border px-3 py-2">
           <span className="text-sm font-semibold"><TermLabel id="north-star">North Star Metrics</TermLabel></span>
           {!readOnly && !northStarQuery.isError && <button type="button" onClick={() => setEdit((e) => !e)} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
@@ -98,6 +98,7 @@ export function NorthStarMetrics({ program, m }: { program: string; m: Record<st
                 {edit && !readOnly && !northStarQuery.isError ? (
                   <input
                     type="number"
+                    aria-label={`${it.label} target (%)`}
                     defaultValue={it.threshold ?? ""}
                     onChange={(e) => setDrafts((d) => ({ ...d, [it.key]: e.target.value }))}
                     onBlur={(e) => commit(it.key, e.currentTarget, it.threshold)}

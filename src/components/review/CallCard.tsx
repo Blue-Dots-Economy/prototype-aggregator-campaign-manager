@@ -32,7 +32,8 @@ export function CallCard({ call, reviewStatus, dataset }: { call: ReviewCall; re
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span>{call.call_datetime_ist}</span>
-            {call.call_duration_seconds && <span>{call.call_duration_seconds}s</span>}
+            {/* A numeric 0 from the read must not render a bare "0". */}
+            {call.call_duration_seconds ? <span>{call.call_duration_seconds}s</span> : null}
             <span>{call.campaign_day} · {call.language} · {call.city_campaign}</span>
           </div>
         </div>

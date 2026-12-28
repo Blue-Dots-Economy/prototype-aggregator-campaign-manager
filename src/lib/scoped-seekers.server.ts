@@ -17,7 +17,8 @@ export async function loadScopedSeekers(instance: string, coordinatorId: string,
   });
   if (error) throw new Error("Couldn't load seekers");
   const all = (data ?? []) as Array<{ item_id: string; joined: string | null; profile_signal: ScopedSeekerRow["profileSignal"]; profile_completion: number; status: ScopedSeekerRow["status"]; applied: number; accepted: number; rejected: number; pending: number; services: number; source: ScopedSeekerRow["source"] }>;
-  const capped = all.length > CAP;
+  // PostgREST max-rows (1,000) trims the p_limit sentinel row, so a full 1,000-row page means "maybe more".
+  const capped = all.length >= CAP;
   const rows: ScopedSeekerRow[] = all.slice(0, CAP).map(r => ({
     id: r.item_id, userId: "", joined: r.joined ?? "",
     profileSignal: r.profile_signal, profileCompletion: r.profile_completion, status: r.status,
@@ -84,7 +85,8 @@ export async function loadScopedProviders(instance: string, coordinatorId: strin
   });
   if (error) throw new Error("Couldn't load providers");
   const all = (data ?? []) as Array<{ item_id: string; joined: string | null; provider_signal: ProviderRow["signal"]; completeness: number; status: ProviderRow["status"]; postings: number; live: number; applications: number; source: ProviderRow["source"] }>;
-  const capped = all.length > PROVIDER_CAP;
+  // Same max-rows rule as loadScopedSeekers: the sentinel row never arrives past 1,000.
+  const capped = all.length >= PROVIDER_CAP;
   const rows: ProviderRow[] = all.slice(0, PROVIDER_CAP).map(r => ({
     id: r.item_id, joined: r.joined ?? "", signal: r.provider_signal, completeness: r.completeness,
     status: r.status, postings: r.postings, live: r.live, applications: r.applications, source: r.source,

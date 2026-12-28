@@ -274,7 +274,7 @@ export function ProgramAnalytics({
         const done = new Set(reviewed);
         const remaining = unique.filter((id) => !done.has(id));
         if (remaining.length === 0) {
-          toast.success(`All ${unique.length.toLocaleString()} call${unique.length === 1 ? "" : "s"} in this cohort have already been reviewed`);
+          toast.success(`All ${unique.length.toLocaleString("en-IN")} call${unique.length === 1 ? "" : "s"} in this cohort have already been reviewed`);
           return;
         }
         queue = remaining;
@@ -282,8 +282,8 @@ export function ProgramAnalytics({
       const skipped = unique.length - queue.length;
       try { window.sessionStorage.setItem("bulk_review_queue", JSON.stringify(queue)); } catch { /* ignore */ }
       toast.success(
-        `Reviewing ${queue.length.toLocaleString()} call${queue.length === 1 ? "" : "s"}`,
-        skipped > 0 ? { description: `Resuming — ${skipped.toLocaleString()} already reviewed are skipped.` } : undefined,
+        `Reviewing ${queue.length.toLocaleString("en-IN")} call${queue.length === 1 ? "" : "s"}`,
+        skipped > 0 ? { description: `Resuming — ${skipped.toLocaleString("en-IN")} already reviewed are skipped.` } : undefined,
       );
       navigate({ to: "/review/$callId", params: { callId: queue[0] }, search: { bulk: "1", ds: isDkb ? "dkb" : "kkb" } });
       return;
@@ -291,7 +291,7 @@ export function ProgramAnalytics({
     const ok = await copyText(ids.join(", "));
     if (ok) {
       toast.success(
-        `Copied ${ids.length.toLocaleString()} call ID${ids.length === 1 ? "" : "s"}`,
+        `Copied ${ids.length.toLocaleString("en-IN")} call ID${ids.length === 1 ? "" : "s"}`,
         { description: "Paste into the Review hub search, or use “Review Calls” to open them directly." },
       );
     } else {

@@ -273,8 +273,8 @@ export function CampaignCalendar({
                                         )}
                                       </span>
                                       <span className="block text-[11px] text-muted-foreground tabular-nums">
-                                        {c.totalCalls.toLocaleString()} rows ·{" "}
-                                        {c.converted.toLocaleString()} conv
+                                        {c.totalCalls.toLocaleString("en-IN")} rows ·{" "}
+                                        {c.converted.toLocaleString("en-IN")} conv
                                       </span>
                                     </span>
                                   </Link>
@@ -320,7 +320,7 @@ export function CampaignCalendar({
                 >
                   <span className="truncate">{humanizeCampaignType(c.campaignType)}</span>
                   <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
-                    {c.totalCalls.toLocaleString()} rows · {c.converted.toLocaleString()} conv
+                    {c.totalCalls.toLocaleString("en-IN")} rows · {c.converted.toLocaleString("en-IN")} conv
                   </span>
                 </Link>
               </li>

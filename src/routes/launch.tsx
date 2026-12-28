@@ -682,6 +682,8 @@ function LaunchWizard() {
             {(["kkb", "dkb"] as ProgramId[]).map((p) => (
               <button
                 key={p}
+                type="button"
+                aria-pressed={program === p}
                 onClick={() => { setProgram(p); setProgramId(p); }}
                 className={cn(
                   "rounded-xl border-2 p-5 text-left transition-colors",
@@ -750,6 +752,8 @@ function LaunchWizard() {
             ] as const).map((o) => (
               <button
                 key={o.id}
+                type="button"
+                aria-pressed={source === o.id}
                 onClick={() => setSource(o.id)}
                 className={cn(
                   "rounded-xl border-2 p-4 text-left transition-colors flex items-start gap-3",
@@ -868,6 +872,7 @@ function LaunchWizard() {
                   <button
                     key={s}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => {
                       setSelectedStatuses((prev) => {
                         const next = prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s];
@@ -1326,6 +1331,8 @@ function CohortStep({
         ] as const).map((o) => (
           <button
             key={o.id}
+            type="button"
+            aria-pressed={intent === o.id}
             onClick={() => setIntent(o.id)}
             className={cn(
               "rounded-xl border-2 p-4 text-left transition-colors flex items-start gap-3",
@@ -1354,6 +1361,7 @@ function CohortStep({
                 <button
                   key={s}
                   type="button"
+                  aria-pressed={on}
                   onClick={() => toggleStatus(s)}
                   className={cn(
                     "rounded-full border px-3 py-1 text-xs font-medium transition-colors flex items-center gap-1.5",
@@ -1379,6 +1387,7 @@ function CohortStep({
                 <button
                   key={b.id}
                   type="button"
+                  aria-pressed={on}
                   onClick={() => setConfidenceBand(b.id)}
                   className={cn(
                     "rounded-full border px-3 py-1 text-xs font-medium transition-colors flex items-center gap-1.5",

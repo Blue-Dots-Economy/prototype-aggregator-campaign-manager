@@ -42,8 +42,8 @@ export type Metric = "vacancies" | "posts" | "msmes" | "callM" | "profiles" | "j
 export const JOB_FIELDS = [{ bit: 1, label: "Has location" }, { bit: 2, label: "Has job role" }, { bit: 4, label: "Has no. of vacancies" }, { bit: 8, label: "Has salary range" }];
 export const SEEKER_FIELDS = [{ bit: 1, label: "Has location" }, { bit: 2, label: "Has job role wanted" }, { bit: 4, label: "Has education" }, { bit: 8, label: "Has experience" }];
 export const METRIC_LABEL: Record<string, string> = {
-  vacancies: "Vacancies", posts: "Job posts", msmes: "MSMEs joined", callM: "MSMEs with no open job post",
-  profiles: "Profiles", joined: "Job seekers joined", usable: "Job seekers with a usable profile", callS: "Job seekers with no usable profile",
+  vacancies: "Live vacancies", posts: "Live postings", msmes: "New MSMEs", callM: "MSMEs with no open job post",
+  profiles: "Live profiles added", joined: "Unique seekers joined", usable: "Job seekers with a usable profile", callS: "Job seekers with no usable profile",
 };
 const usable = (p: Profile) => p.live && (p.flags & 1) !== 0 && (p.flags & 14) !== 0;
 

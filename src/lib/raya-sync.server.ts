@@ -540,7 +540,8 @@ export async function syncRayaAgent(
     const { data: latestStored, error: latestError } = await db.from("raya_calls")
       .select("started_at")
       .eq("agent_id", agent.agent_id)
-      .order("started_at", { ascending: false })
+      // Postgres sorts NULL first in DESC: a call with no start time must not hide the latest one.
+      .order("started_at", { ascending: false, nullsFirst: false })
       .limit(1)
       .maybeSingle();
     if (latestError) {

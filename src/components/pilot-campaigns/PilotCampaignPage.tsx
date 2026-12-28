@@ -269,9 +269,9 @@ function Results({ config, c, data }: { config: ProgramConfig; c: CampaignRow; d
           )}
         </Panel>
         {dkb ? (
-          <CampaignVerdictDkb campaign={c.result!.campaignType} region={c.region} filters={{ dateFrom: c.day, dateTo: c.day }} />
+          <CampaignVerdictDkb config={config} campaign={c.result!.campaignType} region={c.region} filters={{ dateFrom: c.day, dateTo: c.day }} />
         ) : (
-          <CampaignVerdict campaign={c.result!.campaignType} region={c.region} filters={{ dateFrom: c.day, dateTo: c.day }} />
+          <CampaignVerdict config={config} campaign={c.result!.campaignType} region={c.region} filters={{ dateFrom: c.day, dateTo: c.day }} />
         )}
       </Section>
 

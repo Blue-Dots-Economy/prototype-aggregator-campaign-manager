@@ -42,7 +42,7 @@ export interface VerticalFunnelStage {
   pickedShareBase?: number;
 }
 
-const fmtNum = (n: number) => Math.round(n).toLocaleString();
+const fmtNum = (n: number) => Math.round(n).toLocaleString("en-IN");
 const fmtPct = (n: number) => `${n.toFixed(1)}%`;
 function fmtDur(sec?: number): string | null {
   if (sec == null || !Number.isFinite(sec) || sec <= 0) return null;

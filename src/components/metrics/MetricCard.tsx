@@ -33,7 +33,7 @@ export interface MetricCardProps {
   info?: React.ReactNode;
 }
 
-const fmtNum = (n: number) => Math.round(n).toLocaleString();
+const fmtNum = (n: number) => Math.round(n).toLocaleString("en-IN");
 const fmtPct = (n: number) => `${n.toFixed(1)}%`;
 
 function formatValue(v: number | string, format: MetricCardProps["format"], unit?: string): string {

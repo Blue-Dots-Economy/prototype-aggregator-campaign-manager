@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { KkbDropAnalysisPayload } from "@/lib/snapshot.functions";
 import { Button } from "@/components/ui/button";
 
-const nf = new Intl.NumberFormat();
+const nf = new Intl.NumberFormat("en-IN");
 
 function cellBg(value: number, maxCell: number): string {
   if (!value || value <= 0 || maxCell <= 0) return "var(--color-muted)";

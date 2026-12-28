@@ -29,7 +29,7 @@ const STAGE_SOURCE: Record<string, string> = {
   "Apply step": "High-intent",
 };
 
-const fmt = (n: number) => n.toLocaleString();
+const fmt = (n: number) => n.toLocaleString("en-IN");
 
 type NodeIn = { name: string; kind: "trunk" | "sink"; color: string };
 type LinkIn = { source: string; target: string; value: number; color: string; kind: "trunk" | "leak" };

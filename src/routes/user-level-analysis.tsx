@@ -73,6 +73,9 @@ import { AreaView, AREA_LEVELS, AREA_PERIODS, type AreaSearch } from "@/componen
 import { isDay } from "@/lib/district-dashboard.model";
 import { useNavigate } from "@tanstack/react-router";
 
+const ADMIN_DISTRICTS = ["Ghaziabad", "Hubli-Dharwad"] as const;
+type AdminDistrict = (typeof ADMIN_DISTRICTS)[number];
+
 export const Route = createFileRoute("/user-level-analysis")({
   head: () => ({ meta: [
     { title: "My Blue Dots | Blue Dots Dashboard" },
@@ -83,8 +86,10 @@ export const Route = createFileRoute("/user-level-analysis")({
     { name: "twitter:card", content: "summary" },
   ] }),
   // "by=area" opens the By area view (admin, HHH, Samadhan); the rest belongs to that view.
-  validateSearch: (s: Record<string, unknown>): AreaSearch & { by?: "area" } => ({
+  // "d" keeps the admin's district pick on reload and in a shared link.
+  validateSearch: (s: Record<string, unknown>): AreaSearch & { by?: "area"; d?: AdminDistrict } => ({
     by: s.by === "area" ? "area" : undefined,
+    d: ADMIN_DISTRICTS.includes(s.d as AdminDistrict) ? (s.d as AdminDistrict) : undefined,
     tab: s.tab === "jobs" || s.tab === "seekers" || s.tab === "top" ? s.tab : undefined,
     period: AREA_PERIODS.some(p => p.value === s.period) ? (s.period as AreaSearch["period"]) : undefined,
     from: isDay(s.from) ? s.from : undefined,
@@ -157,16 +162,18 @@ function UserLevelAnalysis() {
 function TwoViews() {
   const { session } = useAuth();
   const by = Route.useSearch({ select: s => s.by });
+  const d = Route.useSearch({ select: s => s.d });
   const navigate = useNavigate({ from: "/user-level-analysis" });
   const isAdmin = session?.role === "admin";
-  const [selected, setSelected] = useState(() => /hubli|dharwad|karnataka|^ka$/i.test(session?.district ?? "") ? "Hubli-Dharwad" : "Ghaziabad");
+  const selected: AdminDistrict = d ?? (/hubli|dharwad|karnataka|^ka$/i.test(session?.district ?? "") ? "Hubli-Dharwad" : "Ghaziabad");
+  const setSelected = (v: string) => void navigate({ search: s => ({ ...s, d: v as AdminDistrict }), replace: true });
   const views = [["org", "By organisation"], ["area", "By area"]] as const;
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center gap-3">
       <div role="tablist" aria-label="View My Bluedots by" className="inline-flex rounded-lg border bg-muted/40 p-1">
         {views.map(([v, label]) => {
           const on = (by ?? "org") === v;
-          return <button key={v} type="button" role="tab" aria-selected={on} onClick={() => void navigate({ search: v === "area" ? { by: "area" } : {}, replace: true })}
+          return <button key={v} type="button" role="tab" aria-selected={on} onClick={() => void navigate({ search: s => ({ ...s, by: v === "area" ? "area" : undefined }), replace: true })}
             className={cn("min-h-9 rounded-md px-4 text-sm font-medium transition-colors", on ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{label}</button>;
         })}
       </div>

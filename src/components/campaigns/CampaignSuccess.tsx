@@ -149,8 +149,8 @@ export function CampaignSuccess({
       ? `Above the ${regionLabel} average`
       : `Below the ${regionLabel} average`;
   const c3Detail = c3Pass
-    ? `Significant applications (${applicationsTotal.toLocaleString()} attempts · ${submitted.toLocaleString()} submitted + ${blocked.toLocaleString()} blocked)`
-    : `Few applications (${applicationsTotal.toLocaleString()} attempts · ${submitted.toLocaleString()} submitted + ${blocked.toLocaleString()} blocked)`;
+    ? `Significant applications (${applicationsTotal.toLocaleString("en-IN")} attempts · ${submitted.toLocaleString("en-IN")} submitted + ${blocked.toLocaleString("en-IN")} blocked)`
+    : `Few applications (${applicationsTotal.toLocaleString("en-IN")} attempts · ${submitted.toLocaleString("en-IN")} submitted + ${blocked.toLocaleString("en-IN")} blocked)`;
 
   return (
     <div className={`rounded-lg border ${tone} p-5`}>

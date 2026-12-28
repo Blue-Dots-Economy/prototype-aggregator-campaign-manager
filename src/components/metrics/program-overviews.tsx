@@ -219,7 +219,7 @@ export function KkbOverviewMetrics({
     { key: "engaged", label: "Engaged", description: explain ? "Bot marked the person as taking part" : "3+ real conversation turns", color: "green", term: "kkb-engaged" },
     { key: "jobs", label: "Jobs shown", description: "Bot presented openings", color: "amber", term: "kkb-jobs-shown" },
     { key: "intent", label: "High-Intent (≥5)", description: "Intent score ≥ 5", color: "coral", term: "kkb-high-intent" },
-    { key: "apps", label: "Applications", description: `${(m.applicationsSubmitted ?? 0).toLocaleString()} submitted + ${(m.applicationsBlocked ?? 0).toLocaleString()} blocked`, color: "coral", term: "kkb-applications" },
+    { key: "apps", label: "Applications", description: `${(m.applicationsSubmitted ?? 0).toLocaleString("en-IN")} submitted + ${(m.applicationsBlocked ?? 0).toLocaleString("en-IN")} blocked`, color: "coral", term: "kkb-applications" },
   ];
   // Every percentage compares like with like: seeker stages against seekers, call stages against calls.
   const inDim = (dim: "calls" | "seekers", key: string) => (dim === "seekers" ? seekersByStage[key] : callsByStage[key]) ?? 0;
@@ -265,7 +265,7 @@ export function KkbOverviewMetrics({
                 term="productive-conversations"
                 value={productivePct}
                 format="percent"
-                sub={previous ? undefined : `${m.productiveCalls.toLocaleString()} calls — answered + > 30s`}
+                sub={previous ? undefined : `${m.productiveCalls.toLocaleString("en-IN")} calls — answered + > 30s`}
                 previous={prevProductivePct}
                 comparisonLabel={comparisonLabel}
               />
@@ -389,7 +389,7 @@ export function DkbOverviewMetrics({
                 term="productive-conversations"
                 value={productivePct}
                 format="percent"
-                sub={previous ? undefined : `${m.productiveCalls.toLocaleString()} calls — answered + > 30s`}
+                sub={previous ? undefined : `${m.productiveCalls.toLocaleString("en-IN")} calls — answered + > 30s`}
                 previous={prevProductivePct}
                 comparisonLabel={comparisonLabel}
               />
@@ -479,7 +479,7 @@ export function DkbOverviewMetrics({
             term="productive-conversations"
             value={productivePct}
             format="percent"
-            sub={previous ? undefined : `${m.productiveCalls.toLocaleString()} calls — answered + > 30s`}
+            sub={previous ? undefined : `${m.productiveCalls.toLocaleString("en-IN")} calls — answered + > 30s`}
             previous={prevProductivePct}
             comparisonLabel={comparisonLabel}
           />
