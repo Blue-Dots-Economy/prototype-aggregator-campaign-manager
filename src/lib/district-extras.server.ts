@@ -2,25 +2,25 @@ import { blueDotsClient } from "./blue-dots-auth.server";
 import { rpcRollupRows } from "./rollup.server";
 import { readAll } from "./bluedots-v2.server";
 import { loadCoordinatorQrs } from "./scoped-seekers.server";
-import { districtExtras, isGzbPlace, isJfcAreaPlace, NO_QR, qrFieldStats, type DistrictExtras, type DistrictQr, type QrFields, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
+import { coordinatorDistricts, districtExtras, isJfcAreaPlace, upDistrictOf, NO_QR, qrFieldStats, type DistrictExtras, type DistrictQr, type QrFields, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
 
 // shortcut: QR names are cached per district for 10 minutes, so a QR created meanwhile shows its raw title until then.
 const QR_TTL = 10 * 60_000;
-const qrCache = new Map<string, { at: number; titles: Map<string, string>; gzbCoords: Set<string>; areaCoords: Set<string> }>();
+const qrCache = new Map<string, { at: number; titles: Map<string, string>; locDistrict: Map<string, string>; areaCoords: Set<string> }>();
 /** QR names come from the same RPC as the QR dialog; a coordinator whose RPC fails keeps the raw column as a fallback. */
 async function qrNames(instance: string, qrCoords: string[]) {
   const hit = qrCache.get(instance);
   if (hit && Date.now() - hit.at < QR_TTL) return hit;
-  const titles = new Map<string, string>(), gzbCoords = new Set<string>(), areaCoords = new Set<string>();
+  const titles = new Map<string, string>(), locDistrict = new Map<string, string>(), areaCoords = new Set<string>();
   let next = 0, failed = false;
   await Promise.all(Array.from({ length: Math.min(5, qrCoords.length) }, async () => {
     while (next < qrCoords.length) {
       const c = qrCoords[next++];
-      try { for (const q of await loadCoordinatorQrs(instance, c)) { titles.set(q.linkId, q.title); if (isGzbPlace(q.location)) gzbCoords.add(c); if (isJfcAreaPlace(q.location)) areaCoords.add(c); } }
+      try { for (const q of await loadCoordinatorQrs(instance, c)) { titles.set(q.linkId, q.title); const d = upDistrictOf(q.location); if (d && !locDistrict.has(c)) locDistrict.set(c, d); if (isJfcAreaPlace(q.location)) areaCoords.add(c); } }
       catch (error) { failed = true; console.error("Couldn't load QR names", { instance, coordinatorId: c, error }); }
     }
   }));
-  const out = { at: Date.now(), titles, gzbCoords, areaCoords };
+  const out = { at: Date.now(), titles, locDistrict, areaCoords };
   // A partial read is not cached, so the next load retries the coordinators that failed.
   if (!failed) qrCache.set(instance, out);
   return out;
@@ -95,7 +95,7 @@ export async function jfcAreaCoords(instance: string): Promise<Set<string>> {
   return out;
 }
 
-export async function loadDistrictExtras(instance: string, scope: { from?: string | null; to?: string | null; source?: string | null; qr?: string | null }, area?: string[] | null, fresh = false): Promise<DistrictExtras & { qrs: DistrictQr[]; qrArms: DistrictExtras["arms"]; qrFields: Record<string, QrFields>; gzbCoords: string[] }> {
+export async function loadDistrictExtras(instance: string, scope: { from?: string | null; to?: string | null; source?: string | null; qr?: string | null }, area?: string[] | null, fresh = false): Promise<DistrictExtras & { qrs: DistrictQr[]; qrArms: DistrictExtras["arms"]; qrFields: Record<string, QrFields>; coordDistricts: Record<string, string> }> {
   const raw = await loadRaw(instance, fresh);
   if (raw.arms.error) throw new Error("Couldn't load district hierarchy");
   // An area-limited login (JFC in UP) counts only people, employers and QR codes of its own coordinators.
@@ -106,12 +106,11 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
   const providers = raw.providers.filter(p => inArea(p.onboarded_by_org_id));
   const links = raw.links.filter(l => inArea(l.coordinator_org_id));
   const coordIds = ((raw.arms.data ?? []) as { coordinator_org_id: string }[]).map(a => a.coordinator_org_id).filter(inArea);
-  // Ghaziabad coordinators: a QR code whose district field says Ghaziabad; QR location (from the RPC below) is the fallback.
-  const gzb = new Set<string>(links.filter(l => l.coordinator_org_id && isGzbPlace(l.district)).map(l => l.coordinator_org_id as string));
   // Always the full district list: qrNames caches one result per instance for every login.
-  const { titles, gzbCoords } = await qrNames(instance, [...new Set(raw.links.map(l => l.coordinator_org_id).filter((c): c is string => !!c))]);
-  for (const c of gzbCoords) if (inArea(c)) gzb.add(c);
+  const { titles, locDistrict } = await qrNames(instance, [...new Set(raw.links.map(l => l.coordinator_org_id).filter((c): c is string => !!c))]);
+  // District per coordinator from its QR links' district field, QR location as the fallback; the page falls back to names.
+  const coordDistricts = coordinatorDistricts(links, new Map([...locDistrict].filter(([c]) => inArea(c))));
   const qrs = links.map(l => ({ id: l.link_id, title: titles.get(l.link_id) ?? ((l.title ?? l.name ?? "").trim() || "Untitled QR"), coordinatorId: l.coordinator_org_id }));
   const qrArms = districtExtras(users, profiles, applies, postings, providers, [...qrs.map(q => q.id), NO_QR], scope, undefined, "qr").arms;
-  return { ...districtExtras(users, profiles, applies, postings, providers, coordIds, scope), qrs, qrArms, qrFields: qrFieldStats(users, profiles, postings, providers), gzbCoords: [...gzb] };
+  return { ...districtExtras(users, profiles, applies, postings, providers, coordIds, scope), qrs, qrArms, qrFields: qrFieldStats(users, profiles, postings, providers), coordDistricts };
 }

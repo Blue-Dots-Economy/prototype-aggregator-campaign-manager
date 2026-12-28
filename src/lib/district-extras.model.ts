@@ -30,6 +30,28 @@ export const isGzbPlace = (text: string | null | undefined) => !!text && GZB_PLA
 const NOIDA_PLACE = /noida|gautam ?buddh?a? ?nagar|नोएडा|नोयडा|गौतम ?बुद्ध ?नगर/i;
 /** Ghaziabad or Noida: the area a JFC login in UP may read. */
 export const isJfcAreaPlace = (text: string | null | undefined) => isGzbPlace(text) || (!!text && NOIDA_PLACE.test(text));
+// UP districts the District filter offers, matched on QR district text, QR location, then names; anything else is "Other UP".
+const UP_DISTRICTS: [string, RegExp][] = [
+  ["Ghaziabad", GZB_PLACE], ["Noida", NOIDA_PLACE], ["Lucknow", /lucknow|लखनऊ/i], ["Kanpur", /kanpur|कानपुर/i],
+  ["Varanasi", /varanasi|banaras|benaras|वाराणसी|बनारस/i], ["Gorakhpur", /gorakhpur|गोरखपुर/i], ["Jhansi", /jhansi|झांसी|झाँसी/i],
+];
+export const UP_DISTRICT_NAMES = UP_DISTRICTS.map(([name]) => name);
+export const upDistrictOf = (text: string | null | undefined): string | null => (text ? UP_DISTRICTS.find(([, re]) => re.test(text))?.[0] ?? null : null);
+/** One district per coordinator: the district most of its QR links name, else its first QR location that names one. */
+export function coordinatorDistricts(links: { coordinator_org_id: string | null; district?: string | null }[], locationDistrict: Map<string, string>): Record<string, string> {
+  const votes = new Map<string, Map<string, number>>();
+  for (const l of links) {
+    const d = upDistrictOf(l.district);
+    if (!l.coordinator_org_id || !d) continue;
+    const v = votes.get(l.coordinator_org_id) ?? new Map<string, number>();
+    v.set(d, (v.get(d) ?? 0) + 1);
+    votes.set(l.coordinator_org_id, v);
+  }
+  const out: Record<string, string> = {};
+  for (const [c, d] of locationDistrict) out[c] = d;
+  for (const [c, v] of votes) out[c] = [...v].sort((a, b) => b[1] - a[1])[0][0];
+  return out;
+}
 export type ExtrasUser = { id: string; created_at: string; onboarded_by_org_id: string | null; onboarded_via: string | null; onboarded_source_id?: string | null };
 export type ExtrasProfile = Omit<V2Profile, "item_id" | "created_at">;
 export type ExtrasApply = { source_item_owner: string; created_at: string };

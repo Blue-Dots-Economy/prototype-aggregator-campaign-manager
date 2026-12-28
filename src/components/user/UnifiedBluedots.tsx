@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { useLiveRollup, Freshness, LiveState } from "./live-rollup";
 import { fetchScopedSeekers, fetchCoordinatorQrs, fetchProviderFieldCompletion, fetchScopedProviders, type ScopedSeekerRow, type FieldCompletion, type QrRow, type ProviderFieldCompletion, type ProviderRow, type ScopedProviders } from "@/lib/scoped-seekers.functions";
 import { fetchDistrictExtras } from "@/lib/district-extras.functions";
-import { isGzbPlace, NO_QR, UNATTRIBUTED, sumArms, type ArmCounts, type ArmSeekers, type QrFields } from "@/lib/district-extras.model";
+import { upDistrictOf, UP_DISTRICT_NAMES, NO_QR, UNATTRIBUTED, sumArms, type ArmCounts, type ArmSeekers, type QrFields } from "@/lib/district-extras.model";
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
 import { instanceOf } from "@/lib/district-instance";
 import { fmtDay, fmtWindow } from "@/lib/district-dashboard.model";
@@ -182,9 +182,11 @@ export function customLabel(from: string, to: string): string {
   return from && to ? fmtWindow({ from, to }) : from ? `from ${fmtDay(from)}` : to ? `until ${fmtDay(to)}` : "All time";
 }
 const PERIODS: [Filters["time"], string][] = [["today", "Today"], ["yesterday", "Yesterday"], ["this_week", "This week"], ["last_week", "Last week"], ["last_15_days", "Last 15 days"], ["this_month", "This month"], ["last_month", "Last month"], ["all", "All time"], ["custom", "Custom dates"]];
-type Area = "all" | "gzb" | "tpa";
-// Ghaziabad = an organisation with a coordinator whose QR codes have district Ghaziabad, or QR location in Ghaziabad (server: gzbCoords), or with Ghaziabad in a name; everything else in UP is UP TPA.
-const isGzb = (o: { name: string; coordinators: { id: string; name: string }[] }, gzbCoords: Set<string>) => o.coordinators.some(c => gzbCoords.has(c.id)) || [o.name, ...o.coordinators.map(c => c.name)].some(isGzbPlace);
+/** "all", a UP district name, or "other" (no known UP district). */
+type Area = string;
+const OTHER_UP = "other";
+// A coordinator's district: from its QR links and QR locations (server: coordDistricts), else its own or its organisation's name.
+const districtOfCoord = (c: { id: string; name: string }, orgName: string, known: Record<string, string>) => known[c.id] ?? upDistrictOf(c.name) ?? upDistrictOf(orgName) ?? OTHER_UP;
 function useCurrentIstDate() {
   const [date, setDate] = useState(() => istDateKey(Date.now()));
   useEffect(() => {
@@ -475,7 +477,7 @@ function readSaved(key: string): Partial<Saved> {
       custom: typeof v.custom?.from === "string" && typeof v.custom?.to === "string" ? { from: v.custom.from, to: v.custom.to } : undefined,
       view: v.view === "seeker" || v.view === "provider" ? v.view : undefined,
       source: SOURCES.includes(v.source as Saved["source"]) ? v.source : undefined,
-      area: v.area === "all" || v.area === "gzb" || v.area === "tpa" ? v.area : undefined,
+      area: v.area === "all" || v.area === OTHER_UP || UP_DISTRICT_NAMES.includes(v.area as string) ? v.area : undefined,
     };
   } catch { return {}; }
 }
@@ -506,17 +508,21 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
   const extrasQ = useQuery({ queryKey: ["district-extras", instance, scope.from ?? "", scope.to ?? "", scope.source ?? ""], queryFn: () => { const fresh = freshNext.current; freshNext.current = false; return extrasFn({ data: { instance, ...scope, fresh } }); }, placeholderData: (prev, prevQuery) => prevQuery?.queryKey[1] === instance ? prev : undefined, staleTime: 5 * 60_000, retry: 1 });
   const extras = extrasQ.data;
   const windowed = !!scope.from || !!scope.to || source !== "all";
-  const gzbCoords = useMemo(() => new Set(extras?.gzbCoords ?? []), [extras?.gzbCoords]);
+  const coordDistricts = useMemo(() => extras?.coordDistricts ?? {}, [extras?.coordDistricts]);
+  const inArea = (c: { id: string; name: string }, orgName: string) => area === "all" || districtOfCoord(c, orgName, coordDistricts) === area;
   const toggle = (id: string) => setOpen(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   // Rows with nothing to show in this view are hidden; organisation rows add up all their coordinators.
   const liveOrgs = useMemo(() => {
     const sum = (ids: string[]) => extras ? sumArms(ids.map(id => extras.arms[id])) : undefined;
     const shows = (c?: ArmCounts) => !c || (view === "provider" ? (windowed ? c.employers.joined + c.posts.periodLive > 0 : c.employers.joined + c.posts.live + c.posts.draft > 0) : !windowed || c.seekers.signedUp > 0);
-    return live.orgs.filter(o => area === "all" || isGzb(o, gzbCoords) === (area === "gzb")).map(o => {
-      const ids = o.coordinators.map(c => c.id);
-      return { id: o.id, name: o.name, ids, c: sum(ids), coords: o.coordinators.map(c => ({ id: c.id, name: c.name, ids: [c.id], c: sum([c.id]) })).filter(c => shows(c.c)) };
+    // A district shows only its own coordinators, so an organisation working in two districts splits between them.
+    return live.orgs.map(o => {
+      const mine = o.coordinators.filter(c => inArea(c, o.name));
+      const ids = mine.map(c => c.id);
+      return { id: o.id, name: o.name, ids, c: sum(ids), coords: mine.map(c => ({ id: c.id, name: c.name, ids: [c.id], c: sum([c.id]) })).filter(c => shows(c.c)) };
     }).filter(o => o.coords.length > 0);
-  }, [live.orgs, extras, view, windowed, area, gzbCoords]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- inArea reads area and coordDistricts, both listed
+  }, [live.orgs, extras, view, windowed, area, coordDistricts]);
   // Remembered per district, so switching district never shows the previous one's organisations.
   const lastOrgs = useRef<{ instance: string; orgs: typeof liveOrgs }>({ instance, orgs: [] });
   useEffect(() => { if (liveOrgs.length) lastOrgs.current = { instance, orgs: liveOrgs }; }, [liveOrgs, instance]);
@@ -534,9 +540,15 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
   // People and MSMEs with no coordinator organisation: in the "all" total, so they get their own row there.
   const unlinked = extras && area === "all" && hasCounts(extras.arms[UNATTRIBUTED], view, windowed) ? { id: UNATTRIBUTED, name: "Not linked to an organisation", ids: [UNATTRIBUTED], c: extras.arms[UNATTRIBUTED] } : null;
   // Totals add up every coordinator of the organisations in the chosen area, shown or not.
-  const total = useMemo(() => extras ? (area === "all" ? sumArms(Object.values(extras.arms)) : sumArms(live.orgs.filter(o => isGzb(o, gzbCoords) === (area === "gzb")).flatMap(o => o.coordinators.map(c => extras.arms[c.id])))) : undefined, [extras, area, live.orgs, gzbCoords]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- inArea reads area and coordDistricts, both listed
+  const total = useMemo(() => extras ? (area === "all" ? sumArms(Object.values(extras.arms)) : sumArms(live.orgs.flatMap(o => o.coordinators.filter(c => inArea(c, o.name)).map(c => extras.arms[c.id])))) : undefined, [extras, area, live.orgs, coordDistricts]);
+  // District choices: the UP districts that have a coordinator here, then Other UP when some have none.
+  const areaOptions = useMemo((): [Area, string][] => {
+    const found = new Set(live.orgs.flatMap(o => o.coordinators.map(c => districtOfCoord(c, o.name, coordDistricts))));
+    return [["all", jfcUp ? "Ghaziabad + Noida" : "All UP"], ...UP_DISTRICT_NAMES.filter(d => found.has(d)).map((d): [Area, string] => [d, d]), ...(found.has(OTHER_UP) ? [[OTHER_UP, "Other UP"] as [Area, string]] : [])];
+  }, [live.orgs, coordDistricts, jfcUp]);
   const periodLabel = filters.time === "custom" ? customLabel(custom.from, custom.to) : PERIODS.find(([k]) => k === filters.time)?.[1] ?? "";
-  const areaLabel = instance === "UP" ? { all: jfcUp ? "Ghaziabad + Noida" : "All UP", gzb: "Ghaziabad", tpa: jfcUp ? "Noida" : "UP TPA" }[area] : district;
+  const areaLabel = instance === "UP" ? areaOptions.find(([k]) => k === area)?.[1] ?? area : district;
   const T = total?.seekers, E = total?.employers, P = total?.posts, F = T?.fields;
   const avgComp = F?.total ? Math.round((F.role + F.location + F.experience + F.age + F.education) / (5 * F.total) * 100) : null;
 
@@ -576,7 +588,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
-        {instance === "UP" ? <FilterMenu label="District" value={area} options={[["all", jfcUp ? "Ghaziabad + Noida" : "All UP"], ["gzb", "Ghaziabad"], ["tpa", jfcUp ? "Noida" : "UP TPA"]]} onValueChange={setArea} /> : <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1 text-xs font-medium"><MapPin className="h-3.5 w-3.5" />{district}</span>}
+        {instance === "UP" ? <FilterMenu label="District" value={area} options={areaOptions} onValueChange={setArea} /> : <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1 text-xs font-medium"><MapPin className="h-3.5 w-3.5" />{district}</span>}
         <FilterMenu label="Group by" value={level} options={[["org", "Organisation"], ["coord", "Coordinator"], ["qr", "QR code"]]} onValueChange={setLevel} active={false} />
         {view === "seeker" && <FilterMenu label="Source" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Self sign-up"]]} onValueChange={setSource} />}
         <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder="Find an organisation or coordinator" aria-label="Find an organisation or coordinator" className="h-9 w-full pl-7 text-xs sm:w-64" /></label>
