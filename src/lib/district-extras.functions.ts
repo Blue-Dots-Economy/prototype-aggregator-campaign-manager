@@ -19,3 +19,19 @@ export const fetchDistrictExtras = createServerFn({ method: "POST" })
     const { loadDistrictExtras } = await import("./district-extras.server");
     return loadDistrictExtras(scoped.instance, data, scoped.areaCoords, data.fresh);
   });
+
+/** District of each coordinator in the owner's own organisation, for the owner page's district breakdown.
+ *  Owner logins are pinned to their own organisation by blueDotsScope; admins may name one. Every other role is refused. */
+export const fetchOwnerCoordDistricts = createServerFn({ method: "POST" })
+  .inputValidator((d: { instance: string; aggregatorId?: string | null }) => {
+    if (!["UP", "KA"].includes(d.instance)) throw new Error("Invalid scope");
+    if (d.aggregatorId != null && (typeof d.aggregatorId !== "string" || !d.aggregatorId || d.aggregatorId.length > 150)) throw new Error("Invalid organisation");
+    return { instance: d.instance, aggregatorId: d.aggregatorId ?? null };
+  })
+  .handler(async ({ data }): Promise<Record<string, string>> => {
+    const { blueDotsScope } = await import("./blue-dots-auth.server");
+    const scoped = await blueDotsScope({ instance: data.instance, aggregatorId: data.aggregatorId });
+    if (!scoped.aggregatorId || scoped.coordinatorId || scoped.areaCoords) throw new Error("Unauthorized");
+    const { ownerCoordDistricts } = await import("./district-extras.server");
+    return ownerCoordDistricts(scoped.instance, scoped.aggregatorId);
+  });

@@ -546,13 +546,15 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
   // QR level: one row per QR link of the coordinators in the chosen area, plus everyone who joined without a QR link.
   const qrRows = useMemo((): Agg[] => {
     if (!extras) return [];
-    const names = new Map(coords.map(c => [c.id, c.name] as const));
+    // Every coordinator in the area, shown or not: a QR link whose people were credited elsewhere still gets its row.
+    const names = new Map(live.orgs.flatMap(o => o.coordinators.filter(c => inArea(c, o.name))).map(c => [c.id, c.name] as const));
     const shows = (c?: ArmCounts) => hasCounts(c, view, windowed);
     // A QR link with no coordinator has no district, so it shows only under All UP (else its people would be in no row).
     const rows = extras.qrs.filter(q => q.coordinatorId ? names.has(q.coordinatorId) : area === "all").map(q => ({ id: q.id, name: q.coordinatorId ? `${q.title} · ${names.get(q.coordinatorId)}` : q.title, ids: [q.id], c: extras.qrArms[q.id] })).filter(r => shows(r.c)).sort((x, y) => x.name.localeCompare(y.name));
     const none = extras.qrArms[NO_QR];
     return area === "all" && shows(none) ? [...rows, { id: NO_QR, name: "Not from a QR code", ids: [NO_QR], c: none }] : rows;
-  }, [extras, coords, view, windowed, area]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- inArea reads area and coordDistricts, both listed
+  }, [extras, live.orgs, view, windowed, area, coordDistricts]);
   // People and MSMEs with no coordinator organisation: in the "all" total, so they get their own row there.
   const unlinked = extras && area === "all" && hasCounts(extras.arms[UNATTRIBUTED], view, windowed) ? { id: UNATTRIBUTED, name: "Not linked to an organisation", ids: [UNATTRIBUTED], c: extras.arms[UNATTRIBUTED] } : null;
   // Totals add up every coordinator of the organisations in the chosen area, shown or not.

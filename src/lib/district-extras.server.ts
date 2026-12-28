@@ -1,5 +1,6 @@
 import { blueDotsClient } from "./blue-dots-auth.server";
 import { rpcRollupRows } from "./rollup.server";
+import { rollupFromCounts, resolveAggregator, type ArmCounts } from "./rollup.model";
 import { readAll } from "./bluedots-v2.server";
 import { loadCoordinatorQrs } from "./scoped-seekers.server";
 import { coordinatorDistricts, districtExtras, isJfcAreaPlace, upDistrictOf, NO_QR, qrFieldStats, type DistrictExtras, type DistrictQr, type QrFields, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
@@ -113,4 +114,13 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
   const qrs = links.map(l => ({ id: l.link_id, title: titles.get(l.link_id) ?? ((l.title ?? l.name ?? "").trim() || "Untitled QR"), coordinatorId: l.coordinator_org_id }));
   const qrArms = districtExtras(users, profiles, applies, postings, providers, [...qrs.map(q => q.id), NO_QR], scope, undefined, "qr").arms;
   return { ...districtExtras(users, profiles, applies, postings, providers, coordIds, scope), qrs, qrArms, qrFields: qrFieldStats(users, profiles, postings, providers), coordDistricts };
+}
+/** District per coordinator of one organisation (owner page). Only that organisation's coordinators and district names leave the server. */
+export async function ownerCoordDistricts(instance: string, orgId: string): Promise<Record<string, string>> {
+  const raw = await loadRaw(instance);
+  if (raw.arms.error) throw new Error("Couldn't load district hierarchy");
+  // Same resolution as the owner's rollup: an owner may be registered by organisation id or by one of its arm ids.
+  const mine = new Set(resolveAggregator(rollupFromCounts((raw.arms.data ?? []) as ArmCounts[]), orgId).flatMap(o => o.coordinators.map(c => c.id)));
+  const { locDistrict } = await qrNames(instance, [...new Set(raw.links.map(l => l.coordinator_org_id).filter((c): c is string => !!c))]);
+  return coordinatorDistricts(raw.links.filter(l => !!l.coordinator_org_id && mine.has(l.coordinator_org_id)), new Map([...locDistrict].filter(([c]) => mine.has(c))));
 }

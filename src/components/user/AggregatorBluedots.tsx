@@ -1,4 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import {
   Users, Layers, Sparkles, AlertTriangle, PauseCircle, RefreshCw,
   TrendingDown, Info, ArrowUpDown, Send,
@@ -12,6 +14,10 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { coverageFor } from "@/lib/rollup.view";
 import { instanceOf } from "@/lib/district-instance";
+import { fetchOwnerCoordDistricts } from "@/lib/district-extras.functions";
+import { upDistrictOf } from "@/lib/district-extras.model";
+
+const OTHER_UP = "Other UP";
 
 const AV = ["bg-muted text-muted-foreground"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -53,6 +59,20 @@ export function AggregatorBluedots({ orgName, district }: { orgName: string; dis
   const setDrill = (c: Coord | null) => setDrillId(c?.id ?? null);
   const membersQ = useLiveMembers(instance, liveOrg?.id, drill?.id, view, !!drill);
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "dots", dir: "desc" });
+  // District per coordinator (UP only): QR link districts from the server, else the place in the coordinator's or organisation's name.
+  const districtsFn = useServerFn(fetchOwnerCoordDistricts);
+  const districtsQ = useQuery({ queryKey: ["owner-coord-districts", instance, liveOrg?.id ?? ""], queryFn: () => districtsFn({ data: { instance, aggregatorId: liveOrg!.id } }), enabled: instance === "UP" && !!liveOrg, staleTime: 5 * 60_000, retry: 1 });
+  const districtOf = (c: Coord) => districtsQ.data?.[c.id] ?? upDistrictOf(c.name) ?? upDistrictOf(liveOrg?.name) ?? OTHER_UP;
+  const [districtPick, setDistrictPick] = useState("all");
+  const byDistrict = useMemo(() => {
+    if (instance !== "UP") return [];
+    const m = new Map<string, { name: string; count: number; dots: number }>();
+    for (const c of coords) { const d = districtOf(c); const r = m.get(d) ?? { name: d, count: 0, dots: 0 }; r.count++; r.dots += c.dots; m.set(d, r); }
+    return [...m.values()].sort((a, b) => (a.name === OTHER_UP ? 1 : b.name === OTHER_UP ? -1 : b.dots - a.dots || a.name.localeCompare(b.name)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- districtOf reads districtsQ.data and liveOrg, both listed
+  }, [coords, districtsQ.data, liveOrg, instance]);
+  // A pick that no longer exists (another view, data refreshed) falls back to all districts.
+  const districtShown = byDistrict.some(d => d.name === districtPick) ? districtPick : "all";
   const coverage = coverageFor(coords);
   const lcVal: Record<string, number> = { new7d: liveStats?.new7d ?? 0, active: liveStats?.active ?? 0, atRiskN: liveStats?.atRisk ?? 0, inactive: liveStats?.inactive ?? 0 };
 
@@ -68,8 +88,9 @@ export function AggregatorBluedots({ orgName, district }: { orgName: string; dis
 
   const sorted = useMemo(() => {
     const m = sort.dir === "asc" ? 1 : -1;
-    return [...coords].sort((a, b) => (a[sort.key] - b[sort.key]) * m);
-  }, [coords, sort]);
+    return coords.filter(c => districtShown === "all" || districtOf(c) === districtShown).sort((a, b) => (a[sort.key] - b[sort.key]) * m);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- districtOf reads districtsQ.data and liveOrg
+  }, [coords, sort, districtShown, districtsQ.data, liveOrg]);
   const toggleSort = (k: SortKey) => setSort((s) => (s.key === k ? { key: k, dir: s.dir === "asc" ? "desc" : "asc" } : { key: k, dir: "desc" }));
   const SortTh = ({ k, label, info }: { k: SortKey; label: string; info?: ReactNode }) => (
     <th className="px-3 py-2.5 text-right font-medium">
@@ -155,13 +176,24 @@ export function AggregatorBluedots({ orgName, district }: { orgName: string; dis
       <div>
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-3">
           <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">By coordinator</div>
-          <div className="text-xs text-muted-foreground">{coords.length} coordinators</div>
+          <div className="text-xs text-muted-foreground">{districtShown === "all" ? `${coords.length} coordinators` : `${sorted.length} of ${coords.length} coordinators · ${districtShown}`}</div>
         </div>
+        {byDistrict.length > 1 && (
+          <div role="group" aria-label="Filter coordinators by district" className="mb-3 flex flex-wrap gap-2">
+            {[{ name: "all", label: "All districts", count: coords.length, dots: realTotal }, ...byDistrict.map(d => ({ ...d, label: d.name }))].map(d => (
+              <Button key={d.name} variant="outline" size="sm" type="button" aria-pressed={districtShown === d.name} onClick={() => setDistrictPick(d.name)}
+                className={cn("h-11 sm:h-8 gap-1.5 rounded-full text-xs", districtShown === d.name && "border-brand bg-brand-soft text-brand")}>
+                {d.label}<span className="tabular-nums text-muted-foreground">{d.count} · {fmtN(d.dots)}</span>
+              </Button>
+            ))}
+          </div>
+        )}
         <div className="rounded-xl border bg-card overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="bg-muted/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="px-3 py-2.5 font-medium">Coordinator</th>
+                {instance === "UP" && <th className="px-3 py-2.5 font-medium">District</th>}
                 <SortTh k="dots" label="Blue Dots" /><SortTh k="new7d" label="New" />
                 <th className="px-3 py-2.5 text-right font-medium">Active %</th><th className="px-3 py-2.5 text-right font-medium">Inactive %</th>
                 <SortTh k="activity" label="Activity" info={
@@ -185,6 +217,7 @@ export function AggregatorBluedots({ orgName, district }: { orgName: string; dis
                       <span className="text-[11px] text-muted-foreground underline decoration-dotted">dots</span>
                     </span>
                   </td>
+                  {instance === "UP" && <td className="px-3 py-2.5 text-muted-foreground">{districtOf(c)}</td>}
                   <td className="px-3 py-2.5 text-right tabular-nums font-medium">{fmtN(c.dots)}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{c.new7d === 0 ? <span className="text-amber-600 dark:text-amber-400">0</span> : fmtN(c.new7d)}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{pctOf(c.active, c.dots)}%</td>
