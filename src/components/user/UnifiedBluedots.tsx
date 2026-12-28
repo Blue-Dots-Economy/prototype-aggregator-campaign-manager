@@ -24,7 +24,7 @@ const SIGNAL: Record<ScopedSeekerRow["profileSignal"], string> = {
   Weak: "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400",
 };
 const fmt = (n: number) => n.toLocaleString("en-IN");
-type Level = "org" | "coord" | "qr";
+type Level = "district" | "org" | "coord" | "qr";
 type Agg = { id: string; name: string; ids: string[]; c?: ArmCounts };
 type View = "seeker" | "provider";
 function Seg<T extends string>({ value, options, onChange, size = "sm", label }: { value: T; options: [T, string][]; onChange: (v: T) => void; size?: "sm" | "lg"; label: string }) {
@@ -132,7 +132,7 @@ function MobileCard({ a, depth, open, onToggle, view, expandable = true, childre
   const Icon = open ? ChevronDown : ChevronRight;
   const vals = view === "provider" ? providerVals(a.c) : seekerVals(a.c);
   const failed = useContext(FailedCtx);
-  return <div className={cn("overflow-hidden rounded-xl border bg-card", depth > 0 && "ml-4")}>
+  return <div className={cn("overflow-hidden rounded-xl border bg-card", depth === 1 && "ml-4", depth > 1 && "ml-8")}>
     {expandable ? <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-11 w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-semibold"><Icon className="h-4 w-4 shrink-0 text-muted-foreground" />{a.name}</button> : <p className="px-3 py-2.5 text-sm font-semibold">{a.name}</p>}
     <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t px-3 py-2.5 text-xs">
       {vals.map(v => <div key={v.label} className="flex items-baseline justify-between gap-2"><dt className="text-muted-foreground">{v.label}</dt><dd className={cn("font-semibold tabular-nums", v.n ? v.tone : "text-muted-foreground")}>{v.n === undefined ? (failed ? "—" : "…") : fmt(v.n)}</dd></div>)}
@@ -560,6 +560,16 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
   const hit = (name: string) => name.toLowerCase().includes(needle);
   const shownOrgs = needle ? orgs.map(o => hit(o.name) ? o : { ...o, coords: o.coords.filter(c => hit(c.name)) }).filter(o => hit(o.name) || o.coords.length) : orgs;
   const shownCoords = needle ? coords.filter(c => hit(c.name)) : coords;
+  // District level: each UP district, then the organisations working there (only their coordinators in that district), then those coordinators.
+  const byDistrict = [...UP_DISTRICT_NAMES, OTHER_UP].map(name => {
+    const orgsHere = shownOrgs.map(o => {
+      const coordsHere = o.coords.filter(c => districtOfCoord(c, o.name, coordDistricts) === name);
+      const ids = coordsHere.map(c => c.id);
+      return { id: `d:${name}|${o.id}`, name: o.name, ids, c: extras ? sumArms(ids.map(id => extras.arms[id])) : undefined, coords: coordsHere };
+    }).filter(o => o.coords.length > 0);
+    const ids = orgsHere.flatMap(o => o.ids);
+    return { id: `d:${name}`, name: name === OTHER_UP ? "Other UP" : name, ids, c: extras ? sumArms(ids.map(id => extras.arms[id])) : undefined, orgs: orgsHere };
+  }).filter(d => d.orgs.length > 0);
   type Entry = { key: string; a: Agg; depth: number; openId: string; drillOf?: Agg; flat?: boolean };
   const entries: Entry[] = level === "qr"
     ? qrRows.filter(r => !needle || hit(r.name)).map(r => ({ key: r.id, a: r, depth: 0, openId: r.id, flat: true }))
@@ -567,6 +577,13 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
     ? shownOrgs.flatMap((o): Entry[] => o.coords.length === 1 && o.coords[0]
       ? [{ key: o.id, a: { ...o, name: `${o.name} · ${o.coords[0].name}` }, depth: 0, openId: o.coords[0].id, drillOf: o.coords[0] }]
       : [{ key: o.id, a: o, depth: 0, openId: o.id }, ...(open.has(o.id) || (!!needle && !hit(o.name)) ? o.coords.map(c => ({ key: c.id, a: c, depth: 1, openId: c.id, drillOf: c })) : [])])
+    : level === "district"
+    ? byDistrict.flatMap((d): Entry[] => {
+      if (!(open.has(d.id) || needle)) return [{ key: d.id, a: d, depth: 0, openId: d.id }];
+      return [{ key: d.id, a: d, depth: 0, openId: d.id }, ...d.orgs.flatMap((o): Entry[] => o.coords.length === 1 && o.coords[0]
+        ? [{ key: o.id, a: { ...o, name: `${o.name} · ${o.coords[0].name}` }, depth: 1, openId: `${d.id}|${o.coords[0].id}`, drillOf: o.coords[0] }]
+        : [{ key: o.id, a: o, depth: 1, openId: o.id }, ...(open.has(o.id) || (!!needle && !hit(o.name)) ? o.coords.map(c => ({ key: `${o.id}|${c.id}`, a: c, depth: 2, openId: `${d.id}|${c.id}`, drillOf: c })) : [])])];
+    })
     : shownCoords.map(c => ({ key: c.id, a: c, depth: 0, openId: c.id, drillOf: c }));
   if (level !== "qr" && unlinked && (!needle || hit(unlinked.name))) entries.push({ key: UNATTRIBUTED, a: unlinked, depth: 0, openId: UNATTRIBUTED, flat: true });
   // Not while the first read of counts is in flight, when QR rows are still empty.
@@ -589,7 +606,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
       </div>
       <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
         {instance === "UP" ? <FilterMenu label="District" value={area} options={areaOptions} onValueChange={setArea} /> : <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1 text-xs font-medium"><MapPin className="h-3.5 w-3.5" />{district}</span>}
-        <FilterMenu label="Group by" value={level} options={[["org", "Organisation"], ["coord", "Coordinator"], ["qr", "QR code"]]} onValueChange={setLevel} active={false} />
+        <FilterMenu label="Group by" value={level} options={[...(instance === "UP" ? [["district", "District"] as [Level, string]] : []), ["org", "Organisation"], ["coord", "Coordinator"], ["qr", "QR code"]]} onValueChange={setLevel} active={false} />
         {view === "seeker" && <FilterMenu label="Source" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Self sign-up"]]} onValueChange={setSource} />}
         <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder="Find an organisation or coordinator" aria-label="Find an organisation or coordinator" className="h-9 w-full pl-7 text-xs sm:w-64" /></label>
         <span className="flex-1" />
