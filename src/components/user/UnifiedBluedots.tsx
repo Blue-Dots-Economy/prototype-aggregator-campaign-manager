@@ -16,6 +16,7 @@ import { upDistrictOf, UP_DISTRICT_NAMES, NO_QR, UNATTRIBUTED, sumArms, type Arm
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
 import { instanceOf } from "@/lib/district-instance";
 import { fmtDay, fmtWindow } from "@/lib/district-dashboard.model";
+import { districtTree } from "./district-tree";
 
 type Status = ScopedSeekerRow["status"];
 const SIGNAL: Record<ScopedSeekerRow["profileSignal"], string> = {
@@ -128,12 +129,15 @@ function AggCells({ c }: { c?: ArmCounts }) {
   </>;
 }
 /** Phone layout: one card per organisation or coordinator, numbers in two columns. */
-function MobileCard({ a, depth, open, onToggle, view, expandable = true, children }: { a: Agg; depth: number; open: boolean; onToggle: () => void; view: View; expandable?: boolean; children?: ReactNode }) {
+function MobileCard({ a, depth, open, onToggle, view, expandable = true, onOnly, children }: { a: Agg; depth: number; open: boolean; onToggle: () => void; view: View; expandable?: boolean; onOnly?: () => void; children?: ReactNode }) {
   const Icon = open ? ChevronDown : ChevronRight;
   const vals = view === "provider" ? providerVals(a.c) : seekerVals(a.c);
   const failed = useContext(FailedCtx);
   return <div className={cn("overflow-hidden rounded-xl border bg-card", depth === 1 && "ml-4", depth > 1 && "ml-8")}>
-    {expandable ? <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-11 w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-semibold"><Icon className="h-4 w-4 shrink-0 text-muted-foreground" />{a.name}</button> : <p className="px-3 py-2.5 text-sm font-semibold">{a.name}</p>}
+    <div className="flex items-center">
+      {expandable ? <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-11 flex-1 items-center gap-2 px-3 py-2.5 text-left text-sm font-semibold"><Icon className="h-4 w-4 shrink-0 text-muted-foreground" />{a.name}</button> : <p className="flex-1 px-3 py-2.5 text-sm font-semibold">{a.name}</p>}
+      {onOnly && <Button variant="ghost" size="sm" onClick={onOnly} aria-label={`Show only ${a.name}`} className="mr-1 min-h-11 shrink-0 text-xs font-normal text-primary">Show only</Button>}
+    </div>
     <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t px-3 py-2.5 text-xs">
       {vals.map(v => <div key={v.label} className="flex items-baseline justify-between gap-2"><dt className="text-muted-foreground">{v.label}</dt><dd className={cn("font-semibold tabular-nums", v.n ? v.tone : "text-muted-foreground")}>{v.n === undefined ? (failed ? "—" : "…") : fmt(v.n)}</dd></div>)}
       {view === "seeker" && <div className="col-span-2 flex items-baseline justify-between gap-2"><dt className="text-muted-foreground">Field completion</dt><dd><FieldCell fc={a.c?.seekers.fields} /></dd></div>}
@@ -350,7 +354,7 @@ function QrPanel({ qrs, full }: { qrs: QrRow[]; full?: boolean }) {
         <ul className="space-y-1">
           {shown.map(r => <li key={r.linkId}>
             <div className="flex items-center gap-2.5 rounded-lg border bg-muted/20 px-2.5 py-1.5">
-              <button type="button" onClick={() => setSelected(r)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left transition-colors hover:text-foreground">
+              <button type="button" onClick={() => setSelected(r)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left transition-colors hover:text-foreground md:min-h-0">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xs font-medium">{r.title}</div>
                   <div className="truncate text-[11px] text-muted-foreground">{[r.location, r.eventDate, r.status !== "live" ? r.status : null].filter(Boolean).join(" · ") || "—"}</div>
@@ -360,11 +364,11 @@ function QrPanel({ qrs, full }: { qrs: QrRow[]; full?: boolean }) {
                   <div className={cn("text-[10px] tabular-nums", r.brought30d > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>{r.brought30d > 0 ? `▲ ${fmt(r.brought30d)}` : "—"}</div>
                 </div>
               </button>
-              <Button variant="outline" size="icon" disabled={!r.url} title="Download QR" aria-label={`Download QR for ${r.title}`} className="h-7 w-7 shrink-0" onClick={() => downloadQr(r.url, r.title)}><Download className="h-3.5 w-3.5" /></Button>
+              <Button variant="outline" size="icon" disabled={!r.url} title="Download QR" aria-label={`Download QR for ${r.title}`} className="h-11 w-11 shrink-0 md:h-7 md:w-7" onClick={() => downloadQr(r.url, r.title)}><Download className="h-3.5 w-3.5" /></Button>
             </div>
           </li>)}
         </ul>
-        {rest.length > 0 && active.length > 0 && !showAll && <button type="button" onClick={() => setShowAll(true)} className="mt-1.5 text-[11px] text-muted-foreground hover:text-foreground">Show {rest.length} more</button>}
+        {rest.length > 0 && active.length > 0 && !showAll && <button type="button" onClick={() => setShowAll(true)} className="mt-1.5 min-h-11 text-[11px] text-muted-foreground hover:text-foreground md:min-h-0">Show {rest.length} more</button>}
       </>}
     <QrDetailDialog qr={selected} onClose={() => setSelected(null)} />
   </div>;
@@ -394,11 +398,12 @@ function SeekerRows({ instance, coordId, filters, from, to, source, fc }: { inst
     </SeekerTable>
   </td></tr>;
 }
-function AggRow({ a, depth, open, onToggle, view, expandable = true }: { a: Agg; depth: number; open: boolean; onToggle: () => void; view: View; expandable?: boolean }) {
+function AggRow({ a, depth, open, onToggle, view, expandable = true, onOnly }: { a: Agg; depth: number; open: boolean; onToggle: () => void; view: View; expandable?: boolean; onOnly?: () => void }) {
   const Icon = open ? ChevronDown : ChevronRight;
   return <tr className="border-t hover:bg-muted/30">
     <td className="sticky left-0 z-10 min-w-[12rem] bg-card px-3 py-2.5" style={{ paddingLeft: 12 + depth * 24 }}>
       {!expandable ? <span className="font-semibold">{a.name}</span> : <Button variant="ghost" onClick={onToggle} className="h-auto justify-start gap-1.5 whitespace-normal p-0 text-left font-semibold hover:bg-transparent" aria-expanded={open}><Icon className="h-4 w-4 shrink-0 text-muted-foreground" />{a.name}</Button>}
+      {onOnly && <Button variant="link" onClick={onOnly} aria-label={`Show only ${a.name}`} className="ml-2 h-auto p-0 text-xs font-normal">Show only</Button>}
     </td>
     {view === "provider" ? <ProviderCells c={a.c} /> : <AggCells c={a.c} />}
   </tr>;
@@ -467,8 +472,9 @@ function Funnel({ label, period, steps, footnote }: { label: string; period: str
 }
 
 const SOURCES = ["all", "voice", "qr", "bulk", "self"] as const;
-type Saved = { time: Filters["time"]; custom: { from: string; to: string }; view: View; source: (typeof SOURCES)[number]; area: Area };
-// Period, view, source and district survive a refresh or Back in this tab (sessionStorage), per page and district.
+type Saved = { time: Filters["time"]; custom: { from: string; to: string }; view: View; source: (typeof SOURCES)[number]; area: Area; group: Level | null };
+const LEVELS: Level[] = ["district", "org", "coord", "qr"];
+// Period, view, source, district and Group by survive a refresh or Back in this tab (sessionStorage), per page and district.
 function readSaved(key: string): Partial<Saved> {
   try {
     const v = JSON.parse(window.sessionStorage.getItem(key) ?? "{}") as Partial<Saved>;
@@ -478,6 +484,7 @@ function readSaved(key: string): Partial<Saved> {
       view: v.view === "seeker" || v.view === "provider" ? v.view : undefined,
       source: SOURCES.includes(v.source as Saved["source"]) ? v.source : undefined,
       area: v.area === "all" || v.area === OTHER_UP || UP_DISTRICT_NAMES.includes(v.area as string) ? v.area : undefined,
+      group: LEVELS.includes(v.group as Level) ? v.group : undefined,
     };
   } catch { return {}; }
 }
@@ -487,16 +494,24 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
   const jfcUp = jfcArea && instance === "UP";
   const storeKey = `bluedots_filters_${title}_${district}`;
   const [saved] = useState(() => readSaved(storeKey));
-  const [level, setLevel] = useState<Level>("org");
+  // The user's own Group by pick; null = the default for the district filter.
+  const [group, setGroup] = useState<Level | null>(saved.group ?? null);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState<Filters>({ time: saved.time ?? "last_15_days", signal: "all", status: "all" });
   const [custom, setCustom] = useState(saved.custom ?? { from: "", to: "" });
-  const [area, setArea] = useState<Area>(saved.area ?? "all");
+  const [area, setAreaState] = useState<Area>(saved.area ?? "all");
+  // District rows only make sense across districts: All UP groups by district unless the user picked otherwise
+  // (a JFC login sees just Ghaziabad + Noida, so it starts by organisation); one district falls back to Organisation.
+  const districtOk = instance === "UP" && area === "all";
+  const level: Level = group && (group !== "district" || districtOk) ? group : districtOk && !jfcUp ? "district" : "org";
+  // Row ids differ per level and district, so open rows are closed when either changes.
+  const setArea = (a: Area) => { setAreaState(a); setOpen(new Set()); };
+  const setLevel = (l: Level) => { setGroup(l); setOpen(new Set()); };
   const [view, setView] = useState<View>(saved.view ?? "provider");
   const [source, setSource] = useState<Saved["source"]>(saved.source ?? "all");
   useEffect(() => {
-    try { window.sessionStorage.setItem(storeKey, JSON.stringify({ time: filters.time, custom, view, source, area } satisfies Saved)); } catch { /* ignore */ }
-  }, [storeKey, filters.time, custom, view, source, area]);
+    try { window.sessionStorage.setItem(storeKey, JSON.stringify({ time: filters.time, custom, view, source, area, group } satisfies Saved)); } catch { /* ignore */ }
+  }, [storeKey, filters.time, custom, view, source, area, group]);
   const [find, setFind] = useState("");
   const currentIstDate = useCurrentIstDate();
   const scope = useMemo(() => ({ ...(filters.time === "custom" ? customRange(custom.from, custom.to) : timeRange(filters.time, Date.now())), source: view !== "seeker" || source === "all" ? null : source }), [filters.time, custom, source, view, currentIstDate]);
@@ -507,7 +522,7 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
   const freshNext = useRef(false);
   const extrasQ = useQuery({ queryKey: ["district-extras", instance, scope.from ?? "", scope.to ?? "", scope.source ?? ""], queryFn: () => { const fresh = freshNext.current; freshNext.current = false; return extrasFn({ data: { instance, ...scope, fresh } }); }, placeholderData: (prev, prevQuery) => prevQuery?.queryKey[1] === instance ? prev : undefined, staleTime: 5 * 60_000, retry: 1 });
   const extras = extrasQ.data;
-  const windowed = !!scope.from || !!scope.to || source !== "all";
+  const windowed = !!scope.from || !!scope.to || !!scope.source;
   const coordDistricts = useMemo(() => extras?.coordDistricts ?? {}, [extras?.coordDistricts]);
   const inArea = (c: { id: string; name: string }, orgName: string) => area === "all" || districtOfCoord(c, orgName, coordDistricts) === area;
   const toggle = (id: string) => setOpen(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -533,7 +548,8 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
     if (!extras) return [];
     const names = new Map(coords.map(c => [c.id, c.name] as const));
     const shows = (c?: ArmCounts) => hasCounts(c, view, windowed);
-    const rows = extras.qrs.filter(q => q.coordinatorId && names.has(q.coordinatorId)).map(q => ({ id: q.id, name: `${q.title} · ${names.get(q.coordinatorId!)}`, ids: [q.id], c: extras.qrArms[q.id] })).filter(r => shows(r.c)).sort((x, y) => x.name.localeCompare(y.name));
+    // A QR link with no coordinator has no district, so it shows only under All UP (else its people would be in no row).
+    const rows = extras.qrs.filter(q => q.coordinatorId ? names.has(q.coordinatorId) : area === "all").map(q => ({ id: q.id, name: q.coordinatorId ? `${q.title} · ${names.get(q.coordinatorId)}` : q.title, ids: [q.id], c: extras.qrArms[q.id] })).filter(r => shows(r.c)).sort((x, y) => x.name.localeCompare(y.name));
     const none = extras.qrArms[NO_QR];
     return area === "all" && shows(none) ? [...rows, { id: NO_QR, name: "Not from a QR code", ids: [NO_QR], c: none }] : rows;
   }, [extras, coords, view, windowed, area]);
@@ -558,40 +574,40 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
   const drill = (c: Agg) => view === "provider" ? <ProviderRows instance={instance} coordId={c.id} from={scope.from} to={scope.to} loc={c.c?.posts} /> : <SeekerRows instance={instance} coordId={c.id} filters={filters} from={scope.from} to={scope.to} source={scope.source} fc={c.c?.seekers.fields} />;
   const needle = find.trim().toLowerCase();
   const hit = (name: string) => name.toLowerCase().includes(needle);
-  const shownOrgs = needle ? orgs.map(o => hit(o.name) ? o : { ...o, coords: o.coords.filter(c => hit(c.name)) }).filter(o => hit(o.name) || o.coords.length) : orgs;
+  // `single` is decided before the search, so an organisation narrowed down to one coordinator still opens like an organisation.
+  const shownOrgs = orgs.map(o => ({ ...o, single: o.coords.length === 1, coords: !needle || hit(o.name) ? o.coords : o.coords.filter(c => hit(c.name)) })).filter(o => o.coords.length);
   const shownCoords = needle ? coords.filter(c => hit(c.name)) : coords;
   // District level: each UP district, then the organisations working there (only their coordinators in that district), then those coordinators.
-  const byDistrict = [...UP_DISTRICT_NAMES, OTHER_UP].map(name => {
-    const orgsHere = shownOrgs.map(o => {
-      const coordsHere = o.coords.filter(c => districtOfCoord(c, o.name, coordDistricts) === name);
-      const ids = coordsHere.map(c => c.id);
-      return { id: `d:${name}|${o.id}`, name: o.name, ids, c: extras ? sumArms(ids.map(id => extras.arms[id])) : undefined, coords: coordsHere };
-    }).filter(o => o.coords.length > 0);
-    const ids = orgsHere.flatMap(o => o.ids);
-    return { id: `d:${name}`, name: name === OTHER_UP ? "Other UP" : name, ids, c: extras ? sumArms(ids.map(id => extras.arms[id])) : undefined, orgs: orgsHere };
-  }).filter(d => d.orgs.length > 0);
-  type Entry = { key: string; a: Agg; depth: number; openId: string; drillOf?: Agg; flat?: boolean };
+  const sumOf = (ids: string[]) => extras ? sumArms(ids.map(id => extras.arms[id])) : undefined;
+  const byDistrict = level === "district" ? districtTree(orgs, (c, orgName) => districtOfCoord(c, orgName, coordDistricts), [...UP_DISTRICT_NAMES.map((d): [string, string] => [d, d]), [OTHER_UP, "Other UP"]], needle)
+    .map(d => ({ ...d, c: sumOf(d.ids), orgs: d.orgs.map(o => ({ ...o, c: sumOf(o.ids) })) })) : [];
+  /** `only`: the District filter value a District row's "Show only" action picks. */
+  type Entry = { key: string; a: Agg; depth: number; openId: string; drillOf?: Agg; flat?: boolean; only?: Area };
   const entries: Entry[] = level === "qr"
     ? qrRows.filter(r => !needle || hit(r.name)).map(r => ({ key: r.id, a: r, depth: 0, openId: r.id, flat: true }))
     : level === "org"
-    ? shownOrgs.flatMap((o): Entry[] => o.coords.length === 1 && o.coords[0]
+    ? shownOrgs.flatMap((o): Entry[] => o.single && o.coords[0]
       ? [{ key: o.id, a: { ...o, name: `${o.name} · ${o.coords[0].name}` }, depth: 0, openId: o.coords[0].id, drillOf: o.coords[0] }]
       : [{ key: o.id, a: o, depth: 0, openId: o.id }, ...(open.has(o.id) || (!!needle && !hit(o.name)) ? o.coords.map(c => ({ key: c.id, a: c, depth: 1, openId: c.id, drillOf: c })) : [])])
     : level === "district"
     ? byDistrict.flatMap((d): Entry[] => {
-      if (!(open.has(d.id) || needle)) return [{ key: d.id, a: d, depth: 0, openId: d.id }];
-      return [{ key: d.id, a: d, depth: 0, openId: d.id }, ...d.orgs.flatMap((o): Entry[] => o.coords.length === 1 && o.coords[0]
+      const row: Entry = { key: d.id, a: d, depth: 0, openId: d.id, only: d.key };
+      if (!(open.has(d.id) || d.open)) return [row];
+      // A one-coordinator organisation is one row, unless the search narrowed a bigger one down to one.
+      return [row, ...d.orgs.flatMap((o): Entry[] => o.ids.length === 1 && o.coords[0]
         ? [{ key: o.id, a: { ...o, name: `${o.name} · ${o.coords[0].name}` }, depth: 1, openId: `${d.id}|${o.coords[0].id}`, drillOf: o.coords[0] }]
-        : [{ key: o.id, a: o, depth: 1, openId: o.id }, ...(open.has(o.id) || (!!needle && !hit(o.name)) ? o.coords.map(c => ({ key: `${o.id}|${c.id}`, a: c, depth: 2, openId: `${d.id}|${c.id}`, drillOf: c })) : [])])];
+        : [{ key: o.id, a: o, depth: 1, openId: o.id }, ...(open.has(o.id) || o.open ? o.coords.map(c => ({ key: `${o.id}|${c.id}`, a: c, depth: 2, openId: `${d.id}|${c.id}`, drillOf: c })) : [])])];
     })
     : shownCoords.map(c => ({ key: c.id, a: c, depth: 0, openId: c.id, drillOf: c }));
   if (level !== "qr" && unlinked && (!needle || hit(unlinked.name))) entries.push({ key: UNATTRIBUTED, a: unlinked, depth: 0, openId: UNATTRIBUTED, flat: true });
   // Not while the first read of counts is in flight, when QR rows are still empty.
   const noEntries = entries.length === 0 && !extrasQ.isPending;
+  const findLabel = level === "qr" ? "Find a QR code or coordinator" : level === "district" ? "Find a district, organisation or coordinator" : level === "coord" ? "Find a coordinator" : "Find an organisation or coordinator";
+  const emptyText = needle ? `Nothing matches “${find.trim()}”.` : `Nothing to show for ${areaLabel} · ${periodLabel}.`;
   const activeCount = Number(!!needle) + Number(filters.time !== "last_15_days" && (filters.time !== "custom" || !!custom.from || !!custom.to)) + Number(view === "seeker" && source !== "all") + Number(area !== "all") ;
   return <TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError}><QrFieldsCtx.Provider value={extras?.qrFields}><section className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-2xl font-bold sm:text-3xl">{title}</h1><p className="text-sm text-muted-foreground">{areaLabel} · {fmt(orgs.length)} organisations in this scope</p></div>
+      <div><h1 className="text-2xl font-bold sm:text-3xl">{title}</h1><p className="text-sm text-muted-foreground">{areaLabel} · {periodLabel} · {fmt(orgs.length)} organisations</p></div>
       <div className="flex items-center gap-3"><Freshness updatedAt={extrasQ.dataUpdatedAt ? new Date(extrasQ.dataUpdatedAt).toISOString() : null} error={live.refreshError} /><Button variant="outline" size="sm" onClick={() => { live.refresh(); freshNext.current = true; void extrasQ.refetch(); }} disabled={extrasQ.isFetching}><RefreshCw className={cn("mr-2 h-4 w-4", extrasQ.isFetching && "animate-spin")} />Refresh</Button></div>
     </div>
 
@@ -606,9 +622,9 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
       </div>
       <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
         {instance === "UP" ? <FilterMenu label="District" value={area} options={areaOptions} onValueChange={setArea} /> : <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1 text-xs font-medium"><MapPin className="h-3.5 w-3.5" />{district}</span>}
-        <FilterMenu label="Group by" value={level} options={[...(instance === "UP" ? [["district", "District"] as [Level, string]] : []), ["org", "Organisation"], ["coord", "Coordinator"], ["qr", "QR code"]]} onValueChange={setLevel} active={false} />
+        <FilterMenu label="Group by" value={level} options={[...(districtOk ? [["district", "District"] as [Level, string]] : []), ["org", "Organisation"], ["coord", "Coordinator"], ["qr", "QR code"]]} onValueChange={setLevel} active={false} />
         {view === "seeker" && <FilterMenu label="Source" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Self sign-up"]]} onValueChange={setSource} />}
-        <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder="Find an organisation or coordinator" aria-label="Find an organisation or coordinator" className="h-9 w-full pl-7 text-xs sm:w-64" /></label>
+        <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder={findLabel} aria-label={findLabel} className="h-9 w-full pl-7 text-xs sm:w-64" /></label>
         <span className="flex-1" />
         {activeCount > 0 && <Button variant="ghost" className="inline-flex h-auto items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs text-muted-foreground hover:border-border hover:bg-transparent hover:text-foreground" onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); }}><X className="h-3 w-3" />{activeCount} active · Clear</Button>}
       </div>
@@ -616,14 +632,14 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
 
     <div className={cn("space-y-6", extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
     {view === "provider" ? <>
-      <Funnel label="MSME funnel" period={periodLabel} steps={[
+      <Funnel label={`MSME funnel · ${areaLabel}`} period={periodLabel} steps={[
         { label: "New MSMEs", value: E?.joined ?? null, help: HELP.providers, note: "Each business counted once" },
         { label: "Posted a live job", value: E?.withLiveJob ?? null, help: HELP.providerActive, note: E ? `${E.joined ? Math.round(E.withLiveJob / E.joined * 100) : 0}% of new MSMEs · ${fmt(E.joined - E.withLiveJob)} have no live job yet` : undefined },
         { label: "Live postings", value: E?.livePosts ?? null, help: HELP.providerPosts, note: E?.withLiveJob ? `${(E.livePosts / E.withLiveJob).toFixed(1)} per MSME with a live job` : undefined },
         { label: "Live vacancies", value: E?.openings ?? null, help: HELP.employerOpenings, note: E?.livePosts ? `${(E.openings / E.livePosts).toFixed(1)} people wanted per posting` : undefined },
       ]} footnote={E && P && (P.periodMsmes !== E.withLiveJob || P.periodLive !== E.livePosts || P.periodOpenings !== E.openings) ? `Counting MSMEs that joined earlier too, ${fmt(P.periodMsmes)} MSMEs have ${fmt(P.periodLive)} live postings created in this period, with ${fmt(P.periodOpenings)} vacancies.` : undefined} />
     </> : <>
-      <Funnel label="Seeker funnel" period={periodLabel} steps={[
+      <Funnel label={`Seeker funnel · ${areaLabel}`} period={periodLabel} steps={[
         { label: "Unique seekers joined", value: T?.signedUp ?? null, help: HELP.seekers, note: "Each person counted once" },
         { label: "Created a profile", value: T?.started ?? null, help: HELP.people, note: T ? `${T.signedUp ? Math.round(T.started / T.signedUp * 100) : 0}% of seekers joined · ${fmt(T.signedUp - T.started)} have no profile yet` : undefined },
         { label: "Live profiles", value: T?.live ?? null, help: HELP.live, note: T ? `${fmt(T.started - T.live)} still in draft (not published)` : undefined },
@@ -633,10 +649,10 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
     {extrasQ.isError && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{extras ? "Couldn't refresh; showing earlier numbers" : "Couldn't load the counts"}{extrasQ.error instanceof Error ? `: ${extrasQ.error.message}` : ""}. Use Refresh to try again.</p>}
 
     <div className={cn("space-y-2 md:hidden", extrasQ.isFetching && "opacity-60 transition-opacity")}>
-      {entries.map(e => <MobileCard key={e.key} a={e.a} depth={e.depth} open={open.has(e.openId)} onToggle={() => toggle(e.openId)} view={view} expandable={!e.flat}>
+      {entries.map(e => <MobileCard key={e.key} a={e.a} depth={e.depth} open={open.has(e.openId)} onToggle={() => toggle(e.openId)} view={view} expandable={!e.flat} onOnly={e.only ? () => setArea(e.only!) : undefined}>
         {e.drillOf && open.has(e.openId) && <div className="overflow-x-auto border-t"><table className="w-full text-sm"><tbody>{drill(e.drillOf)}</tbody></table></div>}
       </MobileCard>)}
-      {noEntries && <p className="rounded-xl border bg-card px-3 py-6 text-center text-sm text-muted-foreground">No organisations or coordinators match.</p>}
+      {noEntries && <p className="rounded-xl border bg-card px-3 py-6 text-center text-sm text-muted-foreground">{emptyText}</p>}
     </div>
     <div className={cn("hidden overflow-auto rounded-xl border bg-card md:block", extrasQ.isFetching && "opacity-60 transition-opacity")}>
       <table className="w-full text-sm">
@@ -651,13 +667,13 @@ export function UnifiedBluedots({ district, readOnly: _readOnly = false, title =
         </thead>
         <tbody>
           {entries.map(e => <Fragment key={e.key}>
-            <AggRow a={e.a} depth={e.depth} open={open.has(e.openId)} onToggle={() => toggle(e.openId)} view={view} expandable={!e.flat} />
+            <AggRow a={e.a} depth={e.depth} open={open.has(e.openId)} onToggle={() => toggle(e.openId)} view={view} expandable={!e.flat} onOnly={e.only ? () => setArea(e.only!) : undefined} />
             {e.drillOf && open.has(e.openId) && drill(e.drillOf)}
           </Fragment>)}
-          {noEntries && <tr><td colSpan={view === "provider" ? 8 : 7} className="px-3 py-6 text-center text-muted-foreground">No organisations or coordinators match.</td></tr>}
+          {noEntries && <tr><td colSpan={view === "provider" ? 8 : 7} className="px-3 py-6 text-center text-muted-foreground">{emptyText}</td></tr>}
         </tbody>
       </table>
     </div>
-    <p className="text-xs text-muted-foreground">Numbers are live for the chosen period, and the rows add up to the cards. {level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link.${area === "all" ? "" : " People who joined without a QR link are in the cards but have no row here."}` : "Open a row to see its QR codes and people."}</p>
+    <p className="text-xs text-muted-foreground">Numbers are live for {areaLabel} · {periodLabel}, and the rows add up to the cards. {level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link.${area === "all" ? "" : " People who joined without a QR link are in the cards but have no row here."}` : level === "district" ? "Open a district to see its organisations, then their coordinators, QR codes and people." : "Open a row to see its QR codes and people."}{instance === "UP" && area !== "all" ? " People and MSMEs not linked to an organisation have no district, so they count only under All UP." : ""}</p>
   </section></QrFieldsCtx.Provider></FailedCtx.Provider></TooltipProvider>;
 }

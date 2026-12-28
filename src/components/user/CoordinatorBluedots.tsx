@@ -15,6 +15,8 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const CAP = 500;
 
 const fmtN = (n: number) => n.toLocaleString("en-IN");
+// Same names as the district page (UnifiedBluedots): seekers and MSMEs.
+const VIEW_LABEL = { all: "Participants", seeker: "Seekers", provider: "MSMEs" } as const;
 const pctOf = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0);
 
 const LIFECYCLE: { key: string; label: string; desc: string; icon: typeof Users; tint: string; icon_c: string; num_c: string }[] = [
@@ -28,11 +30,12 @@ export function CoordinatorBluedots({ coordName, district }: { coordName: string
   const instance = instanceOf(district) ?? "UP";
   const [view, setView] = useState<"all" | "seeker" | "provider">("all");
   const liveQ = useLiveRollup(instance, undefined, coordName);
-  const arm = liveQ.orgs[0]?.coordinators.find(c => c.id === coordName);
+  // The server already narrows the read to this login's own arm; match by id, else take the one arm it returned.
+  const arm = liveQ.orgs[0]?.coordinators.find(c => c.id === coordName) ?? liveQ.orgs[0]?.coordinators[0];
   const stats = arm ? nodeFor(arm, view) : null;
   const realTotal = stats?.dots ?? 0;
-  const typeLabel = view === "provider" ? "Providers" : view === "seeker" ? "Seekers" : "Participants";
-  const membersQ = useLiveMembers(instance, undefined, coordName, view, !!arm);
+  const typeLabel = VIEW_LABEL[view];
+  const membersQ = useLiveMembers(instance, undefined, arm?.id, view, !!arm);
   const dots = membersQ.data ?? [];
   const [search, setSearch] = useState("");
   const [lcFilter, setLcFilter] = useState("all");
@@ -62,13 +65,13 @@ export function CoordinatorBluedots({ coordName, district }: { coordName: string
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-3"><h1 className="text-3xl font-bold tracking-tight">My Blue Dots</h1><Badge variant="secondary" className="bg-brand-soft text-brand">{arm?.typeLabel ?? "Unit"} · {instance}</Badge></div>
+          <div className="flex flex-wrap items-center gap-3"><h1 className="text-3xl font-bold tracking-tight">My Blue Dots</h1><Badge variant="secondary" className="bg-brand-soft text-brand"><span className="break-all">{arm.name}</span> · {arm.typeLabel ?? "Unit"} · {instance}</Badge></div>
         </div>
         <div className="flex items-center gap-2">
           <div role="group" aria-label="Participant type" className="inline-flex rounded-lg bg-muted p-1">
             {(["all", "seeker", "provider"] as const).map((v) => (
               <Button variant="ghost" size="sm" key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v}
-                className={cn("rounded-md px-3 py-1 text-xs font-medium capitalize transition-colors", view === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{v}</Button>
+                className={cn("rounded-md px-3 py-1 text-xs font-medium transition-colors", view === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{v === "all" ? "All" : VIEW_LABEL[v]}</Button>
             ))}
           </div>
           

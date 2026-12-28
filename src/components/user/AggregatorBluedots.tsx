@@ -17,6 +17,8 @@ const AV = ["bg-muted text-muted-foreground"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const fmtN = (n: number) => n.toLocaleString("en-IN");
+// Same names as the district page (UnifiedBluedots): seekers and MSMEs.
+const VIEW_LABEL = { all: "Participants", seeker: "Seekers", provider: "MSMEs" } as const;
 const pctOf = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0);
 
 type Coord = LiveNode;
@@ -44,7 +46,7 @@ export function AggregatorBluedots({ orgName, district }: { orgName: string; dis
   const liveOrg = liveQ.orgs[0] ?? null;
   const liveStats = liveOrg ? nodeFor(liveOrg, view) : null;
   const realTotal = liveStats?.dots ?? 0;
-  const typeLabel = view === "provider" ? "Providers" : view === "seeker" ? "Seekers" : "Participants";
+  const typeLabel = VIEW_LABEL[view];
   const coords = useMemo(() => liveOrg?.coordinators.map(c => nodeFor(c, view)) ?? [], [liveOrg, view]);
   const [drillId, setDrillId] = useState<string | null>(null);
   const drill = coords.find(c => c.id === drillId) ?? null;
@@ -97,7 +99,7 @@ export function AggregatorBluedots({ orgName, district }: { orgName: string; dis
           <div role="group" aria-label="Participant type" className="inline-flex rounded-lg bg-muted p-1">
             {(["all", "seeker", "provider"] as const).map((v) => (
               <Button variant="ghost" size="sm" key={v} type="button" onClick={() => { setView(v); setSort({ key: "dots", dir: "desc" }); }} aria-pressed={view === v}
-                className={cn("rounded-md px-3 py-1 text-xs font-medium capitalize transition-colors", view === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{v}</Button>
+                className={cn("rounded-md px-3 py-1 text-xs font-medium transition-colors", view === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{v === "all" ? "All" : VIEW_LABEL[v]}</Button>
             ))}
           </div>
         </div>
@@ -143,7 +145,7 @@ export function AggregatorBluedots({ orgName, district }: { orgName: string; dis
       <div>
         <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Coverage</div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <MetricTile label="Coordinators" value={fmtN(coverage.count)} caption={`With ${typeLabel.toLowerCase()}`} Icon={Layers} />
+          <MetricTile label="Coordinators" value={fmtN(coverage.count)} caption={`With ${view === "provider" ? "MSMEs" : typeLabel.toLowerCase()}`} Icon={Layers} />
           <MetricTile label="Avg Blue Dots / Coordinator" value={fmtN(coverage.average)} caption="Per unit with participants" Icon={Users} />
           <MetricTile label="Applied" value={`${pctOf(liveStats?.applied ?? 0, realTotal)}%`} caption={`${fmtN(liveStats?.applied ?? 0)} with submissions`} Icon={Send} />
         </div>
@@ -178,7 +180,7 @@ export function AggregatorBluedots({ orgName, district }: { orgName: string; dis
                   <td className="px-3 py-2.5">
                     <span className="flex items-center gap-2">
                       <span className="h-1.5 w-1.5 rounded-full bg-brand/60" />
-                      <span className={cn(c.quiet ? "text-amber-600 dark:text-amber-400 font-medium" : "text-foreground font-medium")}>{c.name}</span>
+                      <button type="button" onClick={(e) => { e.stopPropagation(); setDrill(c); }} className={cn("text-left font-medium hover:underline", c.quiet ? "text-amber-600 dark:text-amber-400" : "text-foreground")}>{c.name}</button>
                       {c.quiet && <span className="text-[11px] text-amber-600 dark:text-amber-400">· 0 new</span>}
                       <span className="text-[11px] text-muted-foreground underline decoration-dotted">dots</span>
                     </span>
