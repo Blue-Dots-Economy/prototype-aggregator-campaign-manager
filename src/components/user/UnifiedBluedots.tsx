@@ -176,7 +176,7 @@ export function customRange(from: string, to: string): { from: string | null; to
   const start = from ? Date.parse(`${from}T00:00:00+05:30`) : NaN, end = to ? Date.parse(`${to}T00:00:00+05:30`) + 86_400_000 : NaN;
   return { from: Number.isFinite(start) ? new Date(start).toISOString() : null, to: Number.isFinite(end) ? new Date(end).toISOString() : null };
 }
-/** "1 Dec to 5 Dec 2026" for a custom period, en-IN style like the By area view. */
+/** "1 Dec to 5 Dec 2026" for a custom period, en-IN style. */
 export function customLabel(from: string, to: string): string {
   if (from && to && from > to) [from, to] = [to, from];
   return from && to ? fmtWindow({ from, to }) : from ? `from ${fmtDay(from)}` : to ? `until ${fmtDay(to)}` : "All time";

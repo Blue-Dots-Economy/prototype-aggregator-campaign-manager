@@ -9,7 +9,7 @@ describe("custom period (By organisation)", () => {
     expect(customRange("2026-12-05", "2026-12-01")).toEqual(want);
     expect(customRange("2026-12-01", "")).toEqual({ from: want.from, to: null });
   });
-  it("labels the period like the By area view", () => {
+  it("labels a custom period in en-IN style", () => {
     expect(customLabel("2026-12-05", "2026-12-01")).toBe("1 Dec to 5 Dec 2026");
     expect(customLabel("2026-12-01", "")).toBe("from 1 Dec 2026");
     expect(customLabel("", "2026-12-05")).toBe("until 5 Dec 2026");
