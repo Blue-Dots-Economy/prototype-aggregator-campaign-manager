@@ -54,7 +54,8 @@ export function postLoginPath(
   if (typeof redirect !== "string" || !redirect.startsWith("/") || redirect.startsWith("//") || redirect.includes("\\")) return landing;
   // The redirect may carry a ?query; access rules look at the path only.
   const path = redirect.split(/[?#]/)[0];
-  if (path === "/login" || path === "/auth/callback" || path === "/coordinator-login") return landing;
+  // A bare "/" is just the site address, not a deep link: open the landing page (My Bluedots) instead of Campaign Overview.
+  if (path === "/" || path === "/login" || path === "/auth/callback" || path === "/coordinator-login") return landing;
   // Same rule as AuthGate in __root.tsx.
   const isAtlas = path === "/atlas" || path.startsWith("/atlas/");
   const allowed = isAtlas

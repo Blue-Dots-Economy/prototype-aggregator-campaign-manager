@@ -62,6 +62,10 @@ describe("postLoginPath", () => {
     expect(postLoginPath(user, "/settings?x=1")).toBe("/");
     expect(postLoginPath(admin, "/login?next=/settings")).toBe("/user-level-analysis");
   });
+  it("treats the bare site address as no deep link", () => {
+    expect(postLoginPath(admin, "/")).toBe("/user-level-analysis");
+    expect(postLoginPath({ role: "jfc" as const, email: "j@x.org", district: "Ghaziabad" }, "/")).toBe("/user-level-analysis");
+  });
   it("keeps pilot-only routes from non-pilot logins", () => expect(postLoginPath(admin, "/results")).toBe("/user-level-analysis"));
   it("keeps the Results pilot login on pilot routes", () => {
     const pilot = { role: "admin" as const, email: "gaurav.khandelwal@ekstepplus.org" };

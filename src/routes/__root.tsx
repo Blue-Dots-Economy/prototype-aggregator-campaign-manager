@@ -7,7 +7,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -156,8 +156,16 @@ function AuthGate({ children }: { children: ReactNode }) {
   const isAtlas = pathname === "/atlas" || pathname.startsWith("/atlas/");
   const allowed = isPublic || isLogin || (isAtlas ? canAccessAtlas(role, session?.email) : isResultsPilot(session?.email) ? !!role && isResultsPilotRoute(pathname) : isResultsPilotRoute(pathname) ? false : canAccess(role, pathname, session?.district));
 
+  // Opening the site address ("/") lands on the login's landing page (My Bluedots); later clicks on Campaign Overview stay there.
+  const entry = useRef(true);
   useEffect(() => {
     if (!hydrated) return;
+    const first = entry.current;
+    entry.current = false;
+    if (first && isAuthenticated && session && pathname === "/" && !searchStr) {
+      const landing = landingFor(role, session.district, session.email);
+      if (landing !== "/") { navigate({ to: landing, replace: true }); return; }
+    }
     // Keep the deep link so sign-in can return to it (internal paths only).
     if (!isAuthenticated && !isLogin && !isPublic) navigate({ to: "/login", search: pathname.startsWith("/") && !pathname.startsWith("//") ? { redirect: pathname + (searchStr ?? "") } : {} });
     // The sign-in page navigates itself once its reveal circle covers the screen.
