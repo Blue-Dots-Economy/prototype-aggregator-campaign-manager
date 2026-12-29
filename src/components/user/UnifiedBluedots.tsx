@@ -15,7 +15,7 @@ import { fetchScopedSeekers, fetchCoordinatorQrs, fetchProviderFieldCompletion, 
 import { fetchDistrictExtras, type Metric } from "@/lib/district-extras.functions";
 import { upDistrictOf, UP_DISTRICT_NAMES, NO_QR, UNATTRIBUTED, sumArms, type ArmCounts, type ArmSeekers, type QrFields } from "@/lib/district-extras.model";
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
-import { AboutNumbers, AttentionCard, DEFINE, Headline, NumButton, SectionCard, SectionError, Tip, TopJobsCard, TrendCard, ZonesCard, type OpenNumber } from "./BluedotsSections";
+import { AboutNumbers, AttentionCard, DEFINE, Headline, NumButton, SectionError, Tip, TopJobsCard, TrendCard, ZonesCard, type OpenNumber } from "./BluedotsSections";
 import { NumberDrawer, type DrawerSpec } from "./BluedotsDrawer";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -446,24 +446,6 @@ function Group({ span, label }: { span: number; label: string }) {
 function Head({ label, help }: { label: string; help: string }) {
   return <th scope="col" className="px-3 py-2 text-right font-medium tabular-nums"><span className="inline-flex items-center gap-1">{label}<Tip text={help} /></span></th>;
 }
-type Step = { label: string; value: number | null; help: string; note?: string };
-const FUNNEL_TONES = ["bg-primary/20", "bg-primary/15", "bg-primary/10", "bg-primary/[0.06]"];
-// Chevron segments on wide screens: every step but the first has a notch on its left, every step but the last a point on its right.
-const CHEVRON = "md:[clip-path:polygon(0_0,calc(100%-16px)_0,100%_50%,calc(100%-16px)_100%,0_100%,16px_50%)]";
-const CHEVRON_FIRST = "md:[clip-path:polygon(0_0,calc(100%-16px)_0,100%_50%,calc(100%-16px)_100%,0_100%)]";
-const CHEVRON_LAST = "md:[clip-path:polygon(0_0,100%_0,100%_100%,0_100%,16px_50%)]";
-/** Horizontal funnel, steps left to right; each step says how it follows from the one before. */
-function Funnel({ steps }: { steps: Step[] }) {
-  const failed = useContext(FailedCtx);
-  return <ol className="flex flex-col gap-1 p-3 md:flex-row md:gap-0">
-    {steps.map((st, i) => <li key={st.label} className={cn("min-w-0 flex-1 rounded-lg px-4 py-3 md:rounded-none md:py-4", i > 0 && "md:-ml-2 md:pl-8", i < steps.length - 1 && "md:pr-8", FUNNEL_TONES[i] ?? FUNNEL_TONES[FUNNEL_TONES.length - 1], steps.length === 1 ? "" : i === 0 ? CHEVRON_FIRST : i === steps.length - 1 ? CHEVRON_LAST : CHEVRON)}>
-      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">{st.label}<Tip text={st.help} /></div>
-      <div className="mt-1 text-3xl font-bold tabular-nums">{st.value === null ? (failed ? "—" : "…") : fmt(st.value)}</div>
-      {st.note && <div className="mt-1.5 text-[11px] leading-snug text-muted-foreground tabular-nums">{st.note}</div>}
-    </li>)}
-  </ol>;
-}
-const pctOf = (n: number, d: number) => d ? Math.round(n / d * 100) : 0;
 
 const SOURCES = ["all", "voice", "qr", "bulk", "self"] as const;
 type Tab = "summary" | "breakdown" | "insights";
@@ -611,7 +593,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   const periodLabel = filters.time === "custom" ? customLabel(custom.from, custom.to) : PERIODS.find(([k]) => k === filters.time)?.[1] ?? "";
   const areaLabel = instance === "UP" ? areaOptions.find(([k]) => k === area)?.[1] ?? area : district;
   const scopeLabel = scopeKind === "district" ? areaLabel : [scopeName, area !== "all" ? areaLabel : null].filter(Boolean).join(" · ");
-  const T = total?.seekers, E = total?.employers, P = total?.posts, F = T?.fields;
+  const P = total?.posts;
   const refreshAll = () => { live.refresh(); freshNext.current = true; void extrasQ.refetch(); if (prevWin) void prevQ.refetch(); };
   // The drawer: the whole page (the District filter's coordinators when one is picked), or one table row.
   const pageIds = area === "all" ? null : areaCoords.map(c => c.id);
@@ -717,12 +699,12 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
       <TabsList className="h-auto w-full justify-start sm:w-auto">
         <TabsTrigger value="summary" className="min-h-11 flex-1 px-4 text-sm sm:flex-none md:min-h-9">Summary</TabsTrigger>
         <TabsTrigger value="breakdown" className="min-h-11 flex-1 px-4 text-sm sm:flex-none md:min-h-9">Breakdown</TabsTrigger>
-        <TabsTrigger value="insights" className="min-h-11 flex-1 px-4 text-sm sm:flex-none md:min-h-9">Insights</TabsTrigger>
+        <TabsTrigger value="insights" className="min-h-11 flex-1 px-4 text-sm sm:flex-none md:min-h-9">More</TabsTrigger>
       </TabsList>
       <TabsContent value="summary" className={cn("mt-0 space-y-6", extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
         <Headline total={total} prev={prevTotal} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" ? extras?.arms[UNATTRIBUTED] : undefined} failed={extrasQ.isError && !extras} onOpen={openPage} />
         {leave.big && !!extras?.bigLeftOut && <p className="text-xs text-muted-foreground">{fmt(extras.bigLeftOut)} big employers left out, with their people's job posts.</p>}
-        <AboutNumbers />
+        <AttentionCard quiet={quiet} quietQrs={quietQrs} top={top} days={prevWin?.days ?? null} loading={extrasQ.isPending || (!!prevWin && prevQ.isPending) || live.loading} onPick={pick} />
       </TabsContent>
       <TabsContent value="breakdown" className="mt-0">
       <div ref={tableRef} className="scroll-mt-4 space-y-3">
@@ -764,41 +746,12 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
       </div>
       </TabsContent>
       <TabsContent value="insights" className={cn("mt-0 space-y-6", extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
-        <SectionCard title={<span className="inline-flex flex-wrap items-center gap-2">How far they got <span className="text-xs font-normal text-muted-foreground">{scopeLabel} · {periodLabel}</span></span>} aside={<Seg value={view} options={[["seeker", "Seekers"], ["provider", "MSMEs"]]} onChange={setView} size="lg" label="Show seekers or MSMEs" />}>
-          {view === "seeker" ? <div className="grid md:grid-cols-[3fr_2fr] md:divide-x">
-            <Funnel steps={[
-              { label: "Signed up", value: T?.signedUp ?? null, help: DEFINE.signedUp, note: "Each person counted once" },
-              { label: "Started a profile", value: T?.started ?? null, help: DEFINE.started, note: T ? `${pctOf(T.started, T.signedUp)}% of signed up` : undefined },
-              { label: "Live", value: T?.live ?? null, help: DEFINE.live, note: T ? `${pctOf(T.live, T.signedUp)}% of signed up` : undefined },
-              { label: "Applied", value: T?.applied ?? null, help: DEFINE.applied, note: T ? `${pctOf(T.applied, T.signedUp)}% of signed up` : undefined },
-            ]} />
-            {F && F.total > 0 ? <FieldCompletionPanel fc={F} /> : <p className="px-4 py-6 text-center text-xs text-muted-foreground">{F ? "No live profiles in this period, so no completeness to show." : "…"}</p>}
-          </div> : <div className="grid md:grid-cols-2 md:divide-x">
-            <div>
-              <p className="px-4 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">MSMEs who joined in the period</p>
-              <Funnel steps={[
-                { label: "MSMEs joined", value: E?.joined ?? null, help: DEFINE.joined, note: "Each business counted once" },
-                { label: "With a live job", value: E?.withLiveJob ?? null, help: DEFINE.withLiveJob, note: E ? `${pctOf(E.withLiveJob, E.joined)}% of joined` : undefined },
-              ]} />
-            </div>
-            <div>
-              <p className="px-4 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Jobs posted in the period</p>
-              <Funnel steps={[
-                { label: "Live jobs posted", value: P?.periodLive ?? null, help: DEFINE.periodLive, note: P ? `by ${fmt(P.periodMsmes)} MSMEs` : undefined },
-                { label: "Open positions", value: P?.periodOpenings ?? null, help: DEFINE.periodOpenings, note: P?.periodLive ? `${(P.periodOpenings / P.periodLive).toFixed(1)} per job` : undefined },
-                { label: "With a real location", value: P?.periodLocated ?? null, help: DEFINE.periodLocated, note: P ? `${pctOf(P.periodLocated, P.periodLive)}% of live jobs` : undefined },
-              ]} />
-            </div>
-          </div>}
-        </SectionCard>
-        <div className="grid gap-4 lg:grid-cols-3">
-          <TrendCard trend={extras?.trend} loading={extrasQ.isPending} error={extrasQ.isError} retry={refreshAll} className="lg:col-span-2" />
-          <AttentionCard quiet={quiet} quietQrs={quietQrs} top={top} days={prevWin?.days ?? null} loading={extrasQ.isPending || (!!prevWin && prevQ.isPending) || live.loading} onPick={pick} />
-        </div>
+        <TrendCard trend={extras?.trend} loading={extrasQ.isPending} error={extrasQ.isError} retry={refreshAll} />
         <div className={cn("grid gap-4", instance === "UP" && extras?.zones && (area === "all" || area === "Ghaziabad") && "lg:grid-cols-2")}>
           <TopJobsCard data={extras?.topJobs} loading={extrasQ.isPending} error={extrasQ.isError} retry={refreshAll} periodLabel={periodLabel} note={area !== "all" ? `Covers everyone on this page, not only ${areaLabel}.` : undefined} />
           {instance === "UP" && extras?.zones && (area === "all" || area === "Ghaziabad") && <ZonesCard zones={extras.zones} />}
         </div>
+        <AboutNumbers />
       </TabsContent>
     </Tabs>
     <NumberDrawer spec={drawer} onClose={() => setDrawer(null)} instance={instance} scope={scope} leave={leave} names={drawerNames} areaLabel={scopeLabel} periodLabel={periodLabel} />
