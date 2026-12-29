@@ -5,7 +5,7 @@ import { CalendarDays, ChevronDown, ChevronRight, Copy, LoaderCircle, MapPin, Re
 import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -532,6 +532,10 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   useEffect(() => { try { setMore(window.localStorage.getItem("bluedots_more_details") === "1"); } catch { /* ignore */ } }, []);
   const toggleMore = (on: boolean) => { setMore(on); try { window.localStorage.setItem("bluedots_more_details", on ? "1" : "0"); } catch { /* ignore */ } };
   const [drawer, setDrawer] = useState<DrawerSpec | null>(null);
+  // "More insights": trend, needs attention, top jobs and zones, closed by default, remembered in this browser.
+  const [insights, setInsights] = useState(false);
+  useEffect(() => { try { setInsights(window.localStorage.getItem("bluedots_insights") === "1"); } catch { /* ignore */ } }, []);
+  const toggleInsights = () => setInsights(o => { try { window.localStorage.setItem("bluedots_insights", o ? "0" : "1"); } catch { /* ignore */ } return !o; });
   const [find, setFind] = useState("");
   const tableRef = useRef<HTMLDivElement>(null);
   const currentIstDate = useCurrentIstDate();
@@ -694,9 +698,14 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
       {filters.time === "custom" && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Input type="date" aria-label="From date" value={custom.from} max={custom.to || undefined} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} className="h-9 w-36 text-xs" />to<Input type="date" aria-label="To date" value={custom.to} min={custom.from || undefined} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} className="h-9 w-36 text-xs" /></span>}
       {scopeKind !== "coordinator" && (instance === "UP" ? <FilterMenu label="District" value={area} options={areaOptions} onValueChange={setArea} /> : <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1 text-xs font-medium"><MapPin className="h-3.5 w-3.5" />{district}</span>)}
       <FilterMenu label="Seeker source" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Self sign-up"]]} onValueChange={setSource} />
-      {([["big", "Leave out big employers (100+ openings in total)", DEFINE.bigEmployers], ["jobstack", "Leave out Feb 2026 JobStack load", DEFINE.jobstack]] as const).map(([k, label, help]) => <label key={k} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 px-1 text-xs md:min-h-0">
-        <Checkbox checked={leave[k]} onCheckedChange={v => setLeave(l => ({ ...l, [k]: v === true }))} />{label}<Tip text={help} />
-      </label>)}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><Button variant="outline" size="sm" className={cn("h-11 text-xs md:h-9", (leave.big || leave.jobstack) && "border-primary text-primary")}>More filters{leave.big || leave.jobstack ? ` (${Number(leave.big) + Number(leave.jobstack)})` : ""}<ChevronDown className="ml-1 h-3.5 w-3.5" /></Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="max-w-xs">
+          {([["big", "Leave out big employers (100+ openings)", DEFINE.bigEmployers], ["jobstack", "Leave out Feb 2026 JobStack load", DEFINE.jobstack]] as const).map(([k, label, help]) => <DropdownMenuCheckboxItem key={k} checked={leave[k]} onCheckedChange={v => setLeave(l => ({ ...l, [k]: v === true }))} onSelect={e => e.preventDefault()} className="flex-col items-start gap-0.5">
+            <span className="text-sm">{label}</span><span className="text-[11px] text-muted-foreground">{help}</span>
+          </DropdownMenuCheckboxItem>)}
+        </DropdownMenuContent>
+      </DropdownMenu>
       <span className="flex-1" />
       {activeCount > 0 && <Button variant="ghost" className="inline-flex h-auto min-h-11 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground md:min-h-0" onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); setLeave({ big: false, jobstack: false }); }}><X className="h-3 w-3" />Clear filters ({activeCount})</Button>}
     </div>
@@ -706,11 +715,6 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     <div className={cn("space-y-6", extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
       <Headline total={total} prev={prevTotal} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" ? extras?.arms[UNATTRIBUTED] : undefined} failed={extrasQ.isError && !extras} onOpen={openPage} />
       {leave.big && !!extras?.bigLeftOut && <p className="-mt-4 text-xs text-muted-foreground">{fmt(extras.bigLeftOut)} big employers left out, with their people's job posts.</p>}
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <TrendCard trend={extras?.trend} loading={extrasQ.isPending} error={extrasQ.isError} retry={refreshAll} className="lg:col-span-2" />
-        <AttentionCard quiet={quiet} quietQrs={quietQrs} top={top} days={prevWin?.days ?? null} loading={extrasQ.isPending || (!!prevWin && prevQ.isPending) || live.loading} onPick={pick} />
-      </div>
 
       <SectionCard title={<span className="inline-flex flex-wrap items-center gap-2">How far they got <span className="text-xs font-normal text-muted-foreground">{scopeLabel} · {periodLabel}</span></span>} aside={<Seg value={view} options={[["seeker", "Seekers"], ["provider", "MSMEs"]]} onChange={setView} size="lg" label="Show seekers or MSMEs" />}>
         {view === "seeker" ? <div className="grid md:grid-cols-[3fr_2fr] md:divide-x">
@@ -740,10 +744,22 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
         </div>}
       </SectionCard>
 
-      <div className={cn("grid gap-4", instance === "UP" && extras?.zones && (area === "all" || area === "Ghaziabad") && "lg:grid-cols-2")}>
-        <TopJobsCard data={extras?.topJobs} loading={extrasQ.isPending} error={extrasQ.isError} retry={refreshAll} periodLabel={periodLabel} note={area !== "all" ? `Covers everyone on this page, not only ${areaLabel}.` : undefined} />
-        {instance === "UP" && extras?.zones && (area === "all" || area === "Ghaziabad") && <ZonesCard zones={extras.zones} />}
-      </div>
+      <section className="rounded-xl border bg-card">
+        <button type="button" onClick={toggleInsights} aria-expanded={insights} className="flex min-h-11 w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-sm font-semibold">
+          <span>More insights <span className="font-normal text-muted-foreground">· trend, who needs attention, top jobs{instance === "UP" ? ", Ghaziabad zones" : ""}</span></span>
+          <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", insights && "rotate-180")} />
+        </button>
+        {insights && <div className="space-y-4 border-t p-4">
+          <div className="grid gap-4 lg:grid-cols-3">
+            <TrendCard trend={extras?.trend} loading={extrasQ.isPending} error={extrasQ.isError} retry={refreshAll} className="lg:col-span-2" />
+            <AttentionCard quiet={quiet} quietQrs={quietQrs} top={top} days={prevWin?.days ?? null} loading={extrasQ.isPending || (!!prevWin && prevQ.isPending) || live.loading} onPick={pick} />
+          </div>
+          <div className={cn("grid gap-4", instance === "UP" && extras?.zones && (area === "all" || area === "Ghaziabad") && "lg:grid-cols-2")}>
+            <TopJobsCard data={extras?.topJobs} loading={extrasQ.isPending} error={extrasQ.isError} retry={refreshAll} periodLabel={periodLabel} note={area !== "all" ? `Covers everyone on this page, not only ${areaLabel}.` : undefined} />
+            {instance === "UP" && extras?.zones && (area === "all" || area === "Ghaziabad") && <ZonesCard zones={extras.zones} />}
+          </div>
+        </div>}
+      </section>
     </div>
 
     <div ref={tableRef} className="scroll-mt-4 space-y-3">
