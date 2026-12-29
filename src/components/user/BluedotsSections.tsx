@@ -1,12 +1,10 @@
-// Sections of My Blue Dots above the breakdown table: headline, trend, needs attention, and the notes on what each number means.
-import { useEffect, useState, type ReactNode } from "react";
-import { Bar, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from "recharts";
-import { ChevronDown, Info } from "lucide-react";
-import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
+// Sections of My Blue Dots: the cards, top jobs and Ghaziabad zones, and the definitions behind every number.
+import { useState, type ReactNode } from "react";
+import { Info } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import type { ArmCounts, Trend } from "@/lib/district-extras.model";
+import type { ArmCounts } from "@/lib/district-extras.model";
 import type { Metric, RoleRow, ZoneRow } from "@/lib/district-extras.functions";
 import { deltaText } from "./bluedots-metrics";
 
@@ -62,112 +60,36 @@ export function NumButton({ n, metric, title, onOpen, className, compact }: { n:
   if (!onOpen || !metric) return <span className={className} title={text !== fmt(n) ? fmt(n) : undefined}>{text}</span>;
   return <button type="button" onClick={() => onOpen(metric, title, n)} title={text !== fmt(n) ? `${fmt(n)}: what this number is made of` : "What this number is made of"} className={cn("rounded tabular-nums underline decoration-dotted decoration-muted-foreground/50 underline-offset-4 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}>{text}</button>;
 }
-function FigureTile({ f, days, failed, onOpen }: { f: Figure; days: number | null; failed: boolean; onOpen?: OpenNumber }) {
-  return <div className="min-w-0 px-4 py-3">
-    <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">{f.label}<Tip text={f.help} /></div>
-    <div className={cn("mt-1 text-3xl font-bold tabular-nums", f.tone)}>{f.value === undefined ? (failed ? "—" : <Skeleton className="h-8 w-20" />) : <NumButton n={f.value} metric={f.metric} title={f.label} onOpen={onOpen} compact />}</div>
-    <div className="mt-1 min-h-4 text-[11px] text-muted-foreground tabular-nums">{f.value !== undefined && f.prev !== undefined && days ? deltaText(f.value, f.prev, days) : null}</div>
-  </div>;
-}
 
 /** Section 1: what we have, how much of it is live, and the change against the window before. */
-export function Headline({ total, prev, days, unlinked, failed, onOpen }: { total?: ArmCounts; prev?: ArmCounts; days: number | null; unlinked?: ArmCounts; failed: boolean; onOpen?: OpenNumber }) {
+/** Parth's cards: one tab at a time. The first card is the key number; red call lists sit under the card they belong to. */
+export function Headline({ total, prev, days, unlinked, failed, onOpen, view }: { total?: ArmCounts; prev?: ArmCounts; days: number | null; unlinked?: ArmCounts; failed: boolean; onOpen?: OpenNumber; view: "seeker" | "provider" }) {
   const s = total?.seekers, e = total?.employers, p = total?.posts;
   const ps = prev?.seekers, pe = prev?.employers, pp = prev?.posts;
-  const seekers: Figure[] = [
-    { label: "Live Blue Dots", help: DEFINE.live, value: s?.live, prev: ps?.live, tone: "text-emerald-600 dark:text-emerald-400", metric: "live" },
-    { label: "Drafts", help: DEFINE.drafts, value: s && s.started - s.live, prev: ps && ps.started - ps.live, metric: "drafts" },
-    { label: "Applied", help: DEFINE.applied, value: s?.applied, prev: ps?.applied, metric: "applied" },
-  ];
-  const msmes: Figure[] = [
-    { label: "MSMEs joined", help: DEFINE.joined, value: e?.joined, prev: pe?.joined, metric: "msmes" },
-    { label: "Live jobs posted", help: DEFINE.periodLive, value: p?.periodLive, prev: pp?.periodLive, tone: "text-blue-600 dark:text-blue-400", metric: "posts" },
-    { label: "Open positions", help: DEFINE.periodOpenings, value: p?.periodOpenings, prev: pp?.periodOpenings },
-  ];
-  const group = (title: string, sub: ReactNode, figs: Figure[], foot?: ReactNode) => <div className="rounded-xl border bg-card">
-    <div className="flex items-baseline justify-between gap-2 border-b px-4 py-2"><h2 className="text-sm font-semibold">{title}</h2><span className="text-[11px] text-muted-foreground">{sub}</span></div>
-    <div className="grid grid-cols-1 divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0">{figs.map(f => <FigureTile key={f.label} f={f} days={days} failed={failed} onOpen={onOpen} />)}</div>
-    {foot && <div className="flex flex-wrap gap-x-5 gap-y-1 border-t px-4 py-2 text-xs">{foot}</div>}
-  </div>;
   // Red call lists: the people and MSMEs a coordinator should phone this week.
-  const call = (n: number, text: string, metric: Metric) => n > 0 && <span className="text-red-600 dark:text-red-400">{fmt(n)} {text} · {onOpen ? <button type="button" onClick={() => onOpen(metric, `${text[0].toUpperCase()}${text.slice(1)}`, n)} className="min-h-11 font-medium underline underline-offset-4 md:min-h-0">Call list</button> : "call them"}</span>;
-  const seekerFoot = s && <>
-    <span className="text-muted-foreground"><span className="font-medium text-foreground tabular-nums">{fmt(s.usable)}</span> with a usable profile<Tip text={DEFINE.usable} /></span>
-    {call(s.signedUp - s.usable, "have no usable profile", "noUsable")}
-  </>;
-  const msmeFoot = e && call(e.joined - e.withLiveJob, "have no live job", "noLiveJob");
+  const call = (n: number, text: string, metric: Metric) => n > 0 && (onOpen
+    ? <button type="button" onClick={() => onOpen(metric, `${text[0].toUpperCase()}${text.slice(1)}`, n)} className="mt-1 min-h-11 text-left text-xs font-semibold text-red-600 underline-offset-4 hover:underline dark:text-red-400 md:min-h-0">{fmt(n)} {text} · Call list</button>
+    : <p className="mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{fmt(n)} {text}</p>);
+  const cards: (Figure & { key?: boolean; foot?: ReactNode })[] = view === "provider" ? [
+    { label: "Vacancies", help: DEFINE.periodOpenings, value: p?.periodOpenings, prev: pp?.periodOpenings, key: true },
+    { label: "Job posts", help: DEFINE.periodLive, value: p?.periodLive, prev: pp?.periodLive, metric: "posts" },
+    { label: "MSMEs joined", help: DEFINE.joined, value: e?.joined, prev: pe?.joined, metric: "msmes", foot: e && call(e.joined - e.withLiveJob, "have no live job", "noLiveJob") },
+  ] : [
+    { label: "Live profiles", help: DEFINE.live, value: s?.live, prev: ps?.live, metric: "live", key: true, foot: s && <p className="mt-1 text-xs text-muted-foreground"><span className="font-medium text-foreground tabular-nums">{fmt(s.usable)}</span> with a usable profile<Tip text={DEFINE.usable} /></p> },
+    { label: "Job seekers joined", help: DEFINE.signedUp, value: s?.signedUp, prev: ps?.signedUp, metric: "seekers", foot: s && call(s.signedUp - s.usable, "have no usable profile", "noUsable") },
+  ];
   const u = unlinked && (unlinked.seekers.signedUp || unlinked.employers.joined) ? unlinked : null;
   return <div className="space-y-2">
-    <div className="grid gap-4 lg:grid-cols-2">
-      {group("Seekers", s ? <>of <NumButton n={s.signedUp} metric="seekers" title="Signed up" onOpen={onOpen} /> who signed up</> : "who signed up in the period", seekers, seekerFoot)}
-      {group("MSMEs and jobs", "in the period", msmes, msmeFoot)}
+    <div className={cn("grid gap-3", cards.length === 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2")}>
+      {cards.map(f => <div key={f.label} className={cn("min-w-0 rounded-xl border px-4 py-3", f.key ? "border-primary/30 bg-primary/5" : "bg-card")}>
+        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">{f.label}<Tip text={f.help} /></div>
+        <div className={cn("mt-1 text-3xl font-bold tabular-nums", f.key && "text-primary")}>{f.value === undefined ? (failed ? "—" : <Skeleton className="h-8 w-20" />) : <NumButton n={f.value} metric={f.metric} title={f.label} onOpen={onOpen} compact />}</div>
+        {f.value !== undefined && f.prev !== undefined && days ? <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">{deltaText(f.value, f.prev, days)}</p> : null}
+        {f.foot}
+      </div>)}
     </div>
-    {u && <p className="text-xs text-muted-foreground">Includes {fmt(u.seekers.signedUp)} people and {fmt(u.employers.joined)} MSMEs not linked to an organisation.</p>}
+    {u && <p className="text-xs text-muted-foreground">Includes {fmt(view === "provider" ? u.employers.joined : u.seekers.signedUp)} {view === "provider" ? "MSMEs" : "people"} not linked to an organisation.</p>}
   </div>;
-}
-
-const TREND_CONFIG = {
-  live: { label: "Live", color: "var(--chart-1)" },
-  draft: { label: "Draft", color: "var(--chart-2)" },
-  other: { label: "No profile yet", color: "var(--muted-foreground)" },
-  msmes: { label: "MSMEs joined", color: "var(--chart-3)" },
-} satisfies ChartConfig;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const tick = (key: string, unit: Trend["unit"]) => { const [y, m, d] = key.split("-").map(Number); return unit === "month" ? `${MONTHS[m - 1]} ${String(y).slice(2)}` : `${d} ${MONTHS[m - 1]}`; };
-function useReducedMotion() {
-  const [reduce, setReduce] = useState(false);
-  useEffect(() => { setReduce(window.matchMedia("(prefers-reduced-motion: reduce)").matches); }, []);
-  return reduce;
-}
-
-/** Section 2: sign-ups per day, week or month, split by where each person's profile is now, plus new MSMEs. */
-export function TrendCard({ trend, loading, error, retry, className }: { trend?: Trend; loading: boolean; error: boolean; retry: () => void; className?: string }) {
-  const reduce = useReducedMotion();
-  const unit = trend?.unit ?? "day";
-  const empty = !!trend && trend.points.every(p => !p.live && !p.draft && !p.other && !p.msmes);
-  return <SectionCard className={className} title={`Sign-ups per ${unit}`} aside={<span className="text-[11px] text-muted-foreground">bar height = people signed up</span>}>
-    {loading && !trend ? <div className="p-4"><Skeleton className="h-56 w-full" /></div>
-      : error && !trend ? <SectionError text="Couldn't load the trend." retry={retry} />
-      : empty || !trend ? <p className="px-4 py-16 text-center text-sm text-muted-foreground">No sign-ups in this period.</p>
-      : <ChartContainer config={TREND_CONFIG} className="aspect-auto h-64 w-full px-2 pt-3">
-        <ComposedChart data={trend.points} margin={{ left: 0, right: 8, top: 4 }} accessibilityLayer>
-          <CartesianGrid vertical={false} />
-          <XAxis dataKey="key" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} tickFormatter={k => tick(String(k), unit)} />
-          <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={36} />
-          <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, items) => { const k = String(items?.[0]?.payload?.key ?? ""); return unit === "week" ? `Week of ${tick(k, unit)}` : tick(k, unit); }} />} />
-          <ChartLegend content={<ChartLegendContent />} />
-          <Bar dataKey="live" stackId="s" fill="var(--color-live)" isAnimationActive={!reduce} />
-          <Bar dataKey="draft" stackId="s" fill="var(--color-draft)" isAnimationActive={!reduce} />
-          <Bar dataKey="other" stackId="s" fill="var(--color-other)" fillOpacity={0.35} radius={[3, 3, 0, 0]} isAnimationActive={!reduce} />
-          <Line dataKey="msmes" type="monotone" stroke="var(--color-msmes)" strokeWidth={2} dot={false} isAnimationActive={!reduce} />
-        </ComposedChart>
-      </ChartContainer>}
-  </SectionCard>;
-}
-
-type Pick = { id: string; name: string };
-/** Section 2b: facts that call for a follow-up. Each row opens itself in the breakdown. */
-export function AttentionCard({ quiet, quietQrs, top, days, loading, onPick }: { quiet: (Pick & { before: number })[]; quietQrs: (Pick & { before: number })[]; top: (Pick & { live: number })[]; days: number | null; loading: boolean; onPick: (id: string, kind: "coord" | "qr") => void }) {
-  const row = (p: Pick, note: string, kind: "coord" | "qr") => <li key={p.id}>
-    <button type="button" onClick={() => onPick(p.id, kind)} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted/50 md:min-h-0">
-      <span className="min-w-0 truncate" title={p.name}>{p.name}</span><span className="shrink-0 text-xs text-muted-foreground tabular-nums">{note}</span>
-    </button>
-  </li>;
-  const block = (title: string, items: ReactNode[], none: string) => <div className="space-y-1">
-    <h3 className="px-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
-    {items.length ? <ul>{items.slice(0, 5)}</ul> : <p className="px-2 text-xs text-muted-foreground">{none}</p>}
-  </div>;
-  const window = days === 1 ? "the day before" : days ? `the ${days} days before` : null;
-  return <SectionCard title="Needs attention">
-    {loading ? <div className="space-y-2 p-4"><Skeleton className="h-5 w-full" /><Skeleton className="h-5 w-4/5" /><Skeleton className="h-5 w-3/5" /></div>
-      : <div className="space-y-4 p-2 py-3">
-        {window ? <>
-          {block("Coordinators who brought no one", quiet.map(q => row(q, `${fmt(q.before)} in ${window}`, "coord")), `Every coordinator active in ${window} brought someone this period.`)}
-          {block("QR codes with no sign-ups", quietQrs.map(q => row(q, `${fmt(q.before)} in ${window}`, "qr")), `Every QR code used in ${window} brought someone this period.`)}
-        </> : <p className="px-2 text-xs text-muted-foreground">Pick a period shorter than a year to compare with the window before.</p>}
-        {block("Most live Blue Dots", top.map(t => row(t, `${fmt(t.live)} live`, "coord")), "No live Blue Dots in this period.")}
-      </div>}
-  </SectionCard>;
 }
 
 /** Top roles: what employers need against what job seekers want, in the period or open today. */
@@ -210,32 +132,3 @@ export function ZonesCard({ zones }: { zones: ZoneRow[] }) {
   </SectionCard>;
 }
 
-/** Section 5: what each figure means and the known limits of the data. */
-export function AboutNumbers() {
-  const [open, setOpen] = useState(false);
-  const defs: [string, string][] = [
-    ["Signed up", DEFINE.signedUp], ["Started a profile", DEFINE.started], ["Live / Live Blue Dots", DEFINE.live], ["Drafts", DEFINE.drafts], ["Applied", DEFINE.applied], ["Live %", DEFINE.livePct],
-    ["MSMEs joined", DEFINE.joined], ["With a live job", DEFINE.withLiveJob], ["Live jobs posted", DEFINE.periodLive], ["Open positions", DEFINE.periodOpenings], ["With a real location", DEFINE.periodLocated], ["Profile completeness", DEFINE.fields],
-    ["Usable profile", DEFINE.usable], ["Open today", DEFINE.openToday], ["Minimum schema", DEFINE.minSchema], ["Big employers", DEFINE.bigEmployers], ["Feb 2026 JobStack load", DEFINE.jobstack],
-  ];
-  return <section className="rounded-xl border bg-card">
-    <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="flex min-h-11 w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-sm font-semibold">
-      About these numbers<ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-180")} />
-    </button>
-    {open && <div className="grid gap-6 border-t px-4 py-4 text-xs leading-relaxed md:grid-cols-2">
-      <dl className="space-y-2">{defs.map(([k, v]) => <div key={k}><dt className="font-semibold">{k}</dt><dd className="text-muted-foreground">{v}</dd></div>)}</dl>
-      <div className="space-y-2 text-muted-foreground">
-        <p className="font-semibold text-foreground">Known limits</p>
-        <ul className="list-disc space-y-1.5 pl-4">
-          <li>Most older accounts were migrated from the earlier app or bulk-uploaded, so their sign-up date is the upload date.</li>
-          <li>About half of profiles have no real location yet, so area-based numbers undercount.</li>
-          <li>Profile completeness counts profiles, not people.</li>
-          <li>Applications show interest only. Most have no outcome recorded, so this page does not count hires.</li>
-          <li>Dates and periods are in IST. The comparison uses the window of the same length just before the period.</li>
-          <li>"Read" is when the dashboard last read the tables (shared for 2 minutes), not when the source was last updated.</li>
-          <li>Click any underlined number to see the records behind it. Job seeker names and mobiles are never shown.</li>
-        </ul>
-      </div>
-    </div>}
-  </section>;
-}
