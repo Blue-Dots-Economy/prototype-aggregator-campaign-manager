@@ -67,8 +67,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/auth/context";
 import { UnifiedBluedots } from "@/components/user/UnifiedBluedots";
-import { AggregatorBluedots } from "@/components/user/AggregatorBluedots";
-import { CoordinatorBluedots } from "@/components/user/CoordinatorBluedots";
 import { useNavigate } from "@tanstack/react-router";
 
 const ADMIN_DISTRICTS = ["Ghaziabad", "Hubli-Dharwad"] as const;
@@ -131,13 +129,13 @@ function UserLevelAnalysis() {
   const { session } = useAuth();
   if (session?.role === "admin") return <AdminBluedots />;
   if (session?.role === "owner" && session.district) {
-    return <AggregatorBluedots orgName={session.nodeName ?? "Your organisation"} district={session.district} />;
+    return <UnifiedBluedots district={session.district} scopeKind="owner" scopeName={session.nodeName ?? "Your organisation"} />;
   }
   if (session?.role === "coordinator" && session.district) {
-    return <CoordinatorBluedots coordName={session.nodeName ?? "My list"} district={session.district} />;
+    return <UnifiedBluedots district={session.district} scopeKind="coordinator" scopeName={session.nodeName ?? "Your QR codes"} />;
   }
   if ((session?.role === "jfc" || session?.role === "jfc_readonly" || session?.role === "hhh" || session?.role === "samadhan" || session?.role === "user") && session.district) {
-    return <UnifiedBluedots district={session.district} readOnly={session.role !== "jfc"} jfcArea={session.role === "jfc"} />;
+    return <UnifiedBluedots district={session.district} jfcArea={session.role === "jfc"} />;
   }
   // Only district-wide roles can read the live list; without a district the server refuses it.
   if (session && session.role !== "ecosystem" && !session.district) {
@@ -154,14 +152,13 @@ function AdminBluedots() {
   const d = Route.useSearch({ select: s => s.d });
   const navigate = useNavigate({ from: "/user-level-analysis" });
   const selected: AdminDistrict = d ?? (/hubli|dharwad|karnataka|^ka$/i.test(session?.district ?? "") ? "Hubli-Dharwad" : "Ghaziabad");
-  return <div className="space-y-4">
-    <div className="w-48"><Select value={selected} onValueChange={v => void navigate({ search: { d: v as AdminDistrict }, replace: true })}>
-      <SelectTrigger aria-label="District"><SelectValue /></SelectTrigger>
-      <SelectContent><SelectItem value="Ghaziabad">Ghaziabad</SelectItem><SelectItem value="Hubli-Dharwad">Hubli-Dharwad</SelectItem></SelectContent>
-    </Select></div>
-    {/* key: a fresh view per district, so filters from the other district never empty it */}
-    <UnifiedBluedots key={selected} district={selected} />
-  </div>;
+  // The State picker sits first in the page's toolbar and keeps the ?d= link.
+  const stateMenu = <Select value={selected} onValueChange={v => void navigate({ search: { d: v as AdminDistrict }, replace: true })}>
+    <SelectTrigger aria-label="State" className="h-11 w-auto gap-2 text-[13px] md:h-9"><span className="text-xs text-muted-foreground">State</span><SelectValue /></SelectTrigger>
+    <SelectContent><SelectItem value="Ghaziabad">Uttar Pradesh</SelectItem><SelectItem value="Hubli-Dharwad">Karnataka (Hubli-Dharwad)</SelectItem></SelectContent>
+  </Select>;
+  // key: a fresh view per state, so filters from the other state never empty it.
+  return <UnifiedBluedots key={selected} district={selected} stateMenu={stateMenu} />;
 }
 
 function LiveBluedots() {

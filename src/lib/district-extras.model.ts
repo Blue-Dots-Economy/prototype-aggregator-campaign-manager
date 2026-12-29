@@ -13,6 +13,8 @@ export type ArmSeekers = {
 export type ArmEmployers = { joined: number; new7d: number; withLiveJob: number; livePosts: number; openings: number };
 /** Job posts open right now, whatever the period; `periodLive`/`periodOpenings` are the live ones created in the period. */
 export type CoordPostings = { live: number; draft: number; openings: number; periodLive: number; periodOpenings: number; msmes: number; periodMsmes: number;
+  /** Live posts created in the period that carry a real location (not the default geo). */
+  periodLocated: number;
   /** All postings of the arm's MSMEs (any status, any date) and how many have a real location, for the Location bar. */
   total: number; located: number };
 export type ArmCounts = { seekers: ArmSeekers; employers: ArmEmployers; posts: CoordPostings };
@@ -71,7 +73,7 @@ export const NO_QR = "no-qr";
 export const emptyArm = (): ArmCounts => ({
   seekers: { signedUp: 0, started: 0, live: 0, applied: 0, new7d: 0, active: 0, atRisk: 0, inactive: 0, fields: emptyV2Fields() },
   employers: { joined: 0, new7d: 0, withLiveJob: 0, livePosts: 0, openings: 0 },
-  posts: { live: 0, draft: 0, openings: 0, periodLive: 0, periodOpenings: 0, msmes: 0, periodMsmes: 0, total: 0, located: 0 },
+  posts: { live: 0, draft: 0, openings: 0, periodLive: 0, periodOpenings: 0, msmes: 0, periodMsmes: 0, periodLocated: 0, total: 0, located: 0 },
 });
 
 /** Adds arms together; used for organisation rows and district totals so every level sums the same way. */
@@ -149,10 +151,48 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
     arm.posts.periodLive++;
     if (!periodLive.has(j.created_by)) { periodLive.add(j.created_by); arm.posts.periodMsmes++; }
     arm.posts.periodOpenings += openings;
+    if (j.is_default_geo === false) arm.posts.periodLocated++;
     listings++;
     vacancies += openings;
   }
   return { arms, listings, vacancies };
+}
+
+/** New seekers (split by where their profile is now) and new MSMEs per IST day, week or month of the period. */
+export type TrendPoint = { key: string; live: number; draft: number; other: number; msmes: number };
+export type Trend = { unit: "day" | "week" | "month"; points: TrendPoint[] };
+const IST = 5.5 * 3_600_000;
+const istKey = (t: number) => new Date(t + IST).toISOString().slice(0, 10);
+/** Start (UTC ms) of the IST bucket holding `t`. Weeks start on Monday. */
+function bucketStart(t: number, unit: Trend["unit"]): number {
+  const d = new Date(t + IST);
+  const day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), unit === "month" ? 1 : d.getUTCDate());
+  return (unit === "week" ? day - ((d.getUTCDay() + 6) % 7) * DAY : day) - IST;
+}
+const nextBucket = (t: number, unit: Trend["unit"]) => {
+  if (unit !== "month") return t + (unit === "week" ? 7 : 1) * DAY;
+  const d = new Date(t + IST);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - IST;
+};
+/** Same cohort rules as `districtExtras` (arm must be known, date and source in scope), so the bars add up to Signed up and MSMEs joined. */
+export function extrasTrend(users: ExtrasUser[], profiles: ExtrasProfile[], providers: ExtrasProvider[], armIds: Set<string>, scope: Scope, now = Date.now()): Trend {
+  const known = (orgId: string | null) => armIds.has(armKey(orgId)) || armKey(orgId) === UNATTRIBUTED;
+  const seekers = users.filter(u => known(u.onboarded_by_org_id) && v2DateInScope(u.created_at, scope) && (!scope.source || sourceOf(u.onboarded_via) === scope.source) && (!scope.qr || u.onboarded_source_id === scope.qr));
+  const msmes = providers.filter(p => known(p.onboarded_by_org_id) && v2DateInScope(p.created_at ?? null, scope) && (!scope.qr || p.onboarded_source_id === scope.qr));
+  const times = [...seekers.map(u => Date.parse(u.created_at)), ...msmes.map(p => Date.parse(p.created_at ?? ""))].filter(Number.isFinite);
+  const start = scope.from ? Date.parse(scope.from) : times.length ? times.reduce((a, b) => Math.min(a, b)) : now;
+  const end = scope.to ? Date.parse(scope.to) : now;
+  const span = end - start;
+  const unit: Trend["unit"] = span <= 31 * DAY ? "day" : span <= 366 * DAY ? "week" : "month";
+  const points = new Map<string, TrendPoint>();
+  for (let t = bucketStart(start, unit); t < end; t = nextBucket(t, unit)) points.set(istKey(t), { key: istKey(t), live: 0, draft: 0, other: 0, msmes: 0 });
+  const at = (t: number) => { const k = istKey(bucketStart(t, unit)); let p = points.get(k); if (!p) { p = { key: k, live: 0, draft: 0, other: 0, msmes: 0 }; points.set(k, p); } return p; };
+  const status = new Map<string, "live" | "draft">();
+  for (const p of profiles) if (p.lifecycle_status === "live") status.set(p.created_by, "live"); else if (p.lifecycle_status === "draft" && !status.has(p.created_by)) status.set(p.created_by, "draft");
+  // A row with an unreadable date counts in the totals (no date scope) but has no bar to sit in.
+  for (const u of seekers) { const t = Date.parse(u.created_at); if (Number.isFinite(t)) at(t)[status.get(u.id) ?? "other"]++; }
+  for (const p of msmes) { const t = Date.parse(p.created_at ?? ""); if (Number.isFinite(t)) at(t).msmes++; }
+  return { unit, points: [...points.values()].sort((a, b) => a.key.localeCompare(b.key)) };
 }
 
 /** Per QR link, all time: the field completion of what it brought, seekers' live profiles and MSMEs' postings. */

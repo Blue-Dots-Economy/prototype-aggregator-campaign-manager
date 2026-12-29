@@ -3,7 +3,7 @@ import { rpcRollupRows } from "./rollup.server";
 import { rollupFromCounts, resolveAggregator, type ArmCounts } from "./rollup.model";
 import { readAll } from "./bluedots-v2.server";
 import { loadCoordinatorQrs } from "./scoped-seekers.server";
-import { coordinatorDistricts, districtExtras, isJfcAreaPlace, upDistrictOf, NO_QR, qrFieldStats, type DistrictExtras, type DistrictQr, type QrFields, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
+import { coordinatorDistricts, districtExtras, extrasTrend, isJfcAreaPlace, upDistrictOf, NO_QR, qrFieldStats, type DistrictExtras, type DistrictQr, type QrFields, type Trend, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
 
 // shortcut: QR names are cached per district for 10 minutes, so a QR created meanwhile shows its raw title until then.
 const QR_TTL = 10 * 60_000;
@@ -96,8 +96,11 @@ export async function jfcAreaCoords(instance: string): Promise<Set<string>> {
   return out;
 }
 
-export async function loadDistrictExtras(instance: string, scope: { from?: string | null; to?: string | null; source?: string | null; qr?: string | null }, area?: string[] | null, fresh = false): Promise<DistrictExtras & { qrs: DistrictQr[]; qrArms: DistrictExtras["arms"]; qrFields: Record<string, QrFields>; coordDistricts: Record<string, string> }> {
+export type LoadedExtras = DistrictExtras & { qrs: DistrictQr[]; qrArms: DistrictExtras["arms"]; qrFields: Record<string, QrFields>; coordDistricts: Record<string, string>; trend: Trend; readAt: number };
+export async function loadDistrictExtras(instance: string, scope: { from?: string | null; to?: string | null; source?: string | null; qr?: string | null }, area?: string[] | null, fresh = false): Promise<LoadedExtras> {
   const raw = await loadRaw(instance, fresh);
+  // When the shared table read started: the page's "Read HH:MM" time.
+  const readAt = rawCache.get(instance)?.at ?? Date.now();
   if (raw.arms.error) throw new Error("Couldn't load district hierarchy");
   // An area-limited login (JFC in UP) counts only people, employers and QR codes of its own coordinators.
   const allowed = area ? new Set(area) : null;
@@ -113,14 +116,13 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
   const coordDistricts = coordinatorDistricts(links, new Map([...locDistrict].filter(([c]) => inArea(c))));
   const qrs = links.map(l => ({ id: l.link_id, title: titles.get(l.link_id) ?? ((l.title ?? l.name ?? "").trim() || "Untitled QR"), coordinatorId: l.coordinator_org_id }));
   const qrArms = districtExtras(users, profiles, applies, postings, providers, [...qrs.map(q => q.id), NO_QR], scope, undefined, "qr").arms;
-  return { ...districtExtras(users, profiles, applies, postings, providers, coordIds, scope), qrs, qrArms, qrFields: qrFieldStats(users, profiles, postings, providers), coordDistricts };
+  const trend = extrasTrend(users, profiles, providers, new Set(coordIds), scope);
+  return { ...districtExtras(users, profiles, applies, postings, providers, coordIds, scope), qrs, qrArms, qrFields: qrFieldStats(users, profiles, postings, providers), coordDistricts, trend, readAt };
 }
-/** District per coordinator of one organisation (owner page). Only that organisation's coordinators and district names leave the server. */
-export async function ownerCoordDistricts(instance: string, orgId: string): Promise<Record<string, string>> {
+/** Coordinator arms of one organisation, for an owner login's extras area. */
+export async function ownerArms(instance: string, orgId: string): Promise<string[]> {
   const raw = await loadRaw(instance);
   if (raw.arms.error) throw new Error("Couldn't load district hierarchy");
   // Same resolution as the owner's rollup: an owner may be registered by organisation id or by one of its arm ids.
-  const mine = new Set(resolveAggregator(rollupFromCounts((raw.arms.data ?? []) as ArmCounts[]), orgId).flatMap(o => o.coordinators.map(c => c.id)));
-  const { locDistrict } = await qrNames(instance, [...new Set(raw.links.map(l => l.coordinator_org_id).filter((c): c is string => !!c))]);
-  return coordinatorDistricts(raw.links.filter(l => !!l.coordinator_org_id && mine.has(l.coordinator_org_id)), new Map([...locDistrict].filter(([c]) => mine.has(c))));
+  return resolveAggregator(rollupFromCounts((raw.arms.data ?? []) as ArmCounts[]), orgId).flatMap(o => o.coordinators.map(c => c.id));
 }

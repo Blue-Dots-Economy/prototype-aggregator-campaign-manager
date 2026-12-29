@@ -1,8 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
-import type { DistrictExtras, DistrictQr, QrFields } from "./district-extras.model";
+import type { LoadedExtras } from "./district-extras.server";
 export type { DistrictExtras } from "./district-extras.model";
+export type { LoadedExtras } from "./district-extras.server";
 
-/** District-wide counts for My Blue Dots. Same signed credential and registry scope as the rollup; district roles only. */
+/** Counts for My Blue Dots. Same signed credential and registry scope as the rollup: district roles read their district
+ *  (UP JFC: its area), an owner reads only its organisation's arms, a coordinator only its own arm. */
 export const fetchDistrictExtras = createServerFn({ method: "POST" })
   .inputValidator((d: { instance: string; from?: string | null; to?: string | null; source?: string | null; qr?: string | null; fresh?: boolean }) => {
     if (!["UP", "KA"].includes(d.instance)) throw new Error("Invalid scope");
@@ -11,27 +13,11 @@ export const fetchDistrictExtras = createServerFn({ method: "POST" })
     if (d.qr != null && (typeof d.qr !== "string" || !d.qr || d.qr.length > 150)) throw new Error("Invalid QR");
     return { instance: d.instance, from: d.from ?? null, to: d.to ?? null, source: d.source ?? null, qr: d.qr ?? null, fresh: d.fresh === true };
   })
-  .handler(async ({ data }): Promise<DistrictExtras & { qrs: DistrictQr[]; qrArms: DistrictExtras["arms"]; qrFields: Record<string, QrFields>; coordDistricts: Record<string, string> }> => {
+  .handler(async ({ data }): Promise<LoadedExtras> => {
     const { blueDotsScope } = await import("./blue-dots-auth.server");
     const scoped = await blueDotsScope({ instance: data.instance });
-    // Owner and coordinator logins are narrowed to their own arm; these counts are district-wide.
-    if (scoped.aggregatorId || scoped.coordinatorId) throw new Error("Unauthorized");
-    const { loadDistrictExtras } = await import("./district-extras.server");
-    return loadDistrictExtras(scoped.instance, data, scoped.areaCoords, data.fresh);
-  });
-
-/** District of each coordinator in the owner's own organisation, for the owner page's district breakdown.
- *  Owner logins are pinned to their own organisation by blueDotsScope; admins may name one. Every other role is refused. */
-export const fetchOwnerCoordDistricts = createServerFn({ method: "POST" })
-  .inputValidator((d: { instance: string; aggregatorId?: string | null }) => {
-    if (!["UP", "KA"].includes(d.instance)) throw new Error("Invalid scope");
-    if (d.aggregatorId != null && (typeof d.aggregatorId !== "string" || !d.aggregatorId || d.aggregatorId.length > 150)) throw new Error("Invalid organisation");
-    return { instance: d.instance, aggregatorId: d.aggregatorId ?? null };
-  })
-  .handler(async ({ data }): Promise<Record<string, string>> => {
-    const { blueDotsScope } = await import("./blue-dots-auth.server");
-    const scoped = await blueDotsScope({ instance: data.instance, aggregatorId: data.aggregatorId });
-    if (!scoped.aggregatorId || scoped.coordinatorId || scoped.areaCoords) throw new Error("Unauthorized");
-    const { ownerCoordDistricts } = await import("./district-extras.server");
-    return ownerCoordDistricts(scoped.instance, scoped.aggregatorId);
+    const { loadDistrictExtras, ownerArms } = await import("./district-extras.server");
+    // The area filter drops every other arm, the unattributed arm and other coordinators' QR codes.
+    const area = scoped.coordinatorId ? [scoped.coordinatorId] : scoped.aggregatorId ? await ownerArms(scoped.instance, scoped.aggregatorId) : scoped.areaCoords;
+    return loadDistrictExtras(scoped.instance, { from: data.from, to: data.to, source: data.source, qr: data.qr }, area, data.fresh);
   });
