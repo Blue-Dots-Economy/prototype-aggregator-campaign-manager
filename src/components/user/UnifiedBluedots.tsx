@@ -18,6 +18,7 @@ import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
 import { AboutNumbers, AttentionCard, DEFINE, Headline, NumButton, SectionCard, SectionError, Tip, TopJobsCard, TrendCard, ZonesCard, type OpenNumber } from "./BluedotsSections";
 import { NumberDrawer, type DrawerSpec } from "./BluedotsDrawer";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { previousWindow, toCsv, topLive, wentQuiet } from "./bluedots-metrics";
 import { instanceOf } from "@/lib/district-instance";
 import { fmtDay, fmtWindow } from "@/lib/district-dashboard.model";
@@ -465,7 +466,8 @@ function Funnel({ steps }: { steps: Step[] }) {
 const pctOf = (n: number, d: number) => d ? Math.round(n / d * 100) : 0;
 
 const SOURCES = ["all", "voice", "qr", "bulk", "self"] as const;
-type Saved = { time: Filters["time"]; custom: { from: string; to: string }; view: View; source: (typeof SOURCES)[number]; area: Area; group: Level | null; leave: { big: boolean; jobstack: boolean } };
+type Tab = "summary" | "breakdown" | "insights";
+type Saved = { tab: Tab; time: Filters["time"]; custom: { from: string; to: string }; view: View; source: (typeof SOURCES)[number]; area: Area; group: Level | null; leave: { big: boolean; jobstack: boolean } };
 const LEVELS: Level[] = ["district", "org", "coord", "qr"];
 // Period, view, source, district and Group by survive a refresh or Back in this tab (sessionStorage), per page and district.
 function readSaved(key: string): Partial<Saved> {
@@ -478,6 +480,7 @@ function readSaved(key: string): Partial<Saved> {
       source: SOURCES.includes(v.source as Saved["source"]) ? v.source : undefined,
       area: v.area === "all" || v.area === OTHER_UP || UP_DISTRICT_NAMES.includes(v.area as string) ? v.area : undefined,
       group: LEVELS.includes(v.group as Level) ? v.group : undefined,
+      tab: v.tab === "summary" || v.tab === "breakdown" || v.tab === "insights" ? v.tab : undefined,
       leave: v.leave ? { big: v.leave.big === true, jobstack: v.leave.jobstack === true } : undefined,
     };
   } catch { return {}; }
@@ -524,18 +527,15 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   const [view, setView] = useState<View>(saved.view ?? "seeker");
   const [source, setSource] = useState<Saved["source"]>(saved.source ?? "all");
   // Off by default so the figures match what the page always showed; on, they drop big employers or the Feb 2026 JobStack load.
+  const [tab, setTab] = useState<Tab>(saved.tab ?? "summary");
   const [leave, setLeave] = useState(saved.leave ?? { big: false, jobstack: false });
   useEffect(() => {
-    try { window.sessionStorage.setItem(storeKey, JSON.stringify({ time: filters.time, custom, view, source, area, group, leave } satisfies Saved)); } catch { /* ignore */ }
-  }, [storeKey, filters.time, custom, view, source, area, group, leave]);
+    try { window.sessionStorage.setItem(storeKey, JSON.stringify({ tab, time: filters.time, custom, view, source, area, group, leave } satisfies Saved)); } catch { /* ignore */ }
+  }, [storeKey, tab, filters.time, custom, view, source, area, group, leave]);
   const [more, setMore] = useState(false);
   useEffect(() => { try { setMore(window.localStorage.getItem("bluedots_more_details") === "1"); } catch { /* ignore */ } }, []);
   const toggleMore = (on: boolean) => { setMore(on); try { window.localStorage.setItem("bluedots_more_details", on ? "1" : "0"); } catch { /* ignore */ } };
   const [drawer, setDrawer] = useState<DrawerSpec | null>(null);
-  // "More insights": trend, needs attention, top jobs and zones, closed by default, remembered in this browser.
-  const [insights, setInsights] = useState(false);
-  useEffect(() => { try { setInsights(window.localStorage.getItem("bluedots_insights") === "1"); } catch { /* ignore */ } }, []);
-  const toggleInsights = () => setInsights(o => { try { window.localStorage.setItem("bluedots_insights", o ? "0" : "1"); } catch { /* ignore */ } return !o; });
   const [find, setFind] = useState("");
   const tableRef = useRef<HTMLDivElement>(null);
   const currentIstDate = useCurrentIstDate();
@@ -670,6 +670,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     setLevel(kind);
     setFind(name ?? "");
     if (kind === "coord") setOpen(new Set([id]));
+    setTab("breakdown");
     tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   const tableNote = live.isError || (!live.loading && !live.available)
@@ -712,95 +713,94 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
 
     {extrasQ.isError && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{extras ? "Couldn't refresh; showing earlier numbers" : "Couldn't load the counts"}{extrasQ.error instanceof Error ? `: ${extrasQ.error.message}` : ""}. <button type="button" className="font-medium underline" onClick={refreshAll}>Try again</button></p>}
 
-    <div className={cn("space-y-6", extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
-      <Headline total={total} prev={prevTotal} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" ? extras?.arms[UNATTRIBUTED] : undefined} failed={extrasQ.isError && !extras} onOpen={openPage} />
-      {leave.big && !!extras?.bigLeftOut && <p className="-mt-4 text-xs text-muted-foreground">{fmt(extras.bigLeftOut)} big employers left out, with their people's job posts.</p>}
-
-      <SectionCard title={<span className="inline-flex flex-wrap items-center gap-2">How far they got <span className="text-xs font-normal text-muted-foreground">{scopeLabel} · {periodLabel}</span></span>} aside={<Seg value={view} options={[["seeker", "Seekers"], ["provider", "MSMEs"]]} onChange={setView} size="lg" label="Show seekers or MSMEs" />}>
-        {view === "seeker" ? <div className="grid md:grid-cols-[3fr_2fr] md:divide-x">
-          <Funnel steps={[
-            { label: "Signed up", value: T?.signedUp ?? null, help: DEFINE.signedUp, note: "Each person counted once" },
-            { label: "Started a profile", value: T?.started ?? null, help: DEFINE.started, note: T ? `${pctOf(T.started, T.signedUp)}% of signed up` : undefined },
-            { label: "Live", value: T?.live ?? null, help: DEFINE.live, note: T ? `${pctOf(T.live, T.signedUp)}% of signed up` : undefined },
-            { label: "Applied", value: T?.applied ?? null, help: DEFINE.applied, note: T ? `${pctOf(T.applied, T.signedUp)}% of signed up` : undefined },
-          ]} />
-          {F && F.total > 0 ? <FieldCompletionPanel fc={F} /> : <p className="px-4 py-6 text-center text-xs text-muted-foreground">{F ? "No live profiles in this period, so no completeness to show." : "…"}</p>}
-        </div> : <div className="grid md:grid-cols-2 md:divide-x">
-          <div>
-            <p className="px-4 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">MSMEs who joined in the period</p>
-            <Funnel steps={[
-              { label: "MSMEs joined", value: E?.joined ?? null, help: DEFINE.joined, note: "Each business counted once" },
-              { label: "With a live job", value: E?.withLiveJob ?? null, help: DEFINE.withLiveJob, note: E ? `${pctOf(E.withLiveJob, E.joined)}% of joined` : undefined },
-            ]} />
+    <Tabs value={tab} onValueChange={v => setTab(v as Tab)} className="space-y-4">
+      <TabsList className="h-auto w-full justify-start sm:w-auto">
+        <TabsTrigger value="summary" className="min-h-11 flex-1 px-4 text-sm sm:flex-none md:min-h-9">Summary</TabsTrigger>
+        <TabsTrigger value="breakdown" className="min-h-11 flex-1 px-4 text-sm sm:flex-none md:min-h-9">Breakdown</TabsTrigger>
+        <TabsTrigger value="insights" className="min-h-11 flex-1 px-4 text-sm sm:flex-none md:min-h-9">Insights</TabsTrigger>
+      </TabsList>
+      <TabsContent value="summary" className={cn("mt-0 space-y-6", extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
+        <Headline total={total} prev={prevTotal} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" ? extras?.arms[UNATTRIBUTED] : undefined} failed={extrasQ.isError && !extras} onOpen={openPage} />
+        {leave.big && !!extras?.bigLeftOut && <p className="text-xs text-muted-foreground">{fmt(extras.bigLeftOut)} big employers left out, with their people's job posts.</p>}
+        <AboutNumbers />
+      </TabsContent>
+      <TabsContent value="breakdown" className="mt-0">
+      <div ref={tableRef} className="scroll-mt-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="mr-auto"><Seg value={view} options={[["seeker", "Seekers"], ["provider", "MSMEs"]]} onChange={setView} label="Show seekers or MSMEs" /></div>
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-xs md:min-h-0"><Checkbox checked={more} onCheckedChange={v => toggleMore(v === true)} />Show more details</label>
+          {levels.length > 1 && <FilterMenu label="Group by" value={level} options={levels.map((l): [Level, string] => [l, LEVEL_LABEL[l]])} onValueChange={setLevel} active={false} />}
+          <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder={findLabel} aria-label={findLabel} className="h-11 w-full pl-7 text-xs sm:h-9 sm:w-64" /></label>
+        </div>
+        {tableNote ? <div className="rounded-xl border bg-card">{tableNote}</div> : <>
+          <div className={cn("space-y-2 md:hidden", extrasQ.isFetching && "opacity-60 transition-opacity")}>
+            {entries.map(e => <MobileCard key={e.key} a={e.a} depth={e.depth} open={open.has(e.openId)} onToggle={() => toggle(e.openId)} view={view} expandable={!e.flat} onOnly={e.only ? () => setArea(e.only!) : undefined} onOpen={openFor(e.a.name, e.a.ids, level === "qr")}>
+              {e.drillOf && open.has(e.openId) && <div className="overflow-x-auto border-t"><table className="w-full text-sm"><tbody>{drill(e.drillOf)}</tbody></table></div>}
+            </MobileCard>)}
+            {noEntries && <p className="rounded-xl border bg-card px-3 py-6 text-center text-sm text-muted-foreground">{emptyText}</p>}
           </div>
-          <div>
-            <p className="px-4 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Jobs posted in the period</p>
-            <Funnel steps={[
-              { label: "Live jobs posted", value: P?.periodLive ?? null, help: DEFINE.periodLive, note: P ? `by ${fmt(P.periodMsmes)} MSMEs` : undefined },
-              { label: "Open positions", value: P?.periodOpenings ?? null, help: DEFINE.periodOpenings, note: P?.periodLive ? `${(P.periodOpenings / P.periodLive).toFixed(1)} per job` : undefined },
-              { label: "With a real location", value: P?.periodLocated ?? null, help: DEFINE.periodLocated, note: P ? `${pctOf(P.periodLocated, P.periodLive)}% of live jobs` : undefined },
-            ]} />
+          <div className={cn("hidden overflow-auto rounded-xl border bg-card md:block", extrasQ.isFetching && "opacity-60 transition-opacity")}>
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-xs text-muted-foreground">
+                {view === "provider" ? <>
+                  <tr><th scope="col" rowSpan={2} className="sticky left-0 z-10 bg-muted px-3 py-2 text-left align-bottom font-medium">Name</th><Group span={2} label="MSMEs who joined" /><Group span={more ? 7 : 2} label="Jobs posted" /></tr>
+                  <tr>{providerVals(undefined, more).map(v => <Head key={v.label} label={v.label} help={v.help} />)}</tr>
+                </> : <>
+                  <tr><th scope="col" rowSpan={2} className="sticky left-0 z-10 bg-muted px-3 py-2 text-left align-bottom font-medium">Name</th><Group span={more ? 10 : 5} label={`Seekers who signed up · ${periodLabel}`} /></tr>
+                  <tr>{seekerVals(undefined, more).map(v => <Head key={v.label} label={v.label} help={v.help} />)}</tr>
+                </>}
+              </thead>
+              <tbody>
+                {entries.map(e => <Fragment key={e.key}>
+                  <AggRow a={e.a} depth={e.depth} open={open.has(e.openId)} onToggle={() => toggle(e.openId)} view={view} expandable={!e.flat} onOnly={e.only ? () => setArea(e.only!) : undefined} onOpen={openFor(e.a.name, e.a.ids, level === "qr")} />
+                  {e.drillOf && open.has(e.openId) && drill(e.drillOf)}
+                </Fragment>)}
+                {noEntries && <tr><td colSpan={(more ? COLS_MORE : COLS)[view]} className="px-3 py-6 text-center text-muted-foreground">{emptyText}</td></tr>}
+              </tbody>
+            </table>
           </div>
-        </div>}
-      </SectionCard>
-
-      <section className="rounded-xl border bg-card">
-        <button type="button" onClick={toggleInsights} aria-expanded={insights} className="flex min-h-11 w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-sm font-semibold">
-          <span>More insights <span className="font-normal text-muted-foreground">· trend, who needs attention, top jobs{instance === "UP" ? ", Ghaziabad zones" : ""}</span></span>
-          <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", insights && "rotate-180")} />
-        </button>
-        {insights && <div className="space-y-4 border-t p-4">
-          <div className="grid gap-4 lg:grid-cols-3">
-            <TrendCard trend={extras?.trend} loading={extrasQ.isPending} error={extrasQ.isError} retry={refreshAll} className="lg:col-span-2" />
-            <AttentionCard quiet={quiet} quietQrs={quietQrs} top={top} days={prevWin?.days ?? null} loading={extrasQ.isPending || (!!prevWin && prevQ.isPending) || live.loading} onPick={pick} />
-          </div>
-          <div className={cn("grid gap-4", instance === "UP" && extras?.zones && (area === "all" || area === "Ghaziabad") && "lg:grid-cols-2")}>
-            <TopJobsCard data={extras?.topJobs} loading={extrasQ.isPending} error={extrasQ.isError} retry={refreshAll} periodLabel={periodLabel} note={area !== "all" ? `Covers everyone on this page, not only ${areaLabel}.` : undefined} />
-            {instance === "UP" && extras?.zones && (area === "all" || area === "Ghaziabad") && <ZonesCard zones={extras.zones} />}
-          </div>
-        </div>}
-      </section>
-    </div>
-
-    <div ref={tableRef} className="scroll-mt-4 space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto text-sm font-semibold">Breakdown · {view === "provider" ? "MSMEs and jobs" : "Seekers"}</h2>
-        <label className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-xs md:min-h-0"><Checkbox checked={more} onCheckedChange={v => toggleMore(v === true)} />Show more details</label>
-        {levels.length > 1 && <FilterMenu label="Group by" value={level} options={levels.map((l): [Level, string] => [l, LEVEL_LABEL[l]])} onValueChange={setLevel} active={false} />}
-        <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder={findLabel} aria-label={findLabel} className="h-11 w-full pl-7 text-xs sm:h-9 sm:w-64" /></label>
+        </>}
+        <p className="text-xs text-muted-foreground">Rows add up to the Summary figures for {scopeLabel} · {periodLabel}. {level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link.${area === "all" ? "" : " People who joined without a QR link are in the figures but have no row here."}` : level === "district" ? "Open a district to see who works there, then a coordinator for its QR codes and people." : "Open a coordinator to see its QR codes and people."}{instance === "UP" && area !== "all" && scopeKind === "district" ? " People and MSMEs not linked to an organisation have no district, so they count only under All UP." : ""}</p>
       </div>
-      {tableNote ? <div className="rounded-xl border bg-card">{tableNote}</div> : <>
-        <div className={cn("space-y-2 md:hidden", extrasQ.isFetching && "opacity-60 transition-opacity")}>
-          {entries.map(e => <MobileCard key={e.key} a={e.a} depth={e.depth} open={open.has(e.openId)} onToggle={() => toggle(e.openId)} view={view} expandable={!e.flat} onOnly={e.only ? () => setArea(e.only!) : undefined} onOpen={openFor(e.a.name, e.a.ids, level === "qr")}>
-            {e.drillOf && open.has(e.openId) && <div className="overflow-x-auto border-t"><table className="w-full text-sm"><tbody>{drill(e.drillOf)}</tbody></table></div>}
-          </MobileCard>)}
-          {noEntries && <p className="rounded-xl border bg-card px-3 py-6 text-center text-sm text-muted-foreground">{emptyText}</p>}
+      </TabsContent>
+      <TabsContent value="insights" className={cn("mt-0 space-y-6", extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
+        <SectionCard title={<span className="inline-flex flex-wrap items-center gap-2">How far they got <span className="text-xs font-normal text-muted-foreground">{scopeLabel} · {periodLabel}</span></span>} aside={<Seg value={view} options={[["seeker", "Seekers"], ["provider", "MSMEs"]]} onChange={setView} size="lg" label="Show seekers or MSMEs" />}>
+          {view === "seeker" ? <div className="grid md:grid-cols-[3fr_2fr] md:divide-x">
+            <Funnel steps={[
+              { label: "Signed up", value: T?.signedUp ?? null, help: DEFINE.signedUp, note: "Each person counted once" },
+              { label: "Started a profile", value: T?.started ?? null, help: DEFINE.started, note: T ? `${pctOf(T.started, T.signedUp)}% of signed up` : undefined },
+              { label: "Live", value: T?.live ?? null, help: DEFINE.live, note: T ? `${pctOf(T.live, T.signedUp)}% of signed up` : undefined },
+              { label: "Applied", value: T?.applied ?? null, help: DEFINE.applied, note: T ? `${pctOf(T.applied, T.signedUp)}% of signed up` : undefined },
+            ]} />
+            {F && F.total > 0 ? <FieldCompletionPanel fc={F} /> : <p className="px-4 py-6 text-center text-xs text-muted-foreground">{F ? "No live profiles in this period, so no completeness to show." : "…"}</p>}
+          </div> : <div className="grid md:grid-cols-2 md:divide-x">
+            <div>
+              <p className="px-4 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">MSMEs who joined in the period</p>
+              <Funnel steps={[
+                { label: "MSMEs joined", value: E?.joined ?? null, help: DEFINE.joined, note: "Each business counted once" },
+                { label: "With a live job", value: E?.withLiveJob ?? null, help: DEFINE.withLiveJob, note: E ? `${pctOf(E.withLiveJob, E.joined)}% of joined` : undefined },
+              ]} />
+            </div>
+            <div>
+              <p className="px-4 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Jobs posted in the period</p>
+              <Funnel steps={[
+                { label: "Live jobs posted", value: P?.periodLive ?? null, help: DEFINE.periodLive, note: P ? `by ${fmt(P.periodMsmes)} MSMEs` : undefined },
+                { label: "Open positions", value: P?.periodOpenings ?? null, help: DEFINE.periodOpenings, note: P?.periodLive ? `${(P.periodOpenings / P.periodLive).toFixed(1)} per job` : undefined },
+                { label: "With a real location", value: P?.periodLocated ?? null, help: DEFINE.periodLocated, note: P ? `${pctOf(P.periodLocated, P.periodLive)}% of live jobs` : undefined },
+              ]} />
+            </div>
+          </div>}
+        </SectionCard>
+        <div className="grid gap-4 lg:grid-cols-3">
+          <TrendCard trend={extras?.trend} loading={extrasQ.isPending} error={extrasQ.isError} retry={refreshAll} className="lg:col-span-2" />
+          <AttentionCard quiet={quiet} quietQrs={quietQrs} top={top} days={prevWin?.days ?? null} loading={extrasQ.isPending || (!!prevWin && prevQ.isPending) || live.loading} onPick={pick} />
         </div>
-        <div className={cn("hidden overflow-auto rounded-xl border bg-card md:block", extrasQ.isFetching && "opacity-60 transition-opacity")}>
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-xs text-muted-foreground">
-              {view === "provider" ? <>
-                <tr><th scope="col" rowSpan={2} className="sticky left-0 z-10 bg-muted px-3 py-2 text-left align-bottom font-medium">Name</th><Group span={2} label="MSMEs who joined" /><Group span={more ? 7 : 2} label="Jobs posted" /></tr>
-                <tr>{providerVals(undefined, more).map(v => <Head key={v.label} label={v.label} help={v.help} />)}</tr>
-              </> : <>
-                <tr><th scope="col" rowSpan={2} className="sticky left-0 z-10 bg-muted px-3 py-2 text-left align-bottom font-medium">Name</th><Group span={more ? 10 : 5} label={`Seekers who signed up · ${periodLabel}`} /></tr>
-                <tr>{seekerVals(undefined, more).map(v => <Head key={v.label} label={v.label} help={v.help} />)}</tr>
-              </>}
-            </thead>
-            <tbody>
-              {entries.map(e => <Fragment key={e.key}>
-                <AggRow a={e.a} depth={e.depth} open={open.has(e.openId)} onToggle={() => toggle(e.openId)} view={view} expandable={!e.flat} onOnly={e.only ? () => setArea(e.only!) : undefined} onOpen={openFor(e.a.name, e.a.ids, level === "qr")} />
-                {e.drillOf && open.has(e.openId) && drill(e.drillOf)}
-              </Fragment>)}
-              {noEntries && <tr><td colSpan={(more ? COLS_MORE : COLS)[view]} className="px-3 py-6 text-center text-muted-foreground">{emptyText}</td></tr>}
-            </tbody>
-          </table>
+        <div className={cn("grid gap-4", instance === "UP" && extras?.zones && (area === "all" || area === "Ghaziabad") && "lg:grid-cols-2")}>
+          <TopJobsCard data={extras?.topJobs} loading={extrasQ.isPending} error={extrasQ.isError} retry={refreshAll} periodLabel={periodLabel} note={area !== "all" ? `Covers everyone on this page, not only ${areaLabel}.` : undefined} />
+          {instance === "UP" && extras?.zones && (area === "all" || area === "Ghaziabad") && <ZonesCard zones={extras.zones} />}
         </div>
-      </>}
-      <p className="text-xs text-muted-foreground">Rows add up to the figures above for {scopeLabel} · {periodLabel}. {level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link.${area === "all" ? "" : " People who joined without a QR link are in the figures but have no row here."}` : level === "district" ? "Open a district to see who works there, then a coordinator for its QR codes and people." : "Open a coordinator to see its QR codes and people."}{instance === "UP" && area !== "all" && scopeKind === "district" ? " People and MSMEs not linked to an organisation have no district, so they count only under All UP." : ""}</p>
-    </div>
-
-    <AboutNumbers />
+      </TabsContent>
+    </Tabs>
     <NumberDrawer spec={drawer} onClose={() => setDrawer(null)} instance={instance} scope={scope} leave={leave} names={drawerNames} areaLabel={scopeLabel} periodLabel={periodLabel} />
   </section></QrFieldsCtx.Provider></MoreCtx.Provider></FailedCtx.Provider></TooltipProvider>;
 }
