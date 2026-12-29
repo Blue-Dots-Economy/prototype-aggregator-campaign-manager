@@ -9,7 +9,7 @@ export function previousWindow(from: string | null, to: string | null, now: numb
   const start = Date.parse(from), end = to ? Date.parse(to) : now;
   const span = end - start;
   if (!Number.isFinite(span) || span <= 0 || span > 366 * DAY) return null;
-  return { from: new Date(start - span).toISOString(), to: new Date(start).toISOString(), days: Math.max(1, Math.round(span / DAY)) };
+  return { from: new Date(start - span).toISOString(), to: new Date(start).toISOString(), days: Math.max(1, Math.ceil(span / DAY - 1e-9)) };
 }
 
 /** "+12 vs previous 15 days"; "No change …" at 0. */

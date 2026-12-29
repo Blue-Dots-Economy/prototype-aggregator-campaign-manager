@@ -68,7 +68,7 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view }: 
   const ps = prev?.seekers, pe = prev?.employers, pp = prev?.posts;
   // Red call lists: the people and MSMEs a coordinator should phone this week.
   const call = (n: number, text: string, metric: Metric) => n > 0 && (onOpen
-    ? <button type="button" onClick={() => onOpen(metric, `${text[0].toUpperCase()}${text.slice(1)}`, n)} className="mt-1 min-h-11 text-left text-xs font-semibold text-red-600 underline-offset-4 hover:underline dark:text-red-400 md:min-h-0">{fmt(n)} {text} · Call list</button>
+    ? <button type="button" onClick={() => onOpen(metric, `${text[0].toUpperCase()}${text.slice(1)}`, n)} className="mt-1 min-h-11 text-left text-[11px] font-semibold text-red-600 sm:text-xs underline-offset-4 hover:underline dark:text-red-400 md:min-h-0">{fmt(n)} {text} · Call list</button>
     : <p className="mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{fmt(n)} {text}</p>);
   const cards: (Figure & { key?: boolean; foot?: ReactNode })[] = view === "provider" ? [
     { label: "Vacancies", help: DEFINE.periodOpenings, value: p?.periodOpenings, prev: pp?.periodOpenings, key: true },
@@ -80,11 +80,11 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view }: 
   ];
   const u = unlinked && (unlinked.seekers.signedUp || unlinked.employers.joined) ? unlinked : null;
   return <div className="space-y-2">
-    <div className={cn("grid gap-3", cards.length === 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2")}>
-      {cards.map(f => <div key={f.label} className={cn("min-w-0 rounded-xl border px-4 py-3", f.key ? "border-primary/30 bg-primary/5" : "bg-card")}>
-        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">{f.label}<Tip text={f.help} /></div>
-        <div className={cn("mt-1 text-3xl font-bold tabular-nums", f.key && "text-primary")}>{f.value === undefined ? (failed ? "—" : <Skeleton className="h-8 w-20" />) : <NumButton n={f.value} metric={f.metric} title={f.label} onOpen={onOpen} compact />}</div>
-        {f.value !== undefined && f.prev !== undefined && days ? <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">{deltaText(f.value, f.prev, days)}</p> : null}
+    <div className={cn("grid gap-2 sm:gap-3", cards.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+      {cards.map(f => <div key={f.label} className={cn("min-w-0 rounded-xl border px-2.5 py-2 sm:px-4 sm:py-3", f.key ? "border-primary/30 bg-primary/5" : "bg-card")}>
+        <div className="flex items-center gap-1 text-xs text-muted-foreground sm:gap-1.5 sm:text-sm">{f.label}<Tip text={f.help} /></div>
+        <div className={cn("mt-1 text-xl font-bold tabular-nums sm:text-3xl", f.key && "text-primary")}>{f.value === undefined ? (failed ? "—" : <Skeleton className="h-8 w-20" />) : <NumButton n={f.value} metric={f.metric} title={f.label} onOpen={onOpen} compact />}</div>
+        {f.value !== undefined && f.prev !== undefined && days ? <p className="mt-0.5 hidden text-[11px] text-muted-foreground tabular-nums sm:block">{deltaText(f.value, f.prev, days)}</p> : null}
         {f.foot}
       </div>)}
     </div>
@@ -131,4 +131,3 @@ export function ZonesCard({ zones }: { zones: ZoneRow[] }) {
     <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">Placed by the profile's or post's own map point. "Zone not known" holds dots still on the default location; "Nearby districts" are outside the city zones.</p>
   </SectionCard>;
 }
-

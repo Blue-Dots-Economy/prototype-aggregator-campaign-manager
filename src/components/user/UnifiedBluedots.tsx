@@ -1,19 +1,19 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarDays, ChevronDown, ChevronRight, Copy, LoaderCircle, MapPin, RefreshCw, X, Download, Search, FileDown } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Copy, LoaderCircle, MapPin, RefreshCw, X, Download, Search, FileDown } from "lucide-react";
 import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useLiveRollup } from "./live-rollup";
-import { fetchScopedSeekers, fetchCoordinatorQrs, fetchProviderFieldCompletion, fetchScopedProviders, type ScopedSeekerRow, type FieldCompletion, type QrRow, type ProviderFieldCompletion, type ProviderRow, type ScopedProviders } from "@/lib/scoped-seekers.functions";
+import { fetchCoordinatorQrs, type ScopedSeekerRow, type QrRow } from "@/lib/scoped-seekers.functions";
 import { fetchDistrictExtras, type Metric } from "@/lib/district-extras.functions";
-import { upDistrictOf, UP_DISTRICT_NAMES, NO_QR, UNATTRIBUTED, sumArms, type ArmCounts, type ArmSeekers, type QrFields } from "@/lib/district-extras.model";
+import { upDistrictOf, UP_DISTRICT_NAMES, NO_QR, UNATTRIBUTED, sumArms, type ArmCounts, type QrFields } from "@/lib/district-extras.model";
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
 import { DEFINE, Headline, NumButton, SectionError, Tip, TopJobsCard, ZonesCard, type OpenNumber } from "./BluedotsSections";
 import { NumberDrawer, type DrawerSpec } from "./BluedotsDrawer";
@@ -24,11 +24,6 @@ import { fmtDay, fmtWindow } from "@/lib/district-dashboard.model";
 import { districtTree } from "./district-tree";
 
 type Status = ScopedSeekerRow["status"];
-const SIGNAL: Record<ScopedSeekerRow["profileSignal"], string> = {
-  Strong: "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  Moderate: "border-blue-500/40 bg-blue-500/10 text-blue-600 dark:text-blue-400",
-  Weak: "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400",
-};
 const fmt = (n: number) => n.toLocaleString("en-IN");
 type Level = "district" | "org" | "coord" | "qr";
 type Agg = { id: string; name: string; ids: string[]; c?: ArmCounts };
@@ -39,79 +34,49 @@ const FailedCtx = createContext(false);
 const MoreCtx = createContext(false);
 function Num({ v, onOpen }: { v: Val; onOpen?: OpenNumber }) {
   const failed = useContext(FailedCtx);
-  return <td className={cn(td, v.n ? v.tone : "text-muted-foreground")}>{v.n && v.metric && onOpen ? <NumButton n={v.n} metric={v.metric} title={v.label} onOpen={onOpen} /> : valText(v, failed)}</td>;
+  return <td className={cn(td, v.key && "bg-primary/5 font-semibold", v.n ? v.tone : "text-muted-foreground")}>{v.n && v.metric && onOpen ? <NumButton n={v.n} metric={v.metric} title={v.label} onOpen={onOpen} /> : valText(v, failed)}</td>;
 }
-type Val = { label: string; n?: number; tone?: string; help: string; pct?: boolean; metric?: Metric; dash?: boolean };
+type Val = { label: string; n?: number; tone?: string; help: string; pct?: boolean; metric?: Metric; dash?: boolean; /** The key column, highlighted like the first card. */ key?: boolean };
 const valText = (v: Val, failed: boolean) => v.dash ? "–" : v.n === undefined ? (failed ? "—" : "…") : v.pct ? `${v.n}%` : fmt(v.n);
 /** A quality share: red under 50%, "–" when there is nothing to divide by. */
 const share = (label: string, help: string, n?: number, base?: number): Val => base === undefined || n === undefined ? { label, help, pct: true } : !base ? { label, help, dash: true } : { label, help, pct: true, n: Math.round(n / base * 100), tone: n / base < 0.5 ? "text-red-600 dark:text-red-400" : undefined };
 /** Whether a flat row (QR or unlinked) has anything to show in this view and period. */
 const hasCounts = (c: ArmCounts | undefined, view: View, windowed: boolean) => !!c && (view === "provider" ? (windowed ? c.employers.joined + c.posts.periodLive > 0 : c.employers.joined + c.posts.live + c.posts.draft > 0) : (windowed ? c.seekers.signedUp > 0 : c.seekers.signedUp + c.seekers.live > 0));
-// Column names and meanings match the headline exactly (DEFINE), so a row can be read against the cards.
+// Parth's table: the key number first (the same figure as the first card), then the quality share that matters most.
+// "Show more details" adds the other counts and the rest of the quality shares. Names match the cards (DEFINE).
 function providerVals(c?: ArmCounts, more = false): Val[] {
   const e = c?.employers, p = c?.posts;
-  const of = "of live jobs posted in the period.";
+  const of = "of live jobs posted in the period";
   return [
-    { label: "MSMEs joined", n: e?.joined, help: DEFINE.joined, metric: "msmes" },
-    { label: "With a live job", n: e?.withLiveJob, help: DEFINE.withLiveJob, metric: "withLive" },
-    { label: "Live jobs posted", n: p?.periodLive, tone: "text-blue-600 dark:text-blue-400", help: DEFINE.periodLive, metric: "posts" },
-    { label: "Open positions", n: p?.periodOpenings, help: DEFINE.periodOpenings },
+    { label: "Vacancies", n: p?.periodOpenings, help: DEFINE.periodOpenings, key: true },
     ...(more ? [
-      share("Has full location", `Share ${of} with a real location`, p?.periodLocated, p?.periodLive),
-      share("Has job role", `Share ${of} with a job role`, p?.periodRole, p?.periodLive),
-      share("Has no. of vacancies", `Share ${of} saying how many people`, p?.periodPositions, p?.periodLive),
-      share("Has pay", `Share ${of} with pay`, p?.periodPay, p?.periodLive),
-      share("Has minimum schema", `Share ${of} ${DEFINE.minSchema}`, p?.periodMin, p?.periodLive),
-    ] : []),
+      { label: "Job posts", n: p?.periodLive, help: DEFINE.periodLive, metric: "posts" },
+      { label: "MSMEs joined", n: e?.joined, help: DEFINE.joined, metric: "msmes" },
+      { label: "With a live job", n: e?.withLiveJob, help: DEFINE.withLiveJob, metric: "withLive" },
+      share("Has full location", `Share ${of} with a real location.`, p?.periodLocated, p?.periodLive),
+      share("Has job role", `Share ${of} with a job role.`, p?.periodRole, p?.periodLive),
+      share("Has no. of vacancies", `Share ${of} saying how many people.`, p?.periodPositions, p?.periodLive),
+      share("Has pay", `Share ${of} with pay.`, p?.periodPay, p?.periodLive),
+    ] satisfies Val[] : []),
+    share("Has minimum schema", `Share ${of}: ${DEFINE.minSchema}`, p?.periodMin, p?.periodLive),
   ];
 }
 function seekerVals(c?: ArmCounts, more = false): Val[] {
   const s = c?.seekers, f = s?.fields;
-  const of = "of live profiles of the people who signed up.";
+  const of = "of live profiles of the people who signed up";
   return [
-    { label: "Signed up", n: s?.signedUp, help: DEFINE.signedUp, metric: "seekers" },
-    { label: "Live", n: s?.live, tone: "text-emerald-600 dark:text-emerald-400", help: DEFINE.live, metric: "live" },
-    { label: "Drafts", n: s && s.started - s.live, help: DEFINE.drafts, metric: "drafts" },
-    { label: "Applied", n: s?.applied, help: DEFINE.applied, metric: "applied" },
-    { label: "Live %", n: s && (s.signedUp ? Math.round(s.live / s.signedUp * 100) : 0), pct: true, help: DEFINE.livePct },
+    { label: "Live profiles", n: s?.live, help: DEFINE.live, metric: "live", key: true },
     ...(more ? [
-      share("Has location", `Share ${of} with a real location`, f?.location, f?.total),
-      share("Has role wanted", `Share ${of} with a job role`, f?.role, f?.total),
-      share("Has education", `Share ${of} with education`, f?.education, f?.total),
-      share("Has experience", `Share ${of} with experience`, f?.experience, f?.total),
-      share("Usable", `Share of live people with a usable profile. ${DEFINE.usable}`, s?.usable, s?.live),
-    ] : []),
+      { label: "Job seekers joined", n: s?.signedUp, help: DEFINE.signedUp, metric: "seekers" },
+      { label: "Drafts", n: s && s.started - s.live, help: DEFINE.drafts, metric: "drafts" },
+      { label: "Applied", n: s?.applied, help: DEFINE.applied, metric: "applied" },
+      share("Has location", `Share ${of} with a real location.`, f?.location, f?.total),
+      share("Has role wanted", `Share ${of} with a job role.`, f?.role, f?.total),
+      share("Has education", `Share ${of} with education.`, f?.education, f?.total),
+      share("Has experience", `Share ${of} with experience.`, f?.experience, f?.total),
+    ] satisfies Val[] : []),
+    share("Usable profile", `Share of live people with a usable profile. ${DEFINE.usable}`, s?.usable, s?.live),
   ];
-}
-function ProviderCells({ c, onOpen }: { c?: ArmCounts; onOpen?: OpenNumber }) {
-  const more = useContext(MoreCtx);
-  return <>{providerVals(c, more).map(v => <Num key={v.label} v={v} onOpen={onOpen} />)}</>;
-}
-function ProviderRows({ instance, coordId, from, to, loc }: { instance: string; coordId: string; from: string | null; to: string | null; loc?: { total: number; located: number } }) {
-  const fn = useServerFn(fetchScopedProviders);
-  const cols = useCols();
-  const q = useQuery({ queryKey: ["scoped-providers", instance, coordId, from ?? "", to ?? ""], queryFn: () => fn({ data: { instance, coordinatorId: coordId, from, to } }), placeholderData: keepPreviousData, staleTime: 5 * 60_000 });
-  const pfFn = useServerFn(fetchProviderFieldCompletion);
-  const pfq = useQuery({ queryKey: ["provider-fields", instance, coordId, from ?? "", to ?? ""], queryFn: () => pfFn({ data: { instance, coordinatorId: coordId, from, to } }), staleTime: 5 * 60_000 });
-  const qrFn = useServerFn(fetchCoordinatorQrs);
-  const qrq = useQuery({ queryKey: ["coord-qrs", instance, coordId], queryFn: () => qrFn({ data: { instance, coordinatorId: coordId } }), staleTime: 5 * 60_000 });
-  if (q.isPending) return <tr className="border-t bg-muted/20"><td colSpan={cols.provider} className="px-3 py-3 text-xs text-muted-foreground"><LoaderCircle className="mr-2 inline h-3.5 w-3.5 animate-spin" />Loading MSMEs…</td></tr>;
-  if (q.isError) return <tr className="border-t bg-muted/20"><td colSpan={cols.provider} className="px-3 py-3 text-xs text-muted-foreground">Couldn't load MSMEs. <Button variant="link" size="sm" onClick={() => void q.refetch()}>Retry</Button></td></tr>;
-  const rows = q.data.rows;
-  const hasPf = !!pfq.data && pfq.data.total > 0;
-  const qrReady = !!qrq.data;
-  return <tr className="border-t"><td colSpan={cols.provider} className="p-0">
-    {pfq.isError && <div className="border-t px-3 py-2 text-xs text-muted-foreground">Couldn't load provider field completion. <Button variant="link" size="sm" onClick={() => void pfq.refetch()}>Retry</Button></div>}
-    {qrq.isError && <div className="border-t px-3 py-2 text-xs text-muted-foreground">Couldn't load coordinator QR codes. <Button variant="link" size="sm" onClick={() => void qrq.refetch()}>Retry</Button></div>}
-    {(hasPf || qrReady) && <div className="grid border-t divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0">
-      {hasPf && <ProviderFieldPanel pf={pfq.data!} loc={loc} full={!qrReady} />}
-      {qrReady && <QrPanel qrs={qrq.data!} full={!hasPf} />}
-    </div>}
-    <ProviderTable rows={rows}>
-      {!rows.length && <tr className="border-t"><td colSpan={7} className="px-3 py-3 text-xs text-muted-foreground">No MSMEs found.</td></tr>}
-      {q.data.capped && <tr className="border-t"><td colSpan={7} className="px-3 py-2 text-xs text-muted-foreground">Showing first 1,000 MSMEs.</td></tr>}
-    </ProviderTable>
-  </td></tr>;
 }
 type Filters = { time: "all" | "custom" | "this_year" | "last_15_days" | "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month"; signal: "all" | ScopedSeekerRow["profileSignal"]; status: "all" | Status };
 
@@ -133,55 +98,6 @@ function FilterMenu<T extends string>({ label, value, options, onValueChange, ac
   </DropdownMenu>;
 }
 const td = "px-3 py-2.5 text-right tabular-nums";
-/** Columns in the main table per view (Name + number columns), for the drill-down rows. */
-const COLS = { seeker: 6, provider: 5 } as const;
-const COLS_MORE = { seeker: 11, provider: 10 } as const;
-const useCols = () => useContext(MoreCtx) ? COLS_MORE : COLS;
-function AggCells({ c, onOpen }: { c?: ArmCounts; onOpen?: OpenNumber }) {
-  const more = useContext(MoreCtx);
-  return <>{seekerVals(c, more).map(v => <Num key={v.label} v={v} onOpen={onOpen} />)}</>;
-}
-/** Phone layout: one card per organisation or coordinator, numbers in two columns. */
-function MobileCard({ a, depth, open, onToggle, view, expandable = true, onOnly, onOpen, children }: { a: Agg; depth: number; open: boolean; onToggle: () => void; view: View; expandable?: boolean; onOnly?: () => void; onOpen?: OpenNumber; children?: ReactNode }) {
-  const Icon = open ? ChevronDown : ChevronRight;
-  const more = useContext(MoreCtx);
-  const vals = view === "provider" ? providerVals(a.c, more) : seekerVals(a.c, more);
-  const failed = useContext(FailedCtx);
-  return <div className={cn("overflow-hidden rounded-xl border bg-card", depth === 1 && "ml-4", depth > 1 && "ml-8")}>
-    <div className="flex items-center">
-      {expandable ? <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-11 flex-1 items-center gap-2 px-3 py-2.5 text-left text-sm font-semibold"><Icon className="h-4 w-4 shrink-0 text-muted-foreground" />{a.name}</button> : <p className="flex-1 px-3 py-2.5 text-sm font-semibold">{a.name}</p>}
-      {onOnly && <Button variant="ghost" size="sm" onClick={onOnly} aria-label={`Show only ${a.name}`} className="mr-1 min-h-11 shrink-0 text-xs font-normal text-primary">Show only</Button>}
-    </div>
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t px-3 py-2.5 text-xs">
-      {vals.map(v => <div key={v.label} className="flex items-baseline justify-between gap-2"><dt className="text-muted-foreground">{v.label}</dt><dd className={cn("font-semibold tabular-nums", v.n ? v.tone : "text-muted-foreground")}>{v.n && v.metric && onOpen ? <NumButton n={v.n} metric={v.metric} title={v.label} onOpen={onOpen} className="min-h-11 md:min-h-0" /> : valText(v, failed)}</dd></div>)}
-    </dl>
-    {children}
-  </div>;
-}
-function SeekerRow({ r }: { r: ScopedSeekerRow }) {
-  return <tr className="border-t hover:bg-muted/30">
-    <td className="px-3 py-2.5"><span className="font-mono text-xs break-all text-muted-foreground">{r.id}</span></td>
-    <td className="px-3 py-2.5 whitespace-nowrap text-xs text-muted-foreground">{qrDate(r.joined)}</td>
-    <td className="px-3 py-2.5"><span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium", SIGNAL[r.profileSignal])}>{r.profileSignal}</span></td>
-    <td className={td}>{r.applied}</td><td className={td}>{r.accepted}</td><td className={td}>{r.rejected}</td><td className={td}>{r.pending}</td><td className={td}>{r.servicesAccepted}</td>
-    <td className={cn(td, r.source === "—" && "text-muted-foreground")}>{r.source}</td>
-    <td className="px-3 py-2.5 whitespace-nowrap text-xs text-muted-foreground tabular-nums">{r.profileCompletion}% complete</td>
-  </tr>;
-}
-function SeekerTable({ rows, children }: { rows: ScopedSeekerRow[]; children?: ReactNode }) {
-  const subtotal = rows.reduce((s, r) => ({ accepted: s.accepted + r.accepted, rejected: s.rejected + r.rejected, pending: s.pending + r.pending, services: s.services + r.servicesAccepted }), { accepted: 0, rejected: 0, pending: 0, services: 0 });
-  return <div className="bg-muted/20">
-    <p className="px-3 py-3 text-xs text-muted-foreground">{fmt(rows.length)} seekers · {fmt(subtotal.accepted)} accepted · {fmt(subtotal.rejected)} rejected · {fmt(subtotal.pending)} pending · {fmt(subtotal.services)} services</p>
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm" aria-label="Seeker application outcomes">
-        <thead className="border-t bg-muted/50 text-xs text-muted-foreground"><tr>
-          {["Seeker", "Joined", "Signal", "Applied", "Accepted", "Rejected", "Pending", "Services", "Source", "Profile"].map((h, i) => <th key={h} scope="col" className={cn("px-3 py-2 font-medium whitespace-nowrap", i >= 3 && i <= 8 ? "text-right" : "text-left")}>{h}</th>)}
-        </tr></thead>
-        <tbody>{rows.map(r => <SeekerRow key={r.id} r={r} />)}{children}</tbody>
-      </table>
-    </div>
-  </div>;
-}
 /** V1 periods use IST calendar boundaries; current periods remain open-ended. */
 function timeRange(key: Exclude<Filters["time"], "custom">, now: number): { from: string | null; to: string | null } {
   // This year = 1 January (IST) to now.
@@ -220,68 +136,6 @@ function useCurrentIstDate() {
   }, []);
   return date;
 }
-function passes(r: ScopedSeekerRow, f: Filters) {
-  if (f.signal !== "all" && r.profileSignal !== f.signal) return false;
-  if (f.status !== "all" && r.status !== f.status) return false;
-  return true;
-}
-const FIELDS: { key: "role" | "location" | "experience" | "age" | "education"; label: string }[] = [
-  { key: "role", label: "Job role" }, { key: "location", label: "Location" },
-  { key: "experience", label: "Experience" }, { key: "age", label: "Age" }, { key: "education", label: "Education" },
-];
-function FieldBars({ caption, items, full }: { caption: string; items: { label: string; pct: number }[]; full?: boolean }) {
-  const sorted = [...items].sort((a, b) => a.pct - b.pct);
-  const bar = (p: number) => p < 40 ? "bg-rose-500" : p < 75 ? "bg-amber-500" : "bg-emerald-500";
-  const txt = (p: number) => p < 40 ? "text-rose-600 dark:text-rose-400" : p < 75 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400";
-  return <div className={cn("px-4 py-3", full && "md:col-span-2")}>
-    <div className="mb-2 flex items-center gap-2"><span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Field completion</span><span className="text-[11px] text-muted-foreground/70">{caption}</span></div>
-    <div className="space-y-1.5">
-      {sorted.map(f => <div key={f.label} className="flex items-center gap-2.5">
-        <span className="w-16 shrink-0 text-[11px] text-muted-foreground">{f.label}</span>
-        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className={cn("block h-full rounded-full", bar(f.pct))} style={{ width: `${f.pct}%` }} /></span>
-        <span className={cn("w-7 shrink-0 text-right text-[11px] font-semibold tabular-nums", txt(f.pct))}>{f.pct}%</span>
-      </div>)}
-    </div>
-  </div>;
-}
-function FieldCompletionPanel({ fc, full }: { fc: FieldCompletion; full?: boolean }) {
-  const items = FIELDS.map(f => ({ label: f.label, pct: fc.total ? Math.round((fc[f.key] as number) / fc.total * 100) : 0 }));
-  return <FieldBars caption={`% of ${fmt(fc.total)} live profiles`} items={items} full={full} />;
-}
-const PFIELDS: { key: "role" | "pay" | "positions" | "experience" | "education"; label: string }[] = [
-  { key: "role", label: "Job role" }, { key: "pay", label: "Pay" }, { key: "positions", label: "Positions" },
-  { key: "experience", label: "Experience" }, { key: "education", label: "Education" },
-];
-function ProviderFieldPanel({ pf, loc, full }: { pf: ProviderFieldCompletion; loc?: { total: number; located: number }; full?: boolean }) {
-  const items = PFIELDS.map(f => ({ label: f.label, pct: pf.total ? Math.round((pf[f.key] as number) / pf.total * 100) : 0 }));
-  if (loc?.total) items.push({ label: "Location", pct: Math.round(loc.located / loc.total * 100) });
-  return <FieldBars caption={`% of ${fmt(pf.total)} postings`} items={items} full={full} />;
-}
-function ProviderRow({ r }: { r: ProviderRow }) {
-  return <tr className="border-t hover:bg-muted/30">
-    <td className="px-3 py-2.5"><span className="font-mono text-xs break-all text-muted-foreground">{r.id}</span></td>
-    <td className="px-3 py-2.5"><span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium", SIGNAL[r.signal])}>{r.signal}</span></td>
-    <td className={td}>{fmt(r.postings)}</td>
-    <td className={cn(td, r.live ? "text-violet-600 dark:text-violet-400" : "text-muted-foreground")}>{fmt(r.live)}</td>
-    <td className={cn(td, r.applications ? "" : "text-muted-foreground")}>{fmt(r.applications)}</td>
-    <td className={cn("px-3 py-2.5", r.source === "—" && "text-muted-foreground")}>{r.source}</td>
-    <td className="px-3 py-2.5 whitespace-nowrap text-xs text-muted-foreground tabular-nums">{r.completeness}% complete</td>
-  </tr>;
-}
-function ProviderTable({ rows, children }: { rows: ProviderRow[]; children?: ReactNode }) {
-  const subtotal = rows.reduce((s, r) => ({ postings: s.postings + r.postings, live: s.live + r.live, apps: s.apps + r.applications }), { postings: 0, live: 0, apps: 0 });
-  return <div className="bg-muted/20">
-    <p className="px-3 py-3 text-xs text-muted-foreground">{fmt(rows.length)} MSMEs · {fmt(subtotal.postings)} postings · {fmt(subtotal.live)} live · {fmt(subtotal.apps)} applications</p>
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm" aria-label="MSME postings">
-        <thead className="border-t bg-muted/50 text-xs text-muted-foreground"><tr>
-          {["MSME", "Signal", "Postings", "Live", "Applications", "Source", "Completeness"].map((h, i) => <th key={h} scope="col" className={cn("px-3 py-2 font-medium whitespace-nowrap", i >= 2 && i <= 4 ? "text-right" : "text-left")}>{h}</th>)}
-        </tr></thead>
-        <tbody>{rows.map(r => <ProviderRow key={r.id} r={r} />)}{children}</tbody>
-      </table>
-    </div>
-  </div>;
-}
 async function downloadQr(url: string, title: string) {
   try {
     const dataUrl = await QRCode.toDataURL(url, { width: 640, margin: 2, errorCorrectionLevel: "M" });
@@ -310,6 +164,37 @@ function CopyLink({ url }: { url: string }) {
   </Button>;
 }
 const QrFieldsCtx = createContext<Record<string, QrFields> | undefined>(undefined);
+const FIELDS: { key: "role" | "location" | "experience" | "age" | "education"; label: string }[] = [
+  { key: "role", label: "Job role" }, { key: "location", label: "Location" },
+  { key: "experience", label: "Experience" }, { key: "age", label: "Age" }, { key: "education", label: "Education" },
+];
+function FieldBars({ caption, items, full }: { caption: string; items: { label: string; pct: number }[]; full?: boolean }) {
+  const sorted = [...items].sort((a, b) => a.pct - b.pct);
+  const bar = (p: number) => p < 40 ? "bg-rose-500" : p < 75 ? "bg-amber-500" : "bg-emerald-500";
+  const txt = (p: number) => p < 40 ? "text-rose-600 dark:text-rose-400" : p < 75 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400";
+  return <div className={cn("px-4 py-3", full && "md:col-span-2")}>
+    <div className="mb-2 flex items-center gap-2"><span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Field completion</span><span className="text-[11px] text-muted-foreground/70">{caption}</span></div>
+    <div className="space-y-1.5">
+      {sorted.map(f => <div key={f.label} className="flex items-center gap-2.5">
+        <span className="w-16 shrink-0 text-[11px] text-muted-foreground">{f.label}</span>
+        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className={cn("block h-full rounded-full", bar(f.pct))} style={{ width: `${f.pct}%` }} /></span>
+        <span className={cn("w-7 shrink-0 text-right text-[11px] font-semibold tabular-nums", txt(f.pct))}>{f.pct}%</span>
+      </div>)}
+    </div>
+  </div>;
+}
+/** QR row: opens the code itself. The coordinator's QR list is read only when someone asks for it. */
+function QrButton({ instance, coordId, linkId, title }: { instance: string; coordId: string; linkId: string; title: string }) {
+  const [open, setOpen] = useState(false);
+  const fn = useServerFn(fetchCoordinatorQrs);
+  const q = useQuery({ queryKey: ["coord-qrs", instance, coordId], queryFn: () => fn({ data: { instance, coordinatorId: coordId } }), enabled: open, staleTime: 5 * 60_000 });
+  const qr = q.data?.find(r => r.linkId === linkId) ?? null;
+  const missing = open && (q.isError || (!!q.data && !qr));
+  return <>
+    <Button variant="outline" size="sm" className="h-11 px-2.5 text-xs md:h-7" aria-label={`QR code for ${title}`} title={missing ? "Couldn't load this QR code" : undefined} onClick={() => { setOpen(true); if (q.isError) void q.refetch(); }}>{open && q.isFetching ? <LoaderCircle className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : missing ? "Retry" : "QR"}</Button>
+    <QrDetailDialog qr={open ? qr : null} onClose={() => setOpen(false)} />
+  </>;
+}
 function QrDetailDialog({ qr, onClose }: { qr: QrRow | null; onClose: () => void }) {
   const qf = useContext(QrFieldsCtx)?.[qr?.linkId ?? ""];
   const [img, setImg] = useState<string | null>(null);
@@ -366,81 +251,9 @@ function QrDetailDialog({ qr, onClose }: { qr: QrRow | null; onClose: () => void
     </DialogContent>
   </Dialog>;
 }
-function QrPanel({ qrs, full }: { qrs: QrRow[]; full?: boolean }) {
-  const [showAll, setShowAll] = useState(false);
-  const [selected, setSelected] = useState<QrRow | null>(null);
-  const active = qrs.filter(r => r.brought > 0);
-  const rest = qrs.filter(r => r.brought === 0);
-  const shown: QrRow[] = showAll || active.length === 0 ? qrs : active;
-  return <div className={cn("px-4 py-3", full && "md:col-span-2")}>
-    <div className="mb-2 flex items-center gap-2"><span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">QR codes</span><span className="text-[11px] text-muted-foreground/70">{qrs.length ? "which brought what · click a row" : "which brought what"}</span></div>
-    {qrs.length === 0
-      ? <p className="rounded-lg border border-dashed bg-muted/10 px-3 py-4 text-center text-[11px] text-muted-foreground">No QR codes yet. Attribution will appear here once registration links are added for this coordinator.</p>
-      : <>
-        <ul className="space-y-1">
-          {shown.map(r => <li key={r.linkId}>
-            <div className="flex items-center gap-2.5 rounded-lg border bg-muted/20 px-2.5 py-1.5">
-              <button type="button" onClick={() => setSelected(r)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left transition-colors hover:text-foreground md:min-h-0">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-medium">{r.title}</div>
-                  <div className="truncate text-[11px] text-muted-foreground">{[r.location, r.eventDate, r.status !== "live" ? r.status : null].filter(Boolean).join(" · ") || "—"}</div>
-                </div>
-                <div className="shrink-0 text-right leading-tight">
-                  <div className="text-xs font-bold tabular-nums">{fmt(r.brought)} total</div>
-                  <div className="text-[10px] text-muted-foreground tabular-nums">{fmt(r.brought30d)} in 30 days</div>
-                </div>
-              </button>
-              <Button variant="outline" size="icon" disabled={!r.url} title="Download QR" aria-label={`Download QR for ${r.title}`} className="h-11 w-11 shrink-0 md:h-7 md:w-7" onClick={() => downloadQr(r.url, r.title)}><Download className="h-3.5 w-3.5" /></Button>
-            </div>
-          </li>)}
-        </ul>
-        {rest.length > 0 && active.length > 0 && !showAll && <button type="button" onClick={() => setShowAll(true)} className="mt-1.5 min-h-11 text-[11px] text-muted-foreground hover:text-foreground md:min-h-0">Show {rest.length} more</button>}
-      </>}
-    <QrDetailDialog qr={selected} onClose={() => setSelected(null)} />
-  </div>;
-}
-function SeekerRows({ instance, coordId, filters, from, to, source, fc }: { instance: string; coordId: string; filters: Filters; from: string | null; to: string | null; source: string | null; fc?: FieldCompletion }) {
-  const fn = useServerFn(fetchScopedSeekers);
-  const cols = useCols();
-  const q = useQuery({ queryKey: ["scoped-seekers", instance, coordId, from ?? "", to ?? "", source ?? ""], queryFn: () => fn({ data: { instance, coordinatorId: coordId, from, to, source } }), placeholderData: keepPreviousData, staleTime: 5 * 60_000 });
-  const qrFn = useServerFn(fetchCoordinatorQrs);
-  const qrq = useQuery({ queryKey: ["coord-qrs", instance, coordId], queryFn: () => qrFn({ data: { instance, coordinatorId: coordId } }), staleTime: 5 * 60_000 });
-  if (q.isPending) return <tr className="border-t bg-muted/20"><td colSpan={cols.seeker} className="px-3 py-3 text-xs text-muted-foreground"><LoaderCircle className="mr-2 inline h-3.5 w-3.5 animate-spin" />Loading seekers…</td></tr>;
-  if (q.isError) return <tr className="border-t bg-muted/20"><td colSpan={cols.seeker} className="px-3 py-3 text-xs text-muted-foreground">Couldn't load seekers. <Button variant="link" size="sm" onClick={() => void q.refetch()}>Retry</Button></td></tr>;
-  const rows = q.data.rows.filter(r => passes(r, filters));
-  return <tr className="border-t"><td colSpan={cols.seeker} className="p-0">
-    {qrq.isError && <div className="border-t px-3 py-2 text-xs text-muted-foreground">Couldn't load coordinator QR codes. <Button variant="link" size="sm" onClick={() => void qrq.refetch()}>Retry</Button></div>}
-    {(() => {
-      const hasFc = !!fc && fc.total > 0;
-      const qrReady = !!qrq.data;
-      if (!hasFc && !qrReady) return null;
-      return <div className="grid border-t divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0">
-        {hasFc && <FieldCompletionPanel fc={fc!} full={!qrReady} />}
-        {qrReady && <QrPanel qrs={qrq.data!} full={!hasFc} />}
-      </div>;
-    })()}
-    <SeekerTable rows={rows}>
-      {!rows.length && <tr className="border-t"><td colSpan={10} className="px-3 py-3 text-xs text-muted-foreground">No seekers match.</td></tr>}
-      {q.data.capped && <tr className="border-t"><td colSpan={10} className="px-3 py-2 text-xs text-muted-foreground">Showing first 1,000 profiles.</td></tr>}
-    </SeekerTable>
-  </td></tr>;
-}
-function AggRow({ a, depth, open, onToggle, view, expandable = true, onOnly, onOpen }: { a: Agg; depth: number; open: boolean; onToggle: () => void; view: View; expandable?: boolean; onOnly?: () => void; onOpen?: OpenNumber }) {
-  const Icon = open ? ChevronDown : ChevronRight;
-  return <tr className="border-t hover:bg-muted/30">
-    <td className="sticky left-0 z-10 min-w-[12rem] bg-card px-3 py-2.5" style={{ paddingLeft: 12 + depth * 24 }}>
-      {!expandable ? <span className="font-semibold">{a.name}</span> : <Button variant="ghost" onClick={onToggle} className="h-auto justify-start gap-1.5 whitespace-normal p-0 text-left font-semibold hover:bg-transparent" aria-expanded={open}><Icon className="h-4 w-4 shrink-0 text-muted-foreground" />{a.name}</Button>}
-      {onOnly && <Button variant="link" onClick={onOnly} aria-label={`Show only ${a.name}`} className="ml-2 h-auto p-0 text-xs font-normal">Show only</Button>}
-    </td>
-    {view === "provider" ? <ProviderCells c={a.c} onOpen={onOpen} /> : <AggCells c={a.c} onOpen={onOpen} />}
-  </tr>;
-}
 
-function Group({ span, label }: { span: number; label: string }) {
-  return <th scope="colgroup" colSpan={span} className="border-l px-3 pt-2 text-center text-[10px] font-bold uppercase tracking-wider">{label}</th>;
-}
-function Head({ label, help }: { label: string; help: string }) {
-  return <th scope="col" className="px-3 py-2 text-right font-medium tabular-nums"><span className="inline-flex items-center gap-1">{label}<Tip text={help} /></span></th>;
+function Head({ label, help, hl }: { label: string; help: string; hl?: boolean }) {
+  return <th scope="col" className={cn("px-3 py-2 text-right font-medium tabular-nums", hl && "bg-primary/10 font-bold text-primary")}><span className="inline-flex items-center gap-1">{label}<Tip text={help} /></span></th>;
 }
 
 const SOURCES = ["all", "voice", "qr", "bulk", "self"] as const;
@@ -473,6 +286,7 @@ function downloadCsv(name: string, csv: string) {
 /** Who the page is for. The server limits every count to that scope; this only picks labels and Group by choices. */
 type ScopeKind = "district" | "owner" | "coordinator";
 const LEVEL_LABEL: Record<Level, string> = { district: "District", org: "Organisation", coord: "Coordinator", qr: "QR code" };
+const levelWord = (l: Level) => l === "qr" ? "QR code" : LEVEL_LABEL[l].toLowerCase();
 
 export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = false, scopeKind = "district", scopeName, stateMenu }: {
   district: string; title?: string;
@@ -486,7 +300,9 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   const [saved] = useState(() => readSaved(storeKey));
   // The user's own Group by pick; null = the default for the district filter.
   const [group, setGroup] = useState<Level | null>(saved.group ?? null);
-  const [open, setOpen] = useState<Set<string>>(new Set());
+  // Parth's drill-down: click a district, organisation or coordinator to see what is under it; the breadcrumbs go back up.
+  const [org, setOrg] = useState<{ id: string; name: string } | null>(null);
+  const [coord, setCoord] = useState<{ id: string; name: string } | null>(null);
   const [filters, setFilters] = useState<Filters>({ time: saved.time ?? "last_15_days", signal: "all", status: "all" });
   const [custom, setCustom] = useState(saved.custom ?? { from: "", to: "" });
   // A coordinator has one arm, so it has no district choice.
@@ -496,10 +312,11 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   const districtOk = instance === "UP" && area === "all" && scopeKind !== "coordinator";
   const levels: Level[] = scopeKind === "coordinator" ? ["coord", "qr"] : scopeKind === "owner" ? [...(districtOk ? ["district" as Level] : []), "coord", "qr"] : [...(districtOk ? ["district" as Level] : []), "org", "coord", "qr"];
   const fallback: Level = districtOk && !jfcUp ? "district" : scopeKind === "district" ? "org" : "coord";
-  const level: Level = group && levels.includes(group) ? group : fallback;
-  // Row ids differ per level and district, so open rows are closed when either changes.
-  const setArea = (a: Area) => { setAreaState(a); setOpen(new Set()); };
-  const setLevel = (l: Level) => { setGroup(l); setOpen(new Set()); };
+  const allowed: Level[] = coord ? ["qr"] : org ? ["coord", "qr"] : levels;
+  const level: Level = group && allowed.includes(group) ? group : coord ? "qr" : org ? "coord" : fallback;
+  // An organisation or coordinator picked under one district means nothing under another.
+  const setArea = (a: Area) => { setAreaState(a); setOrg(null); setCoord(null); };
+  const setLevel = (l: Level) => setGroup(l);
   const [view, setView] = useState<View>(saved.view ?? "provider");
   // Top jobs tab: not remembered, the page opens on Jobs or Job seekers.
   const [roles, setRoles] = useState(false);
@@ -533,7 +350,6 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   const windowed = !!scope.from || !!scope.to || !!scope.source;
   const coordDistricts = useMemo(() => extras?.coordDistricts ?? {}, [extras?.coordDistricts]);
   const inArea = (c: { id: string; name: string }, orgName: string) => area === "all" || districtOfCoord(c, orgName, coordDistricts) === area;
-  const toggle = (id: string) => setOpen(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   // Rows with nothing to show in this view are hidden; organisation rows add up all their coordinators.
   const liveOrgs = useMemo(() => {
     const sum = (ids: string[]) => extras ? sumArms(ids.map(id => extras.arms[id])) : undefined;
@@ -550,7 +366,8 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   const lastOrgs = useRef<{ instance: string; orgs: typeof liveOrgs }>({ instance, orgs: [] });
   useEffect(() => { if (liveOrgs.length) lastOrgs.current = { instance, orgs: liveOrgs }; }, [liveOrgs, instance]);
   const orgs = liveOrgs.length ? liveOrgs : live.loading && lastOrgs.current.instance === instance ? lastOrgs.current.orgs : [];
-  const coords = useMemo(() => orgs.flatMap(o => o.coords), [orgs]);
+  // The coordinators under the drill-down pick; null = everyone in the area.
+  const scopeIds = coord ? [coord.id] : org ? orgs.find(o => o.id === org.id)?.ids ?? [] : null;
   // Every coordinator in the area, shown or not, with its name: QR row labels and "Needs attention".
   // eslint-disable-next-line react-hooks/exhaustive-deps -- inArea reads area and coordDistricts, both listed
   const areaCoords = useMemo(() => live.orgs.flatMap(o => o.coordinators.filter(c => inArea(c, o.name)).map(c => ({ id: c.id, name: scopeKind === "district" ? `${c.name} · ${o.name}` : c.name, short: c.name }))), [live.orgs, area, coordDistricts, scopeKind]);
@@ -558,16 +375,16 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     if (!extras) return [];
     const names = new Map(areaCoords.map(c => [c.id, c.short] as const));
     // A QR link with no coordinator has no district, so it shows only under All UP (else its people would be in no row).
-    return extras.qrs.filter(q => q.coordinatorId ? names.has(q.coordinatorId) : area === "all").map(q => ({ id: q.id, name: q.coordinatorId ? `${q.title} · ${names.get(q.coordinatorId)}` : q.title }));
+    return extras.qrs.filter(q => q.coordinatorId ? names.has(q.coordinatorId) : area === "all").map(q => ({ id: q.id, coordId: q.coordinatorId, name: q.coordinatorId ? `${q.title} · ${names.get(q.coordinatorId)}` : q.title }));
   }, [extras, areaCoords, area]);
   // QR level: one row per QR link of the coordinators in the chosen area, plus everyone who joined without a QR link.
-  const qrRows = useMemo((): Agg[] => {
+  const qrRows = ((): (Agg & { coordId?: string | null })[] => {
     if (!extras) return [];
     const shows = (c?: ArmCounts) => hasCounts(c, view, windowed);
-    const rows = areaQrs.map(q => ({ ...q, ids: [q.id], c: extras.qrArms[q.id] })).filter(r => shows(r.c)).sort((x, y) => x.name.localeCompare(y.name));
+    const rows = areaQrs.filter(q => !scopeIds || (!!q.coordId && scopeIds.includes(q.coordId))).map(q => ({ ...q, ids: [q.id], c: extras.qrArms[q.id] })).filter(r => shows(r.c));
     const none = extras.qrArms[NO_QR];
-    return area === "all" && shows(none) ? [...rows, { id: NO_QR, name: "Not from a QR code", ids: [NO_QR], c: none }] : rows;
-  }, [extras, areaQrs, view, windowed, area]);
+    return area === "all" && !scopeIds && shows(none) ? [...rows, { id: NO_QR, name: "Not from a QR code", ids: [NO_QR], c: none }] : rows;
+  })();
   // People and MSMEs with no coordinator organisation: in the "all" total, so they get their own row there.
   const unlinked = extras && area === "all" && hasCounts(extras.arms[UNATTRIBUTED], view, windowed) ? { id: UNATTRIBUTED, name: "Not linked to an organisation", ids: [UNATTRIBUTED], c: extras.arms[UNATTRIBUTED] } : null;
   // Totals add up every arm in the chosen area, shown or not. The server already limits arms to the login's scope.
@@ -583,61 +400,61 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   }, [live.orgs, coordDistricts, jfcUp, scopeKind]);
   const periodLabel = filters.time === "custom" ? customLabel(custom.from, custom.to) : PERIODS.find(([k]) => k === filters.time)?.[1] ?? "";
   const areaLabel = instance === "UP" ? areaOptions.find(([k]) => k === area)?.[1] ?? area : district;
-  const scopeLabel = scopeKind === "district" ? areaLabel : [scopeName, area !== "all" ? areaLabel : null].filter(Boolean).join(" · ");
-  const P = total?.posts;
+  const baseLabel = scopeKind === "district" ? areaLabel : [scopeName, area !== "all" ? areaLabel : null].filter(Boolean).join(" · ");
+  const scopeLabel = [baseLabel, org?.name, coord?.name].filter(Boolean).join(" · ");
+  // Cards, Open today and the Total row follow the drill-down, like Parth's.
+  const scopeSum = (src?: { arms: Record<string, ArmCounts> }) => src && scopeIds ? sumArms(scopeIds.map(id => src.arms[id])) : undefined;
+  const shownTotal = scopeIds ? scopeSum(extras) : total;
+  const shownPrev = scopeIds ? scopeSum(prev) : prevTotal;
+  const P = shownTotal?.posts;
   const refreshAll = () => { live.refresh(); freshNext.current = true; void extrasQ.refetch(); if (prevWin) void prevQ.refetch(); };
   // The drawer: the whole page (the District filter's coordinators when one is picked), or one table row.
-  const pageIds = area === "all" ? null : areaCoords.map(c => c.id);
+  const pageIds = scopeIds ?? (area === "all" ? null : areaCoords.map(c => c.id));
   const openFor = (rowLabel: string, ids: string[] | null, byQr = false): OpenNumber => (metric, mTitle, expected) => setDrawer({ metric, title: mTitle, rowLabel, ids, byQr, expected });
   const openPage = openFor("Total", pageIds);
   const drawerNames = useMemo(() => new Map<string, string>([...areaCoords.map(c => [c.id, c.name] as [string, string]), ...(extras?.qrs ?? []).map(q => [q.id, q.title] as [string, string])]), [areaCoords, extras?.qrs]);
 
-  const drill = (c: Agg) => view === "provider" ? <ProviderRows instance={instance} coordId={c.id} from={scope.from} to={scope.to} loc={c.c?.posts} /> : <SeekerRows instance={instance} coordId={c.id} filters={filters} from={scope.from} to={scope.to} source={scope.source} fc={c.c?.seekers.fields} />;
   const needle = find.trim().toLowerCase();
   const hit = (name: string) => name.toLowerCase().includes(needle);
-  // `single` is decided before the search, so an organisation narrowed down to one coordinator still opens like an organisation.
-  const shownOrgs = orgs.map(o => ({ ...o, single: o.coords.length === 1, coords: !needle || hit(o.name) ? o.coords : o.coords.filter(c => hit(c.name)) })).filter(o => o.coords.length);
-  const shownCoords = needle ? coords.filter(c => hit(c.name)) : coords;
-  // District level: each UP district, then the organisations working there (only their coordinators in that district), then those coordinators.
   const sumOf = (ids: string[]) => extras ? sumArms(ids.map(id => extras.arms[id])) : undefined;
-  const byDistrict = level === "district" ? districtTree(orgs, (c, orgName) => districtOfCoord(c, orgName, coordDistricts), [...UP_DISTRICT_NAMES.map((d): [string, string] => [d, d]), [OTHER_UP, "Other UP"]], needle)
-    .map(d => ({ ...d, c: sumOf(d.ids), orgs: d.orgs.map(o => ({ ...o, c: sumOf(o.ids) })) })) : [];
-  /** `only`: the District filter value a District row's "Show only" action picks. */
-  type Entry = { key: string; a: Agg; depth: number; openId: string; drillOf?: Agg; flat?: boolean; only?: Area };
-  // Owner and coordinator logins skip the organisation level: it is always their own.
-  const coordName = (o: { name: string }, c: { name: string }) => scopeKind === "district" ? `${o.name} · ${c.name}` : c.name;
-  const entries: Entry[] = level === "qr"
-    ? qrRows.filter(r => !needle || hit(r.name)).map(r => ({ key: r.id, a: r, depth: 0, openId: r.id, flat: true }))
-    : level === "org"
-    ? shownOrgs.flatMap((o): Entry[] => o.single && o.coords[0]
-      ? [{ key: o.id, a: { ...o, name: coordName(o, o.coords[0]) }, depth: 0, openId: o.coords[0].id, drillOf: o.coords[0] }]
-      : [{ key: o.id, a: o, depth: 0, openId: o.id }, ...(open.has(o.id) || (!!needle && !hit(o.name)) ? o.coords.map(c => ({ key: c.id, a: c, depth: 1, openId: c.id, drillOf: c })) : [])])
+  const byDistrict = level === "district" ? districtTree(orgs, (c, orgName) => districtOfCoord(c, orgName, coordDistricts), [...UP_DISTRICT_NAMES.map((d): [string, string] => [d, d]), [OTHER_UP, "Other UP"]], needle).map(d => ({ ...d, c: sumOf(d.ids) })) : [];
+  type Entry = { key: string; a: Agg; onDrill?: () => void; qrCoord?: string };
+  const reset = () => { setGroup(null); setFind(""); };
+  const goArea = (a: Area) => { setArea(a); reset(); };
+  const goOrg = (o: { id: string; name: string }) => { setOrg({ id: o.id, name: o.name }); setCoord(null); reset(); };
+  const goCoord = (c: { id: string; name: string }) => { setCoord({ id: c.id, name: c.name }); reset(); };
+  const keyN = (c?: ArmCounts) => (view === "provider" ? providerVals(c) : seekerVals(c))[0].n ?? 0;
+  const entries: Entry[] = (level === "qr"
+    ? qrRows.filter(r => r.id === NO_QR || !needle || hit(r.name)).map(r => ({ key: r.id, a: r, qrCoord: r.coordId ?? undefined }))
     : level === "district"
-    ? byDistrict.flatMap((d): Entry[] => {
-      const row: Entry = { key: d.id, a: d, depth: 0, openId: d.id, only: d.key };
-      if (!(open.has(d.id) || d.open)) return [row];
-      if (scopeKind !== "district") return [row, ...d.orgs.flatMap(o => o.coords.map((c): Entry => ({ key: `${o.id}|${c.id}`, a: c, depth: 1, openId: `${d.id}|${c.id}`, drillOf: c })))];
-      // A one-coordinator organisation is one row, unless the search narrowed a bigger one down to one.
-      return [row, ...d.orgs.flatMap((o): Entry[] => o.ids.length === 1 && o.coords[0]
-        ? [{ key: o.id, a: { ...o, name: `${o.name} · ${o.coords[0].name}` }, depth: 1, openId: `${d.id}|${o.coords[0].id}`, drillOf: o.coords[0] }]
-        : [{ key: o.id, a: o, depth: 1, openId: o.id }, ...(open.has(o.id) || o.open ? o.coords.map(c => ({ key: `${o.id}|${c.id}`, a: c, depth: 2, openId: `${d.id}|${c.id}`, drillOf: c })) : [])])];
-    })
-    : shownCoords.map(c => ({ key: c.id, a: c, depth: 0, openId: c.id, drillOf: c }));
-  if (level !== "qr" && unlinked && (!needle || hit(unlinked.name))) entries.push({ key: UNATTRIBUTED, a: unlinked, depth: 0, openId: UNATTRIBUTED, flat: true });
+    ? byDistrict.map(d => ({ key: d.id, a: d, onDrill: () => goArea(d.key) }))
+    : level === "org"
+    ? orgs.filter(o => !needle || hit(o.name) || o.coords.some(c => hit(c.name))).map(o => ({ key: o.id, a: o, onDrill: () => goOrg(o) }))
+    : orgs.flatMap(o => o.coords.filter(c => !scopeIds || scopeIds.includes(c.id)).map(c => ({ key: c.id, a: { ...c, name: !org && scopeKind === "district" ? `${c.name} · ${o.name}` : c.name }, onDrill: () => goCoord(c) }))).filter(e => !needle || hit(e.a.name))
+  // Biggest first, like Parth's; rows with nothing stay at the bottom, greyed.
+  ).sort((x, y) => keyN(y.a.c) - keyN(x.a.c) || x.a.name.localeCompare(y.a.name));
+  if (level !== "qr" && !scopeIds && unlinked && (!needle || hit(unlinked.name))) entries.push({ key: UNATTRIBUTED, a: unlinked });
+  if (level === "qr") { const i = entries.findIndex(e => e.key === NO_QR); if (i >= 0) entries.push(...entries.splice(i, 1)); }
+  // Breadcrumbs: All UP › district › organisation › coordinator. The last one is where you are.
+  const crumbs: { label: string; go?: () => void }[] = [];
+  if (instance === "UP" && scopeKind !== "coordinator" && area !== "all") crumbs.push({ label: areaOptions[0][1], go: () => goArea("all") });
+  crumbs.push({ label: baseLabel, go: org || coord ? () => { setOrg(null); setCoord(null); reset(); } : undefined });
+  if (org) crumbs.push({ label: org.name, go: coord ? () => { setCoord(null); reset(); } : undefined });
+  if (coord) crumbs.push({ label: coord.name });
+  const back = crumbs.length > 1 ? crumbs[crumbs.length - 2].go : undefined;
   // Not while the first read of counts is in flight, when QR rows are still empty.
   const noEntries = entries.length === 0 && !extrasQ.isPending && !live.loading;
-  const findLabel = level === "qr" ? "Find a QR code or coordinator" : level === "district" ? "Find a district, organisation or coordinator" : level === "coord" ? "Find a coordinator" : "Find an organisation or coordinator";
+  const findLabel = level === "qr" ? "Find a QR code" : level === "district" ? "Find a district" : level === "coord" ? "Find a coordinator" : "Find an organisation";
   const emptyText = needle ? `Nothing matches “${find.trim()}”.` : `Nothing to show for ${scopeLabel} · ${periodLabel}.`;
   const activeCount = Number(!!needle) + Number(filters.time !== "last_15_days" && (filters.time !== "custom" || !!custom.from || !!custom.to)) + Number(source !== "all") + Number(area !== "all") + Number(leave.big) + Number(leave.jobstack);
   const vals = view === "provider" ? providerVals : seekerVals;
   const exportCsv = () => {
-    const head = ["Level", "Name", ...vals(undefined, more).map(v => v.pct ? `${v.label} (%)` : v.label)];
-    const lvl = (e: Entry) => e.flat ? (level === "qr" ? "QR code" : "Not linked") : e.drillOf ? "Coordinator" : level === "district" && e.depth === 0 ? "District" : "Organisation";
+    const head = [LEVEL_LABEL[level], ...vals(undefined, more).map(v => v.pct ? `${v.label} (%)` : v.label)];
     const cells = (c?: ArmCounts) => vals(c, more).map(v => v.dash ? "" : v.n ?? "");
-    const rows = entries.map(e => [lvl(e), e.a.name, ...cells(e.a.c)]);
     const leftOut = [leave.big && "big employers", leave.jobstack && "Feb 2026 JobStack load"].filter(Boolean).join(" and ");
-    downloadCsv(`my-blue-dots-${view === "provider" ? "msmes" : "seekers"}-${scopeLabel}-${periodLabel}.csv`.replace(/[^a-z0-9.+-]+/gi, "-").toLowerCase(), toCsv([[`${title} · ${scopeLabel} · ${periodLabel}${leftOut ? ` · leaving out ${leftOut}` : ""}`], head, ...rows, [], ["Total", "", ...cells(total)]]));
+    downloadCsv(`my-blue-dots-${view === "provider" ? "jobs" : "job-seekers"}-${scopeLabel}-${periodLabel}.csv`.replace(/[^a-z0-9.+-]+/gi, "-").toLowerCase(), toCsv([[`${title} · ${scopeLabel} · ${periodLabel}${leftOut ? ` · leaving out ${leftOut}` : ""}`], head, ["Total", ...cells(shownTotal)], ...entries.map(e => [e.a.name, ...cells(e.a.c)])]));
   };
+
   const tableNote = live.isError || (!live.loading && !live.available)
     ? <SectionError text={live.error instanceof Error && live.error.message ? `Couldn't load organisation names: ${live.error.message}.` : "Couldn't load organisation names."} retry={live.retry} />
     : live.loading && !orgs.length ? <div className="space-y-2 p-4" aria-label="Loading breakdown"><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-4/5" /></div>
@@ -650,7 +467,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
       {P && <div className="flex flex-wrap items-center gap-2">
         <span className="max-w-28 text-xs leading-tight text-muted-foreground">Open today<Tip text={DEFINE.openToday} /></span>
         <div className="flex items-baseline gap-2 rounded-xl border-2 border-primary px-3 py-1"><NumButton n={P.openings} metric="openPosts" title="Job posts open today" onOpen={(m, t) => openPage(m, t, P.live)} className="text-xl font-bold text-primary" compact /><span className="text-xs text-muted-foreground">vacancies</span></div>
-        <div className="flex items-baseline gap-2 rounded-xl border px-3 py-1"><NumButton n={total!.open.profiles} metric="openProfiles" title="Live profiles today" onOpen={openPage} className="text-xl font-bold" compact /><span className="text-xs text-muted-foreground">job seeker profiles</span></div>
+        <div className="flex items-baseline gap-2 rounded-xl border px-3 py-1"><NumButton n={shownTotal!.open.profiles} metric="openProfiles" title="Live profiles today" onOpen={openPage} className="text-xl font-bold" compact /><span className="text-xs text-muted-foreground">job seeker profiles</span></div>
       </div>}
     </div>
 
@@ -683,46 +500,41 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
       {instance === "UP" && extras?.zones && (area === "all" || area === "Ghaziabad") && <ZonesCard zones={extras.zones} />}
     </div> : <>
     <div className={cn(extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
-      <Headline view={view} total={total} prev={prevTotal} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" ? extras?.arms[UNATTRIBUTED] : undefined} failed={extrasQ.isError && !extras} onOpen={openPage} />
+      <Headline view={view} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined} failed={extrasQ.isError && !extras} onOpen={openPage} />
     </div>
 
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto text-base font-semibold">{view === "provider" ? "Jobs" : "Job seekers"} by {LEVEL_LABEL[level].toLowerCase()}</h2>
-        {levels.length > 1 && <FilterMenu label="See by" value={level} options={levels.map((l): [Level, string] => [l, LEVEL_LABEL[l]])} onValueChange={setLevel} active={false} />}
+        {back && <Button variant="outline" size="sm" className={sizeBtn} onClick={back}><ChevronLeft className="mr-1 h-4 w-4" />Back</Button>}
+        <nav aria-label="Where you are" className="mr-auto flex min-w-0 flex-wrap items-center gap-x-1 text-base font-semibold">
+          {crumbs.map((c, i) => <Fragment key={i}>{i > 0 && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}{c.go ? <button type="button" onClick={c.go} className="min-h-11 font-medium text-primary hover:underline md:min-h-0">{c.label}</button> : <span aria-current="page">{c.label}</span>}</Fragment>)}
+          <span className="ml-1 text-sm font-normal text-muted-foreground">· {view === "provider" ? "jobs" : "job seekers"} by {levelWord(level)}</span>
+        </nav>
+        {allowed.length > 1 && <FilterMenu label="See by" value={level} options={allowed.map((l): [Level, string] => [l, LEVEL_LABEL[l]])} onValueChange={setLevel} active={false} />}
         <Button variant="link" size="sm" className={cn(sizeBtn, "px-1 text-xs")} aria-pressed={more} onClick={() => toggleMore(!more)}>{more ? "Show fewer details" : "Show more details"}</Button>
         <Button variant="outline" size="sm" className={cn(sizeBtn, "border-primary text-primary")} onClick={exportCsv} disabled={!extras || !entries.length}><FileDown className="mr-2 h-4 w-4" />Download</Button>
         <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder={findLabel} aria-label={findLabel} className="h-11 w-full pl-7 text-xs sm:h-9 sm:w-64" /></label>
       </div>
-      {tableNote ? <div className="rounded-xl border bg-card">{tableNote}</div> : <>
-        <div className={cn("space-y-2 md:hidden", extrasQ.isFetching && "opacity-60 transition-opacity")}>
-          {entries.map(e => <MobileCard key={e.key} a={e.a} depth={e.depth} open={open.has(e.openId)} onToggle={() => toggle(e.openId)} view={view} expandable={!e.flat} onOnly={e.only ? () => setArea(e.only!) : undefined} onOpen={openFor(e.a.name, e.a.ids, level === "qr")}>
-            {e.drillOf && open.has(e.openId) && <div className="overflow-x-auto border-t"><table className="w-full text-sm"><tbody>{drill(e.drillOf)}</tbody></table></div>}
-          </MobileCard>)}
-          {noEntries && <p className="rounded-xl border bg-card px-3 py-6 text-center text-sm text-muted-foreground">{emptyText}</p>}
-        </div>
-        <div className={cn("hidden overflow-auto rounded-xl border bg-card md:block", extrasQ.isFetching && "opacity-60 transition-opacity")}>
+      {tableNote ? <div className="rounded-xl border bg-card">{tableNote}</div> :
+        <div className={cn("overflow-auto rounded-xl border bg-card", extrasQ.isFetching && "opacity-60 transition-opacity")}>
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-xs text-muted-foreground">
-              {view === "provider" ? <>
-                <tr><th scope="col" rowSpan={2} className="sticky left-0 z-10 bg-muted px-3 py-2 text-left align-bottom font-medium">Name</th><Group span={2} label="MSMEs who joined" /><Group span={more ? 7 : 2} label="Jobs posted" /></tr>
-                <tr>{providerVals(undefined, more).map(v => <Head key={v.label} label={v.label} help={v.help} />)}</tr>
-              </> : <>
-                <tr><th scope="col" rowSpan={2} className="sticky left-0 z-10 bg-muted px-3 py-2 text-left align-bottom font-medium">Name</th><Group span={more ? 10 : 5} label={`Seekers who signed up · ${periodLabel}`} /></tr>
-                <tr>{seekerVals(undefined, more).map(v => <Head key={v.label} label={v.label} help={v.help} />)}</tr>
-              </>}
-            </thead>
+            <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
+              <th scope="col" className="sticky left-0 z-10 bg-muted px-3 py-2 text-left font-medium">{LEVEL_LABEL[level]}</th>
+              {vals(undefined, more).map(v => <Head key={v.label} label={v.label} help={v.help} hl={v.key} />)}
+              {level === "qr" && <th scope="col" className="px-3 py-2"><span className="sr-only">QR code</span></th>}
+            </tr></thead>
             <tbody>
-              {entries.map(e => <Fragment key={e.key}>
-                <AggRow a={e.a} depth={e.depth} open={open.has(e.openId)} onToggle={() => toggle(e.openId)} view={view} expandable={!e.flat} onOnly={e.only ? () => setArea(e.only!) : undefined} onOpen={openFor(e.a.name, e.a.ids, level === "qr")} />
-                {e.drillOf && open.has(e.openId) && drill(e.drillOf)}
-              </Fragment>)}
-              {noEntries && <tr><td colSpan={(more ? COLS_MORE : COLS)[view]} className="px-3 py-6 text-center text-muted-foreground">{emptyText}</td></tr>}
+              <tr className="border-t bg-muted/40 font-bold"><td className="sticky left-0 z-10 bg-muted px-3 py-2.5">Total</td>{vals(shownTotal, more).map(v => <Num key={v.label} v={v} onOpen={openPage} />)}{level === "qr" && <td />}</tr>
+              {entries.map(e => <tr key={e.key} className="border-t hover:bg-muted/30">
+                <td className="sticky left-0 z-10 min-w-[7.5rem] bg-card px-3 py-2.5 md:min-w-[12rem]">{e.onDrill ? <button type="button" onClick={e.onDrill} className={cn("min-h-11 text-left font-semibold hover:underline md:min-h-0", keyN(e.a.c) ? "text-primary" : "text-muted-foreground")}>{e.a.name}</button> : <span className={cn("font-medium", !keyN(e.a.c) && "text-muted-foreground")}>{e.a.name}</span>}</td>
+                {vals(e.a.c, more).map(v => <Num key={v.label} v={v} onOpen={openFor(e.a.name, e.a.ids, level === "qr")} />)}
+                {level === "qr" && <td className="px-3 py-1.5 text-right">{e.qrCoord && <QrButton instance={instance} coordId={e.qrCoord} linkId={e.key} title={e.a.name} />}</td>}
+              </tr>)}
+              {noEntries && <tr><td colSpan={vals(undefined, more).length + 1 + Number(level === "qr")} className="px-3 py-6 text-center text-muted-foreground">{emptyText}</td></tr>}
             </tbody>
           </table>
-        </div>
-      </>}
-      <p className="text-xs text-muted-foreground">Rows add up to the figures above for {scopeLabel} · {periodLabel}. {level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link.${area === "all" ? "" : " People who joined without a QR link are in the figures but have no row here."}` : level === "district" ? "Open a district to see who works there, then a coordinator for its QR codes and people." : "Open a coordinator to see its QR codes and people."}{instance === "UP" && area !== "all" && scopeKind === "district" ? " People and MSMEs not linked to an organisation have no district, so they count only under All UP." : ""}</p>
+        </div>}
+      <p className="text-xs text-muted-foreground">Rows add up to the Total for {scopeLabel} · {periodLabel}. {level === "qr" ? "QR rows count the people and MSMEs who signed up through each QR link; press QR to see, copy or download the code." : `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} to see what is under it. Click a number to see the records behind it.`}{instance === "UP" && area !== "all" && scopeKind === "district" && !scopeIds ? " People and MSMEs not linked to an organisation have no district, so they count only under All UP." : ""}</p>
     </div>
 
     </>}

@@ -15,6 +15,10 @@ describe("previousWindow", () => {
     expect(Date.parse(w.to) - Date.parse(w.from)).toBe(NOW - Date.parse("2026-12-28T18:30:00Z"));
     expect(w.days).toBe(1);
   });
+  it("counts a part day as a day, so Last 15 days says 15 all day", () => {
+    // Last 15 days from 15 Dec (IST midnight), read at 09:00 IST on 29 Dec: 14 days and 9 hours have passed.
+    expect(previousWindow("2026-12-14T18:30:00Z", null, Date.parse("2026-12-29T03:30:00Z"))!.days).toBe(15);
+  });
   it("has no comparison for All time or over a year", () => {
     expect(previousWindow(null, null, NOW)).toBeNull();
     expect(previousWindow("2024-01-01T00:00:00Z", "2026-01-01T00:00:00Z", NOW)).toBeNull();
