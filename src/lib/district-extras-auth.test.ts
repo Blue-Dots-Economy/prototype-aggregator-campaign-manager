@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ scope: vi.fn(), load: vi.fn(), owner: vi.fn() }));
+const mocks = vi.hoisted(() => ({ scope: vi.fn(), load: vi.fn(), owner: vi.fn(), records: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
     const fn = { validator: (d: unknown) => d, inputValidator(v: (d: unknown) => unknown) { fn.validator = v; return fn; }, handler(h: (a: { data: unknown }) => unknown) { return async (a: { data: unknown }) => h({ data: fn.validator(a.data) }); } };
@@ -8,7 +8,7 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("./blue-dots-auth.server", () => ({ blueDotsScope: mocks.scope }));
-vi.mock("./district-extras.server", () => ({ loadDistrictExtras: mocks.load, ownerArms: mocks.owner }));
+vi.mock("./district-extras.server", () => ({ loadDistrictExtras: mocks.load, ownerArms: mocks.owner, loadNumberRecords: mocks.records }));
 
 import { fetchDistrictExtras } from "./district-extras.functions";
 const call = (data: object) => (fetchDistrictExtras as unknown as (a: { data: object }) => Promise<unknown>)({ data });
@@ -46,5 +46,16 @@ describe("fetchDistrictExtras scope", () => {
   it("rejects a bad instance before any scope check", async () => {
     await expect(call({ instance: "XX" })).rejects.toThrow("Invalid scope");
     expect(mocks.scope).not.toHaveBeenCalled();
+  });
+});
+
+describe("fetchNumberRecords scope", () => {
+  it("uses the same area as the counts and rejects unknown numbers", async () => {
+    const { fetchNumberRecords } = await import("./district-extras.functions");
+    const rec = (data: object) => (fetchNumberRecords as unknown as (a: { data: object }) => Promise<unknown>)({ data });
+    mocks.scope.mockResolvedValue({ instance: "UP", coordinatorId: "arm-9", aggregatorId: null });
+    await rec({ instance: "UP", metric: "seekers", ids: ["arm-1"] });
+    expect(mocks.records).toHaveBeenCalledWith("UP", "seekers", expect.anything(), ["arm-9"], { big: false, jobstack: false }, ["arm-1"], false);
+    await expect(rec({ instance: "UP", metric: "phones" })).rejects.toThrow("Invalid number");
   });
 });

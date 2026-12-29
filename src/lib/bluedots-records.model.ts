@@ -1,0 +1,156 @@
+// My Blue Dots, second layer: the records behind each number, the two leave-out filters, Top jobs and Ghaziabad zones.
+// Pure functions over the rows the extras read already holds; no names or mobiles of job seekers ever leave here.
+import { employerOf } from "./market-map.model";
+import { placeFromPoint, roleGroup, splitOpenings, splitRoles, GZB, ZONES, ZONE_UNKNOWN, NEARBY } from "./district-dashboard.model";
+import { profileChecks, v2DateInScope } from "./bluedots-v2.model";
+import type { ExtrasPosting, ExtrasProfile, ExtrasProvider, ExtrasUser } from "./district-extras.model";
+
+/** Feb 2026 import of old JobStack accounts. */
+export const JOBSTACK = "jobstack_migration";
+export const BIG_EMPLOYER = 100;
+export type Leave = { big?: boolean; jobstack?: boolean };
+
+/** A live profile someone can be matched on: a real location and at least one of job role, education or experience. */
+export function usableProfile(p: ExtrasProfile): boolean {
+  if (p.lifecycle_status !== "live") return false;
+  const c = profileChecks(p);
+  return c.location && (c.role || c.education || c.experience);
+}
+
+/** Employer merge key: "M/S Shree Steels Pvt Ltd" and "shree steels" are one company. A post with no name keys on its MSME. */
+export const employerKey = (employer: string | null | undefined, providerId: string) => employerOf(employer ?? "")?.key ?? `#${providerId}`;
+
+/** MSMEs of companies with 100+ openings across all their posts (any status). JobStack posts count only when they are kept. */
+export function bigEmployerProviders(postings: ExtrasPosting[], jobstackProviders: Set<string>, keepJobstack: boolean): Set<string> {
+  const total = new Map<string, number>(), providersOf = new Map<string, Set<string>>();
+  for (const j of postings) {
+    if (!keepJobstack && jobstackProviders.has(j.created_by)) continue;
+    const k = employerKey(j.employer, j.created_by);
+    total.set(k, (total.get(k) ?? 0) + Math.max(0, Number(j.positions ?? 0)));
+    const s = providersOf.get(k) ?? new Set<string>();
+    s.add(j.created_by);
+    providersOf.set(k, s);
+  }
+  const out = new Set<string>();
+  for (const [k, n] of total) if (n >= BIG_EMPLOYER) for (const p of providersOf.get(k)!) out.add(p);
+  return out;
+}
+
+/** Applies the two leave-out filters to the raw rows. Returns how many companies were left out, for the page's note. */
+export function applyLeave<U extends ExtrasUser, P extends ExtrasProvider & { onboarded_via?: string | null }, J extends ExtrasPosting>(users: U[], providers: P[], postings: J[], leave: Leave) {
+  const jobstackProviders = new Set(providers.filter(p => p.onboarded_via === JOBSTACK).map(p => p.id));
+  const big = leave.big ? bigEmployerProviders(postings, jobstackProviders, !leave.jobstack) : new Set<string>();
+  const dropProvider = (id: string) => big.has(id) || (!!leave.jobstack && jobstackProviders.has(id));
+  return {
+    users: leave.jobstack ? users.filter(u => u.onboarded_via !== JOBSTACK) : users,
+    providers: providers.filter(p => !dropProvider(p.id)),
+    postings: postings.filter(j => !dropProvider(j.created_by)),
+    bigLeftOut: new Set(postings.filter(j => big.has(j.created_by)).map(j => employerKey(j.employer, j.created_by))).size,
+  };
+}
+
+// ---------- Top jobs ----------
+export type RoleRow = { role: string; vacancies: number; seekers: number; names: string[] };
+/** Employers' openings and job seekers' wanted roles, merged into role groups. A post naming several roles shares its openings equally. */
+export function topJobs(posts: { role?: string | null; positions: number | null }[], profiles: { created_by: string; role_wanted_raw: string | null }[]): RoleRow[] {
+  const rows = new Map<string, { vacancies: number; seekers: Set<string>; names: Set<string> }>();
+  const get = (g: string) => { let r = rows.get(g); if (!r) { r = { vacancies: 0, seekers: new Set(), names: new Set() }; rows.set(g, r); } return r; };
+  for (const j of posts) {
+    const parts = splitRoles(j.role).map(raw => [raw, roleGroup(raw)] as const).filter((x): x is readonly [string, string] => !!x[1]);
+    const shares = splitOpenings(Math.max(0, Number(j.positions ?? 0)), parts.length);
+    parts.forEach(([raw, g], i) => { const r = get(g); r.vacancies += shares[i]; r.names.add(raw.trim().toLowerCase()); });
+  }
+  for (const p of profiles) for (const raw of splitRoles(p.role_wanted_raw)) {
+    const g = roleGroup(raw);
+    if (!g) continue;
+    const r = get(g);
+    r.seekers.add(p.created_by);
+    r.names.add(raw.trim().toLowerCase());
+  }
+  return [...rows].map(([role, r]) => ({ role, vacancies: r.vacancies, seekers: r.seekers.size, names: [...r.names].sort() }));
+}
+
+// ---------- Ghaziabad zones ----------
+export type ZoneRow = { zone: string; liveProfiles: number; livePosts: number; openings: number };
+export const ZONE_ORDER = [...ZONES, NEARBY, ZONE_UNKNOWN];
+/** Where Ghaziabad's live profiles and live posts sit, by the dot's own point. Rows with no real point are not placed. */
+export function ghaziabadZones(profiles: (ExtrasProfile & { lat?: number | null; lng?: number | null })[], posts: (ExtrasPosting & { lat?: number | null; lng?: number | null })[]): ZoneRow[] {
+  const rows = new Map(ZONE_ORDER.map(z => [z, { zone: z, liveProfiles: 0, livePosts: 0, openings: 0 }]));
+  const zoneOf = (r: { lat?: number | null; lng?: number | null; is_default_geo?: boolean | null }) => { const p = placeFromPoint(r.lat, r.lng, r.is_default_geo); return p?.district === GZB ? p.zone ?? ZONE_UNKNOWN : null; };
+  for (const p of profiles) { if (p.lifecycle_status !== "live") continue; const z = zoneOf(p); if (z) rows.get(z)!.liveProfiles++; }
+  for (const j of posts) { if (j.lifecycle_status !== "live") continue; const z = zoneOf(j); if (!z) continue; const r = rows.get(z)!; r.livePosts++; r.openings += Math.max(0, Number(j.positions ?? 0)); }
+  return [...rows.values()];
+}
+
+// ---------- Records behind a number ----------
+export type Metric = "seekers" | "live" | "drafts" | "applied" | "noUsable" | "msmes" | "withLive" | "noLiveJob" | "posts" | "openPosts" | "openProfiles";
+export const METRICS: Metric[] = ["seekers", "live", "drafts", "applied", "noUsable", "msmes", "withLive", "noLiveJob", "posts", "openPosts", "openProfiles"];
+export const KIND: Record<Metric, "seeker" | "msme" | "post" | "profile"> = { seekers: "seeker", live: "seeker", drafts: "seeker", applied: "seeker", noUsable: "seeker", msmes: "msme", withLive: "msme", noLiveJob: "msme", posts: "post", openPosts: "post", openProfiles: "profile" };
+/** One record: `arm` is the coordinator (or unattributed) it counts under, `qr` its QR link; `day` the IST date for sorting. */
+export type Rec = { id: string; arm: string; qr: string | null; day: string; cells: Record<string, string | number> };
+const ist = (iso: string | null | undefined) => { const t = Date.parse(iso ?? ""); return Number.isFinite(t) ? new Date(t + 5.5 * 3_600_000).toISOString().slice(0, 10) : ""; };
+const SOURCE: Record<string, string> = { link: "QR scan", voice: "Bot call", bulk: "Bulk upload", jobstack_migration: "JobStack (Feb 2026)", self: "Self sign-up" };
+export const listingUrl = (itemId: string) => `https://seekers.rojgarmitra.org.in/public/blue_dot/provider/job_posting_1.0/${encodeURIComponent(itemId)}?network=blue_dot`;
+/** Short reference for a person: never their name or mobile. */
+export const shortRef = (id: string) => `…${id.slice(-6)}`;
+
+type Scope = { from?: string | null; to?: string | null; source?: string | null };
+type Post = ExtrasPosting & { item_id: string };
+type Prof = ExtrasProfile & { item_id: string; created_at?: string | null };
+/** The rows a number counts, with the same rules as `districtExtras`. Rows in `keep` arms only (null = every arm). */
+export function recordsFor(metric: Metric, d: { users: ExtrasUser[]; profiles: Prof[]; applies: { source_item_owner: string }[]; postings: Post[]; providers: (ExtrasProvider & { employer?: string | null })[] }, scope: Scope, armOf: (orgId: string | null) => string | null): Rec[] {
+  const byUser = new Map<string, Prof[]>();
+  for (const p of d.profiles) { const l = byUser.get(p.created_by) ?? []; l.push(p); byUser.set(p.created_by, l); }
+  const applied = new Set(d.applies.map(a => a.source_item_owner));
+  const out: Rec[] = [];
+  const kind = KIND[metric];
+  if (kind === "seeker") {
+    for (const u of d.users) {
+      const arm = armOf(u.onboarded_by_org_id);
+      if (arm === null || !v2DateInScope(u.created_at, scope)) continue;
+      if (scope.source && (u.onboarded_via === "link" ? "qr" : u.onboarded_via === JOBSTACK ? "bulk" : u.onboarded_via) !== scope.source) continue;
+      const ps = byUser.get(u.id) ?? [];
+      const live = ps.some(p => p.lifecycle_status === "live"), started = live || ps.some(p => p.lifecycle_status === "draft"), usable = ps.some(usableProfile);
+      const keep = metric === "seekers" || (metric === "live" && live) || (metric === "drafts" && started && !live) || (metric === "applied" && applied.has(u.id)) || (metric === "noUsable" && !usable);
+      if (!keep) continue;
+      out.push({ id: u.id, arm, qr: u.onboarded_source_id ?? null, day: ist(u.created_at), cells: { "Job seeker": shortRef(u.id), Joined: ist(u.created_at), Source: SOURCE[u.onboarded_via ?? ""] ?? (u.onboarded_via || "—"), Profile: live ? (usable ? "Live, usable" : "Live") : started ? "Draft" : "None", Applied: applied.has(u.id) ? "Yes" : "No" } });
+    }
+  } else if (kind === "profile") {
+    const armOfUser = new Map(d.users.map(u => [u.id, u] as const));
+    for (const p of d.profiles) {
+      if (p.lifecycle_status !== "live") continue;
+      const u = armOfUser.get(p.created_by);
+      const arm = u ? armOf(u.onboarded_by_org_id) : null;
+      if (arm === null || !u) continue;
+      const c = profileChecks(p);
+      out.push({ id: p.item_id, arm, qr: u.onboarded_source_id ?? null, day: ist(p.created_at ?? u.created_at), cells: { "Job seeker": shortRef(p.created_by), "Job role wanted": p.role_wanted_raw?.trim() || "—", Created: ist(p.created_at ?? null) || "—", Usable: usableProfile(p) ? "Yes" : "No", Missing: [!c.location && "location", !c.role && "job role", !c.education && "education", !c.experience && "experience"].filter(Boolean).join(", ") || "—" } });
+    }
+  } else {
+    const prov = new Map(d.providers.map(p => [p.id, p] as const));
+    const postsOf = new Map<string, Post[]>();
+    for (const j of d.postings) { const l = postsOf.get(j.created_by) ?? []; l.push(j); postsOf.set(j.created_by, l); }
+    if (kind === "msme") {
+      for (const p of d.providers) {
+        const arm = armOf(p.onboarded_by_org_id);
+        if (arm === null || !v2DateInScope(p.created_at ?? null, scope)) continue;
+        const posts = postsOf.get(p.id) ?? [];
+        const live = posts.some(j => j.lifecycle_status === "live");
+        if ((metric === "withLive" && !live) || (metric === "noLiveJob" && live)) continue;
+        const name = posts.find(j => j.employer?.trim())?.employer?.trim();
+        out.push({ id: p.id, arm, qr: p.onboarded_source_id ?? null, day: ist(p.created_at), cells: { MSME: name || "Name not given", Joined: ist(p.created_at) || "—", "Job post": live ? "Open" : posts.length ? "Not live yet or closed" : "None", "Live posts": posts.filter(j => j.lifecycle_status === "live").length } });
+      }
+    } else {
+      for (const j of d.postings) {
+        if (j.lifecycle_status !== "live") continue;
+        if (metric === "posts" && !v2DateInScope(j.created_at, scope)) continue;
+        const p = prov.get(j.created_by);
+        const arm = p ? armOf(p.onboarded_by_org_id) : null;
+        if (arm === null || !p) continue;
+        const pay = j.salary_min != null || j.salary_max != null ? [j.salary_min, j.salary_max].filter(v => v != null).map(v => Number(v).toLocaleString("en-IN")).join("–") : "";
+        const missing = [!j.role?.trim() && "job role", j.is_default_geo !== false && "location", !(Number(j.positions ?? 0) > 0) && "no. of openings", !pay && "pay", !j.employer?.trim() && "company name"].filter(Boolean).join(", ");
+        out.push({ id: j.item_id, arm, qr: p.onboarded_source_id ?? null, day: ist(j.created_at), cells: { MSME: j.employer?.trim() || "Name not given", "Job role": j.role?.trim() || "—", Openings: Math.max(0, Number(j.positions ?? 0)), Pay: pay || "—", Posted: ist(j.created_at) || "—", Missing: missing || "—", Listing: listingUrl(j.item_id) } });
+      }
+    }
+  }
+  return out.sort((a, b) => b.day.localeCompare(a.day) || a.id.localeCompare(b.id));
+}

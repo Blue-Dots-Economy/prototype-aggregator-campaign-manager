@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import { applyLeave, bigEmployerProviders, employerKey, ghaziabadZones, recordsFor, topJobs, usableProfile, JOBSTACK } from "./bluedots-records.model";
+import { districtExtras, UNATTRIBUTED } from "./district-extras.model";
+
+const prof = (created_by: string, lifecycle_status: string, o: Partial<{ role: string | null; geo: boolean; edu: string | null; exp: string | null }> = {}) => ({
+  item_id: `p-${created_by}-${lifecycle_status}`, created_by, lifecycle_status, role_wanted_raw: o.role === undefined ? "Driver" : o.role, age_masked: null,
+  education_category: o.edu ?? null, work_experience: o.exp ?? null, is_default_geo: o.geo === undefined ? false : o.geo,
+});
+const post = (created_by: string, positions: number, o: Partial<{ employer: string | null; role: string | null; status: string; at: string }> = {}) => ({
+  item_id: `j-${created_by}-${positions}-${o.role ?? ""}`, created_by, positions, created_at: o.at ?? "2026-12-12T00:00:00Z", lifecycle_status: o.status ?? "live",
+  employer: o.employer === undefined ? "Acme" : o.employer, role: o.role === undefined ? "Helper" : o.role, is_default_geo: false, salary_min: 10000, salary_max: null,
+});
+
+describe("usableProfile", () => {
+  it("needs live, a real location and one of role, education or experience", () => {
+    expect(usableProfile(prof("a", "live"))).toBe(true);
+    expect(usableProfile(prof("a", "live", { role: null, edu: "12th" }))).toBe(true);
+    expect(usableProfile(prof("a", "live", { geo: true }))).toBe(false);
+    expect(usableProfile(prof("a", "live", { role: null }))).toBe(false);
+    expect(usableProfile(prof("a", "draft"))).toBe(false);
+  });
+});
+
+describe("leave-out filters", () => {
+  it("merges company names and flags 100+ openings across posts", () => {
+    expect(employerKey("M/S Shree Steels Pvt. Ltd.", "x")).toBe(employerKey("shree steels", "y"));
+    expect(employerKey("", "p9")).toBe("#p9");
+    const posts = [post("p1", 60, { employer: "Shree Steels Pvt Ltd" }), post("p2", 45, { employer: "SHREE STEELS" }), post("p3", 99, { employer: "Small" })];
+    expect([...bigEmployerProviders(posts, new Set(), true)].sort()).toEqual(["p1", "p2"]);
+  });
+  it("drops big companies and the JobStack load, and JobStack posts stop counting towards size", () => {
+    const users = [{ id: "u1", created_at: "2026-12-12T00:00:00Z", onboarded_by_org_id: "c1", onboarded_via: JOBSTACK }, { id: "u2", created_at: "2026-12-12T00:00:00Z", onboarded_by_org_id: "c1", onboarded_via: "link" }];
+    const providers = [{ id: "p1", onboarded_by_org_id: "c1", onboarded_via: JOBSTACK }, { id: "p2", onboarded_by_org_id: "c1", onboarded_via: "link" }];
+    const posts = [post("p1", 60, { employer: "Big Co" }), post("p2", 50, { employer: "Big Co" })];
+    const both = applyLeave(users, providers, posts, { big: true, jobstack: true });
+    expect(both.users.map(u => u.id)).toEqual(["u2"]);
+    expect(both.providers.map(p => p.id)).toEqual(["p2"]); // 50 left once JobStack's 60 are out: not big
+    const bigOnly = applyLeave(users, providers, posts, { big: true });
+    expect(bigOnly.providers).toEqual([]);
+    expect(bigOnly.bigLeftOut).toBe(1);
+    expect(applyLeave(users, providers, posts, {}).postings).toHaveLength(2);
+  });
+});
+
+describe("topJobs", () => {
+  it("shares a multi-role post's openings and counts each seeker once per role", () => {
+    const rows = topJobs([{ role: "Driver / Helper", positions: 5 }, { role: "driver", positions: 2 }], [{ created_by: "s1", role_wanted_raw: "Driver, delivery" }, { created_by: "s1", role_wanted_raw: "Driver" }]);
+    const driver = rows.find(r => r.role === "Driver")!;
+    expect(driver.vacancies).toBe(5); // 3 of the shared 5 (first takes the remainder) + 2
+    expect(driver.seekers).toBe(1);
+    expect(rows.find(r => r.role === "Helper")!.vacancies).toBe(2);
+  });
+});
+
+describe("ghaziabadZones", () => {
+  it("places live dots by their own point and skips default locations", () => {
+    const z = ghaziabadZones([{ ...prof("a", "live"), lat: 28.83, lng: 77.57 }, { ...prof("b", "live", { geo: true }), lat: 28.83, lng: 77.57 }], [{ ...post("p", 4), lat: 28.83, lng: 77.57 }]);
+    expect(z.find(r => r.zone === "Modinagar")).toEqual({ zone: "Modinagar", liveProfiles: 1, livePosts: 1, openings: 4 });
+    expect(z.reduce((s, r) => s + r.liveProfiles, 0)).toBe(1);
+  });
+});
+
+describe("recordsFor matches the counts", () => {
+  const NOW = Date.parse("2026-12-16T00:00:00Z");
+  const users = [
+    { id: "u1", created_at: "2026-12-12T00:00:00Z", onboarded_by_org_id: "c1", onboarded_via: "link", onboarded_source_id: "q1" },
+    { id: "u2", created_at: "2026-12-12T00:00:00Z", onboarded_by_org_id: "c1", onboarded_via: "voice" },
+    { id: "u3", created_at: "2026-12-12T00:00:00Z", onboarded_by_org_id: null, onboarded_via: "self" },
+    { id: "u4", created_at: "2026-11-01T00:00:00Z", onboarded_by_org_id: "c1", onboarded_via: "link" },
+  ];
+  const profiles = [prof("u1", "live"), prof("u2", "draft"), prof("u4", "live", { geo: true })];
+  const providers = [{ id: "p1", onboarded_by_org_id: "c1", created_at: "2026-12-12T00:00:00Z" }, { id: "p2", onboarded_by_org_id: "c1", created_at: "2026-12-12T00:00:00Z" }];
+  const postings = [post("p1", 3)];
+  const scope = { from: "2026-12-10T00:00:00Z", to: null };
+  const armOf = (o: string | null) => (o ?? UNATTRIBUTED) === "c1" || !o ? o ?? UNATTRIBUTED : null;
+  const r = districtExtras(users, profiles, [], postings, providers, ["c1"], scope, NOW);
+  const t = { ...r.arms.c1.seekers };
+  const count = (m: Parameters<typeof recordsFor>[0]) => recordsFor(m, { users, profiles, applies: [], postings, providers }, scope, armOf).length;
+  it("seekers, live, drafts and no-usable", () => {
+    expect(count("seekers")).toBe(t.signedUp + r.arms[UNATTRIBUTED].seekers.signedUp);
+    expect(count("live")).toBe(t.live);
+    expect(count("drafts")).toBe(t.started - t.live);
+    expect(count("noUsable")).toBe(t.signedUp + r.arms[UNATTRIBUTED].seekers.signedUp - t.usable);
+  });
+  it("MSMEs, live posts and open profiles", () => {
+    expect(count("msmes")).toBe(r.arms.c1.employers.joined);
+    expect(count("noLiveJob")).toBe(r.arms.c1.employers.joined - r.arms.c1.employers.withLiveJob);
+    expect(count("posts")).toBe(r.arms.c1.posts.periodLive);
+    expect(count("openProfiles")).toBe(r.arms.c1.open.profiles);
+  });
+  it("never carries a job seeker's name or full id", () => {
+    const long = [{ ...users[0], id: "8f2c1d9e-4b7a-4c11-9d3e-0a1b2c3d4e5f" }];
+    const rec = recordsFor("seekers", { users: long, profiles: [], applies: [], postings: [], providers: [] }, scope, armOf)[0];
+    expect(rec.cells["Job seeker"]).toBe("…3d4e5f");
+    expect(JSON.stringify(rec.cells)).not.toContain(long[0].id);
+    expect(Object.keys(rec.cells)).not.toContain("Name");
+  });
+});

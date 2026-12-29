@@ -1,9 +1,11 @@
 // Every number on My Blue Dots, per coordinator arm, from one live read. Counts only; no participant rows.
-import { addV2Profile, emptyV2Fields, v2DateInScope, type V2Fields, type V2Profile } from "./bluedots-v2.model";
+import { addV2Profile, emptyV2Fields, profileChecks, v2DateInScope, type V2Fields, type V2Profile } from "./bluedots-v2.model";
 
 /** Seekers who signed up in the period (cohort), and where that cohort is now. */
 export type ArmSeekers = {
   signedUp: number; started: number; live: number; applied: number;
+  /** Of `live`, people with a usable profile: real location plus job role, education or experience. */
+  usable: number;
   /** Activity of the live seekers: the four add up to `live`. */
   new7d: number; active: number; atRisk: number; inactive: number;
   /** Field completion across the live profiles of the cohort. */
@@ -15,9 +17,13 @@ export type ArmEmployers = { joined: number; new7d: number; withLiveJob: number;
 export type CoordPostings = { live: number; draft: number; openings: number; periodLive: number; periodOpenings: number; msmes: number; periodMsmes: number;
   /** Live posts created in the period that carry a real location (not the default geo). */
   periodLocated: number;
+  /** Of `periodLive`: with a job role, a number of openings, pay, and all of minimum schema (role, company name, location, openings, pay). */
+  periodRole: number; periodPositions: number; periodPay: number; periodMin: number;
   /** All postings of the arm's MSMEs (any status, any date) and how many have a real location, for the Location bar. */
   total: number; located: number };
-export type ArmCounts = { seekers: ArmSeekers; employers: ArmEmployers; posts: CoordPostings };
+/** Open today, whatever the period: live profiles of the arm's people, and how many of those people have a usable one. */
+export type ArmOpen = { profiles: number; usablePeople: number };
+export type ArmCounts = { seekers: ArmSeekers; employers: ArmEmployers; posts: CoordPostings; open: ArmOpen };
 export type DistrictExtras = {
   arms: Record<string, ArmCounts>;
   /** Live job posts created in the period, and their openings. */
@@ -57,12 +63,15 @@ export function coordinatorDistricts(links: { coordinator_org_id: string | null;
 export type ExtrasUser = { id: string; created_at: string; onboarded_by_org_id: string | null; onboarded_via: string | null; onboarded_source_id?: string | null };
 export type ExtrasProfile = Omit<V2Profile, "item_id" | "created_at">;
 export type ExtrasApply = { source_item_owner: string; created_at: string };
-export type ExtrasPosting = { created_by: string; created_at: string | null; lifecycle_status: string | null; positions: number | null; is_default_geo?: boolean | null; salary_min?: number | null; salary_max?: number | null };
+export type ExtrasPosting = { created_by: string; created_at: string | null; lifecycle_status: string | null; positions: number | null; is_default_geo?: boolean | null; salary_min?: number | null; salary_max?: number | null;
+  /** From the posting's item state: job role as entered and the company name. */ role?: string | null; employer?: string | null };
 export type ExtrasProvider = { id: string; onboarded_by_org_id: string | null; created_at?: string | null; onboarded_source_id?: string | null };
 /** `qr` keeps only the seekers and employers who signed up through that QR link. */
 type Scope = { from?: string | null; to?: string | null; source?: string | null; qr?: string | null };
 
 const DAY = 86_400_000;
+/** Same rule as `usableProfile` in bluedots-records.model (kept here to avoid an import cycle). */
+const isUsable = (p: ExtrasProfile) => { if (p.lifecycle_status !== "live") return false; const c = profileChecks(p); return c.location && (c.role || c.education || c.experience); };
 const sourceOf = (s: string | null) => s === "link" ? "qr" : s === "jobstack_migration" ? "bulk" : s;
 /** Arm of seekers and MSMEs whose sign-up names no coordinator organisation. */
 export const UNATTRIBUTED = "unattributed";
@@ -71,9 +80,10 @@ const armKey = (id: string | null) => id || UNATTRIBUTED;
 export const NO_QR = "no-qr";
 
 export const emptyArm = (): ArmCounts => ({
-  seekers: { signedUp: 0, started: 0, live: 0, applied: 0, new7d: 0, active: 0, atRisk: 0, inactive: 0, fields: emptyV2Fields() },
+  seekers: { signedUp: 0, started: 0, live: 0, applied: 0, usable: 0, new7d: 0, active: 0, atRisk: 0, inactive: 0, fields: emptyV2Fields() },
   employers: { joined: 0, new7d: 0, withLiveJob: 0, livePosts: 0, openings: 0 },
-  posts: { live: 0, draft: 0, openings: 0, periodLive: 0, periodOpenings: 0, msmes: 0, periodMsmes: 0, periodLocated: 0, total: 0, located: 0 },
+  posts: { live: 0, draft: 0, openings: 0, periodLive: 0, periodOpenings: 0, msmes: 0, periodMsmes: 0, periodLocated: 0, periodRole: 0, periodPositions: 0, periodPay: 0, periodMin: 0, total: 0, located: 0 },
+  open: { profiles: 0, usablePeople: 0 },
 });
 
 /** Adds arms together; used for organisation rows and district totals so every level sums the same way. */
@@ -85,6 +95,8 @@ export function sumArms(list: (ArmCounts | undefined)[]): ArmCounts {
     for (const k of Object.keys(t.seekers.fields) as (keyof V2Fields)[]) t.seekers.fields[k] += a.seekers.fields[k];
     for (const k of Object.keys(t.employers) as (keyof ArmEmployers)[]) t.employers[k] += a.employers[k];
     for (const k of Object.keys(t.posts) as (keyof CoordPostings)[]) t.posts[k] += a.posts[k];
+    t.open.profiles += a.open.profiles;
+    t.open.usablePeople += a.open.usablePeople;
   }
   return t;
 }
@@ -103,7 +115,14 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
 
   for (const u of users) {
     const arm = armAt(keyOf(u.onboarded_by_org_id, u.onboarded_source_id));
-    if (!arm || !v2DateInScope(u.created_at, scope)) continue;
+    if (!arm) continue;
+    // Open today counts every person of the arm, whenever they joined (source and QR filters still apply).
+    const all = byUser.get(u.id) ?? [];
+    if ((!scope.source || sourceOf(u.onboarded_via) === scope.source) && (!scope.qr || u.onboarded_source_id === scope.qr)) {
+      arm.open.profiles += all.filter(p => p.lifecycle_status === "live").length;
+      if (all.some(isUsable)) arm.open.usablePeople++;
+    }
+    if (!v2DateInScope(u.created_at, scope)) continue;
     if (scope.source && sourceOf(u.onboarded_via) !== scope.source) continue;
     if (scope.qr && u.onboarded_source_id !== scope.qr) continue;
     const s = arm.seekers;
@@ -115,6 +134,7 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
     if (last) s.applied++;
     if (!live.length) continue;
     s.live++;
+    if (live.some(isUsable)) s.usable++;
     s[Date.parse(u.created_at) >= now - 7 * DAY ? "new7d" : last >= now - 30 * DAY ? "active" : last >= now - 90 * DAY ? "atRisk" : "inactive"]++;
     for (const p of live) addV2Profile(s.fields, p);
   }
@@ -152,6 +172,11 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
     if (!periodLive.has(j.created_by)) { periodLive.add(j.created_by); arm.posts.periodMsmes++; }
     arm.posts.periodOpenings += openings;
     if (j.is_default_geo === false) arm.posts.periodLocated++;
+    const hasRole = !!j.role?.trim() && !/^(na|any)$/i.test(j.role.trim()), hasPay = j.salary_min != null || j.salary_max != null;
+    if (hasRole) arm.posts.periodRole++;
+    if (openings > 0) arm.posts.periodPositions++;
+    if (hasPay) arm.posts.periodPay++;
+    if (hasRole && hasPay && openings > 0 && j.is_default_geo === false && !!j.employer?.trim()) arm.posts.periodMin++;
     listings++;
     vacancies += openings;
   }

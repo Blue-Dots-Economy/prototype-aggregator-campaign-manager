@@ -16,7 +16,7 @@ describe("districtExtras seekers", () => {
     const applies = [apply("act", "2026-12-10T00:00:00Z"), apply("risk", "2026-10-20T00:00:00Z"), apply("draft", "2026-12-10T00:00:00Z")];
     const s = districtExtras(users, profiles, applies, [], [], ["c1"], {}, NOW).arms.c1.seekers;
     expect(s).toEqual({
-      signedUp: 6, started: 5, live: 4, applied: 3,
+      signedUp: 6, started: 5, live: 4, applied: 3, usable: 3,
       new7d: 1, active: 1, atRisk: 1, inactive: 1,
       fields: { total: 4, role: 3, location: 3, experience: 3, age: 3, education: 3 },
     });
@@ -38,7 +38,7 @@ describe("districtExtras employers and posts", () => {
     const postings = [{ created_by: "p1", created_at: "2026-11-01T00:00:00Z", lifecycle_status: "live", positions: 4 }, { created_by: "p1", created_at: null, lifecycle_status: "draft", positions: 9 }];
     const r = districtExtras([], [], [], postings, providers, ["c1"], { from: "2026-12-10T00:00:00Z", to: null }, NOW);
     expect(r.listings).toBe(0);
-    expect(r.arms.c1.posts).toEqual({ live: 1, draft: 1, openings: 4, periodLive: 0, periodOpenings: 0, msmes: 1, periodMsmes: 0, periodLocated: 0, total: 2, located: 0 });
+    expect(r.arms.c1.posts).toEqual({ live: 1, draft: 1, openings: 4, periodLive: 0, periodOpenings: 0, msmes: 1, periodMsmes: 0, periodLocated: 0, periodRole: 0, periodPositions: 0, periodPay: 0, periodMin: 0, total: 2, located: 0 });
   });
 
   it("builds the employer funnel from employers who joined in the period", () => {
@@ -50,7 +50,7 @@ describe("districtExtras employers and posts", () => {
     ];
     const r = districtExtras([], [], [], postings, providers, ["c1"], { from: "2026-12-10T00:00:00Z", to: null }, NOW);
     expect(r.arms.c1.employers).toEqual({ joined: 2, new7d: 2, withLiveJob: 1, livePosts: 2, openings: 5 });
-    expect(r.arms.c1.posts).toEqual({ live: 3, draft: 0, openings: 14, periodLive: 3, periodOpenings: 14, msmes: 2, periodMsmes: 2, periodLocated: 0, total: 3, located: 0 });
+    expect(r.arms.c1.posts).toEqual({ live: 3, draft: 0, openings: 14, periodLive: 3, periodOpenings: 14, msmes: 2, periodMsmes: 2, periodLocated: 0, periodRole: 0, periodPositions: 3, periodPay: 0, periodMin: 0, total: 3, located: 0 });
     expect([r.listings, r.vacancies]).toEqual([3, 14]);
   });
 
@@ -59,7 +59,7 @@ describe("districtExtras employers and posts", () => {
     const postings = [{ created_by: "p1", created_at: null, lifecycle_status: "live", positions: 2 }, { created_by: "p2", created_at: null, lifecycle_status: "live", positions: 5 }];
     const r = districtExtras([u("a", "c1"), u("b", "c2")], [prof("a", "live")], [], postings, providers, ["c1", "c2"], {}, NOW);
     const t = sumArms([r.arms.c1, r.arms.c2, undefined]);
-    expect(t.posts).toEqual({ live: 2, draft: 0, openings: 7, periodLive: 2, periodOpenings: 7, msmes: 2, periodMsmes: 2, periodLocated: 0, total: 2, located: 0 });
+    expect(t.posts).toEqual({ live: 2, draft: 0, openings: 7, periodLive: 2, periodOpenings: 7, msmes: 2, periodMsmes: 2, periodLocated: 0, periodRole: 0, periodPositions: 2, periodPay: 0, periodMin: 0, total: 2, located: 0 });
     expect(t.seekers.signedUp).toBe(2);
     expect(t.seekers.fields.total).toBe(1);
   });
