@@ -53,57 +53,54 @@ export function SectionError({ text, retry }: { text: string; retry: () => void 
   return <p role="alert" className="px-4 py-6 text-center text-sm text-muted-foreground">{text} <button type="button" onClick={retry} className="min-h-11 font-medium text-primary underline-offset-4 hover:underline md:min-h-0">Retry</button></p>;
 }
 
+type Figure = { label: string; help: string; value?: number; prev?: number; tone?: string; metric?: Metric };
 /** A count that opens its records, when the page passes `onOpen`. */
-export function NumButton({ n, metric, title, onOpen, className }: { n: number; metric?: Metric; title: string; onOpen?: OpenNumber; className?: string }) {
-  if (!onOpen || !metric) return <span className={className}>{fmt(n)}</span>;
-  return <button type="button" onClick={() => onOpen(metric, title, n)} title="What this number is made of" className={cn("rounded tabular-nums underline decoration-dotted decoration-muted-foreground/50 underline-offset-4 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}>{fmt(n)}</button>;
+// Big numbers in lakh/crore (12K, 3.5L, 2.3Cr); the exact figure shows on hover.
+const compactFmt = (n: number) => n < 10_000 ? fmt(n) : n.toLocaleString("en-IN", { notation: "compact", maximumFractionDigits: 1 });
+export function NumButton({ n, metric, title, onOpen, className, compact }: { n: number; metric?: Metric; title: string; onOpen?: OpenNumber; className?: string; compact?: boolean }) {
+  const text = compact ? compactFmt(n) : fmt(n);
+  if (!onOpen || !metric) return <span className={className} title={text !== fmt(n) ? fmt(n) : undefined}>{text}</span>;
+  return <button type="button" onClick={() => onOpen(metric, title, n)} title={text !== fmt(n) ? `${fmt(n)}: what this number is made of` : "What this number is made of"} className={cn("rounded tabular-nums underline decoration-dotted decoration-muted-foreground/50 underline-offset-4 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}>{text}</button>;
 }
-/** Big numbers on the cards: 2-3 digits in lakh/crore (12.3L), exact value on hover. */
-const compact = (n: number) => n < 10_000 ? fmt(n) : n.toLocaleString("en-IN", { notation: "compact", maximumFractionDigits: 1 });
-type Step = { label: string; help: string; n: number; metric?: Metric };
-/** One side of the summary: the number that matters, its change, and the short funnel behind it. */
-function SummaryCard({ title, big, bigLabel, bigHelp, bigMetric, prevBig, days, steps, foot, tone, failed, onOpen }: {
-  title: string; big?: number; bigLabel: string; bigHelp: string; bigMetric?: Metric; prevBig?: number; days: number | null;
-  steps?: Step[]; foot?: ReactNode; tone: string; failed: boolean; onOpen?: OpenNumber;
-}) {
-  const top = steps?.[0]?.n ?? 0;
-  return <section className="flex flex-col rounded-xl border bg-card">
-    <div className="px-5 pt-4">
-      <h2 className="text-sm font-semibold">{title}</h2>
-      <div className="mt-2 flex items-baseline gap-2">
-        <span className={cn("text-4xl font-bold tabular-nums", tone)} title={big !== undefined ? fmt(big) : undefined}>
-          {big === undefined ? (failed ? "—" : <Skeleton className="inline-block h-9 w-24" />) : onOpen && bigMetric ? <button type="button" onClick={() => onOpen(bigMetric, bigLabel, big)} className="rounded underline decoration-dotted decoration-muted-foreground/40 underline-offset-8 hover:decoration-current">{compact(big)}</button> : compact(big)}
-        </span>
-        <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">{bigLabel}<Tip text={bigHelp} /></span>
-      </div>
-      <p className="mt-1 min-h-4 text-xs text-muted-foreground tabular-nums">{big !== undefined && prevBig !== undefined && days ? deltaText(big, prevBig, days) : null}</p>
-    </div>
-    <ol className="mt-3 space-y-2 px-5 pb-4">
-      {(steps ?? []).map((st, i) => <li key={st.label} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-sm">
-        <span className="inline-flex items-center gap-1 text-muted-foreground">{st.label}<Tip text={st.help} /></span>
-        <span className="tabular-nums"><NumButton n={st.n} metric={st.metric} title={st.label} onOpen={onOpen} />{i > 0 && <span className="ml-1.5 text-xs text-muted-foreground">{top ? Math.round(st.n / top * 100) : 0}%</span>}</span>
-        <div className="col-span-2 h-1.5 rounded-full bg-muted"><div className={cn("h-1.5 rounded-full", i === 0 ? "bg-muted-foreground/40" : "bg-primary")} style={{ width: `${top ? Math.max(st.n ? 2 : 0, st.n / top * 100) : 0}%` }} /></div>
-      </li>)}
-      {!steps && !failed && <li><Skeleton className="h-16 w-full" /></li>}
-    </ol>
-    {foot && <div className="mt-auto flex flex-wrap gap-x-5 gap-y-1 border-t px-5 py-2.5 text-xs">{foot}</div>}
-  </section>;
+function FigureTile({ f, days, failed, onOpen }: { f: Figure; days: number | null; failed: boolean; onOpen?: OpenNumber }) {
+  return <div className="min-w-0 px-4 py-3">
+    <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">{f.label}<Tip text={f.help} /></div>
+    <div className={cn("mt-1 text-3xl font-bold tabular-nums", f.tone)}>{f.value === undefined ? (failed ? "—" : <Skeleton className="h-8 w-20" />) : <NumButton n={f.value} metric={f.metric} title={f.label} onOpen={onOpen} compact />}</div>
+    <div className="mt-1 min-h-4 text-[11px] text-muted-foreground tabular-nums">{f.value !== undefined && f.prev !== undefined && days ? deltaText(f.value, f.prev, days) : null}</div>
+  </div>;
 }
 
-/** The first screen: one number per side, its change against the window before, and the funnel behind it. */
+/** Section 1: what we have, how much of it is live, and the change against the window before. */
 export function Headline({ total, prev, days, unlinked, failed, onOpen }: { total?: ArmCounts; prev?: ArmCounts; days: number | null; unlinked?: ArmCounts; failed: boolean; onOpen?: OpenNumber }) {
   const s = total?.seekers, e = total?.employers, p = total?.posts;
+  const ps = prev?.seekers, pe = prev?.employers, pp = prev?.posts;
+  const seekers: Figure[] = [
+    { label: "Live Blue Dots", help: DEFINE.live, value: s?.live, prev: ps?.live, tone: "text-emerald-600 dark:text-emerald-400", metric: "live" },
+    { label: "Drafts", help: DEFINE.drafts, value: s && s.started - s.live, prev: ps && ps.started - ps.live, metric: "drafts" },
+    { label: "Applied", help: DEFINE.applied, value: s?.applied, prev: ps?.applied, metric: "applied" },
+  ];
+  const msmes: Figure[] = [
+    { label: "MSMEs joined", help: DEFINE.joined, value: e?.joined, prev: pe?.joined, metric: "msmes" },
+    { label: "Live jobs posted", help: DEFINE.periodLive, value: p?.periodLive, prev: pp?.periodLive, tone: "text-blue-600 dark:text-blue-400", metric: "posts" },
+    { label: "Open positions", help: DEFINE.periodOpenings, value: p?.periodOpenings, prev: pp?.periodOpenings },
+  ];
+  const group = (title: string, sub: ReactNode, figs: Figure[], foot?: ReactNode) => <div className="rounded-xl border bg-card">
+    <div className="flex items-baseline justify-between gap-2 border-b px-4 py-2"><h2 className="text-sm font-semibold">{title}</h2><span className="text-[11px] text-muted-foreground">{sub}</span></div>
+    <div className="grid grid-cols-1 divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0">{figs.map(f => <FigureTile key={f.label} f={f} days={days} failed={failed} onOpen={onOpen} />)}</div>
+    {foot && <div className="flex flex-wrap gap-x-5 gap-y-1 border-t px-4 py-2 text-xs">{foot}</div>}
+  </div>;
   // Red call lists: the people and MSMEs a coordinator should phone this week.
   const call = (n: number, text: string, metric: Metric) => n > 0 && <span className="text-red-600 dark:text-red-400">{fmt(n)} {text} · {onOpen ? <button type="button" onClick={() => onOpen(metric, `${text[0].toUpperCase()}${text.slice(1)}`, n)} className="min-h-11 font-medium underline underline-offset-4 md:min-h-0">Call list</button> : "call them"}</span>;
+  const seekerFoot = s && <>
+    <span className="text-muted-foreground"><span className="font-medium text-foreground tabular-nums">{fmt(s.usable)}</span> with a usable profile<Tip text={DEFINE.usable} /></span>
+    {call(s.signedUp - s.usable, "have no usable profile", "noUsable")}
+  </>;
+  const msmeFoot = e && call(e.joined - e.withLiveJob, "have no live job", "noLiveJob");
   const u = unlinked && (unlinked.seekers.signedUp || unlinked.employers.joined) ? unlinked : null;
   return <div className="space-y-2">
     <div className="grid gap-4 lg:grid-cols-2">
-      <SummaryCard title="Job seekers" big={s?.live} bigLabel="live Blue Dots" bigHelp={DEFINE.live} bigMetric="live" prevBig={prev?.seekers.live} days={days} tone="text-emerald-600 dark:text-emerald-400" failed={failed} onOpen={onOpen}
-        steps={s && [{ label: "Signed up", help: DEFINE.signedUp, n: s.signedUp, metric: "seekers" }, { label: "Live profile", help: DEFINE.live, n: s.live, metric: "live" }, { label: "Applied to a job", help: DEFINE.applied, n: s.applied, metric: "applied" }]}
-        foot={s && call(s.signedUp - s.usable, "have no usable profile", "noUsable")} />
-      <SummaryCard title="MSMEs and jobs" big={p?.periodOpenings} bigLabel="open positions" bigHelp={DEFINE.periodOpenings} bigMetric="posts" prevBig={prev?.posts.periodOpenings} days={days} tone="text-blue-600 dark:text-blue-400" failed={failed} onOpen={onOpen}
-        steps={e && p && [{ label: "MSMEs joined", help: DEFINE.joined, n: e.joined, metric: "msmes" }, { label: "With a live job", help: DEFINE.withLiveJob, n: e.withLiveJob, metric: "withLive" }]}
-        foot={e && p && <><span className="text-muted-foreground"><NumButton n={p.periodLive} metric="posts" title="Live jobs posted" onOpen={onOpen} /> live jobs posted</span>{call(e.joined - e.withLiveJob, "have no live job", "noLiveJob")}</>} />
+      {group("Seekers", s ? <>of <NumButton n={s.signedUp} metric="seekers" title="Signed up" onOpen={onOpen} /> who signed up</> : "who signed up in the period", seekers, seekerFoot)}
+      {group("MSMEs and jobs", "in the period", msmes, msmeFoot)}
     </div>
     {u && <p className="text-xs text-muted-foreground">Includes {fmt(u.seekers.signedUp)} people and {fmt(u.employers.joined)} MSMEs not linked to an organisation.</p>}
   </div>;
@@ -158,17 +155,17 @@ export function AttentionCard({ quiet, quietQrs, top, days, loading, onPick }: {
   </li>;
   const block = (title: string, items: ReactNode[], none: string) => <div className="space-y-1">
     <h3 className="px-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
-    {items.length ? <ul>{items}</ul> : <p className="px-2 text-xs text-muted-foreground">{none}</p>}
+    {items.length ? <ul>{items.slice(0, 5)}</ul> : <p className="px-2 text-xs text-muted-foreground">{none}</p>}
   </div>;
   const window = days === 1 ? "the day before" : days ? `the ${days} days before` : null;
   return <SectionCard title="Needs attention">
     {loading ? <div className="space-y-2 p-4"><Skeleton className="h-5 w-full" /><Skeleton className="h-5 w-4/5" /><Skeleton className="h-5 w-3/5" /></div>
       : <div className="space-y-4 p-2 py-3">
         {window ? <>
-          {block("Coordinators who brought no one", quiet.slice(0, 5).map(q => row(q, `${fmt(q.before)} in ${window}`, "coord")), `Every coordinator active in ${window} brought someone this period.`)}
-          {block("QR codes with no sign-ups", quietQrs.slice(0, 5).map(q => row(q, `${fmt(q.before)} in ${window}`, "qr")), `Every QR code used in ${window} brought someone this period.`)}
+          {block("Coordinators who brought no one", quiet.map(q => row(q, `${fmt(q.before)} in ${window}`, "coord")), `Every coordinator active in ${window} brought someone this period.`)}
+          {block("QR codes with no sign-ups", quietQrs.map(q => row(q, `${fmt(q.before)} in ${window}`, "qr")), `Every QR code used in ${window} brought someone this period.`)}
         </> : <p className="px-2 text-xs text-muted-foreground">Pick a period shorter than a year to compare with the window before.</p>}
-        {block("Most live Blue Dots", top.slice(0, 5).map(t => row(t, `${fmt(t.live)} live`, "coord")), "No live Blue Dots in this period.")}
+        {block("Most live Blue Dots", top.map(t => row(t, `${fmt(t.live)} live`, "coord")), "No live Blue Dots in this period.")}
       </div>}
   </SectionCard>;
 }
