@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { districtExtras, extrasTrend, isGzbPlace, NO_QR, qrFieldStats, sumArms, UNATTRIBUTED } from "./district-extras.model";
+import { districtExtras, extrasTrend, isGzbPlace, NO_QR, qrFieldStats, sumArms, UNATTRIBUTED, upDistrictOf, UP_DISTRICT_NAMES } from "./district-extras.model";
 
 const NOW = Date.parse("2026-12-16T00:00:00Z");
 const u = (id: string, arm = "c1", created_at = "2026-12-01T00:00:00Z", via: string | null = "link") => ({ id, created_at, onboarded_by_org_id: arm, onboarded_via: via });
@@ -199,3 +199,25 @@ describe("posts.periodLocated", () => {
     expect(r.arms.c1.posts.periodLive).toBe(2);
   });
 });
+
+describe("upDistrictOf knows every UP district", () => {
+  it("names districts beyond the first seven, old names included", () => {
+    expect(upDistrictOf("Prayagraj")).toBe("Prayagraj");
+    expect(upDistrictOf("ALLAHABAD city")).toBe("Prayagraj");
+    expect(upDistrictOf("Meerut cantt")).toBe("Meerut");
+    expect(upDistrictOf("Faizabad")).toBe("Ayodhya");
+    expect(upDistrictOf("Kanpur Dehat")).toBe("Kanpur");
+    expect(upDistrictOf("Ghazipur")).toBe("Ghazipur");
+    // 75 districts; Kanpur Nagar and Kanpur Dehat show as one Kanpur, and Kaushambi text means the Ghaziabad locality.
+    expect(UP_DISTRICT_NAMES.length).toBe(73);
+  });
+  it("keeps Ghaziabad localities in Ghaziabad and needs whole words for short names", () => {
+    expect(upDistrictOf("Kaushambi, Ghaziabad")).toBe("Ghaziabad");
+    expect(upDistrictOf("Kaushambi")).toBe("Ghaziabad");
+    expect(upDistrictOf("Mau")).toBe("Mau");
+    expect(upDistrictOf("Maurya Enterprises")).toBeNull();
+    expect(upDistrictOf("Etah")).toBe("Etah");
+    expect(upDistrictOf("Delhi")).toBeNull();
+  });
+});
+
