@@ -4,7 +4,6 @@ import type { LucideIcon } from "lucide-react";
 import {
   BarChart3,
   CalendarDays,
-  LayoutDashboard,
   Megaphone,
   Rocket,
   Settings,
@@ -36,15 +35,9 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     title: "",
     items: [
       { to: "/user-level-analysis", label: "My Bluedots", icon: Users },
-      {
-        to: "/",
-        label: "Campaign Overview",
-        icon: LayoutDashboard,
-        children: [
-          { to: "/campaigns", label: "Campaign Level Analysis", icon: Megaphone },
-          { to: "/review", label: "Transcripts & Call Review", icon: Headphones },
-        ],
-      },
+      // Campaign Overview ("/") is switched off (Gaurav, 2026-12-30); its two sub-pages stand on their own.
+      { to: "/campaigns", label: "Campaign Level Analysis", icon: Megaphone },
+      { to: "/review", label: "Transcripts & Call Review", icon: Headphones },
       { to: "/launch", label: "Launch A Campaign", icon: Rocket },
       { to: "/ecosystem-view", label: "Ecosystem View", icon: Briefcase, sub: "Coming soon" },
     ],

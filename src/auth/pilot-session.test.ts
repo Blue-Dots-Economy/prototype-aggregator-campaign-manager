@@ -53,13 +53,13 @@ describe("postLoginPath", () => {
   const user = { role: "user" as const, email: "u@x.org", district: null };
   const admin = { role: "admin" as const, email: "a@x.org" };
   it("returns to an allowed deep link", () => expect(postLoginPath(user, "/campaigns")).toBe("/campaigns"));
-  it("falls back to the landing page for a route the role cannot open", () => expect(postLoginPath(user, "/settings")).toBe("/"));
+  it("falls back to the landing page for a route the role cannot open", () => expect(postLoginPath(user, "/settings")).toBe("/user-level-analysis"));
   it.each(["//evil.com", "/\\evil.com", "https://evil.com", "/login", undefined, 42])("ignores unsafe redirect %s", (r) =>
     expect(postLoginPath(admin, r)).toBe("/user-level-analysis"));
   it("keeps the query string of an allowed deep link", () =>
     expect(postLoginPath(user, "/campaigns?date=2026-12-01&region=KA")).toBe("/campaigns?date=2026-12-01&region=KA"));
   it("checks access on the path, not the query", () => {
-    expect(postLoginPath(user, "/settings?x=1")).toBe("/");
+    expect(postLoginPath(user, "/settings?x=1")).toBe("/user-level-analysis");
     expect(postLoginPath(admin, "/login?next=/settings")).toBe("/user-level-analysis");
   });
   it("treats the bare site address as no deep link", () => {

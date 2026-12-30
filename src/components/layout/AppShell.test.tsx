@@ -35,7 +35,7 @@ describe("shell", () => {
     expect(pilot).toContain("/brand/blue-dots-logo-dark.png");
     expect(render("admin", "a@b.org", "/")).not.toContain("blue-dots-logo");
   });
-  it("other admin still has the old menu items", () => { const html = render("admin", "a@b.org", "/campaigns"); for (const l of ['href="/campaigns"', 'href="/review"', 'href="/launch"', 'href="/settings"', 'href="/user-level-analysis"']) expect(html, l).toContain(l); expect(html).toContain("Campaign Overview"); });
+  it("other admin still has the old menu items", () => { const html = render("admin", "a@b.org", "/campaigns"); for (const l of ['href="/campaigns"', 'href="/review"', 'href="/launch"', 'href="/settings"', 'href="/user-level-analysis"']) expect(html, l).toContain(l); expect(html).not.toContain("Campaign Overview"); });
   it("JFC does not see launch links", () => {
     expect(render("jfc", "jfc@example.org", "/campaigns")).not.toContain('href="/launch"');
   });

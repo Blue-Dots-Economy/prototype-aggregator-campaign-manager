@@ -9,7 +9,7 @@ describe("HHH and Samadhan roles", () => {
   for (const role of ["hhh", "samadhan"] as const) {
     it(`${role} opens My Bluedots first and reads the district pages`, () => {
       expect(landingFor(role)).toBe("/user-level-analysis");
-      for (const path of ["/user-level-analysis", "/", "/campaigns", "/review"]) expect(canAccess(role, path)).toBe(true);
+      for (const path of ["/user-level-analysis", "/campaigns", "/review"]) expect(canAccess(role, path)).toBe(true);
     });
     it(`${role} cannot launch or open settings`, () => {
       for (const path of ["/launch", "/settings"]) expect(canAccess(role, path)).toBe(false);
