@@ -4,29 +4,30 @@ import { instanceOf } from "@/lib/district-instance";
 // Route prefixes each role may open. "*" = everything.
 export const ROLE_ROUTES: Record<Role, string[]> = {
   admin: ["*"],
-  voicera: ["/review"],
-  jfc: ["/user-level-analysis", "/campaigns", "/review", "/ecosystem-view"],
-  jfc_readonly: ["/user-level-analysis", "/campaigns", "/review", "/ecosystem-view"],
+  voicera: ["/", "/review"],
+  jfc: ["/user-level-analysis", "/", "/campaigns", "/review", "/ecosystem-view"],
+  jfc_readonly: ["/user-level-analysis", "/", "/campaigns", "/review", "/ecosystem-view"],
   // UP partners: all UP data, read-only, same pages as read-only JFC.
-  hhh: ["/user-level-analysis", "/campaigns", "/review"],
+  hhh: ["/user-level-analysis", "/", "/campaigns", "/review"],
+  // No Campaign Overview ("/") for Samadhan (Gaurav, 2026-12-30); its sub-pages show on their own in the menu.
   samadhan: ["/user-level-analysis", "/campaigns", "/review"],
-  coordinator: ["/user-level-analysis", "/campaigns", "/review"],
-  owner: ["/user-level-analysis", "/campaigns", "/review"],
-  ecosystem: ["/ecosystem-view", "/user-level-analysis"],
-  user: ["/user-level-analysis", "/campaigns", "/review"],
+  coordinator: ["/user-level-analysis", "/", "/campaigns", "/review"],
+  owner: ["/user-level-analysis", "/", "/campaigns", "/review"],
+  ecosystem: ["/ecosystem-view", "/user-level-analysis", "/"],
+  user: ["/user-level-analysis", "/", "/campaigns", "/review"],
 };
 
 export const DEFAULT_LANDING: Record<Role, string> = {
   admin: "/user-level-analysis",
-  voicera: "/review",
-  jfc: "/user-level-analysis",
+  voicera: "/",
+  jfc: "/",
   jfc_readonly: "/user-level-analysis",
   hhh: "/user-level-analysis",
   samadhan: "/user-level-analysis",
   coordinator: "/user-level-analysis",
   owner: "/user-level-analysis",
   ecosystem: "/ecosystem-view",
-  user: "/user-level-analysis",
+  user: "/",
 };
 
 export function landingFor(role: Role | undefined, district?: string | null, email?: string | null): string {
@@ -37,11 +38,9 @@ export function landingFor(role: Role | undefined, district?: string | null, ema
   return role ? DEFAULT_LANDING[role] ?? "/user-level-analysis" : "/login";
 }
 
-// Campaign Overview ("/") is switched off for every login (Gaurav, 2026-12-30): opening it goes to the landing page.
-// Everything else is a prefix match.
+// "/" must match exactly (it's Campaign Overview), everything else is a prefix match.
 export function canAccess(role: Role | undefined, pathname: string, district?: string | null): boolean {
   if (!role) return false;
-  if (pathname === "/") return false;
   // Ghaziabad JFC login has no Ecosystem View (Gaurav, 2026-12-24); other JFCs keep it.
   if (role === "jfc" && /ghaz|^gzb$/i.test((district ?? "").trim()) && (pathname === "/ecosystem-view" || pathname.startsWith("/ecosystem-view/"))) return false;
   const allowed = ROLE_ROUTES[role] ?? [];

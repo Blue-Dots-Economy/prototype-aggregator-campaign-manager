@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { canAccess, landingFor, isResultsPilot, isResultsPilotRoute } from "./permissions";
 import { assertWritableRole } from "./write-policy";
 describe("read-only JFC", () => {
-  for (const path of ["/user-level-analysis", "/campaigns", "/review", "/ecosystem-view", "/review/call-123"]) {
+  for (const path of ["/user-level-analysis", "/", "/campaigns", "/review", "/ecosystem-view", "/review/call-123"]) {
     it(`can read ${path}`, () => expect(canAccess("jfc_readonly", path)).toBe(true));
   }
   for (const path of ["/launch"]) {
@@ -22,13 +22,13 @@ describe("read-only JFC", () => {
   it("preserves JFC writes", () => expect(() => assertWritableRole("jfc")).not.toThrow());
 });
 describe("VoiceEra access", () => {
-  for (const path of ["/review", "/review/call-123"]) {
+  for (const path of ["/", "/review", "/review/call-123"]) {
     it(`can read ${path}`, () => expect(canAccess("voicera", path)).toBe(true));
   }
   for (const path of ["/campaigns", "/user-level-analysis", "/ecosystem-view", "/launch", "/settings"]) {
     it(`cannot open ${path}`, () => expect(canAccess("voicera", path)).toBe(false));
   }
-  it("lands on call review", () => expect(landingFor("voicera")).toBe("/review"));
+  it("lands on Overview", () => expect(landingFor("voicera")).toBe("/"));
   it("cannot submit or modify content", () => expect(() => assertWritableRole("voicera")).toThrow("read-only"));
 });
 
@@ -39,16 +39,7 @@ describe("removed pilot pages", () => {
     }
   });
   it("admin keeps every page", () => {
-    for (const path of ["/user-level-analysis", "/campaigns", "/campaigns/x", "/review", "/launch", "/settings", "/ecosystem-view"]) expect(canAccess("admin", path)).toBe(true);
-  });
-});
-
-describe("Campaign Overview is switched off", () => {
-  it("no login opens / and no landing page is /", () => {
-    for (const role of ["admin", "voicera", "jfc", "jfc_readonly", "hhh", "samadhan", "coordinator", "owner", "ecosystem", "user"] as const) {
-      expect(canAccess(role, "/")).toBe(false);
-      expect(landingFor(role)).not.toBe("/");
-    }
+    for (const path of ["/", "/user-level-analysis", "/campaigns", "/campaigns/x", "/review", "/launch", "/settings", "/ecosystem-view"]) expect(canAccess("admin", path)).toBe(true);
   });
 });
 
@@ -56,7 +47,7 @@ describe("district partner landing", () => {
   it("opens My Bluedots for JFC and user logins with a district", () => {
     expect(landingFor("jfc", "Ghaziabad")).toBe("/user-level-analysis");
     expect(landingFor("user", "Ghaziabad")).toBe("/user-level-analysis");
-    expect(landingFor("user")).toBe("/user-level-analysis");
+    expect(landingFor("user")).toBe("/");
   });
 });
 
