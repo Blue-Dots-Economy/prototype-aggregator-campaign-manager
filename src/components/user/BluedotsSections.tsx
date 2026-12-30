@@ -26,8 +26,6 @@ export const DEFINE = {
   fields: "Share of live profiles with each field filled. Counts profiles, so one person with two live profiles counts twice.",
   usable: "A live profile with a real location plus at least one of job role, education or experience. Employers can match it to a job.",
   minSchema: "A live job post with all of: job role, company name, real location, number of openings and pay.",
-  bigEmployers: "Companies whose job posts ask for 100 or more people in total (company names matched with Ltd, Pvt and similar words removed). Their bulk hiring can hide what small MSMEs post.",
-  jobstack: "Seekers and MSMEs bulk-loaded from JobStack in February 2026, with their posts.",
   period: "Counts people and MSMEs who joined, and job posts created, between these dates. The 'today' lines ignore it.",
   source: "Only job seekers who signed up this way: bot call, QR scan, bulk upload or self sign-up.",
   area: "Each coordinator's district comes from its QR codes. The page shows Ghaziabad and the six UP TPA districts; Hapur and Baghpat count in Ghaziabad, and every other district is under Other districts.",

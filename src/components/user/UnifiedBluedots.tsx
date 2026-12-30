@@ -18,7 +18,6 @@ import { upDistrictOf, programmeDistrict, PROGRAMME_DISTRICTS, NO_QR, UNATTRIBUT
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
 import { DEFINE, Headline, NumButton, SectionError, Tip, TopJobsSection, type OpenNumber } from "./BluedotsSections";
 import { NumberDrawer, type DrawerSpec } from "./BluedotsDrawer";
-import { Checkbox } from "@/components/ui/checkbox";
 import { previousWindow, toCsv } from "./bluedots-metrics";
 import { instanceOf } from "@/lib/district-instance";
 import { fmtDay, fmtWindow } from "@/lib/district-dashboard.model";
@@ -147,6 +146,7 @@ const PERIODS: [Filters["time"], string][] = [["today", "Today"], ["yesterday", 
 /** "all", one of PROGRAMME_DISTRICTS, or "other" (any other district, or none known). */
 type Area = string;
 const OTHER_UP = "other";
+const NO_LEAVE = { big: false, jobstack: false };
 // A coordinator's district: from its QR links and QR locations (server: coordDistricts), else its own or its organisation's name.
 const districtOfCoord = (c: { id: string; name: string }, orgName: string, known: Record<string, string>) => programmeDistrict(known[c.id] ?? upDistrictOf(c.name) ?? upDistrictOf(orgName)) ?? OTHER_UP;
 function useCurrentIstDate() {
@@ -283,7 +283,7 @@ function Head({ label, help, hl }: { label: string; help: string; hl?: boolean }
 }
 
 const SOURCES = ["all", "voice", "qr", "bulk", "self"] as const;
-type Saved = { time: Filters["time"]; custom: { from: string; to: string }; view: View; source: (typeof SOURCES)[number]; area: Area; group: Level | null; leave: { big: boolean; jobstack: boolean } };
+type Saved = { time: Filters["time"]; custom: { from: string; to: string }; view: View; source: (typeof SOURCES)[number]; area: Area; group: Level | null };
 const LEVELS: Level[] = ["district", "org", "coord", "qr"];
 // Period, view, source, district and Group by survive a refresh or Back in this tab (sessionStorage), per page and district.
 function readSaved(key: string): Partial<Saved> {
@@ -296,7 +296,6 @@ function readSaved(key: string): Partial<Saved> {
       source: SOURCES.includes(v.source as Saved["source"]) ? v.source : undefined,
       area: v.area === "all" || v.area === OTHER_UP || PROGRAMME_DISTRICTS.includes(v.area as string) ? v.area : undefined,
       group: LEVELS.includes(v.group as Level) ? v.group : undefined,
-      leave: v.leave ? { big: v.leave.big === true, jobstack: v.leave.jobstack === true } : undefined,
     };
   } catch { return {}; }
 }
@@ -348,10 +347,11 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   const [roles, setRoles] = useState(false);
   const [source, setSource] = useState<Saved["source"]>(saved.source ?? "all");
   // Off by default so the figures match what the page always showed; on, they drop big employers or the Feb 2026 JobStack load.
-  const [leave, setLeave] = useState(saved.leave ?? { big: false, jobstack: false });
+  // The big-employer and JobStack leave-out options were removed (Gaurav, 30 Dec): every row always counts.
+  const leave = NO_LEAVE;
   useEffect(() => {
-    try { window.sessionStorage.setItem(storeKey, JSON.stringify({ time: filters.time, custom, view, source, area, group, leave } satisfies Saved)); } catch { /* ignore */ }
-  }, [storeKey, filters.time, custom, view, source, area, group, leave]);
+    try { window.sessionStorage.setItem(storeKey, JSON.stringify({ time: filters.time, custom, view, source, area, group } satisfies Saved)); } catch { /* ignore */ }
+  }, [storeKey, filters.time, custom, view, source, area, group]);
   const [more, setMore] = useState(false);
   useEffect(() => { try { setMore(window.localStorage.getItem("bluedots_more_details") === "1"); } catch { /* ignore */ } }, []);
   const toggleMore = (on: boolean) => { setMore(on); try { window.localStorage.setItem("bluedots_more_details", on ? "1" : "0"); } catch { /* ignore */ } };
@@ -472,13 +472,12 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   const noEntries = entries.length === 0 && !extrasQ.isPending && !live.loading;
   const findLabel = level === "qr" ? "Find a QR code" : level === "district" ? "Find a district" : level === "coord" ? "Find a coordinator" : "Find an organisation";
   const emptyText = needle ? `Nothing matches “${find.trim()}”.` : `Nothing to show for ${scopeLabel} · ${periodLabel}.`;
-  const activeCount = Number(!!needle) + Number(filters.time !== "last_15_days" && (filters.time !== "custom" || !!custom.from || !!custom.to)) + Number(source !== "all") + Number(area !== "all") + Number(leave.big) + Number(leave.jobstack);
+  const activeCount = Number(!!needle) + Number(filters.time !== "last_15_days" && (filters.time !== "custom" || !!custom.from || !!custom.to)) + Number(source !== "all") + Number(area !== "all");
   const vals = view === "provider" ? providerVals : seekerVals;
   const exportCsv = () => {
     const head = [LEVEL_LABEL[level], ...vals(undefined, more).map(v => v.pct ? `${v.label} (%)` : v.label)];
     const cells = (c?: ArmCounts) => vals(c, more).map(v => v.dash ? "" : v.n ?? "");
-    const leftOut = [leave.big && "big employers", leave.jobstack && "Feb 2026 JobStack load"].filter(Boolean).join(" and ");
-    downloadCsv(`my-blue-dots-${view === "provider" ? "jobs" : "job-seekers"}-${scopeLabel}-${periodLabel}.csv`.replace(/[^a-z0-9.+-]+/gi, "-").toLowerCase(), toCsv([[`${title} · ${scopeLabel} · ${periodLabel}${leftOut ? ` · leaving out ${leftOut}` : ""}`], head, ["Total", ...cells(shownTotal)], ...entries.map(e => [e.a.name, ...cells(e.a.c)])]));
+    downloadCsv(`my-blue-dots-${view === "provider" ? "jobs" : "job-seekers"}-${scopeLabel}-${periodLabel}.csv`.replace(/[^a-z0-9.+-]+/gi, "-").toLowerCase(), toCsv([[`${title} · ${scopeLabel} · ${periodLabel}`], head, ["Total", ...cells(shownTotal)], ...entries.map(e => [e.a.name, ...cells(e.a.c)])]));
   };
 
   const tableNote = live.isError || (!live.loading && !live.available)
@@ -504,11 +503,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
         {filters.time === "custom" && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Input type="date" aria-label="From date" value={custom.from} max={custom.to || undefined} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} className="h-9 w-36 text-xs" />to<Input type="date" aria-label="To date" value={custom.to} min={custom.from || undefined} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} className="h-9 w-36 text-xs" /></span>}
         {!roles && view === "seeker" && <FilterMenu label="Seeker source" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Self sign-up"]]} onValueChange={setSource} />}{!roles && view === "seeker" && <Tip text={DEFINE.source} />}
         <span className="flex-1" />
-        {activeCount > 0 && <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); setLeave({ big: false, jobstack: false }); }}><X className="mr-1 h-3 w-3" />Clear ({activeCount})</Button>}
-      </div>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
-        {(roles || view === "provider") && <label className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-xs md:min-h-0"><Checkbox checked={leave.big} onCheckedChange={v => setLeave(l => ({ ...l, big: v === true }))} />Leave out big employers (100+ openings in total)<Tip text={DEFINE.bigEmployers} /></label>}
-        <label className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-xs md:min-h-0"><Checkbox checked={!leave.jobstack} onCheckedChange={v => setLeave(l => ({ ...l, jobstack: v !== true }))} />Include Feb 2026 JobStack load<Tip text={DEFINE.jobstack} /></label>
+        {activeCount > 0 && <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); }}><X className="mr-1 h-3 w-3" />Clear ({activeCount})</Button>}
       </div>
     </div>
 
@@ -560,7 +555,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     </div>
 
     </>}
-    <p className="pt-2 text-xs text-muted-foreground">{readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST from the Blue Dots tables. ` : ""}{leave.big && extras?.bigLeftOut ? `${fmt(extras.bigLeftOut)} big employers left out. ` : ""}{extras?.coverage ? coverageText(extras.coverage) : ""}</p>
+    <p className="pt-2 text-xs text-muted-foreground">{readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST from the Blue Dots tables. ` : ""}{extras?.coverage ? coverageText(extras.coverage) : ""}</p>
     <NumberDrawer spec={drawer} onClose={() => setDrawer(null)} instance={instance} scope={scope} leave={leave} names={drawerNames} areaLabel={scopeLabel} periodLabel={periodLabel} />
   </section></QrFieldsCtx.Provider></MoreCtx.Provider></FailedCtx.Provider></TooltipProvider>;
 }
