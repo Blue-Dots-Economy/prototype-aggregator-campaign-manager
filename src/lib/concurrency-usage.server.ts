@@ -97,15 +97,14 @@ export async function readConcurrencyUsage(cap: number = CONCURRENCY_CAP_DEFAULT
 }
 
 const USAGE_TTL_MS = 30_000;
-const usageCache = new Map<number, { at: number; p: ReturnType<typeof readConcurrencyUsage> }>();
+// Only finished results are shared: on Workers a request cannot await a promise another request started.
+const usageCache = new Map<number, { at: number; r: Awaited<ReturnType<typeof readConcurrencyUsage>> }>();
 
 /** Same as readConcurrencyUsage, shared for 30 s per cap. Results with an error are not kept. Launch checks call the uncached one. */
-export function readConcurrencyUsageCached(cap: number = CONCURRENCY_CAP_DEFAULT) {
+export async function readConcurrencyUsageCached(cap: number = CONCURRENCY_CAP_DEFAULT) {
   const hit = usageCache.get(cap);
-  if (hit && Date.now() - hit.at < USAGE_TTL_MS) return hit.p;
-  const fresh = readConcurrencyUsage(cap);
-  usageCache.set(cap, { at: Date.now(), p: fresh });
-  const drop = () => { if (usageCache.get(cap)?.p === fresh) usageCache.delete(cap); };
-  void fresh.then((r) => { if (r.error) drop(); }, drop);
-  return fresh;
+  if (hit && Date.now() - hit.at < USAGE_TTL_MS) return hit.r;
+  const r = await readConcurrencyUsage(cap);
+  if (!r.error) usageCache.set(cap, { at: Date.now(), r });
+  return r;
 }

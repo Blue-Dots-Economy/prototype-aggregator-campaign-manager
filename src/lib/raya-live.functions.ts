@@ -130,17 +130,15 @@ export const listProgramLiveBatches = createServerFn({ method: "GET" })
       return { ok: false as const, batches: [] as LiveBatch[], error: "RAYA_API_KEY not set" };
     }
     // Raya is read one bot at a time (rate limit), so several viewers or tabs share one read for 20 s.
+    // Only finished reads are shared: on Workers a request cannot await a promise another request started.
     const hit = liveListCache.get(data.program);
-    let p: ReturnType<typeof readLiveBatches>;
-    if (hit && Date.now() - hit.at < LIVE_LIST_TTL_MS) p = hit.p;
+    let r: Awaited<ReturnType<typeof readLiveBatches>>;
+    if (hit && Date.now() - hit.at < LIVE_LIST_TTL_MS) r = hit.r;
     else {
-      const fresh = readLiveBatches(data.program);
-      p = fresh;
-      liveListCache.set(data.program, { at: Date.now(), p: fresh });
-      void fresh.then((r) => { if (!r.ok && liveListCache.get(data.program)?.p === fresh) liveListCache.delete(data.program); },
-        () => { if (liveListCache.get(data.program)?.p === fresh) liveListCache.delete(data.program); });
+      r = await readLiveBatches(data.program);
+      if (r.ok) liveListCache.set(data.program, { at: Date.now(), r });
     }
-    return scopeState === "GZB" ? onlyGzbBatches(await p) : scopeState === "KA" ? onlyKaBatches(await p) : p;
+    return scopeState === "GZB" ? onlyGzbBatches(r) : scopeState === "KA" ? onlyKaBatches(r) : r;
   });
 
 /** Ghaziabad-scoped logins (campaignReadScope) see no KA bot or batch: the cache is shared, so filter per request. */
@@ -156,7 +154,7 @@ export function onlyKaBatches<T extends { batches: LiveBatch[]; failedAgents?: s
 }
 
 const LIVE_LIST_TTL_MS = 20_000;
-const liveListCache = new Map<string, { at: number; p: ReturnType<typeof readLiveBatches> }>();
+const liveListCache = new Map<string, { at: number; r: Awaited<ReturnType<typeof readLiveBatches>> }>();
 
 async function readLiveBatches(program: ProgramId) {
     const data = { program };

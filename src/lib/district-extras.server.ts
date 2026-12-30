@@ -33,17 +33,18 @@ async function qrNames(instance: string, qrCoords: string[]) {
 // The from/to/source/qr scope is applied in memory, so every filter change and every parallel call
 // (Results asks twice per instance) reads the same tables. Share one read per instance for 2 minutes.
 const RAW_TTL_MS = 2 * 60_000;
-const rawCache = new Map<string, { at: number; p: ReturnType<typeof readRaw> }>();
+// Only finished reads are shared: on Workers a request cannot await a promise another request started
+// ("This promise was created by a request that has since ended"). A failed read is never kept.
+// shortcut: two loads that start together both read the tables; fine at current traffic.
+const rawCache = new Map<string, { at: number; data: Awaited<ReturnType<typeof readRaw>> }>();
 // fresh: the page's Refresh button skips the shared read and replaces it.
-function loadRaw(instance: string, fresh = false) {
+async function loadRaw(instance: string, fresh = false) {
   const hit = rawCache.get(instance);
   // fresh still reuses a read under 15 s old, so repeated Refresh clicks cannot hammer the tables.
-  if (hit && Date.now() - hit.at < (fresh ? 15_000 : RAW_TTL_MS)) return hit.p;
-  const p = readRaw(instance);
-  rawCache.set(instance, { at: Date.now(), p });
-  // A failed read is not kept, so the next load tries again.
-  p.catch(() => { if (rawCache.get(instance)?.p === p) rawCache.delete(instance); });
-  return p;
+  if (hit && Date.now() - hit.at < (fresh ? 15_000 : RAW_TTL_MS)) return hit.data;
+  const data = await readRaw(instance);
+  rawCache.set(instance, { at: Date.now(), data });
+  return data;
 }
 
 async function readRaw(instance: string) {
