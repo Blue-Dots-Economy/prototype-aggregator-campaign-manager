@@ -347,7 +347,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   crumbs.push({ label: baseLabel, go: org || coord ? () => { setOrg(null); setCoord(null); reset(); } : undefined });
   if (org) crumbs.push({ label: org.name, go: coord ? () => { setCoord(null); reset(); } : undefined });
   if (coord) crumbs.push({ label: coord.name });
-  const back = crumbs.length > 1 ? crumbs[crumbs.length - 2].go : picker && area !== "all" ? () => goArea("all") : undefined;
+  const back = crumbs.length > 1 ? crumbs[crumbs.length - 2].go : undefined;
   // Not while the first read of counts is in flight, when QR rows are still empty.
   const noEntries = entries.length === 0 && !extrasQ.isPending && !live.loading;
   const findLabel = level === "qr" ? "Find a QR code" : level === "district" ? "Find a district" : level === "coord" ? "Find a coordinator" : "Find an organisation";
@@ -366,10 +366,14 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     : null;
   const sizeBtn = "h-11 md:h-9";
   return <TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError && !extras}><QrFieldsCtx.Provider value={extras?.qrFields}><section className="space-y-5">
-    {/* Header: the page and Refresh. */}
-    <div className="flex flex-wrap items-center gap-3">
-      <h1 className="mr-auto text-2xl font-bold sm:text-3xl">{title}</h1>
-      <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={refreshAll} disabled={extrasQ.isFetching} title={readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST` : undefined}><RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", extrasQ.isFetching && "animate-spin motion-reduce:animate-none")} />Refresh</Button>
+    {/* Header: the page, what it shows, when it was read, and Refresh. */}
+    <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
+      <div className="mr-auto min-w-0">
+        <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
+        <p className="mt-0.5 truncate text-sm text-muted-foreground">{scopeLabel} · {periodLabel}</p>
+      </div>
+      {readTime(extras?.readAt) && <span className="text-xs text-muted-foreground">Updated {readTime(extras?.readAt)} IST</span>}
+      <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={refreshAll} disabled={extrasQ.isFetching}><RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", extrasQ.isFetching && "animate-spin motion-reduce:animate-none")} />Refresh</Button>
     </div>
 
     {/* Band: which side, which period, which area. Everything below follows it. */}
@@ -379,6 +383,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
           {([["provider", "Jobs"], ["seeker", "Job seekers"], ["roles", "Top jobs"]] as const).map(([k, l]) => { const on = k === "roles" ? roles : !roles && view === k; return <button key={k} type="button" role="tab" aria-selected={on} onClick={() => { if (k === "roles") setRoles(true); else { setRoles(false); setView(k); } }} className={cn("min-h-11 rounded-md px-4 text-sm font-semibold md:min-h-9", on ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>{l}</button>; })}
         </div>
         {stateMenu}
+        {picker && <>{scopeKind !== "district" && scopeName && <span className="text-sm font-medium">{scopeName}</span>}<FilterMenu label="Area" value={area} options={areaOptions} onValueChange={goArea} /><Tip text={DEFINE.area} /></>}
         <FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} size="lg" /><Tip text={DEFINE.period} />
         {filters.time === "custom" && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Input type="date" aria-label="From date" value={custom.from} max={custom.to || undefined} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} className="h-9 w-36 text-xs" />to<Input type="date" aria-label="To date" value={custom.to} min={custom.from || undefined} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} className="h-9 w-36 text-xs" /></span>}
         {!roles && view === "seeker" && <FilterMenu label="Seeker source" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Self sign-up"]]} onValueChange={setSource} />}{!roles && view === "seeker" && <Tip text={DEFINE.source} />}
@@ -387,13 +392,11 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
       </div>
     </div>
 
-    {/* Where you are: one line for area, organisation and coordinator. */}
-    <nav aria-label="Where you are" className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-base font-semibold">
+    {/* Where you are, only after clicking into an organisation or coordinator. */}
+    {crumbs.length > 1 && <nav aria-label="Where you are" className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-base font-semibold">
       {back && <Button variant="outline" size="sm" className={cn(sizeBtn, "mr-2")} onClick={back}><ChevronLeft className="mr-1 h-4 w-4" />Back</Button>}
-      {crumbs.map((c, i) => <Fragment key={i}>{i > 0 && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}{i === 0 && picker
-        ? <>{scopeKind !== "district" && scopeName && <span className="mr-1">{scopeName}</span>}<FilterMenu label="Area" value={area} options={areaOptions} onValueChange={goArea} active={false} /><span className="ml-1 font-normal"><Tip text={DEFINE.area} /></span></>
-        : c.go ? <button type="button" onClick={c.go} className="min-h-11 font-medium text-primary hover:underline md:min-h-0">{c.label}</button> : <span aria-current="page">{c.label}</span>}</Fragment>)}
-    </nav>
+      {crumbs.map((c, i) => <Fragment key={i}>{i > 0 && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}{c.go ? <button type="button" onClick={c.go} className="min-h-11 font-medium text-primary hover:underline md:min-h-0">{c.label}</button> : <span aria-current="page">{c.label}</span>}</Fragment>)}
+    </nav>}
 
     {extrasQ.isError && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{extras ? "Couldn't refresh; showing earlier numbers" : "Couldn't load the counts"}{extrasQ.error instanceof Error ? `: ${extrasQ.error.message}` : ""}. <button type="button" className="font-medium underline" onClick={refreshAll}>Try again</button></p>}
 
@@ -407,15 +410,19 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto text-base font-semibold">{view === "provider" ? "Jobs" : "Job seekers"} by {levelWord(level)}</h2>
-        {allowed.length > 1 && <FilterMenu label="See by" value={level} options={allowed.map((l): [Level, string] => [l, LEVEL_LABEL[l]])} onValueChange={setLevel} active={false} />}
         <Button variant="link" size="sm" className={cn(sizeBtn, "px-1 text-xs")} aria-pressed={more} onClick={() => toggleMore(!more)}>{more ? "Show fewer details" : "Show more details"}</Button>
         <Button variant="outline" size="sm" className={cn(sizeBtn, "border-primary text-primary")} onClick={exportCsv} disabled={!extras || extrasQ.isPlaceholderData || !entries.length}><FileDown className="mr-2 h-4 w-4" />Download</Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {allowed.length > 1 && <div role="group" aria-label="Break down by" className="inline-flex rounded-lg bg-muted p-0.5">
+          {allowed.map(l => <button key={l} type="button" aria-pressed={level === l} onClick={() => setLevel(l)} className={cn("min-h-11 rounded-md px-3 text-xs font-semibold md:min-h-8", level === l ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{LEVEL_LABEL[l]}</button>)}
+        </div>}
         <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder={findLabel} aria-label={findLabel} className="h-11 w-full pl-7 text-xs sm:h-9 sm:w-64" /></label>
       </div>
       {tableNote ? <div className="rounded-xl border bg-card">{tableNote}</div> :
-        <div className={cn("overflow-auto rounded-xl border bg-card", extrasQ.isFetching && "opacity-60 transition-opacity")}>
+        <div className={cn("max-h-[70vh] overflow-auto rounded-xl border bg-card", extrasQ.isFetching && "opacity-60 transition-opacity")}>
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>
+            <thead className="sticky top-0 z-20 bg-muted text-xs text-muted-foreground"><tr>
               <th scope="col" className="sticky left-0 z-10 bg-muted px-3 py-2 text-left font-medium">{LEVEL_LABEL[level]}</th>
               {vals(undefined, more).map(v => <Head key={v.label} label={v.label} help={v.help} hl={v.key} />)}
               {level === "qr" && <th scope="col" className="px-3 py-2"><span className="sr-only">QR code</span></th>}
@@ -431,11 +438,17 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
             </tbody>
           </table>
         </div>}
-      <p className="text-xs text-muted-foreground">{level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link${area === "all" && !scopeIds ? "; everyone else is under \"Not from a QR code\", so the counts add up to the Total" : ", so they can add up to less than the Total: the rest joined another way"}. Press QR to see, copy or download the code.` : "The counts in the rows add up to the Total; percentages are worked out per row. " + `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} to see what is under it. Click a number to see the records behind it.`}{instance === "UP" && area !== "all" && scopeKind === "district" && !scopeIds ? " People and MSMEs with no coordinator on record have no district, so they count only under All UP." : ""}</p>
     </div>
 
     </>}
-    <p className="pt-2 text-xs text-muted-foreground">{readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST from the Blue Dots tables. ` : ""}{extras?.coverage ? coverageText(extras.coverage) : ""}</p>
+    {/* How to read the page and what it counts, out of the way until asked for. */}
+    <details className="rounded-lg border bg-muted/30 px-3 text-xs leading-relaxed text-muted-foreground">
+      <summary className="flex min-h-11 cursor-pointer items-center font-medium text-foreground md:min-h-9">About these numbers</summary>
+      <div className="space-y-2 pb-3">
+        {!roles && <p>{level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link${area === "all" && !scopeIds ? "; everyone else is under \"Not from a QR code\", so the counts add up to the Total" : ", so they can add up to less than the Total: the rest joined another way"}. Press QR to see, copy or download the code.` : "The counts in the rows add up to the Total; percentages are worked out per row. " + `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} to see what is under it. Click a number to see the records behind it.`}{instance === "UP" && area !== "all" && scopeKind === "district" && !scopeIds ? " People and MSMEs with no coordinator on record have no district, so they count only under All UP." : ""}</p>}
+        <p>{readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST from the Blue Dots tables. ` : ""}{extras?.coverage ? coverageText(extras.coverage) : ""}</p>
+      </div>
+    </details>
     <NumberDrawer spec={drawer} onClose={() => setDrawer(null)} instance={instance} scope={scope} names={drawerNames} areaLabel={scopeLabel} periodLabel={periodLabel} />
   </section></QrFieldsCtx.Provider></FailedCtx.Provider></TooltipProvider>;
 }
