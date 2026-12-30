@@ -152,6 +152,6 @@ function ZonesCard({ zones, label, zone, setZone }: { zones: ZoneRow[]; label: s
       <tbody>{zones.map(z => <tr key={z.zone} className={cn("border-t", zone === z.zone && "bg-primary/5")}><td className="px-4 py-1.5"><button type="button" onClick={() => setZone(zone === z.zone ? null : z.zone)} className="min-h-11 text-left hover:underline md:min-h-0" title="Show this zone's top jobs">{z.zone}</button></td><td className="px-3 py-1.5 text-right tabular-nums">{fmt(z.liveProfiles)}</td><td className="px-3 py-1.5 text-right tabular-nums">{fmt(z.livePosts)}</td><td className="px-4 py-1.5 text-right tabular-nums">{fmt(z.openings)}</td></tr>)}</tbody>
       <tfoot className="border-t font-semibold"><tr><td className="px-4 py-1.5">Total</td><td className="px-3 py-1.5 text-right tabular-nums">{fmt(sum.p)}</td><td className="px-3 py-1.5 text-right tabular-nums">{fmt(sum.j)}</td><td className="px-4 py-1.5 text-right tabular-nums">{fmt(sum.o)}</td></tr></tfoot>
     </table></div>
-    <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">Placed by the profile's or post's own map point. "Zone not known" holds dots still on the default location; "Nearby districts" are Hapur and Baghpat. Click a zone to see its top jobs.</p>
+    <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">Placed by the profile's or post's own map point. Dots still on the default location are left out; "Zone not known" holds Ghaziabad points outside every zone; "Nearby districts" are Hapur and Baghpat. Click a zone to see its top jobs.</p>
   </SectionCard>;
 }

@@ -1,12 +1,12 @@
 import { blueDotsClient } from "./blue-dots-auth.server";
 import { rpcRollupRows } from "./rollup.server";
 import { rollupFromCounts, resolveAggregator, type ArmCounts } from "./rollup.model";
-import { readAll } from "./bluedots-v2.server";
+import { readAll } from "./read-all.server";
 import { JOB } from "./market-map.model";
-import { applyLeave, ghaziabadZones, recordsFor, topJobs, zoneTopJobs, SUMS_OPENINGS, type Leave, type Metric, type Rec, type RoleRow, type ZoneRow } from "./bluedots-records.model";
+import { ghaziabadZones, recordsFor, topJobs, zoneTopJobs, SUMS_OPENINGS, type Metric, type Rec, type RoleRow, type ZoneRow } from "./bluedots-records.model";
 import { loadCoordinatorQrs } from "./scoped-seekers.server";
 import { v2DateInScope } from "./bluedots-v2.model";
-import { coordinatorDistricts, coverageOf, districtExtras, extrasTrend, isJfcAreaPlace, upDistrictOf, NO_QR, UNATTRIBUTED, qrFieldStats, type Coverage, type DistrictExtras, type DistrictQr, type QrFields, type Trend, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
+import { coordinatorDistricts, coverageOf, districtExtras, isJfcAreaPlace, upDistrictOf, NO_QR, UNATTRIBUTED, qrFieldStats, type Coverage, type DistrictExtras, type DistrictQr, type QrFields, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
 
 // shortcut: QR names are cached per district for 10 minutes, so a QR created meanwhile shows its raw title until then.
 const QR_TTL = 10 * 60_000;
@@ -108,35 +108,32 @@ export async function jfcAreaCoords(instance: string): Promise<Set<string>> {
   return out;
 }
 
-export type LoadedExtras = DistrictExtras & { qrs: DistrictQr[]; qrArms: DistrictExtras["arms"]; qrFields: Record<string, QrFields>; coordDistricts: Record<string, string>; trend: Trend; readAt: number;
+export type LoadedExtras = DistrictExtras & { qrs: DistrictQr[]; qrArms: DistrictExtras["arms"]; qrFields: Record<string, QrFields>; coordDistricts: Record<string, string>; readAt: number;
   /** Top roles: posts and profiles of the period, and everything open today. */ topJobs: { period: RoleRow[]; open: RoleRow[] };
   /** Ghaziabad by zone (UP only): the period's rows (same as Top jobs "New in") and everything open today. */ zones: { period: ZoneRow[]; open: ZoneRow[] } | null;
   /** Top roles per Ghaziabad zone (UP only), for the zone chips in Top jobs. */ zoneTop: { period: Record<string, RoleRow[]>; open: Record<string, RoleRow[]> } | null;
-  /** Companies left out by the 100+ openings filter. */ bigLeftOut: number;
   /** Full-district logins only: what no number could place (null for area-limited logins). */ coverage: Coverage | null };
 const TOP = 12;
 const topOf = (rows: RoleRow[]) => [...rows.filter(r => r.vacancies).sort((a, b) => b.vacancies - a.vacancies || a.role.localeCompare(b.role)).slice(0, TOP), ...rows.filter(r => r.seekers).sort((a, b) => b.seekers - a.seekers || a.role.localeCompare(b.role)).slice(0, TOP)].filter((r, i, all) => all.findIndex(x => x.role === r.role) === i);
-/** The raw rows of one login's area after the leave-out filters: the single input of every number on the page. */
-async function scopedRows(instance: string, area: string[] | null | undefined, leave: Leave, fresh = false) {
+/** The raw rows of one login's area: the single input of every number on the page. */
+async function scopedRows(instance: string, area: string[] | null | undefined, fresh = false) {
   const raw = await loadRaw(instance, fresh);
   if (raw.arms.error) throw new Error("Couldn't load district hierarchy");
-  // Company size is a district-wide fact, so the filters run before the area is cut.
-  const left = applyLeave(raw.users, raw.providers, raw.postings, leave);
   const allowed = area ? new Set(area) : null;
   const inArea = (id: string | null | undefined) => !allowed || (!!id && allowed.has(id));
   const allArms = new Set(((raw.arms.data ?? []) as { coordinator_org_id: string }[]).map(a => a.coordinator_org_id));
   // Full view: a sign-up naming a coordinator id missing from the hierarchy counts under "No coordinator on record"
   // instead of nowhere. Area-limited logins never see it (their inArea check drops it).
   const listed = <T extends { onboarded_by_org_id: string | null }>(r: T): T => !allowed && r.onboarded_by_org_id && !allArms.has(r.onboarded_by_org_id) ? { ...r, onboarded_by_org_id: null } : r;
-  const users = left.users.filter(u => inArea(u.onboarded_by_org_id)).map(listed);
-  const providers = left.providers.filter(p => inArea(p.onboarded_by_org_id)).map(listed);
+  const users = raw.users.filter(u => inArea(u.onboarded_by_org_id)).map(listed);
+  const providers = raw.providers.filter(p => inArea(p.onboarded_by_org_id)).map(listed);
   const mine = new Set(providers.map(p => p.id));
   const coordIds = [...allArms].filter(inArea);
   const coverage: Coverage | null = allowed ? null : coverageOf(raw.users, raw.providers, raw.postings, raw.profiles, allArms);
-  return { raw, users, providers, postings: left.postings, areaPostings: left.postings.filter(j => mine.has(j.created_by)), coordIds, inArea, bigLeftOut: left.bigLeftOut, coverage };
+  return { raw, users, providers, postings: raw.postings, areaPostings: raw.postings.filter(j => mine.has(j.created_by)), coordIds, inArea, coverage };
 }
-export async function loadDistrictExtras(instance: string, scope: { from?: string | null; to?: string | null; source?: string | null; qr?: string | null }, area?: string[] | null, fresh = false, leave: Leave = {}): Promise<LoadedExtras> {
-  const rows = await scopedRows(instance, area, leave, fresh);
+export async function loadDistrictExtras(instance: string, scope: { from?: string | null; to?: string | null; source?: string | null; qr?: string | null }, area?: string[] | null, fresh = false): Promise<LoadedExtras> {
+  const rows = await scopedRows(instance, area, fresh);
   const raw = rows.raw;
   // When the shared table read started: the page's "Read HH:MM" time.
   const readAt = rawCache.get(instance)?.at ?? Date.now();
@@ -151,8 +148,7 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
   const coordDistricts = coordinatorDistricts(links, new Map([...locDistrict].filter(([c]) => inArea(c))));
   const qrs = links.map(l => ({ id: l.link_id, title: titles.get(l.link_id) ?? ((l.title ?? l.name ?? "").trim() || "Untitled QR"), coordinatorId: l.coordinator_org_id }));
   const qrArms = districtExtras(users, profiles, applies, postings, providers, [...qrs.map(q => q.id), NO_QR], scope, undefined, "qr").arms;
-  const trend = extrasTrend(users, profiles, providers, new Set(coordIds), scope);
-  // Top jobs and zones read the same people and posts as the cards: this area, after the filters.
+  // Top jobs and zones read the same people and posts as the cards: this area.
   const mineUsers = new Set(users.map(u => u.id));
   const areaProfiles = profiles.filter(p => mineUsers.has(p.created_by) && p.lifecycle_status === "live");
   const cohort = new Set(users.filter(u => v2DateInScope(u.created_at, scope)).map(u => u.id));
@@ -163,15 +159,15 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
   const zones = up ? { period: ghaziabadZones(cohortProfiles, periodPosts), open: ghaziabadZones(areaProfiles, livePosts) } : null;
   const tops = (m: Record<string, RoleRow[]>) => Object.fromEntries(Object.entries(m).map(([z, r]) => [z, topOf(r)]));
   const zoneTop = up ? { period: tops(zoneTopJobs(cohortProfiles, periodPosts)), open: tops(zoneTopJobs(areaProfiles, livePosts)) } : null;
-  return { ...districtExtras(users, profiles, applies, postings, providers, coordIds, scope), qrs, qrArms, qrFields: qrFieldStats(users, profiles, postings, providers), coordDistricts, trend, readAt, topJobs: topJobsOut, zones, zoneTop, bigLeftOut: rows.bigLeftOut, coverage: rows.coverage };
+  return { ...districtExtras(users, profiles, applies, postings, providers, coordIds, scope), qrs, qrArms, qrFields: qrFieldStats(users, profiles, postings, providers), coordDistricts, readAt, topJobs: topJobsOut, zones, zoneTop, coverage: rows.coverage };
 }
 
 /** `total` and `split` add up Openings for vacancy numbers (SUMS_OPENINGS); `count` is always the number of rows. */
 export type NumberRecords = { total: number; count: number; rows: Rec[]; capped: boolean; split: { key: string; label: string; n: number }[] };
 const RECORDS_CAP = 5000;
 /** The records behind one number, limited to `ids` (coordinator arms, or QR links when `byQr`), split by coordinator or QR. */
-export async function loadNumberRecords(instance: string, metric: Metric, scope: { from?: string | null; to?: string | null; source?: string | null }, area: string[] | null | undefined, leave: Leave, ids: string[] | null, byQr: boolean): Promise<NumberRecords> {
-  const rows = await scopedRows(instance, area, leave);
+export async function loadNumberRecords(instance: string, metric: Metric, scope: { from?: string | null; to?: string | null; source?: string | null }, area: string[] | null | undefined, ids: string[] | null, byQr: boolean): Promise<NumberRecords> {
+  const rows = await scopedRows(instance, area);
   const known = new Set(rows.coordIds);
   const want = ids ? new Set(ids) : null;
   // Same arm rule as districtExtras: a known coordinator, or the unattributed arm.

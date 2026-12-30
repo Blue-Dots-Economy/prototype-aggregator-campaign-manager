@@ -1,20 +1,18 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Copy, LoaderCircle, RefreshCw, X, Download, Search, FileDown } from "lucide-react";
-import QRCode from "qrcode";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, X, Search, FileDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useLiveRollup } from "./live-rollup";
-import { fetchCoordinatorQrs, type ScopedSeekerRow, type QrRow } from "@/lib/scoped-seekers.functions";
+import type { ScopedSeekerRow } from "@/lib/scoped-seekers.functions";
 import { fetchDistrictExtras, type Metric } from "@/lib/district-extras.functions";
-import { upDistrictOf, programmeDistrict, PROGRAMME_DISTRICTS, NO_QR, UNATTRIBUTED, sumArms, type ArmCounts, type Coverage, type QrFields } from "@/lib/district-extras.model";
+import { upDistrictOf, programmeDistrict, PROGRAMME_DISTRICTS, NO_QR, UNATTRIBUTED, sumArms, type ArmCounts, type Coverage } from "@/lib/district-extras.model";
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
 import { DEFINE, Headline, NumButton, SectionError, Tip, TopJobsSection, type OpenNumber } from "./BluedotsSections";
 import { NumberDrawer, type DrawerSpec } from "./BluedotsDrawer";
@@ -22,6 +20,7 @@ import { previousWindow, toCsv } from "./bluedots-metrics";
 import { instanceOf } from "@/lib/district-instance";
 import { fmtDay, fmtWindow } from "@/lib/district-dashboard.model";
 import { districtTree } from "./district-tree";
+import { QrButton, QrFieldsCtx } from "./QrDetail";
 
 /** One plain sentence on whether every record in the tables is counted somewhere on this page. */
 function coverageText(c: Coverage) {
@@ -39,7 +38,6 @@ type View = "seeker" | "provider";
 /** True once the counts read has failed: missing numbers then show "—" instead of loading forever. */
 const FailedCtx = createContext(false);
 /** "Show more details": quality % columns in the table, remembered in this browser. */
-const MoreCtx = createContext(false);
 function Num({ v, onOpen }: { v: Val; onOpen?: OpenNumber }) {
   const failed = useContext(FailedCtx);
   return <td className={cn(td, v.key && "bg-primary/5 font-semibold", v.n ? v.tone : "text-muted-foreground")}>{v.formula ? <Formula v={v} /> : v.n && v.metric && onOpen ? <NumButton n={v.n} metric={v.metric} title={v.label} onOpen={onOpen} /> : valText(v, failed)}</td>;
@@ -146,7 +144,6 @@ const PERIODS: [Filters["time"], string][] = [["today", "Today"], ["yesterday", 
 /** "all", one of PROGRAMME_DISTRICTS, or "other" (any other district, or none known). */
 type Area = string;
 const OTHER_UP = "other";
-const NO_LEAVE = { big: false, jobstack: false };
 // A coordinator's district: from its QR links and QR locations (server: coordDistricts), else its own or its organisation's name.
 const districtOfCoord = (c: { id: string; name: string }, orgName: string, known: Record<string, string>) => programmeDistrict(known[c.id] ?? upDistrictOf(c.name) ?? upDistrictOf(orgName)) ?? OTHER_UP;
 function useCurrentIstDate() {
@@ -162,122 +159,6 @@ function useCurrentIstDate() {
   }, []);
   return date;
 }
-async function downloadQr(url: string, title: string) {
-  try {
-    const dataUrl = await QRCode.toDataURL(url, { width: 640, margin: 2, errorCorrectionLevel: "M" });
-    const a = document.createElement("a");
-    a.href = dataUrl;
-    a.download = `${title.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "qr"}.png`;
-    document.body.appendChild(a); a.click(); a.remove();
-  } catch { /* ignore */ }
-}
-function qrDate(iso: string | null) {
-  if (!iso) return "—";
-  const d = new Date(iso); return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
-}
-function FunnelStage({ n, label, sub, tone }: { n: number; label: string; sub: string; tone?: string }) {
-  return <div className="flex-1 rounded-xl border bg-muted/20 px-3 py-2.5">
-    <div className={cn("text-xl font-bold leading-none tabular-nums", tone)}>{fmt(n)}</div>
-    <div className="mt-1 text-[11px] text-muted-foreground">{label}</div>
-    <div className="text-[10px] text-muted-foreground/70">{sub}</div>
-  </div>;
-}
-function CopyLink({ url }: { url: string }) {
-  const [copied, setCopied] = useState<"yes" | "no" | null>(null);
-  useEffect(() => { if (!copied) return; const t = setTimeout(() => setCopied(null), 2000); return () => clearTimeout(t); }, [copied]);
-  return <Button variant="outline" size="sm" disabled={!url} className="w-full" onClick={() => navigator.clipboard.writeText(url).then(() => setCopied("yes"), () => setCopied("no"))}>
-    <Copy className="mr-2 h-3.5 w-3.5" /><span aria-live="polite">{copied === "yes" ? "Link copied" : copied === "no" ? "Couldn't copy" : "Copy link"}</span>
-  </Button>;
-}
-const QrFieldsCtx = createContext<Record<string, QrFields> | undefined>(undefined);
-const FIELDS: { key: "role" | "location" | "experience" | "age" | "education"; label: string }[] = [
-  { key: "role", label: "Job role" }, { key: "location", label: "Location" },
-  { key: "experience", label: "Experience" }, { key: "age", label: "Age" }, { key: "education", label: "Education" },
-];
-function FieldBars({ caption, items, full }: { caption: string; items: { label: string; pct: number }[]; full?: boolean }) {
-  const sorted = [...items].sort((a, b) => a.pct - b.pct);
-  const bar = (p: number) => p < 40 ? "bg-rose-500" : p < 75 ? "bg-amber-500" : "bg-emerald-500";
-  const txt = (p: number) => p < 40 ? "text-rose-600 dark:text-rose-400" : p < 75 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400";
-  return <div className={cn("px-4 py-3", full && "md:col-span-2")}>
-    <div className="mb-2 flex items-center gap-2"><span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Field completion</span><span className="text-[11px] text-muted-foreground/70">{caption}</span></div>
-    <div className="space-y-1.5">
-      {sorted.map(f => <div key={f.label} className="flex items-center gap-2.5">
-        <span className="w-16 shrink-0 text-[11px] text-muted-foreground">{f.label}</span>
-        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className={cn("block h-full rounded-full", bar(f.pct))} style={{ width: `${f.pct}%` }} /></span>
-        <span className={cn("w-7 shrink-0 text-right text-[11px] font-semibold tabular-nums", txt(f.pct))}>{f.pct}%</span>
-      </div>)}
-    </div>
-  </div>;
-}
-/** QR row: opens the code itself. The coordinator's QR list is read only when someone asks for it. */
-function QrButton({ instance, coordId, linkId, title }: { instance: string; coordId: string; linkId: string; title: string }) {
-  const [open, setOpen] = useState(false);
-  const fn = useServerFn(fetchCoordinatorQrs);
-  const q = useQuery({ queryKey: ["coord-qrs", instance, coordId], queryFn: () => fn({ data: { instance, coordinatorId: coordId } }), enabled: open, staleTime: 5 * 60_000 });
-  const qr = q.data?.find(r => r.linkId === linkId) ?? null;
-  const missing = open && (q.isError || (!!q.data && !qr));
-  return <>
-    <Button variant="outline" size="sm" className="h-11 px-2.5 text-xs md:h-7" aria-label={`QR code for ${title}`} title={missing ? "Couldn't load this QR code" : undefined} onClick={() => { setOpen(true); if (q.isError) void q.refetch(); }}>{open && q.isFetching ? <LoaderCircle className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : missing ? "Retry" : "QR"}</Button>
-    <QrDetailDialog qr={open ? qr : null} onClose={() => setOpen(false)} />
-  </>;
-}
-function QrDetailDialog({ qr, onClose }: { qr: QrRow | null; onClose: () => void }) {
-  const qf = useContext(QrFieldsCtx)?.[qr?.linkId ?? ""];
-  const [img, setImg] = useState<string | null>(null);
-  useEffect(() => {
-    let alive = true;
-    setImg(null); // never show the previous QR while the new one renders
-    if (qr?.url) QRCode.toDataURL(qr.url, { width: 320, margin: 2, errorCorrectionLevel: "M" }).then(d => { if (alive) setImg(d); }).catch(() => {});
-    return () => { alive = false; };
-  }, [qr?.url]);
-  const pct = (n: number) => qr && qr.brought ? Math.round(n / qr.brought * 100) : 0;
-  return <Dialog open={!!qr} onOpenChange={o => { if (!o) onClose(); }}>
-    <DialogContent className="max-w-2xl">
-      {qr && <>
-        <DialogHeader>
-          <DialogTitle className="pr-6 text-base leading-snug">{qr.title}</DialogTitle>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span>{[qr.location, qr.eventDate ? `Event ${qrDate(qr.eventDate)}` : null].filter(Boolean).join(" · ") || "—"}</span>
-            <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase", qr.status === "live" ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400")}>{qr.status}</span>
-          </div>
-        </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
-          <div className="flex flex-col items-center gap-3">
-            <div className="rounded-xl bg-white p-3">{img ? <img src={img} alt="QR code" className="h-[150px] w-[150px]" /> : <div className="h-[150px] w-[150px] animate-pulse rounded bg-muted" />}</div>
-            <Button variant="outline" size="sm" disabled={!qr.url} className="w-full" onClick={() => downloadQr(qr.url, qr.title)}><Download className="mr-2 h-3.5 w-3.5" />Download PNG</Button>
-            <CopyLink url={qr.url} />
-            <p className="break-all text-center text-[10px] text-muted-foreground">{qr.url || "—"}</p>
-          </div>
-          <div className="space-y-3">
-            {qr.seekers > 0 && <div className="flex items-stretch gap-2">
-              <FunnelStage n={qr.seekers} label="Seekers" sub="via this QR" />
-              <span className="self-center text-muted-foreground">→</span>
-              <FunnelStage n={qr.liveProfiles} label="Live profile" sub={`${pct(qr.liveProfiles)}% of brought`} tone="text-emerald-600 dark:text-emerald-400" />
-              <span className="self-center text-muted-foreground">→</span>
-              <FunnelStage n={qr.applied} label="Applied" sub={`${pct(qr.applied)}% of brought`} tone="text-blue-600 dark:text-blue-400" />
-            </div>}
-            {qr.providers > 0 && <div className="flex items-stretch gap-2">
-              <FunnelStage n={qr.providers} label="MSMEs" sub="via this QR" />
-              <span className="self-center text-muted-foreground">→</span>
-              <FunnelStage n={qf?.postings.total ?? 0} label="Postings" sub="any status" />
-              <span className="self-center text-muted-foreground">→</span>
-              <FunnelStage n={qf?.postings.live ?? 0} label="Live postings" sub="visible to seekers" tone="text-violet-600 dark:text-violet-400" />
-            </div>}
-            {qr.seekers > 0 && !!qf?.seekers.total && <div className="rounded-xl border bg-muted/20"><FieldBars caption={`live seeker profiles · ${fmt(qf.seekers.total)}`} items={FIELDS.map(f => ({ label: f.label, pct: Math.round(qf.seekers[f.key] / qf.seekers.total * 100) }))} /></div>}
-            {qr.providers > 0 && !!qf?.postings.total && <div className="rounded-xl border bg-muted/20"><FieldBars caption={`MSME postings · ${fmt(qf.postings.total)}`} items={[{ label: "Pay", pct: Math.round(qf.postings.salary / qf.postings.total * 100) }, { label: "Location", pct: Math.round(qf.postings.location / qf.postings.total * 100) }, { label: "Positions", pct: Math.round(qf.postings.positions / qf.postings.total * 100) }]} /></div>}
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl border bg-muted/20 px-3 py-2.5 text-[11px] sm:grid-cols-4">
-              <div><dt className="text-muted-foreground">Last 7 days</dt><dd className="font-semibold tabular-nums">{fmt(qr.brought7d)}</dd></div>
-              <div><dt className="text-muted-foreground">Last 30 days</dt><dd className="font-semibold tabular-nums">{fmt(qr.brought30d)}</dd></div>
-              <div><dt className="text-muted-foreground">First sign-up</dt><dd className="font-semibold">{qrDate(qr.firstSignup)}</dd></div>
-              <div><dt className="text-muted-foreground">Last sign-up</dt><dd className="font-semibold">{qrDate(qr.lastSignup)}</dd></div>
-            </dl>
-          </div>
-        </div>
-      </>}
-    </DialogContent>
-  </Dialog>;
-}
-
 function Head({ label, help, hl }: { label: string; help: string; hl?: boolean }) {
   return <th scope="col" className={cn("px-3 py-2 text-right font-medium tabular-nums", hl && "bg-primary/10 font-bold text-primary")}><span className="inline-flex items-center gap-1">{label}<Tip text={help} /></span></th>;
 }
@@ -347,8 +228,6 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   const [roles, setRoles] = useState(false);
   const [source, setSource] = useState<Saved["source"]>(saved.source ?? "all");
   // Off by default so the figures match what the page always showed; on, they drop big employers or the Feb 2026 JobStack load.
-  // The big-employer and JobStack leave-out options were removed (Gaurav, 30 Dec): every row always counts.
-  const leave = NO_LEAVE;
   useEffect(() => {
     try { window.sessionStorage.setItem(storeKey, JSON.stringify({ time: filters.time, custom, view, source, area, group } satisfies Saved)); } catch { /* ignore */ }
   }, [storeKey, filters.time, custom, view, source, area, group]);
@@ -366,11 +245,10 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   const extrasFn = useServerFn(fetchDistrictExtras);
   // Set by Refresh only, so that one read skips the server's 2-minute shared table cache.
   const freshNext = useRef(false);
-  const leaveArgs = { leaveBig: leave.big, leaveJobstack: leave.jobstack };
-  const extrasQ = useQuery({ queryKey: ["district-extras", instance, scope.from ?? "", scope.to ?? "", scope.source ?? "", leave.big, leave.jobstack], queryFn: () => { const fresh = freshNext.current; freshNext.current = false; return extrasFn({ data: { instance, ...scope, ...leaveArgs, fresh } }); }, placeholderData: (prev, prevQuery) => prevQuery?.queryKey[1] === instance ? prev : undefined, staleTime: 5 * 60_000, retry: 1 });
+  const extrasQ = useQuery({ queryKey: ["district-extras", instance, scope.from ?? "", scope.to ?? "", scope.source ?? ""], queryFn: () => { const fresh = freshNext.current; freshNext.current = false; return extrasFn({ data: { instance, ...scope, fresh } }); }, placeholderData: (prev, prevQuery) => prevQuery?.queryKey[1] === instance ? prev : undefined, staleTime: 5 * 60_000, retry: 1 });
   // The window of the same length just before: deltas and "Needs attention". The server shares one table read, so this costs no extra read.
   const prevWin = useMemo(() => previousWindow(scope.from, scope.to, Date.now()), [scope.from, scope.to]);
-  const prevQ = useQuery({ queryKey: ["district-extras", instance, prevWin?.from ?? "", prevWin?.to ?? "", scope.source ?? "", leave.big, leave.jobstack], queryFn: () => extrasFn({ data: { instance, from: prevWin!.from, to: prevWin!.to, source: scope.source, ...leaveArgs } }), enabled: !!prevWin, staleTime: 5 * 60_000, retry: 1 });
+  const prevQ = useQuery({ queryKey: ["district-extras", instance, prevWin?.from ?? "", prevWin?.to ?? "", scope.source ?? ""], queryFn: () => extrasFn({ data: { instance, from: prevWin!.from, to: prevWin!.to, source: scope.source } }), enabled: !!prevWin, staleTime: 5 * 60_000, retry: 1 });
   const extras = extrasQ.data;
   const prev = prevWin ? prevQ.data : undefined;
   const windowed = !!scope.from || !!scope.to || !!scope.source;
@@ -393,15 +271,17 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   useEffect(() => { if (liveOrgs.length) lastOrgs.current = { instance, orgs: liveOrgs }; }, [liveOrgs, instance]);
   const orgs = liveOrgs.length ? liveOrgs : live.loading && lastOrgs.current.instance === instance ? lastOrgs.current.orgs : [];
   // The coordinators under the drill-down pick; null = everyone in the area.
-  const scopeIds = coord ? [coord.id] : org ? orgs.find(o => o.id === org.id)?.ids ?? [] : null;
+  // From every organisation in the area, not only the shown rows, so a drilled organisation with nothing in this view still totals its own coordinators.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- inArea reads area and coordDistricts, both listed
+  const scopeIds = useMemo(() => coord ? [coord.id] : org ? (() => { const o = live.orgs.find(x => x.id === org.id); return o ? o.coordinators.filter(c => inArea(c, o.name)).map(c => c.id) : []; })() : null, [coord, org, live.orgs, area, coordDistricts]);
   // Every coordinator in the area, shown or not, with its name: QR row labels and "Needs attention".
   // eslint-disable-next-line react-hooks/exhaustive-deps -- inArea reads area and coordDistricts, both listed
   const areaCoords = useMemo(() => live.orgs.flatMap(o => o.coordinators.filter(c => inArea(c, o.name)).map(c => ({ id: c.id, name: scopeKind === "district" ? `${c.name} · ${o.name}` : c.name, short: c.name }))), [live.orgs, area, coordDistricts, scopeKind]);
   const areaQrs = useMemo(() => {
     if (!extras) return [];
     const names = new Map(areaCoords.map(c => [c.id, c.short] as const));
-    // A QR link with no coordinator has no district, so it shows only under All UP (else its people would be in no row).
-    return extras.qrs.filter(q => q.coordinatorId ? names.has(q.coordinatorId) : area === "all").map(q => ({ id: q.id, coordId: q.coordinatorId, name: q.coordinatorId ? `${q.title} · ${names.get(q.coordinatorId)}` : q.title }));
+    // A QR link with no coordinator, or one whose coordinator is not listed, has no district, so it shows only under All UP (else its people would be in no row).
+    return extras.qrs.filter(q => q.coordinatorId && names.has(q.coordinatorId) ? true : area === "all").map(q => ({ id: q.id, coordId: q.coordinatorId, name: q.coordinatorId && names.has(q.coordinatorId) ? `${q.title} · ${names.get(q.coordinatorId)}` : q.title }));
   }, [extras, areaCoords, area]);
   // QR level: one row per QR link of the coordinators in the chosen area, plus everyone who joined without a QR link.
   const qrRows = ((): (Agg & { coordId?: string | null })[] => {
@@ -485,7 +365,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     : live.loading && !orgs.length ? <div className="space-y-2 p-4" aria-label="Loading breakdown"><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-4/5" /></div>
     : null;
   const sizeBtn = "h-11 md:h-9";
-  return <TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError && !extras}><MoreCtx.Provider value={more}><QrFieldsCtx.Provider value={extras?.qrFields}><section className="space-y-5">
+  return <TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError && !extras}><QrFieldsCtx.Provider value={extras?.qrFields}><section className="space-y-5">
     {/* Header: the page and Refresh. */}
     <div className="flex flex-wrap items-center gap-3">
       <h1 className="mr-auto text-2xl font-bold sm:text-3xl">{title}</h1>
@@ -529,7 +409,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
         <h2 className="mr-auto text-base font-semibold">{view === "provider" ? "Jobs" : "Job seekers"} by {levelWord(level)}</h2>
         {allowed.length > 1 && <FilterMenu label="See by" value={level} options={allowed.map((l): [Level, string] => [l, LEVEL_LABEL[l]])} onValueChange={setLevel} active={false} />}
         <Button variant="link" size="sm" className={cn(sizeBtn, "px-1 text-xs")} aria-pressed={more} onClick={() => toggleMore(!more)}>{more ? "Show fewer details" : "Show more details"}</Button>
-        <Button variant="outline" size="sm" className={cn(sizeBtn, "border-primary text-primary")} onClick={exportCsv} disabled={!extras || !entries.length}><FileDown className="mr-2 h-4 w-4" />Download</Button>
+        <Button variant="outline" size="sm" className={cn(sizeBtn, "border-primary text-primary")} onClick={exportCsv} disabled={!extras || extrasQ.isPlaceholderData || !entries.length}><FileDown className="mr-2 h-4 w-4" />Download</Button>
         <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder={findLabel} aria-label={findLabel} className="h-11 w-full pl-7 text-xs sm:h-9 sm:w-64" /></label>
       </div>
       {tableNote ? <div className="rounded-xl border bg-card">{tableNote}</div> :
@@ -556,6 +436,6 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
 
     </>}
     <p className="pt-2 text-xs text-muted-foreground">{readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST from the Blue Dots tables. ` : ""}{extras?.coverage ? coverageText(extras.coverage) : ""}</p>
-    <NumberDrawer spec={drawer} onClose={() => setDrawer(null)} instance={instance} scope={scope} leave={leave} names={drawerNames} areaLabel={scopeLabel} periodLabel={periodLabel} />
-  </section></QrFieldsCtx.Provider></MoreCtx.Provider></FailedCtx.Provider></TooltipProvider>;
+    <NumberDrawer spec={drawer} onClose={() => setDrawer(null)} instance={instance} scope={scope} names={drawerNames} areaLabel={scopeLabel} periodLabel={periodLabel} />
+  </section></QrFieldsCtx.Provider></FailedCtx.Provider></TooltipProvider>;
 }

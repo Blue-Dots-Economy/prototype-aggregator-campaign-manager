@@ -146,7 +146,8 @@ export function ScheduleEditor({
         <Input
           id="tz"
           value={value.timezone}
-          onChange={(e) => onChange({ ...value, timezone: e.target.value })}
+          // Read-only: passed-start checks, defaults and the confirm summary all assume IST.
+          readOnly
           className="mt-1"
           placeholder="Asia/Kolkata"
         />

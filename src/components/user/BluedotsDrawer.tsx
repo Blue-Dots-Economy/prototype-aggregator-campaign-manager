@@ -26,16 +26,16 @@ const NOTE: Partial<Record<Metric, string>> = {
 };
 const SHOWN = 10;
 
-export function NumberDrawer({ spec, onClose, instance, scope, leave, names, areaLabel, periodLabel }: {
+export function NumberDrawer({ spec, onClose, instance, scope, names, areaLabel, periodLabel }: {
   spec: DrawerSpec | null; onClose: () => void; instance: string;
-  scope: { from: string | null; to: string | null; source: string | null }; leave: { big: boolean; jobstack: boolean };
+  scope: { from: string | null; to: string | null; source: string | null };
   /** Coordinator and QR names by id, for the split. */ names: Map<string, string>; areaLabel: string; periodLabel: string;
 }) {
   const fn = useServerFn(fetchNumberRecords);
   const [showAll, setShowAll] = useState(false);
   const q = useQuery({
-    queryKey: ["number-records", instance, spec?.metric, spec?.ids?.join(",") ?? "", spec?.byQr, scope.from ?? "", scope.to ?? "", scope.source ?? "", leave.big, leave.jobstack],
-    queryFn: () => fn({ data: { instance, metric: spec!.metric, ids: spec!.ids, byQr: spec!.byQr, ...scope, leaveBig: leave.big, leaveJobstack: leave.jobstack } }),
+    queryKey: ["number-records", instance, spec?.metric, spec?.ids?.join(",") ?? "", spec?.byQr, scope.from ?? "", scope.to ?? "", scope.source ?? ""],
+    queryFn: () => fn({ data: { instance, metric: spec!.metric, ids: spec!.ids, byQr: spec!.byQr, ...scope } }),
     enabled: !!spec, staleTime: 2 * 60_000,
   });
   const d = q.data;

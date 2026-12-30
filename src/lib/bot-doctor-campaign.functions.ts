@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { DoctorCallRow, DoctorSummary } from "./bot-doctor/campaign";
-// campaign_date is text and may carry a time ("2026-12-17 10:00"), so the end bound is "before the next day".
-const nextDay = (d: string) => new Date(Date.parse(d + "T00:00:00Z") + 86_400_000).toISOString().slice(0, 10);
+import { GZB_CALLS_OR, nextDay } from "./call-scope";
 
 export type BotDoctorInput = { from: string; to: string; state?: "all" | "GZB" | "KA"; program?: "all" | "kkb" | "dkb" };
 export type BotDoctorResult = DoctorSummary & { cap: number; capped: boolean };
@@ -48,7 +47,9 @@ export const fetchBotDoctor = createServerFn({ method: "GET" })
           .select("call_id, program, campaign_date, city_campaign, language, data")
           .eq("program", p).eq("call_answered", true)
           .gte("campaign_date", data.from).lt("campaign_date", nextDay(data.to));
-        if (city) q = q.eq("city_campaign", city);
+        // Same Ghaziabad rule as Calls and Review.
+        if (city === CITY.GZB) q = q.or(GZB_CALLS_OR);
+        else if (city) q = q.eq("city_campaign", city);
         const { data: rows, error } = await q
           .order("campaign_date", { ascending: false }).order("id", { ascending: false })
           .range(out.length, Math.min(out.length + PAGE, perSource) - 1);

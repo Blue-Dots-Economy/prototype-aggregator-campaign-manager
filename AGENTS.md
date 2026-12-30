@@ -11,6 +11,8 @@
 
 ## Rules
 
+- Where code lives: `docs/CODEMAP.md`.
+
 - Non-cutover KKB snapshot sync uses lean server-only master-sheet pulls and service-only per-source cursors saved after successful page upserts; capped keyset backfill switches to a recent-date incremental window so retries resume safely without altering DKB Sheets sync or the read layer.
 
 - My Blue Dots reads count and member RPCs directly from the campaign-manager source DB (no local mirror sync) with a shared pure hierarchy projection; initial responses contain bounded counts, while IDs load lazily through the scoped member RPC.

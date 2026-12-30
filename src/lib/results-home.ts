@@ -91,7 +91,8 @@ export function movedRows(now: Partial<Record<Program, AggregatePayload>>, prev:
   for (const program of ["kkb", "dkb"] as const) {
     const n = now[program]?.metrics; const p = prev[program]?.metrics;
     if (!n && !p) continue;
-    const result = program === "kkb" ? "applicationsTotal" : "newJobsPosted";
+    // Submitted applications, as the "Applications submitted" tile; applicationsTotal also counts blocked attempts.
+    const result = program === "kkb" ? "applicationsSubmitted" : "newJobsPosted";
     rows.push({
       label: program.toUpperCase(),
       calls: num(n, "totalCalls"), prevCalls: num(p, "totalCalls"),

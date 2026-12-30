@@ -108,21 +108,6 @@ export const listCampaignRequests = createServerFn({ method: "GET" })
     return rows;
   });
 
-export const updateCampaignRequest = createServerFn({ method: "POST" })
-  .inputValidator((data: { id: string; patch: Record<string, unknown> }) => data)
-  .handler(async ({ data }): Promise<{ ok: boolean }> => {
-    const { requireWriteAccess } = await import("./write-auth.server");
-    await requireWriteAccess();
-    const client = await sb();
-    const allowed = ["schedule", "concurrency", "max_retries", "retry_after_hrs", "selected_statuses", "batch_name", "campaign_day", "campaign_date"];
-    const patch: Record<string, unknown> = {};
-    for (const k of allowed) if (k in data.patch) patch[k] = (data.patch as Record<string, unknown>)[k];
-    patch["updated_at"] = new Date().toISOString();
-    const { error } = await client.from("campaign_requests").update(patch).eq("id", data.id).eq("status", "pending");
-    if (error) throw new Error(error.message);
-    return { ok: true };
-  });
-
 // The statuses a pending request can move to (see requestKind in pilot-calendar.ts).
 const REQUEST_STATUSES = new Set(["approved", "declined", "rejected", "launched", "scheduled"]);
 

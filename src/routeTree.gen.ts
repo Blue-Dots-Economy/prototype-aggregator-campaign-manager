@@ -12,7 +12,6 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AtlasRouteImport } from './routes/atlas'
 import { Route as CampaignsRouteImport } from './routes/campaigns'
-import { Route as CmTestRouteImport } from './routes/cm-test'
 import { Route as CoordinatorLoginRouteImport } from './routes/coordinator-login'
 import { Route as DoneraRouteImport } from './routes/donera'
 import { Route as EcosystemViewRouteImport } from './routes/ecosystem-view'
@@ -51,11 +50,6 @@ const AtlasRoute = AtlasRouteImport.update({
 const CampaignsRoute = CampaignsRouteImport.update({
   id: '/campaigns',
   path: '/campaigns',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CmTestRoute = CmTestRouteImport.update({
-  id: '/cm-test',
-  path: '/cm-test',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CoordinatorLoginRoute = CoordinatorLoginRouteImport.update({
@@ -187,7 +181,6 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/atlas': typeof AtlasRoute
   '/campaigns': typeof CampaignsRoute
-  '/cm-test': typeof CmTestRoute
   '/coordinator-login': typeof CoordinatorLoginRoute
   '/donera': typeof DoneraRoute
   '/ecosystem-view': typeof EcosystemViewRoute
@@ -217,7 +210,6 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/atlas': typeof AtlasRoute
   '/campaigns': typeof CampaignsRoute
-  '/cm-test': typeof CmTestRoute
   '/coordinator-login': typeof CoordinatorLoginRoute
   '/donera': typeof DoneraRoute
   '/ecosystem-view': typeof EcosystemViewRoute
@@ -248,7 +240,6 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/atlas': typeof AtlasRoute
   '/campaigns': typeof CampaignsRoute
-  '/cm-test': typeof CmTestRoute
   '/coordinator-login': typeof CoordinatorLoginRoute
   '/donera': typeof DoneraRoute
   '/ecosystem-view': typeof EcosystemViewRoute
@@ -280,7 +271,6 @@ export interface FileRouteTypes {
     | '/'
     | '/atlas'
     | '/campaigns'
-    | '/cm-test'
     | '/coordinator-login'
     | '/donera'
     | '/ecosystem-view'
@@ -310,7 +300,6 @@ export interface FileRouteTypes {
     | '/'
     | '/atlas'
     | '/campaigns'
-    | '/cm-test'
     | '/coordinator-login'
     | '/donera'
     | '/ecosystem-view'
@@ -340,7 +329,6 @@ export interface FileRouteTypes {
     | '/'
     | '/atlas'
     | '/campaigns'
-    | '/cm-test'
     | '/coordinator-login'
     | '/donera'
     | '/ecosystem-view'
@@ -371,7 +359,6 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AtlasRoute: typeof AtlasRoute
   CampaignsRoute: typeof CampaignsRoute
-  CmTestRoute: typeof CmTestRoute
   CoordinatorLoginRoute: typeof CoordinatorLoginRoute
   DoneraRoute: typeof DoneraRoute
   EcosystemViewRoute: typeof EcosystemViewRoute
@@ -419,13 +406,6 @@ declare module '@tanstack/react-router' {
       path: '/campaigns'
       fullPath: '/campaigns'
       preLoaderRoute: typeof CampaignsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cm-test': {
-      id: '/cm-test'
-      path: '/cm-test'
-      fullPath: '/cm-test'
-      preLoaderRoute: typeof CmTestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/coordinator-login': {
@@ -603,7 +583,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AtlasRoute: AtlasRoute,
   CampaignsRoute: CampaignsRoute,
-  CmTestRoute: CmTestRoute,
   CoordinatorLoginRoute: CoordinatorLoginRoute,
   DoneraRoute: DoneraRoute,
   EcosystemViewRoute: EcosystemViewRoute,

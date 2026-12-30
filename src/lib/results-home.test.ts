@@ -50,8 +50,8 @@ describe("results-home numbers", () => {
   });
   it("moved rows compare each program with its previous period", () => {
     const rows = movedRows(
-      { kkb: payload({ totalCalls: 100, answeredCalls: 50, applicationsTotal: 5 }), dkb: payload({ totalCalls: 10, answeredCalls: 5, newJobsPosted: 2 }) },
-      { kkb: payload({ totalCalls: 40, answeredCalls: 10, applicationsTotal: 1 }) },
+      { kkb: payload({ totalCalls: 100, answeredCalls: 50, applicationsSubmitted: 5 }), dkb: payload({ totalCalls: 10, answeredCalls: 5, newJobsPosted: 2 }) },
+      { kkb: payload({ totalCalls: 40, answeredCalls: 10, applicationsSubmitted: 1 }) },
     );
     expect(rows[0]).toMatchObject({ label: "KKB", calls: 100, prevCalls: 40, connect: 0.5, prevConnect: 0.25, applied: 5, prevApplied: 1 });
     expect(rows[1]).toMatchObject({ label: "DKB", prevCalls: 0, prevConnect: null, applied: 2 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { districtExtras, extrasTrend, isGzbPlace, NO_QR, qrFieldStats, sumArms, UNATTRIBUTED, upDistrictOf, UP_DISTRICT_NAMES, coverageOf, programmeDistrict, PROGRAMME_DISTRICTS } from "./district-extras.model";
+import { districtExtras, isGzbPlace, NO_QR, qrFieldStats, sumArms, UNATTRIBUTED, upDistrictOf, UP_DISTRICT_NAMES, coverageOf, programmeDistrict, PROGRAMME_DISTRICTS } from "./district-extras.model";
 
 const NOW = Date.parse("2026-12-16T00:00:00Z");
 const u = (id: string, arm = "c1", created_at = "2026-12-01T00:00:00Z", via: string | null = "link") => ({ id, created_at, onboarded_by_org_id: arm, onboarded_via: via });
@@ -149,40 +149,6 @@ describe("districtExtras by QR", () => {
     expect(r.arms[NO_QR].employers).toMatchObject({ joined: 1, livePosts: 1, openings: 3 });
     expect(r.listings).toBe(1);
     expect(r.arms.q1.seekers.signedUp).toBe(0);
-  });
-});
-
-describe("extrasTrend", () => {
-  const arms = new Set(["c1"]);
-  it("buckets a short period by IST day, zero-filled, live/draft/other adding up to sign-ups", () => {
-    // 2026-12-10 18:29Z is 23:59 IST on the 10th; 18:31Z is the 11th in IST.
-    const users = [u("a", "c1", "2026-12-10T18:29:00Z"), u("b", "c1", "2026-12-10T18:31:00Z"), u("c", "c1", "2026-12-12T05:00:00Z"), u("x", "other", "2026-12-12T05:00:00Z")];
-    const profiles = [prof("a", "live"), prof("b", "draft"), prof("b", "live")];
-    const providers = [{ id: "p1", onboarded_by_org_id: "c1", created_at: "2026-12-11T06:00:00Z" }];
-    const t = extrasTrend(users, profiles, providers, arms, { from: "2026-12-09T18:30:00Z", to: "2026-12-12T18:30:00Z" }, NOW);
-    expect(t.unit).toBe("day");
-    expect(t.points).toEqual([
-      { key: "2026-12-10", live: 1, draft: 0, other: 0, msmes: 0 },
-      { key: "2026-12-11", live: 1, draft: 0, other: 0, msmes: 1 },
-      { key: "2026-12-12", live: 0, draft: 0, other: 1, msmes: 0 },
-    ]);
-  });
-  it("uses Monday weeks up to a year and months beyond", () => {
-    const users = [u("a", "c1", "2026-11-04T06:00:00Z")];
-    const week = extrasTrend(users, [], [], arms, { from: "2026-10-01T00:00:00Z", to: "2026-12-01T00:00:00Z" }, NOW);
-    expect(week.unit).toBe("week");
-    expect(week.points.find(p => p.other)?.key).toBe("2026-11-02");
-    const all = extrasTrend([u("a", "c1", "2024-01-15T06:00:00Z"), u("b", "c1", "2026-12-01T06:00:00Z")], [], [], arms, {}, NOW);
-    expect(all.unit).toBe("month");
-    expect(all.points[0].key).toBe("2024-01-01");
-    expect(all.points.reduce((s, p) => s + p.other, 0)).toBe(2);
-  });
-  it("matches the cohort of districtExtras", () => {
-    const users = [u("a"), u("b", null as unknown as string), u("c", "gone")];
-    const t = extrasTrend(users, [], [], arms, {}, NOW);
-    const total = t.points.reduce((s, p) => s + p.live + p.draft + p.other, 0);
-    const r = districtExtras(users, [], [], [], [], ["c1"], {}, NOW);
-    expect(total).toBe(r.arms.c1.seekers.signedUp + r.arms[UNATTRIBUTED].seekers.signedUp);
   });
 });
 

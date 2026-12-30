@@ -38,7 +38,7 @@ describe("market map model", () => {
       { district: "Ghaziabad", from_market: "GZB-01", to_market: "GZB-01", applications: 2, accepted: 1, applications_recent: 2 },
       { district: "Ghaziabad", from_market: "unknown", to_market: "GZB-01", applications: 1, accepted: 0, applications_recent: 1 },
     ]);
-    expect(d.employers).toEqual([expect.objectContaining({ employer: "Vrl", postings: 2, openings: 4, applications: 4, accepted: 1, employers_in_market: 1 })]);
+    expect(d.employers).toEqual([expect.objectContaining({ employer: "Vrl", postings: 2, openings: 4, applications: 3, accepted: 1, employers_in_market: 1 })]);
     expect(JSON.stringify(d)).not.toContain("s1"); // counts only, no ids
   });
 });

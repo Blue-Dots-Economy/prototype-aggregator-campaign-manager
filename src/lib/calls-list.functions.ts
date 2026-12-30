@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-// campaign_date is text and may carry a time ("2026-12-17 10:00"), so the end bound is "before the next day".
-const nextDay = (d: string) => new Date(Date.parse(d + "T00:00:00Z") + 86_400_000).toISOString().slice(0, 10);
+import { GZB_CALLS_OR, nextDay } from "./call-scope";
 
 // Calls page (pilot, /results/calls): one page of calls from call_rows, the campaign data behind Results.
 // No `data` jsonb in the list (detoasting transcripts times out on 76k+ rows); the drawer loads one call at a time.
@@ -47,7 +46,7 @@ export const fetchCallsList = createServerFn({ method: "GET" })
       .gte("campaign_date", from).lt("campaign_date", nextDay(data.to));
     // Same Ghaziabad rule as cityFilter in review.functions.ts: the cutover project is Ghaziabad-only and its rows often carry no city.
     if (city !== "Ghaziabad") query = query.eq("city_campaign", city);
-    else if (!usesSecondProject(program)) query = query.or("city_campaign.eq.Ghaziabad,city_campaign.eq.Samadhan,language.ilike.hindi");
+    else if (!usesSecondProject(program)) query = query.or(GZB_CALLS_OR);
     if (data.status === "answered") query = query.eq("call_answered", true);
     if (data.status === "unanswered") query = query.not("call_answered", "is", true); // false or not recorded
     if (data.status === "applied") query = query.eq("applied_to_job", true);

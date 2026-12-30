@@ -5,7 +5,7 @@ describe("read-only JFC", () => {
   for (const path of ["/user-level-analysis", "/", "/campaigns", "/review", "/ecosystem-view", "/review/call-123"]) {
     it(`can read ${path}`, () => expect(canAccess("jfc_readonly", path)).toBe(true));
   }
-  for (const path of ["/launch", "/cm-test"]) {
+  for (const path of ["/launch"]) {
     it(`cannot open ${path}`, () => expect(canAccess("jfc_readonly", path)).toBe(false));
     it(`blocks JFC access to ${path}`, () => expect(canAccess("jfc", path)).toBe(false));
   }
@@ -25,7 +25,7 @@ describe("VoiceEra access", () => {
   for (const path of ["/", "/review", "/review/call-123"]) {
     it(`can read ${path}`, () => expect(canAccess("voicera", path)).toBe(true));
   }
-  for (const path of ["/campaigns", "/user-level-analysis", "/ecosystem-view", "/launch", "/settings", "/cm-test"]) {
+  for (const path of ["/campaigns", "/user-level-analysis", "/ecosystem-view", "/launch", "/settings"]) {
     it(`cannot open ${path}`, () => expect(canAccess("voicera", path)).toBe(false));
   }
   it("lands on Overview", () => expect(landingFor("voicera")).toBe("/"));
@@ -39,7 +39,7 @@ describe("removed pilot pages", () => {
     }
   });
   it("admin keeps every page", () => {
-    for (const path of ["/", "/user-level-analysis", "/campaigns", "/campaigns/x", "/review", "/launch", "/settings", "/ecosystem-view", "/cm-test"]) expect(canAccess("admin", path)).toBe(true);
+    for (const path of ["/", "/user-level-analysis", "/campaigns", "/campaigns/x", "/review", "/launch", "/settings", "/ecosystem-view"]) expect(canAccess("admin", path)).toBe(true);
   });
 });
 

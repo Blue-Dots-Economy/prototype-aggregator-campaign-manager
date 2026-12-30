@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLeave, bigEmployerProviders, employerKey, ghaziabadZones, recordsFor, topJobs, usableProfile, zoneTopJobs, JOBSTACK } from "./bluedots-records.model";
+import { ghaziabadZones, recordsFor, topJobs, usableProfile, zoneTopJobs } from "./bluedots-records.model";
 import { districtExtras, UNATTRIBUTED } from "./district-extras.model";
 
 const prof = (created_by: string, lifecycle_status: string, o: Partial<{ role: string | null; geo: boolean; edu: string | null; exp: string | null }> = {}) => ({
@@ -18,27 +18,6 @@ describe("usableProfile", () => {
     expect(usableProfile(prof("a", "live", { geo: true }))).toBe(false);
     expect(usableProfile(prof("a", "live", { role: null }))).toBe(false);
     expect(usableProfile(prof("a", "draft"))).toBe(false);
-  });
-});
-
-describe("leave-out filters", () => {
-  it("merges company names and flags 100+ openings across posts", () => {
-    expect(employerKey("M/S Shree Steels Pvt. Ltd.", "x")).toBe(employerKey("shree steels", "y"));
-    expect(employerKey("", "p9")).toBe("#p9");
-    const posts = [post("p1", 60, { employer: "Shree Steels Pvt Ltd" }), post("p2", 45, { employer: "SHREE STEELS" }), post("p3", 99, { employer: "Small" })];
-    expect([...bigEmployerProviders(posts, new Set(), true)].sort()).toEqual(["p1", "p2"]);
-  });
-  it("drops big companies and the JobStack load, and JobStack posts stop counting towards size", () => {
-    const users = [{ id: "u1", created_at: "2026-12-12T00:00:00Z", onboarded_by_org_id: "c1", onboarded_via: JOBSTACK }, { id: "u2", created_at: "2026-12-12T00:00:00Z", onboarded_by_org_id: "c1", onboarded_via: "link" }];
-    const providers = [{ id: "p1", onboarded_by_org_id: "c1", onboarded_via: JOBSTACK }, { id: "p2", onboarded_by_org_id: "c1", onboarded_via: "link" }];
-    const posts = [post("p1", 60, { employer: "Big Co" }), post("p2", 50, { employer: "Big Co" })];
-    const both = applyLeave(users, providers, posts, { big: true, jobstack: true });
-    expect(both.users.map(u => u.id)).toEqual(["u2"]);
-    expect(both.providers.map(p => p.id)).toEqual(["p2"]); // 50 left once JobStack's 60 are out: not big
-    const bigOnly = applyLeave(users, providers, posts, { big: true });
-    expect(bigOnly.providers).toEqual([]);
-    expect(bigOnly.bigLeftOut).toBe(1);
-    expect(applyLeave(users, providers, posts, {}).postings).toHaveLength(2);
   });
 });
 

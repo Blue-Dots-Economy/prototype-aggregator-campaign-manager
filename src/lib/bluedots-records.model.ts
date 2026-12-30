@@ -1,52 +1,17 @@
-// My Blue Dots, second layer: the records behind each number, the two leave-out filters, Top jobs and Ghaziabad zones.
+// My Blue Dots, second layer: the records behind each number, Top jobs and Ghaziabad zones.
 // Pure functions over the rows the extras read already holds; no names or mobiles of job seekers ever leave here.
-import { employerOf } from "./market-map.model";
 import { placeFromPoint, roleGroup, splitOpenings, splitRoles, GZB, ZONES, ZONE_UNKNOWN, NEARBY } from "./district-dashboard.model";
 import { profileChecks, v2DateInScope } from "./bluedots-v2.model";
 import type { ExtrasPosting, ExtrasProfile, ExtrasProvider, ExtrasUser } from "./district-extras.model";
 
 /** Feb 2026 import of old JobStack accounts. */
 export const JOBSTACK = "jobstack_migration";
-export const BIG_EMPLOYER = 100;
-export type Leave = { big?: boolean; jobstack?: boolean };
 
 /** A live profile someone can be matched on: a real location and at least one of job role, education or experience. */
 export function usableProfile(p: ExtrasProfile): boolean {
   if (p.lifecycle_status !== "live") return false;
   const c = profileChecks(p);
   return c.location && (c.role || c.education || c.experience);
-}
-
-/** Employer merge key: "M/S Shree Steels Pvt Ltd" and "shree steels" are one company. A post with no name keys on its MSME. */
-export const employerKey = (employer: string | null | undefined, providerId: string) => employerOf(employer ?? "")?.key ?? `#${providerId}`;
-
-/** MSMEs of companies with 100+ openings across all their posts (any status). JobStack posts count only when they are kept. */
-export function bigEmployerProviders(postings: ExtrasPosting[], jobstackProviders: Set<string>, keepJobstack: boolean): Set<string> {
-  const total = new Map<string, number>(), providersOf = new Map<string, Set<string>>();
-  for (const j of postings) {
-    if (!keepJobstack && jobstackProviders.has(j.created_by)) continue;
-    const k = employerKey(j.employer, j.created_by);
-    total.set(k, (total.get(k) ?? 0) + Math.max(0, Number(j.positions ?? 0)));
-    const s = providersOf.get(k) ?? new Set<string>();
-    s.add(j.created_by);
-    providersOf.set(k, s);
-  }
-  const out = new Set<string>();
-  for (const [k, n] of total) if (n >= BIG_EMPLOYER) for (const p of providersOf.get(k)!) out.add(p);
-  return out;
-}
-
-/** Applies the two leave-out filters to the raw rows. Returns how many companies were left out, for the page's note. */
-export function applyLeave<U extends ExtrasUser, P extends ExtrasProvider & { onboarded_via?: string | null }, J extends ExtrasPosting>(users: U[], providers: P[], postings: J[], leave: Leave) {
-  const jobstackProviders = new Set(providers.filter(p => p.onboarded_via === JOBSTACK).map(p => p.id));
-  const big = leave.big ? bigEmployerProviders(postings, jobstackProviders, !leave.jobstack) : new Set<string>();
-  const dropProvider = (id: string) => big.has(id) || (!!leave.jobstack && jobstackProviders.has(id));
-  return {
-    users: leave.jobstack ? users.filter(u => u.onboarded_via !== JOBSTACK) : users,
-    providers: providers.filter(p => !dropProvider(p.id)),
-    postings: postings.filter(j => !dropProvider(j.created_by)),
-    bigLeftOut: new Set(postings.filter(j => big.has(j.created_by)).map(j => employerKey(j.employer, j.created_by))).size,
-  };
 }
 
 // ---------- Top jobs ----------

@@ -19,34 +19,11 @@ export function deltaText(cur: number, prev: number, days: number): string {
   return d === 0 ? `No change vs ${window}` : `${d > 0 ? "+" : "−"}${Math.abs(d).toLocaleString("en-IN")} vs ${window}`;
 }
 
-/** People and MSMEs a row brought in the period. */
-export const broughtIn = (c?: ArmCounts) => (c ? c.seekers.signedUp + c.employers.joined : 0);
-
-export type Named = { id: string; name: string };
-/** Rows that brought nobody this period but did in the previous window, most brought before first. */
-export function wentQuiet(rows: Named[], cur: Record<string, ArmCounts>, prev: Record<string, ArmCounts>, limit = 5): (Named & { before: number })[] {
-  return rows
-    .map(r => ({ ...r, now: broughtIn(cur[r.id]), before: broughtIn(prev[r.id]) }))
-    .filter(r => r.now === 0 && r.before > 0)
-    .sort((a, b) => b.before - a.before || a.name.localeCompare(b.name))
-    .slice(0, limit)
-    .map(({ id, name, before }) => ({ id, name, before }));
-}
-
-/** Rows with the most live Blue Dots in the period (ties by name); rows with none are left out. */
-export function topLive(rows: Named[], cur: Record<string, ArmCounts>, limit = 3): (Named & { live: number })[] {
-  return rows
-    .map(r => ({ ...r, live: cur[r.id]?.seekers.live ?? 0 }))
-    .filter(r => r.live > 0)
-    .sort((a, b) => b.live - a.live || a.name.localeCompare(b.name))
-    .slice(0, limit);
-}
-
 /** RFC 4180 CSV: fields with a comma, quote or line break are quoted, quotes doubled. Formula-leading text is prefixed with ' so spreadsheets do not run it. */
 export function toCsv(rows: (string | number)[][]): string {
   const cell = (v: string | number) => {
     let s = String(v);
-    if (typeof v === "string" && /^[=+\-@]/.test(s)) s = `'${s}`;
+    if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return rows.map(r => r.map(cell).join(",")).join("\r\n");

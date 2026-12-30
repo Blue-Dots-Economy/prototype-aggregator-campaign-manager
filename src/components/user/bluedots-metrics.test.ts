@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyArm, type ArmCounts } from "@/lib/district-extras.model";
-import { deltaText, previousWindow, toCsv, topLive, wentQuiet } from "./bluedots-metrics";
+import { deltaText, previousWindow, toCsv } from "./bluedots-metrics";
 
 const NOW = Date.parse("2026-12-29T06:30:00Z");
 const arm = (signedUp: number, live = 0, joined = 0): ArmCounts => { const a = emptyArm(); a.seekers.signedUp = signedUp; a.seekers.live = live; a.employers.joined = joined; return a; };
@@ -30,19 +30,6 @@ describe("deltaText", () => {
     expect(deltaText(15, 3, 15)).toBe("+12 vs previous 15 days");
     expect(deltaText(2, 1500, 1)).toBe("−1,498 vs previous day");
     expect(deltaText(4, 4, 7)).toBe("No change vs previous 7 days");
-  });
-});
-
-describe("attention lists", () => {
-  const rows = [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }, { id: "d", name: "D" }];
-  it("lists rows that went quiet, biggest drop first", () => {
-    const cur = { a: arm(0), b: arm(0), c: arm(3) };
-    const prev = { a: arm(2), b: arm(0, 0, 5), c: arm(9) };
-    expect(wentQuiet(rows, cur, prev)).toEqual([{ id: "b", name: "B", before: 5 }, { id: "a", name: "A", before: 2 }]);
-  });
-  it("ranks top rows by live Blue Dots and skips zeros", () => {
-    const cur = { a: arm(9, 2), b: arm(9, 7), c: arm(9, 2), d: arm(9, 0) };
-    expect(topLive(rows, cur).map(r => r.id)).toEqual(["b", "a", "c"]);
   });
 });
 

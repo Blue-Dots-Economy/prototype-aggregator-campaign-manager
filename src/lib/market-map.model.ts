@@ -227,6 +227,8 @@ function flowsOf(items: Item[], actions: RawAction[], now: number): FlowRow[] {
 function employersOf(items: Item[], actions: RawAction[], now: number): EmployerRow[] {
   const applied = new Map<string, { n: number; ok: number }>();
   for (const a of actions) {
+    // Same rule as flowsOf: cancelled applications are left out.
+    if (!a.action_status || a.action_status === "cancelled") continue;
     const t = applied.get(a.target_item_id) ?? { n: 0, ok: 0 };
     t.n++; if (a.action_status === "accepted") t.ok++;
     applied.set(a.target_item_id, t);

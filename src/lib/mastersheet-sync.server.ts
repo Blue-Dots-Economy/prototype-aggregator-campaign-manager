@@ -221,9 +221,11 @@ export async function performMastersheetSync(opts?: { source?: SourceKey }): Pro
         if (error) { err = error.message; break; }
         const batch = (rows ?? []) as unknown as Array<Record<string, unknown>>;
         read += batch.length;
-        const mapped = batch
+        const mappedAll = batch
           .filter((m) => { if (asBool(m.test_flag)) { skippedTest++; return false; } return true; })
           .map((m) => mapMaster(m, src, nowIso));
+        // Postgres refuses an upsert that touches one row twice: keep the last source row per call_id.
+        const mapped = [...new Map(mappedAll.map((r) => [r.call_id, r] as const)).values()];
         for (let i = 0; i < mapped.length; i += 500) {
           const slice = mapped.slice(i, i + 500);
           const { error: upErr } = await local.from("call_rows").upsert(slice, { onConflict: "program,call_id" });

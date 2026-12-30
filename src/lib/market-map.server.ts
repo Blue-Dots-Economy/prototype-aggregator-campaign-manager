@@ -1,13 +1,14 @@
 // Market map read. Read-only: live seekers and jobs with their pins, plus applications, from both Blue Dots projects.
 import { blueDotsClient } from "./blue-dots-auth.server";
-import { readAll } from "./bluedots-v2.server";
+import { readAll } from "./read-all.server";
 import { buildMarketData, toItem, JOB, SEEKER, type RawAction, type RawItem } from "./market-map.model";
 import type { Instance, MarketData } from "@/components/market-map/datasets";
 
 const STATE = ["role", "positions", "jobProviderName", "itiTrade", "nameOfJobRolesInterestedIn", "polytechnicDiploma", "vocationalTrainingOther", "collegeQualification", "schoolQualification", "educationCategory"];
 const COLS = ["item_id,instance,item_type,lat,lng,is_default_geo,created_at", ...STATE.map((k) => `${k}:item_state->>${k}`)].join(",");
 const TTL = 10 * 60_000;
-let cache: { at: number; p: Promise<MarketData> } | null = null;
+// Finished values only: a pending promise shared across requests breaks on Workers.
+let cache: { at: number; data: MarketData } | null = null;
 
 async function readInstance(instance: Instance) {
   const db = blueDotsClient(instance);
@@ -46,10 +47,9 @@ async function compute(): Promise<MarketData> {
   return buildMarketData(parts.flatMap((p) => p.live), parts.flatMap((p) => p.past), parts.flatMap((p) => p.actions));
 }
 
-export function loadMarketMap(): Promise<MarketData> {
-  if (cache && Date.now() - cache.at < TTL) return cache.p;
-  const p = compute();
-  cache = { at: Date.now(), p };
-  p.catch(() => { if (cache?.p === p) cache = null; });
-  return p;
+export async function loadMarketMap(): Promise<MarketData> {
+  if (cache && Date.now() - cache.at < TTL) return cache.data;
+  const data = await compute();
+  cache = { at: Date.now(), data };
+  return data;
 }

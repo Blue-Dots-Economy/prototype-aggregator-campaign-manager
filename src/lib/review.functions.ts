@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { NON_REVIEWABLE_OUTCOMES } from "./review-outcomes";
+import { GZB_CALLS_OR } from "./call-scope";
 import {
   getCallDetail,
   readStagingCallIds,
@@ -50,7 +51,7 @@ async function cityFilter(dataset: string, city: string): Promise<(<Q extends { 
   if (city !== "Ghaziabad") return (query) => query.eq("city_campaign", city);
   const { usesSecondProject } = await import("@/lib/db.server");
   if (usesSecondProject(dataset)) return (query) => query;
-  return (query) => query.or("city_campaign.eq.Ghaziabad,city_campaign.eq.Samadhan,language.ilike.hindi");
+  return (query) => query.or(GZB_CALLS_OR);
 }
 const REVIEW_COLS = "call_id, campaign_day, campaign_date, campaign_type, language, city_campaign, call_outcome, call_duration_seconds, intent_score, drop_reason, job_status, phone, channel, data";
 /** List variant: REVIEW_COLS minus the fat `data` jsonb. Selecting `data` forces
@@ -381,7 +382,8 @@ async function loadCallDetail(data: { dataset: ReviewDataset; callId: string; ci
         console.error("[fetchCallDetail] sheet fallback failed:", e);
       }
     }
-    if (readFailed) throw new Error("Could not read one or more transcript sheets. Please retry.");
+    // One broken sheet must not hide what Supabase already holds; fail only when there is nothing to show.
+    if (readFailed && !transcript && !summary) throw new Error("Could not read one or more transcript sheets. Please retry.");
     return { call_transcript: transcript, final_summary: summary, call_recording_url: recording, effectiveTab: "supabase" };
   }
 }

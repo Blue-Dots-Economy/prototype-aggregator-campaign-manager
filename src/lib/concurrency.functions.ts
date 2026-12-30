@@ -10,8 +10,9 @@ export const getConcurrencyUsage = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { requireSessionRead } = await import("./write-auth.server");
     await requireSessionRead();
-    const cap = Number.isFinite(data?.cap) && (data!.cap as number) > 0
-      ? (data!.cap as number)
+    // Whole number 1-100: the cache is keyed by cap, so an unbounded value could bypass it and grow memory.
+    const cap = Number.isFinite(data?.cap) && (data!.cap as number) >= 1
+      ? Math.min(100, Math.floor(data!.cap as number))
       : CONCURRENCY_CAP_DEFAULT;
     const { readConcurrencyUsage, readConcurrencyUsageCached } = await import("./concurrency-usage.server");
     // The launch page asks for fresh numbers; the top-bar chip can share a recent read.

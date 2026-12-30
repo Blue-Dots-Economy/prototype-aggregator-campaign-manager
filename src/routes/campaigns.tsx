@@ -25,6 +25,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { listProgramLiveBatches, getBatchLiveDetail, type LiveBatch } from "@/lib/raya-live.functions";
 import { useAuth } from "@/auth/context";
 import { rayaStopBatch } from "@/lib/raya.functions";
+import { ACTIVE_BATCH_STATUSES } from "@/lib/concurrency.model";
 import { exportBatchToStaging } from "@/lib/raya-export.functions";
 import { cn } from "@/lib/utils";
 import { istDateKey } from "@/lib/bluedots-v2.model";
@@ -399,6 +400,8 @@ function LiveBatchDetailDialog({ batch, program, onClose }: { batch: LiveBatch |
   // Detail status is "" when Raya omits it: fall back to the list status so Stop stays available.
   const status = d?.status || batch?.status || "";
   const isRunning = RUNNING_STATUSES.has(status);
+  // A scheduled or queued batch already holds lines, so it can be stopped too.
+  const canStopStatus = ACTIVE_BATCH_STATUSES.has(status) && status !== "stopping";
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-3xl">
@@ -420,7 +423,7 @@ function LiveBatchDetailDialog({ batch, program, onClose }: { batch: LiveBatch |
         )}
         <DialogFooter className="mt-4 flex items-center justify-between gap-2 sm:justify-between">
           <div className="flex items-center gap-3">{canStop && <p className="text-[11px] text-muted-foreground">Auto-refresh every 12s while tab is visible.</p>}</div>
-          {isRunning && canStop && (confirmStop ? (<div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">Stop this campaign?</span><Button size="sm" variant="ghost" onClick={() => setConfirmStop(false)}>Cancel</Button><Button size="sm" variant="destructive" disabled={stopMut.isPending} onClick={() => stopMut.mutate()}>{stopMut.isPending ? "Stopping…" : "Confirm stop"}</Button></div>) : <Button size="sm" variant="destructive" onClick={() => setConfirmStop(true)}>Stop campaign</Button>)}
+          {canStopStatus && canStop && (confirmStop ? (<div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">Stop this campaign?</span><Button size="sm" variant="ghost" onClick={() => setConfirmStop(false)}>Cancel</Button><Button size="sm" variant="destructive" disabled={stopMut.isPending} onClick={() => stopMut.mutate()}>{stopMut.isPending ? "Stopping…" : "Confirm stop"}</Button></div>) : <Button size="sm" variant="destructive" onClick={() => setConfirmStop(true)}>Stop campaign</Button>)}
         </DialogFooter>
       </DialogContent>
     </Dialog>

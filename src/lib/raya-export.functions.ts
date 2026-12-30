@@ -886,8 +886,9 @@ export const exportBatchToStaging = createServerFn({ method: "POST" })
       if (metaError) throw new Error(metaError.message);
     }
 
+    // A failed read fails the export: a sheet without names and recommendations must not be reported as a success.
     const inputByPhone = new Map<string, InputRow>();
-    try {
+    {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       let inputOffset = 0;
       for (;;) {
@@ -897,13 +898,11 @@ export const exportBatchToStaging = createServerFn({ method: "POST" })
           .eq("batch_id", data.batchId)
           .order("normalized_phone", { ascending: true })
           .range(inputOffset, inputOffset + 999);
-        if (inputError) throw inputError;
+        if (inputError) throw new Error(`Couldn't read the launched contacts: ${inputError.message}`);
         for (const r of inputRows ?? []) inputByPhone.set(String((r as any).normalized_phone), r as InputRow);
         if (!inputRows || inputRows.length < 1000) break;
         inputOffset += inputRows.length;
       }
-    } catch (e) {
-      console.warn("[raya-export] input rows unavailable", e instanceof Error ? e.message : String(e));
     }
 
     const ctx: BuildCtx = {
