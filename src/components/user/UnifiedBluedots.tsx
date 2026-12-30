@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -34,12 +35,25 @@ const FailedCtx = createContext(false);
 const MoreCtx = createContext(false);
 function Num({ v, onOpen }: { v: Val; onOpen?: OpenNumber }) {
   const failed = useContext(FailedCtx);
-  return <td className={cn(td, v.key && "bg-primary/5 font-semibold", v.n ? v.tone : "text-muted-foreground")}>{v.n && v.metric && onOpen ? <NumButton n={v.n} metric={v.metric} title={v.label} onOpen={onOpen} /> : valText(v, failed)}</td>;
+  return <td className={cn(td, v.key && "bg-primary/5 font-semibold", v.n ? v.tone : "text-muted-foreground")}>{v.formula ? <Formula v={v} /> : v.n && v.metric && onOpen ? <NumButton n={v.n} metric={v.metric} title={v.label} onOpen={onOpen} /> : valText(v, failed)}</td>;
 }
-type Val = { label: string; n?: number; tone?: string; help: string; pct?: boolean; metric?: Metric; dash?: boolean; /** The key column, highlighted like the first card. */ key?: boolean };
+/** A % you can open: which two counts it divides, and what each one is. */
+function Formula({ v }: { v: Val }) {
+  const f = v.formula!;
+  return <Popover><PopoverTrigger asChild><button type="button" title="How this % is worked out" className="rounded tabular-nums underline decoration-dotted decoration-muted-foreground/50 underline-offset-4 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{v.n}%</button></PopoverTrigger>
+    <PopoverContent align="end" className="w-72 text-left text-xs leading-relaxed">
+      <p className="font-semibold">{v.label}</p>
+      <p className="mt-1 text-base font-bold tabular-nums">{fmt(f.num)} ÷ {fmt(f.base)} = {v.n}%</p>
+      <p className="mt-1"><b className="tabular-nums">{fmt(f.num)}</b> {f.numText}</p>
+      <p><b className="tabular-nums">{fmt(f.base)}</b> {f.baseText}</p>
+      <p className="mt-1 text-muted-foreground">Rounded to the nearest whole %. Red when under 50%.</p>
+    </PopoverContent></Popover>;
+}
+type Val = { label: string; n?: number; tone?: string; help: string; pct?: boolean; metric?: Metric; dash?: boolean; /** The key column, highlighted like the first card. */ key?: boolean;
+  /** For a %: the two counts it is worked out from, and what each one counts. */ formula?: { num: number; base: number; numText: string; baseText: string } };
 const valText = (v: Val, failed: boolean) => v.dash ? "–" : v.n === undefined ? (failed ? "—" : "…") : v.pct ? `${v.n}%` : fmt(v.n);
-/** A quality share: red under 50%, "–" when there is nothing to divide by. */
-const share = (label: string, help: string, n?: number, base?: number): Val => base === undefined || n === undefined ? { label, help, pct: true } : !base ? { label, help, dash: true } : { label, help, pct: true, n: Math.round(n / base * 100), tone: n / base < 0.5 ? "text-red-600 dark:text-red-400" : undefined };
+/** A quality share: red under 50%, "–" when there is nothing to divide by. Keeps its two counts so the cell can show the sum. */
+const share = (label: string, help: string, n: number | undefined, base: number | undefined, numText: string, baseText: string): Val => base === undefined || n === undefined ? { label, help, pct: true } : !base ? { label, help, dash: true } : { label, help, pct: true, n: Math.round(n / base * 100), tone: n / base < 0.5 ? "text-red-600 dark:text-red-400" : undefined, formula: { num: n, base, numText, baseText } };
 /** Whether a flat row (QR or unlinked) has anything to show in this view and period. */
 const hasCounts = (c: ArmCounts | undefined, view: View, windowed: boolean) => !!c && (view === "provider" ? (windowed ? c.employers.joined + c.posts.periodLive > 0 : c.employers.joined + c.posts.live + c.posts.draft > 0) : (windowed ? c.seekers.signedUp > 0 : c.seekers.signedUp + c.seekers.live > 0));
 // Parth's table: the key number (the same figure as the highlighted card), then the quality share that matters most.
@@ -53,14 +67,14 @@ function providerVals(c?: ArmCounts, more = false): Val[] {
       { label: "With a live job", n: e?.withLiveJob, help: DEFINE.withLiveJob, metric: "withLive" },
       { label: "Job posts", n: p?.periodLive, help: DEFINE.periodLive, metric: "posts" },
     ] satisfies Val[] : []),
-    { label: "Vacancies", n: p?.periodOpenings, help: DEFINE.periodOpenings, key: true },
+    { label: "Vacancies", n: p?.periodOpenings, help: DEFINE.periodOpenings, metric: "vacancies", key: true },
     ...(more ? [
-      share("Has full location", `Share ${of} with a real location.`, p?.periodLocated, p?.periodLive),
-      share("Has job role", `Share ${of} with a job role.`, p?.periodRole, p?.periodLive),
-      share("Has no. of vacancies", `Share ${of} saying how many people.`, p?.periodPositions, p?.periodLive),
-      share("Has pay", `Share ${of} with pay.`, p?.periodPay, p?.periodLive),
+      share("Has full location", `Share ${of} with a real location.`, p?.periodLocated, p?.periodLive, "of them have a real location (not the default one)", "live job posts created in the period"),
+      share("Has job role", `Share ${of} with a job role.`, p?.periodRole, p?.periodLive, "of them name a job role", "live job posts created in the period"),
+      share("Has no. of vacancies", `Share ${of} saying how many people.`, p?.periodPositions, p?.periodLive, "of them say how many people they need", "live job posts created in the period"),
+      share("Has pay", `Share ${of} with pay.`, p?.periodPay, p?.periodLive, "of them give pay", "live job posts created in the period"),
     ] satisfies Val[] : []),
-    share("Has minimum schema", `Share ${of}: ${DEFINE.minSchema}`, p?.periodMin, p?.periodLive),
+    share("Has minimum schema", `Share ${of}: ${DEFINE.minSchema}`, p?.periodMin, p?.periodLive, "of them have all five: job role, company name, real location, number of openings and pay", "live job posts created in the period"),
   ];
 }
 function seekerVals(c?: ArmCounts, more = false): Val[] {
@@ -71,15 +85,15 @@ function seekerVals(c?: ArmCounts, more = false): Val[] {
       { label: "Job seekers joined", n: s?.signedUp, help: DEFINE.signedUp, metric: "seekers" },
       { label: "Drafts", n: s && s.started - s.live, help: DEFINE.drafts, metric: "drafts" },
     ] satisfies Val[] : []),
-    { label: "Live profiles", n: s?.live, help: DEFINE.live, metric: "live", key: true },
+    { label: "Live job seekers", n: s?.live, help: DEFINE.live, metric: "live", key: true },
     ...(more ? [
       { label: "Applied", n: s?.applied, help: DEFINE.applied, metric: "applied" },
-      share("Has location", `Share ${of} with a real location.`, f?.location, f?.total),
-      share("Has role wanted", `Share ${of} with a job role.`, f?.role, f?.total),
-      share("Has education", `Share ${of} with education.`, f?.education, f?.total),
-      share("Has experience", `Share ${of} with experience.`, f?.experience, f?.total),
+      share("Has location", `Share ${of} with a real location.`, f?.location, f?.total, "of them have a real location", "live profiles of the people who joined in the period (one person can have two)"),
+      share("Has role wanted", `Share ${of} with a job role.`, f?.role, f?.total, "of them name a job role wanted", "live profiles of the people who joined in the period (one person can have two)"),
+      share("Has education", `Share ${of} with education.`, f?.education, f?.total, "of them give education", "live profiles of the people who joined in the period (one person can have two)"),
+      share("Has experience", `Share ${of} with experience.`, f?.experience, f?.total, "of them give experience", "live profiles of the people who joined in the period (one person can have two)"),
     ] satisfies Val[] : []),
-    share("Usable profile", `Share of live people with a usable profile. ${DEFINE.usable}`, s?.usable, s?.live),
+    share("Usable profile", `Share of live job seekers with a usable profile. ${DEFINE.usable}`, s?.usable, s?.live, "of them have a usable profile (real location plus job role, education or experience)", "live job seekers who joined in the period"),
   ];
 }
 type Filters = { time: "all" | "custom" | "this_year" | "last_15_days" | "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month"; signal: "all" | ScopedSeekerRow["profileSignal"]; status: "all" | Status };
@@ -506,8 +520,8 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     </div> : <>
     <div className={cn(extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
       <Headline view={view} today={P && (view === "provider"
-        ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Job posts open today" onOpen={(m, t) => openPage(m, t, P.live)} className="font-medium text-foreground" compact /> vacancies open today<Tip text={DEFINE.openPostsToday} /></p>
-        : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.profiles} metric="openProfiles" title="Live profiles today" onOpen={openPage} className="font-medium text-foreground" compact /> live profiles today<Tip text={DEFINE.openProfilesToday} /></p>)} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined} failed={extrasQ.isError && !extras} onOpen={openPage} />
+        ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Vacancies open today" onOpen={openPage} className="font-medium text-foreground" compact /> vacancies open today<Tip text={DEFINE.openPostsToday} /></p>
+        : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.livePeople} metric="openProfiles" title="Live job seekers today" onOpen={openPage} className="font-medium text-foreground" compact /> live today<Tip text={DEFINE.openProfilesToday} /></p>)} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined} failed={extrasQ.isError && !extras} onOpen={openPage} />
     </div>
 
     <div className="space-y-3">

@@ -3,7 +3,7 @@ import { rpcRollupRows } from "./rollup.server";
 import { rollupFromCounts, resolveAggregator, type ArmCounts } from "./rollup.model";
 import { readAll } from "./bluedots-v2.server";
 import { JOB } from "./market-map.model";
-import { applyLeave, ghaziabadZones, recordsFor, topJobs, type Leave, type Metric, type Rec, type RoleRow, type ZoneRow } from "./bluedots-records.model";
+import { applyLeave, ghaziabadZones, recordsFor, topJobs, SUMS_OPENINGS, type Leave, type Metric, type Rec, type RoleRow, type ZoneRow } from "./bluedots-records.model";
 import { loadCoordinatorQrs } from "./scoped-seekers.server";
 import { v2DateInScope } from "./bluedots-v2.model";
 import { coordinatorDistricts, districtExtras, extrasTrend, isJfcAreaPlace, upDistrictOf, NO_QR, UNATTRIBUTED, qrFieldStats, type DistrictExtras, type DistrictQr, type QrFields, type Trend, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
@@ -155,7 +155,8 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
   return { ...districtExtras(users, profiles, applies, postings, providers, coordIds, scope), qrs, qrArms, qrFields: qrFieldStats(users, profiles, postings, providers), coordDistricts, trend, readAt, topJobs: topJobsOut, zones, bigLeftOut: rows.bigLeftOut };
 }
 
-export type NumberRecords = { total: number; rows: Rec[]; capped: boolean; split: { key: string; label: string; n: number }[] };
+/** `total` and `split` add up Openings for vacancy numbers (SUMS_OPENINGS); `count` is always the number of rows. */
+export type NumberRecords = { total: number; count: number; rows: Rec[]; capped: boolean; split: { key: string; label: string; n: number }[] };
 const RECORDS_CAP = 5000;
 /** The records behind one number, limited to `ids` (coordinator arms, or QR links when `byQr`), split by coordinator or QR. */
 export async function loadNumberRecords(instance: string, metric: Metric, scope: { from?: string | null; to?: string | null; source?: string | null }, area: string[] | null | undefined, leave: Leave, ids: string[] | null, byQr: boolean): Promise<NumberRecords> {
@@ -169,10 +170,11 @@ export async function loadNumberRecords(instance: string, metric: Metric, scope:
   const keyOf = (r: Rec) => byQr ? (r.qr && links.has(r.qr) ? r.qr : NO_QR) : r.arm;
   const all = recordsFor(metric, { users: rows.users, profiles: rows.raw.profiles, applies: rows.raw.applies, postings: rows.areaPostings, providers: rows.providers }, scope, armOf)
     .filter(r => !want || want.has(keyOf(r)));
+  const weight = (r: Rec) => SUMS_OPENINGS.has(metric) ? Number(r.cells.Openings) || 0 : 1;
   const split = new Map<string, number>();
-  for (const r of all) split.set(keyOf(r), (split.get(keyOf(r)) ?? 0) + 1);
+  for (const r of all) split.set(keyOf(r), (split.get(keyOf(r)) ?? 0) + weight(r));
   return {
-    total: all.length,
+    total: all.reduce((t, r) => t + weight(r), 0), count: all.length,
     rows: all.slice(0, RECORDS_CAP), capped: all.length > RECORDS_CAP,
     split: [...split].map(([key, n]) => ({ key, label: key, n })).sort((a, b) => b.n - a.n),
   };

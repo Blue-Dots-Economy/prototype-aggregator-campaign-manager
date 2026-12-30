@@ -14,7 +14,7 @@ const fmt = (n: number) => n.toLocaleString("en-IN");
 export const DEFINE = {
   signedUp: "People who signed up in the period, by any route (bot call, QR scan, bulk upload, self sign-up). Each person counted once.",
   started: "Of those, people who started a job profile (live or draft).",
-  live: "Of those, people with a live profile: published, visible to employers and matched to jobs. Counts people, not profiles.",
+  live: "Of the job seekers who joined in the period, those with at least one live profile: published, visible to employers and matched to jobs. Counts people: someone with two live profiles counts once.",
   drafts: "Of those, people who started a profile but have not published it yet.",
   applied: "Of those, people who applied to at least one job, at any time.",
   livePct: "Live ÷ Signed up in the same row.",
@@ -32,7 +32,7 @@ export const DEFINE = {
   source: "Only job seekers who signed up this way: bot call, QR scan, bulk upload or self sign-up.",
   area: "Each coordinator's district comes from its QR codes. Pick a district to see only its organisations.",
   openPostsToday: "Vacancies on every job post live on the DPG right now, whatever the period and whenever it was posted.",
-  openProfilesToday: "Every live profile of the people in this area right now, whenever they joined. Counts profiles: one person can have two.",
+  openProfilesToday: "Job seekers in this area with a live profile right now, whenever they joined. Counts people, like Live job seekers above.",
   noLiveJob: "MSMEs that joined in the period but have no live job post now. Open the list to call them.",
   noUsable: "People who joined in the period without a usable profile yet (none, a draft, or missing location or details). Open the list to call them.",
   delta: "The same count for the same number of days just before this period.",
@@ -82,10 +82,10 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view, to
   const cards: (Figure & { key?: boolean; foot?: ReactNode })[] = view === "provider" ? [
     { label: "MSMEs joined", help: DEFINE.joined, value: e?.joined, prev: pe?.joined, metric: "msmes", foot: e && call(e.joined - e.withLiveJob, "have no live job", "noLiveJob") },
     { label: "Job posts", help: DEFINE.periodLive, value: p?.periodLive, prev: pp?.periodLive, metric: "posts" },
-    { label: "Vacancies", help: DEFINE.periodOpenings, value: p?.periodOpenings, prev: pp?.periodOpenings, key: true, foot: today },
+    { label: "Vacancies", help: DEFINE.periodOpenings, value: p?.periodOpenings, prev: pp?.periodOpenings, metric: "vacancies", key: true, foot: today },
   ] : [
     { label: "Job seekers joined", help: DEFINE.signedUp, value: s?.signedUp, prev: ps?.signedUp, metric: "seekers", foot: s && call(s.signedUp - s.usable, "have no usable profile", "noUsable") },
-    { label: "Live profiles", help: DEFINE.live, value: s?.live, prev: ps?.live, metric: "live", key: true, foot: <>{s && <p className="mt-1 text-xs text-muted-foreground"><span className="font-medium text-foreground tabular-nums">{fmt(s.usable)}</span> with a usable profile<Tip text={DEFINE.usable} /></p>}{today}</> },
+    { label: "Live job seekers", help: DEFINE.live, value: s?.live, prev: ps?.live, metric: "live", key: true, foot: <>{s && <p className="mt-1 text-xs text-muted-foreground"><span className="font-medium text-foreground tabular-nums">{fmt(s.usable)}</span> with a usable profile{s.live ? <span title={`${fmt(s.usable)} ÷ ${fmt(s.live)} live job seekers`}> ({Math.round(s.usable / s.live * 100)}%)</span> : null}<Tip text={DEFINE.usable} /></p>}{today}</> },
   ];
   const u = unlinked && (unlinked.seekers.signedUp || unlinked.employers.joined) ? unlinked : null;
   return <div className="space-y-2">

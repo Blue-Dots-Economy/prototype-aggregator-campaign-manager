@@ -18,8 +18,9 @@ export type DrawerSpec = {
 };
 const NOTE: Partial<Record<Metric, string>> = {
   posts: "Live job posts created in the period. Openings on them are what the page counts as open positions.",
-  openPosts: "Every job post that shows on the DPG today, whatever the period.",
-  openProfiles: "Every live profile of these people, whatever the period. One person can have more than one.",
+  vacancies: "The live job posts created in the period. Their Openings column adds up to the Vacancies number.",
+  openPosts: "Every job post that shows on the DPG today, whatever the period. Their Openings column adds up to the number.",
+  openProfiles: "Every job seeker of this area with a live profile today, whenever they joined. One row per person; Live profiles says how many they have.",
   noUsable: "People who joined in the period with no usable profile: none live with a real location plus a job role, education or experience. Call them to finish it.",
   noLiveJob: "MSMEs that joined in the period with no job post live today. Call them to post or publish one.",
 };
@@ -63,7 +64,7 @@ export function NumberDrawer({ spec, onClose, instance, scope, leave, names, are
           : q.isError ? <p role="alert" className="py-10 text-center text-sm text-muted-foreground">Couldn't load the records. <Button variant="link" onClick={() => void q.refetch()}>Retry</Button></p>
           : d && <div className="mt-4 space-y-5">
             <Button variant="outline" className="h-11 md:h-9" onClick={download} disabled={!d.rows.length}><Download className="mr-2 h-4 w-4" />Download these {fmt(d.rows.length)}</Button>
-            {d.capped && <p className="text-xs text-muted-foreground">The download holds the newest {fmt(d.rows.length)} of {fmt(d.total)}.</p>}
+            {d.capped && <p className="text-xs text-muted-foreground">The download holds the newest {fmt(d.rows.length)} of {fmt(d.count)}.</p>}
             {split.length > 1 && <section>
               <h4 className="mb-1 text-sm font-semibold">By {spec.byQr ? "QR code" : "coordinator"}</h4>
               <table className="w-full text-sm"><tbody>
@@ -75,7 +76,7 @@ export function NumberDrawer({ spec, onClose, instance, scope, leave, names, are
               </p>
             </section>}
             <section>
-              <h4 className="mb-1 text-sm font-semibold">{d.total > SHOWN ? `Latest ${SHOWN} of ${fmt(d.total)}` : "All of them"}</h4>
+              <h4 className="mb-1 text-sm font-semibold">{d.count > SHOWN ? `Latest ${SHOWN} of ${fmt(d.count)}${d.total !== d.count ? " job posts" : ""}` : "All of them"}</h4>
               {!d.rows.length ? <p className="text-sm text-muted-foreground">Nothing to show.</p> : <div className="overflow-x-auto"><table className="w-full text-xs">
                 <thead className="text-muted-foreground"><tr>{cols.map(c => <th key={c} scope="col" className="px-2 py-1.5 text-left font-medium whitespace-nowrap">{c}</th>)}</tr></thead>
                 <tbody>{d.rows.slice(0, SHOWN).map(r => <tr key={r.id} className="border-t align-top">{cols.map(c => <td key={c} className="px-2 py-1.5 break-words">{c === "Listing" ? <a className="text-primary underline-offset-2 hover:underline" href={String(r.cells[c])} target="_blank" rel="noreferrer">Open</a> : String(r.cells[c])}</td>)}</tr>)}</tbody>

@@ -21,8 +21,8 @@ export type CoordPostings = { live: number; draft: number; openings: number; per
   periodRole: number; periodPositions: number; periodPay: number; periodMin: number;
   /** All postings of the arm's MSMEs (any status, any date) and how many have a real location, for the Location bar. */
   total: number; located: number };
-/** Open today, whatever the period: live profiles of the arm's people, and how many of those people have a usable one. */
-export type ArmOpen = { profiles: number; usablePeople: number };
+/** Live today, whatever the period: people of the arm with a live profile, and how many of them have a usable one. */
+export type ArmOpen = { livePeople: number; usablePeople: number };
 export type ArmCounts = { seekers: ArmSeekers; employers: ArmEmployers; posts: CoordPostings; open: ArmOpen };
 export type DistrictExtras = {
   arms: Record<string, ArmCounts>;
@@ -83,7 +83,7 @@ export const emptyArm = (): ArmCounts => ({
   seekers: { signedUp: 0, started: 0, live: 0, applied: 0, usable: 0, new7d: 0, active: 0, atRisk: 0, inactive: 0, fields: emptyV2Fields() },
   employers: { joined: 0, new7d: 0, withLiveJob: 0, livePosts: 0, openings: 0 },
   posts: { live: 0, draft: 0, openings: 0, periodLive: 0, periodOpenings: 0, msmes: 0, periodMsmes: 0, periodLocated: 0, periodRole: 0, periodPositions: 0, periodPay: 0, periodMin: 0, total: 0, located: 0 },
-  open: { profiles: 0, usablePeople: 0 },
+  open: { livePeople: 0, usablePeople: 0 },
 });
 
 /** Adds arms together; used for organisation rows and district totals so every level sums the same way. */
@@ -95,7 +95,7 @@ export function sumArms(list: (ArmCounts | undefined)[]): ArmCounts {
     for (const k of Object.keys(t.seekers.fields) as (keyof V2Fields)[]) t.seekers.fields[k] += a.seekers.fields[k];
     for (const k of Object.keys(t.employers) as (keyof ArmEmployers)[]) t.employers[k] += a.employers[k];
     for (const k of Object.keys(t.posts) as (keyof CoordPostings)[]) t.posts[k] += a.posts[k];
-    t.open.profiles += a.open.profiles;
+    t.open.livePeople += a.open.livePeople;
     t.open.usablePeople += a.open.usablePeople;
   }
   return t;
@@ -119,7 +119,8 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
     // Open today counts every person of the arm, whenever they joined (source and QR filters still apply).
     const all = byUser.get(u.id) ?? [];
     if ((!scope.source || sourceOf(u.onboarded_via) === scope.source) && (!scope.qr || u.onboarded_source_id === scope.qr)) {
-      arm.open.profiles += all.filter(p => p.lifecycle_status === "live").length;
+      // People, not profiles, so this matches the Live job seekers card (one person with two live profiles is one).
+      if (all.some(p => p.lifecycle_status === "live")) arm.open.livePeople++;
       if (all.some(isUsable)) arm.open.usablePeople++;
     }
     if (!v2DateInScope(u.created_at, scope)) continue;

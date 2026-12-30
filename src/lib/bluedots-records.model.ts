@@ -83,9 +83,11 @@ export function ghaziabadZones(profiles: (ExtrasProfile & { lat?: number | null;
 }
 
 // ---------- Records behind a number ----------
-export type Metric = "seekers" | "live" | "drafts" | "applied" | "noUsable" | "msmes" | "withLive" | "noLiveJob" | "posts" | "openPosts" | "openProfiles";
-export const METRICS: Metric[] = ["seekers", "live", "drafts", "applied", "noUsable", "msmes", "withLive", "noLiveJob", "posts", "openPosts", "openProfiles"];
-export const KIND: Record<Metric, "seeker" | "msme" | "post" | "profile"> = { seekers: "seeker", live: "seeker", drafts: "seeker", applied: "seeker", noUsable: "seeker", msmes: "msme", withLive: "msme", noLiveJob: "msme", posts: "post", openPosts: "post", openProfiles: "profile" };
+export type Metric = "seekers" | "live" | "drafts" | "applied" | "noUsable" | "msmes" | "withLive" | "noLiveJob" | "posts" | "vacancies" | "openPosts" | "openProfiles";
+export const METRICS: Metric[] = ["seekers", "live", "drafts", "applied", "noUsable", "msmes", "withLive", "noLiveJob", "posts", "vacancies", "openPosts", "openProfiles"];
+export const KIND: Record<Metric, "seeker" | "msme" | "post" | "profile"> = { seekers: "seeker", live: "seeker", drafts: "seeker", applied: "seeker", noUsable: "seeker", msmes: "msme", withLive: "msme", noLiveJob: "msme", posts: "post", vacancies: "post", openPosts: "post", openProfiles: "profile" };
+/** Numbers that add up the Openings of their rows instead of counting rows. */
+export const SUMS_OPENINGS = new Set<Metric>(["vacancies", "openPosts"]);
 /** One record: `arm` is the coordinator (or unattributed) it counts under, `qr` its QR link; `day` the IST date for sorting. */
 export type Rec = { id: string; arm: string; qr: string | null; day: string; cells: Record<string, string | number> };
 const ist = (iso: string | null | undefined) => { const t = Date.parse(iso ?? ""); return Number.isFinite(t) ? new Date(t + 5.5 * 3_600_000).toISOString().slice(0, 10) : ""; };
@@ -116,16 +118,15 @@ export function recordsFor(metric: Metric, d: { users: ExtrasUser[]; profiles: P
       out.push({ id: u.id, arm, qr: u.onboarded_source_id ?? null, day: ist(u.created_at), cells: { "Job seeker": shortRef(u.id), Joined: ist(u.created_at), Source: SOURCE[u.onboarded_via ?? ""] ?? (u.onboarded_via || "—"), Profile: live ? (usable ? "Live, usable" : "Live") : started ? "Draft" : "None", Applied: applied.has(u.id) ? "Yes" : "No" } });
     }
   } else if (kind === "profile") {
-    const armOfUser = new Map(d.users.map(u => [u.id, u] as const));
-    for (const p of d.profiles) {
-      if (p.lifecycle_status !== "live") continue;
-      const u = armOfUser.get(p.created_by);
-      const arm = u ? armOf(u.onboarded_by_org_id) : null;
-      if (arm === null || !u) continue;
-      // Same Seeker source rule as the card's open count (any sign-up date).
+    // People live today, whatever the period: one row per person with at least one live profile.
+    for (const u of d.users) {
+      const arm = armOf(u.onboarded_by_org_id);
+      if (arm === null) continue;
       if (scope.source && (u.onboarded_via === "link" ? "qr" : u.onboarded_via === JOBSTACK ? "bulk" : u.onboarded_via) !== scope.source) continue;
-      const c = profileChecks(p);
-      out.push({ id: p.item_id, arm, qr: u.onboarded_source_id ?? null, day: ist(p.created_at ?? u.created_at), cells: { "Job seeker": shortRef(p.created_by), "Job role wanted": p.role_wanted_raw?.trim() || "—", Created: ist(p.created_at ?? null) || "—", Usable: usableProfile(p) ? "Yes" : "No", Missing: [!c.location && "location", !c.role && "job role", !c.education && "education", !c.experience && "experience"].filter(Boolean).join(", ") || "—" } });
+      const live = (byUser.get(u.id) ?? []).filter(p => p.lifecycle_status === "live");
+      if (!live.length) continue;
+      const best = live.find(usableProfile) ?? live[0], c = profileChecks(best);
+      out.push({ id: u.id, arm, qr: u.onboarded_source_id ?? null, day: ist(u.created_at), cells: { "Job seeker": shortRef(u.id), Joined: ist(u.created_at) || "—", "Live profiles": live.length, "Job role wanted": best.role_wanted_raw?.trim() || "—", Usable: usableProfile(best) ? "Yes" : "No", Missing: [!c.location && "location", !c.role && "job role", !c.education && "education", !c.experience && "experience"].filter(Boolean).join(", ") || "—" } });
     }
   } else {
     const prov = new Map(d.providers.map(p => [p.id, p] as const));
@@ -144,7 +145,7 @@ export function recordsFor(metric: Metric, d: { users: ExtrasUser[]; profiles: P
     } else {
       for (const j of d.postings) {
         if (j.lifecycle_status !== "live") continue;
-        if (metric === "posts" && !v2DateInScope(j.created_at, scope)) continue;
+        if ((metric === "posts" || metric === "vacancies") && !v2DateInScope(j.created_at, scope)) continue;
         const p = prov.get(j.created_by);
         const arm = p ? armOf(p.onboarded_by_org_id) : null;
         if (arm === null || !p) continue;

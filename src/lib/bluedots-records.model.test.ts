@@ -86,7 +86,7 @@ describe("recordsFor matches the counts", () => {
     expect(count("msmes")).toBe(r.arms.c1.employers.joined);
     expect(count("noLiveJob")).toBe(r.arms.c1.employers.joined - r.arms.c1.employers.withLiveJob);
     expect(count("posts")).toBe(r.arms.c1.posts.periodLive);
-    expect(count("openProfiles")).toBe(r.arms.c1.open.profiles);
+    expect(count("openProfiles")).toBe(r.arms.c1.open.livePeople + r.arms[UNATTRIBUTED].open.livePeople);
   });
   it("applied, MSMEs with a live job and job posts open today", () => {
     // An application with an unreadable date still counts as applied, on the card and in the records.
@@ -101,7 +101,19 @@ describe("recordsFor matches the counts", () => {
     const voice = { ...scope, source: "voice" };
     const rv = districtExtras(users, profiles, [], postings, providers, ["c1"], voice, NOW);
     const n = recordsFor("openProfiles", { users, profiles, applies: [], postings, providers }, voice, armOf).length;
-    expect(n).toBe(rv.arms.c1.open.profiles + rv.arms[UNATTRIBUTED].open.profiles);
+    expect(n).toBe(rv.arms.c1.open.livePeople + rv.arms[UNATTRIBUTED].open.livePeople);
+  });
+  it("counts people live today, not profiles: one person with two live profiles is one", () => {
+    const two = [...profiles, { ...prof("u1", "live"), item_id: "p-u1-second" }];
+    const r2 = districtExtras(users, two, [], postings, providers, ["c1"], scope, NOW);
+    // u1 (2 live, joined in period) and u4 (1 live, joined before the period): 2 people, whatever the period.
+    expect(r2.arms.c1.open.livePeople).toBe(2);
+    expect(recordsFor("openProfiles", { users, profiles: two, applies: [], postings, providers }, scope, armOf).length).toBe(2);
+  });
+  it("vacancies list the same posts as job posts, and their openings add up to the card", () => {
+    const recs = recordsFor("vacancies", { users, profiles, applies: [], postings, providers }, scope, armOf);
+    expect(recs.length).toBe(r.arms.c1.posts.periodLive);
+    expect(recs.reduce((t, x) => t + Number(x.cells.Openings), 0)).toBe(r.arms.c1.posts.periodOpenings);
   });
   it("never carries a job seeker's name or full id", () => {
     const long = [{ ...users[0], id: "8f2c1d9e-4b7a-4c11-9d3e-0a1b2c3d4e5f" }];
