@@ -122,6 +122,8 @@ export function recordsFor(metric: Metric, d: { users: ExtrasUser[]; profiles: P
       const u = armOfUser.get(p.created_by);
       const arm = u ? armOf(u.onboarded_by_org_id) : null;
       if (arm === null || !u) continue;
+      // Same Seeker source rule as the card's open count (any sign-up date).
+      if (scope.source && (u.onboarded_via === "link" ? "qr" : u.onboarded_via === JOBSTACK ? "bulk" : u.onboarded_via) !== scope.source) continue;
       const c = profileChecks(p);
       out.push({ id: p.item_id, arm, qr: u.onboarded_source_id ?? null, day: ist(p.created_at ?? u.created_at), cells: { "Job seeker": shortRef(p.created_by), "Job role wanted": p.role_wanted_raw?.trim() || "—", Created: ist(p.created_at ?? null) || "—", Usable: usableProfile(p) ? "Yes" : "No", Missing: [!c.location && "location", !c.role && "job role", !c.education && "education", !c.experience && "experience"].filter(Boolean).join(", ") || "—" } });
     }

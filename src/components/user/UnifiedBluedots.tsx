@@ -478,9 +478,9 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
           {([["provider", "Jobs"], ["seeker", "Job seekers"], ["roles", "Top jobs"]] as const).map(([k, l]) => { const on = k === "roles" ? roles : !roles && view === k; return <button key={k} type="button" role="tab" aria-selected={on} onClick={() => { if (k === "roles") setRoles(true); else { setRoles(false); setView(k); } }} className={cn("min-h-11 rounded-md px-4 text-sm font-semibold md:min-h-9", on ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>{l}</button>; })}
         </div>
         {stateMenu}
-        <FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} size="lg" />
+        <FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} size="lg" /><Tip text={DEFINE.period} />
         {filters.time === "custom" && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Input type="date" aria-label="From date" value={custom.from} max={custom.to || undefined} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} className="h-9 w-36 text-xs" />to<Input type="date" aria-label="To date" value={custom.to} min={custom.from || undefined} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} className="h-9 w-36 text-xs" /></span>}
-        {!roles && view === "seeker" && <FilterMenu label="Seeker source" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Self sign-up"]]} onValueChange={setSource} />}
+        {!roles && view === "seeker" && <FilterMenu label="Seeker source" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Self sign-up"]]} onValueChange={setSource} />}{!roles && view === "seeker" && <Tip text={DEFINE.source} />}
         <span className="flex-1" />
         {activeCount > 0 && <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); setLeave({ big: false, jobstack: false }); }}><X className="mr-1 h-3 w-3" />Clear ({activeCount})</Button>}
       </div>
@@ -494,7 +494,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     <nav aria-label="Where you are" className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-base font-semibold">
       {back && <Button variant="outline" size="sm" className={cn(sizeBtn, "mr-2")} onClick={back}><ChevronLeft className="mr-1 h-4 w-4" />Back</Button>}
       {crumbs.map((c, i) => <Fragment key={i}>{i > 0 && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}{i === 0 && picker
-        ? <>{scopeKind !== "district" && scopeName && <span className="mr-1">{scopeName}</span>}<FilterMenu label="Area" value={area} options={areaOptions} onValueChange={goArea} active={false} /></>
+        ? <>{scopeKind !== "district" && scopeName && <span className="mr-1">{scopeName}</span>}<FilterMenu label="Area" value={area} options={areaOptions} onValueChange={goArea} active={false} /><span className="ml-1 font-normal"><Tip text={DEFINE.area} /></span></>
         : c.go ? <button type="button" onClick={c.go} className="min-h-11 font-medium text-primary hover:underline md:min-h-0">{c.label}</button> : <span aria-current="page">{c.label}</span>}</Fragment>)}
     </nav>
 
@@ -506,8 +506,8 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     </div> : <>
     <div className={cn(extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
       <Headline view={view} today={P && (view === "provider"
-        ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Job posts open today" onOpen={(m, t) => openPage(m, t, P.live)} className="font-medium text-foreground" compact /> open today<Tip text={DEFINE.openToday} /></p>
-        : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.profiles} metric="openProfiles" title="Live profiles today" onOpen={openPage} className="font-medium text-foreground" compact /> live today<Tip text={DEFINE.openToday} /></p>)} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined} failed={extrasQ.isError && !extras} onOpen={openPage} />
+        ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Job posts open today" onOpen={(m, t) => openPage(m, t, P.live)} className="font-medium text-foreground" compact /> vacancies open today<Tip text={DEFINE.openPostsToday} /></p>
+        : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.profiles} metric="openProfiles" title="Live profiles today" onOpen={openPage} className="font-medium text-foreground" compact /> live profiles today<Tip text={DEFINE.openProfilesToday} /></p>)} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined} failed={extrasQ.isError && !extras} onOpen={openPage} />
     </div>
 
     <div className="space-y-3">
@@ -537,7 +537,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
             </tbody>
           </table>
         </div>}
-      <p className="text-xs text-muted-foreground">Rows add up to the Total. {level === "qr" ? "QR rows count the people and MSMEs who signed up through each QR link; press QR to see, copy or download the code." : `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} to see what is under it. Click a number to see the records behind it.`}{instance === "UP" && area !== "all" && scopeKind === "district" && !scopeIds ? " People and MSMEs not linked to an organisation have no district, so they count only under All UP." : ""}</p>
+      <p className="text-xs text-muted-foreground">{level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link${area === "all" && !scopeIds ? "; everyone else is under \"Not from a QR code\", so the counts add up to the Total" : ", so they can add up to less than the Total: the rest joined another way"}. Press QR to see, copy or download the code.` : "The counts in the rows add up to the Total; percentages are worked out per row. " + `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} to see what is under it. Click a number to see the records behind it.`}{instance === "UP" && area !== "all" && scopeKind === "district" && !scopeIds ? " People and MSMEs not linked to an organisation have no district, so they count only under All UP." : ""}</p>
     </div>
 
     </>}

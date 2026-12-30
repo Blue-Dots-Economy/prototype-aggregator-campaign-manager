@@ -88,6 +88,21 @@ describe("recordsFor matches the counts", () => {
     expect(count("posts")).toBe(r.arms.c1.posts.periodLive);
     expect(count("openProfiles")).toBe(r.arms.c1.open.profiles);
   });
+  it("applied, MSMEs with a live job and job posts open today", () => {
+    // An application with an unreadable date still counts as applied, on the card and in the records.
+    const applies = [{ source_item_owner: "u1", created_at: "2026-12-13T00:00:00Z" }, { source_item_owner: "u2", created_at: "not a date" }];
+    const ra = districtExtras(users, profiles, applies, postings, providers, ["c1"], scope, NOW);
+    expect(recordsFor("applied", { users, profiles, applies, postings, providers }, scope, armOf).length).toBe(ra.arms.c1.seekers.applied + ra.arms[UNATTRIBUTED].seekers.applied);
+    expect(ra.arms.c1.seekers.applied).toBe(2);
+    expect(count("withLive")).toBe(r.arms.c1.employers.withLiveJob);
+    expect(count("openPosts")).toBe(r.arms.c1.posts.live);
+  });
+  it("open profiles follow the Seeker source filter like the card", () => {
+    const voice = { ...scope, source: "voice" };
+    const rv = districtExtras(users, profiles, [], postings, providers, ["c1"], voice, NOW);
+    const n = recordsFor("openProfiles", { users, profiles, applies: [], postings, providers }, voice, armOf).length;
+    expect(n).toBe(rv.arms.c1.open.profiles + rv.arms[UNATTRIBUTED].open.profiles);
+  });
   it("never carries a job seeker's name or full id", () => {
     const long = [{ ...users[0], id: "8f2c1d9e-4b7a-4c11-9d3e-0a1b2c3d4e5f" }];
     const rec = recordsFor("seekers", { users: long, profiles: [], applies: [], postings: [], providers: [] }, scope, armOf)[0];

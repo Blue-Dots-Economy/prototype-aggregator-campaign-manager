@@ -131,7 +131,8 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
     const live = ps.filter(p => p.lifecycle_status === "live");
     if (live.length || ps.some(p => p.lifecycle_status === "draft")) s.started++;
     const last = latest.get(u.id) ?? 0;
-    if (last) s.applied++;
+    // Any application counts, even one whose date can't be read (the records list counts it too).
+    if (latest.has(u.id)) s.applied++;
     if (!live.length) continue;
     s.live++;
     if (live.some(isUsable)) s.usable++;

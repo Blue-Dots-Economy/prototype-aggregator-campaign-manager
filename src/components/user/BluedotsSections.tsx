@@ -20,15 +20,24 @@ export const DEFINE = {
   livePct: "Live ÷ Signed up in the same row.",
   joined: "MSMEs (shops, small businesses, companies) that signed up in the period. Each business counted once.",
   withLiveJob: "Of the MSMEs that joined in the period, those with at least one live job right now.",
-  periodLive: "Live jobs created in the period by any MSME in scope, whenever the MSME joined.",
+  periodLive: "Live job posts created in the period by any MSME in this area, including MSMEs that joined earlier. Drafts and closed posts are not counted.",
   periodOpenings: "People wanted on those live jobs. One job can ask for several people.",
   periodLocated: "Share of those live jobs that carry a real location instead of the default one.",
   fields: "Share of live profiles with each field filled. Counts profiles, so one person with two live profiles counts twice.",
   usable: "A live profile with a real location plus at least one of job role, education or experience. Employers can match it to a job.",
-  openToday: "Whatever the period: openings on every job post live on the DPG today, and every live profile of the people in scope.",
   minSchema: "A live job post with all of: job role, company name, real location, number of openings and pay.",
   bigEmployers: "Companies whose job posts ask for 100 or more people in total (company names matched with Ltd, Pvt and similar words removed). Their bulk hiring can hide what small MSMEs post.",
   jobstack: "Seekers and MSMEs bulk-loaded from JobStack in February 2026, with their posts.",
+  period: "Counts people and MSMEs who joined, and job posts created, between these dates. The 'today' lines ignore it.",
+  source: "Only job seekers who signed up this way: bot call, QR scan, bulk upload or self sign-up.",
+  area: "Each coordinator's district comes from its QR codes. Pick a district to see only its organisations.",
+  openPostsToday: "Vacancies on every job post live on the DPG right now, whatever the period and whenever it was posted.",
+  openProfilesToday: "Every live profile of the people in this area right now, whenever they joined. Counts profiles: one person can have two.",
+  noLiveJob: "MSMEs that joined in the period but have no live job post now. Open the list to call them.",
+  noUsable: "People who joined in the period without a usable profile yet (none, a draft, or missing location or details). Open the list to call them.",
+  delta: "The same count for the same number of days just before this period.",
+  needs: "Openings on live job posts, grouped by job role.",
+  wants: "Job seekers with a live profile asking for each job role. One person can want several roles.",
 } as const;
 
 /** Open the records behind a number: the drawer of UnifiedBluedots. */
@@ -67,9 +76,9 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view, to
   const s = total?.seekers, e = total?.employers, p = total?.posts;
   const ps = prev?.seekers, pe = prev?.employers, pp = prev?.posts;
   // Red call lists: the people and MSMEs a coordinator should phone this week.
-  const call = (n: number, text: string, metric: Metric) => n > 0 && (onOpen
-    ? <button type="button" onClick={() => onOpen(metric, `${text[0].toUpperCase()}${text.slice(1)}`, n)} className="mt-1 min-h-11 text-left text-[11px] font-semibold text-red-600 sm:text-xs underline-offset-4 hover:underline dark:text-red-400 md:min-h-0">{fmt(n)} {text} · Call list</button>
-    : <p className="mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{fmt(n)} {text}</p>);
+  const call = (n: number, text: string, metric: "noLiveJob" | "noUsable") => n > 0 && <span className="mt-1 flex items-start gap-1">{onOpen
+    ? <button type="button" onClick={() => onOpen(metric, `${text[0].toUpperCase()}${text.slice(1)}`, n)} className="min-h-11 text-left text-[11px] font-semibold text-red-600 sm:text-xs underline-offset-4 hover:underline dark:text-red-400 md:min-h-0">{fmt(n)} {text} · Call list</button>
+    : <span className="text-xs font-semibold text-red-600 dark:text-red-400">{fmt(n)} {text}</span>}<Tip text={DEFINE[metric]} /></span>;
   const cards: (Figure & { key?: boolean; foot?: ReactNode })[] = view === "provider" ? [
     { label: "MSMEs joined", help: DEFINE.joined, value: e?.joined, prev: pe?.joined, metric: "msmes", foot: e && call(e.joined - e.withLiveJob, "have no live job", "noLiveJob") },
     { label: "Job posts", help: DEFINE.periodLive, value: p?.periodLive, prev: pp?.periodLive, metric: "posts" },
@@ -84,7 +93,7 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view, to
       {cards.map((f, i) => <Fragment key={f.label}>{i > 0 && <ChevronRight aria-hidden className="h-4 w-4 shrink-0 self-center text-muted-foreground/60" />}<div className={cn("min-w-0 flex-1 rounded-xl border px-2.5 py-2 sm:px-4 sm:py-3", f.key ? "border-primary/30 bg-primary/5" : "bg-card")}>
         <div className="flex items-center gap-1 text-xs text-muted-foreground sm:gap-1.5 sm:text-sm">{f.label}<Tip text={f.help} /></div>
         <div className={cn("mt-1 text-xl font-bold tabular-nums sm:text-3xl", f.key && "text-primary")}>{f.value === undefined ? (failed ? "—" : <Skeleton className="h-8 w-20" />) : <NumButton n={f.value} metric={f.metric} title={f.label} onOpen={onOpen} compact />}</div>
-        {f.value !== undefined && f.prev !== undefined && days ? <p className="mt-0.5 hidden text-[11px] text-muted-foreground tabular-nums sm:block">{deltaText(f.value, f.prev, days)}</p> : null}
+        {f.value !== undefined && f.prev !== undefined && days ? <p className="mt-0.5 hidden text-[11px] text-muted-foreground tabular-nums sm:block" title={DEFINE.delta}>{deltaText(f.value, f.prev, days)}</p> : null}
         {f.foot}
       </div></Fragment>)}
     </div>
@@ -100,7 +109,7 @@ export function TopJobsCard({ data, loading, error, retry, periodLabel, note }: 
     const top = rows.filter(r => r[key] > 0).sort((a, b) => b[key] - a[key] || a.role.localeCompare(b.role)).slice(0, 5);
     const max = top[0]?.[key] ?? 0;
     return <div className="min-w-0">
-      <h3 className="mb-2 text-xs font-semibold text-muted-foreground">{head}</h3>
+      <h3 className="mb-2 flex items-center gap-1 text-xs font-semibold text-muted-foreground">{head}<Tip text={key === "vacancies" ? DEFINE.needs : DEFINE.wants} /></h3>
       {!top.length ? <p className="text-xs text-muted-foreground">None in this {when === "period" ? "period" : "view"}.</p> : <ol className="space-y-2">{top.map(r => <li key={r.role}>
         <details className="group">
           <summary className="flex cursor-pointer list-none items-baseline justify-between gap-2 text-sm"><span className="truncate">{r.role}</span><span className="shrink-0 tabular-nums text-muted-foreground">{fmt(Math.round(r[key]))} {unit}</span></summary>
