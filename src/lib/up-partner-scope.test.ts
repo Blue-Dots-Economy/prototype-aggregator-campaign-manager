@@ -9,9 +9,9 @@ describe("HHH and Samadhan roles", () => {
   for (const role of ["hhh", "samadhan"] as const) {
     it(`${role} opens My Bluedots first and reads the district pages`, () => {
       expect(landingFor(role)).toBe("/user-level-analysis");
-      for (const path of ["/user-level-analysis", "/campaigns", "/review"]) expect(canAccess(role, path)).toBe(true);
-      // Campaign Overview is off for Samadhan only.
-      expect(canAccess(role, "/")).toBe(role !== "samadhan");
+      expect(canAccess(role, "/user-level-analysis")).toBe(true);
+      // Samadhan has My Bluedots only; HHH keeps the campaign pages.
+      for (const path of ["/", "/campaigns", "/review"]) expect(canAccess(role, path)).toBe(role !== "samadhan");
     });
     it(`${role} cannot launch or open settings`, () => {
       for (const path of ["/launch", "/settings"]) expect(canAccess(role, path)).toBe(false);

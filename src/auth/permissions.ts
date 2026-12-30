@@ -9,8 +9,8 @@ export const ROLE_ROUTES: Record<Role, string[]> = {
   jfc_readonly: ["/user-level-analysis", "/", "/campaigns", "/review", "/ecosystem-view"],
   // UP partners: all UP data, read-only, same pages as read-only JFC.
   hhh: ["/user-level-analysis", "/", "/campaigns", "/review"],
-  // No Campaign Overview ("/") for Samadhan (Gaurav, 2026-12-30); its sub-pages show on their own in the menu.
-  samadhan: ["/user-level-analysis", "/campaigns", "/review"],
+  // Samadhan sees My Bluedots only: no Campaign Overview, Campaign Level Analysis or Transcripts & Call Review (Gaurav, 2026-12-30).
+  samadhan: ["/user-level-analysis"],
   coordinator: ["/user-level-analysis", "/", "/campaigns", "/review"],
   owner: ["/user-level-analysis", "/", "/campaigns", "/review"],
   ecosystem: ["/ecosystem-view", "/user-level-analysis", "/"],

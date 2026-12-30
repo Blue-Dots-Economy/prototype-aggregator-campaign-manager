@@ -36,10 +36,11 @@ describe("shell", () => {
     expect(render("admin", "a@b.org", "/")).not.toContain("blue-dots-logo");
   });
   it("other admin still has the old menu items", () => { const html = render("admin", "a@b.org", "/campaigns"); for (const l of ['href="/campaigns"', 'href="/review"', 'href="/launch"', 'href="/settings"', 'href="/user-level-analysis"']) expect(html, l).toContain(l); expect(html).toContain("Campaign Overview"); });
-  it("Samadhan has no Campaign Overview but keeps its two sub-pages", () => {
-    const html = render("samadhan", "samadhan@example.org", "/campaigns");
+  it("Samadhan sees My Bluedots only, no campaign pages", () => {
+    const html = render("samadhan", "samadhan@example.org", "/user-level-analysis");
     expect(html).not.toContain("Campaign Overview");
-    for (const l of ['href="/campaigns"', 'href="/review"']) expect(html, l).toContain(l);
+    for (const l of ['href="/campaigns"', 'href="/review"']) expect(html, l).not.toContain(l);
+    expect(html).toContain('href="/user-level-analysis"');
     expect(render("hhh", "hhh@example.org", "/campaigns")).toContain("Campaign Overview");
   });
   it("JFC does not see launch links", () => {
