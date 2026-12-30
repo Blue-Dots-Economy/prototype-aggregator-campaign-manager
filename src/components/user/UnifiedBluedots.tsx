@@ -1,7 +1,7 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Copy, LoaderCircle, MapPin, RefreshCw, X, Download, Search, FileDown } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Copy, LoaderCircle, RefreshCw, X, Download, Search, FileDown } from "lucide-react";
 import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,17 +42,19 @@ const valText = (v: Val, failed: boolean) => v.dash ? "–" : v.n === undefined 
 const share = (label: string, help: string, n?: number, base?: number): Val => base === undefined || n === undefined ? { label, help, pct: true } : !base ? { label, help, dash: true } : { label, help, pct: true, n: Math.round(n / base * 100), tone: n / base < 0.5 ? "text-red-600 dark:text-red-400" : undefined };
 /** Whether a flat row (QR or unlinked) has anything to show in this view and period. */
 const hasCounts = (c: ArmCounts | undefined, view: View, windowed: boolean) => !!c && (view === "provider" ? (windowed ? c.employers.joined + c.posts.periodLive > 0 : c.employers.joined + c.posts.live + c.posts.draft > 0) : (windowed ? c.seekers.signedUp > 0 : c.seekers.signedUp + c.seekers.live > 0));
-// Parth's table: the key number first (the same figure as the first card), then the quality share that matters most.
-// "Show more details" adds the other counts and the rest of the quality shares. Names match the cards (DEFINE).
+// Parth's table: the key number (the same figure as the highlighted card), then the quality share that matters most.
+// "Show more details" adds the other counts in flow order (joined, then posts or profiles) and the rest of the shares.
 function providerVals(c?: ArmCounts, more = false): Val[] {
   const e = c?.employers, p = c?.posts;
   const of = "of live jobs posted in the period";
   return [
-    { label: "Vacancies", n: p?.periodOpenings, help: DEFINE.periodOpenings, key: true },
     ...(more ? [
-      { label: "Job posts", n: p?.periodLive, help: DEFINE.periodLive, metric: "posts" },
       { label: "MSMEs joined", n: e?.joined, help: DEFINE.joined, metric: "msmes" },
       { label: "With a live job", n: e?.withLiveJob, help: DEFINE.withLiveJob, metric: "withLive" },
+      { label: "Job posts", n: p?.periodLive, help: DEFINE.periodLive, metric: "posts" },
+    ] satisfies Val[] : []),
+    { label: "Vacancies", n: p?.periodOpenings, help: DEFINE.periodOpenings, key: true },
+    ...(more ? [
       share("Has full location", `Share ${of} with a real location.`, p?.periodLocated, p?.periodLive),
       share("Has job role", `Share ${of} with a job role.`, p?.periodRole, p?.periodLive),
       share("Has no. of vacancies", `Share ${of} saying how many people.`, p?.periodPositions, p?.periodLive),
@@ -65,10 +67,12 @@ function seekerVals(c?: ArmCounts, more = false): Val[] {
   const s = c?.seekers, f = s?.fields;
   const of = "of live profiles of the people who signed up";
   return [
-    { label: "Live profiles", n: s?.live, help: DEFINE.live, metric: "live", key: true },
     ...(more ? [
       { label: "Job seekers joined", n: s?.signedUp, help: DEFINE.signedUp, metric: "seekers" },
       { label: "Drafts", n: s && s.started - s.live, help: DEFINE.drafts, metric: "drafts" },
+    ] satisfies Val[] : []),
+    { label: "Live profiles", n: s?.live, help: DEFINE.live, metric: "live", key: true },
+    ...(more ? [
       { label: "Applied", n: s?.applied, help: DEFINE.applied, metric: "applied" },
       share("Has location", `Share ${of} with a real location.`, f?.location, f?.total),
       share("Has role wanted", `Share ${of} with a job role.`, f?.role, f?.total),
@@ -423,7 +427,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   const goArea = (a: Area) => { setArea(a); reset(); };
   const goOrg = (o: { id: string; name: string }) => { setOrg({ id: o.id, name: o.name }); setCoord(null); reset(); };
   const goCoord = (c: { id: string; name: string }) => { setCoord({ id: c.id, name: c.name }); reset(); };
-  const keyN = (c?: ArmCounts) => (view === "provider" ? providerVals(c) : seekerVals(c))[0].n ?? 0;
+  const keyN = (c?: ArmCounts) => (view === "provider" ? providerVals(c) : seekerVals(c)).find(v => v.key)?.n ?? 0;
   const entries: Entry[] = (level === "qr"
     ? qrRows.filter(r => r.id === NO_QR || !needle || hit(r.name)).map(r => ({ key: r.id, a: r, qrCoord: r.coordId ?? undefined }))
     : level === "district"
@@ -435,13 +439,13 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   ).sort((x, y) => keyN(y.a.c) - keyN(x.a.c) || x.a.name.localeCompare(y.a.name));
   if (level !== "qr" && !scopeIds && unlinked && (!needle || hit(unlinked.name))) entries.push({ key: UNATTRIBUTED, a: unlinked });
   if (level === "qr") { const i = entries.findIndex(e => e.key === NO_QR); if (i >= 0) entries.push(...entries.splice(i, 1)); }
-  // Breadcrumbs: All UP › district › organisation › coordinator. The last one is where you are.
+  // Where you are, once: area (a picker on UP) › organisation › coordinator. The last one is the current level.
+  const picker = instance === "UP" && scopeKind !== "coordinator";
   const crumbs: { label: string; go?: () => void }[] = [];
-  if (instance === "UP" && scopeKind !== "coordinator" && area !== "all") crumbs.push({ label: areaOptions[0][1], go: () => goArea("all") });
   crumbs.push({ label: baseLabel, go: org || coord ? () => { setOrg(null); setCoord(null); reset(); } : undefined });
   if (org) crumbs.push({ label: org.name, go: coord ? () => { setCoord(null); reset(); } : undefined });
   if (coord) crumbs.push({ label: coord.name });
-  const back = crumbs.length > 1 ? crumbs[crumbs.length - 2].go : undefined;
+  const back = crumbs.length > 1 ? crumbs[crumbs.length - 2].go : picker && area !== "all" ? () => goArea("all") : undefined;
   // Not while the first read of counts is in flight, when QR rows are still empty.
   const noEntries = entries.length === 0 && !extrasQ.isPending && !live.loading;
   const findLabel = level === "qr" ? "Find a QR code" : level === "district" ? "Find a district" : level === "coord" ? "Find a coordinator" : "Find an organisation";
@@ -461,14 +465,10 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     : null;
   const sizeBtn = "h-11 md:h-9";
   return <TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError && !extras}><MoreCtx.Provider value={more}><QrFieldsCtx.Provider value={extras?.qrFields}><section className="space-y-5">
-    {/* Header: the page, and what is open on the DPG today whatever the period. */}
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-      <div className="mr-auto min-w-0"><h1 className="text-2xl font-bold sm:text-3xl">{title}</h1><p className="break-words text-sm text-muted-foreground">{scopeLabel}</p></div>
-      {P && <div className="flex flex-wrap items-center gap-2">
-        <span className="max-w-28 text-xs leading-tight text-muted-foreground">Open today<Tip text={DEFINE.openToday} /></span>
-        <div className="flex items-baseline gap-2 rounded-xl border-2 border-primary px-3 py-1"><NumButton n={P.openings} metric="openPosts" title="Job posts open today" onOpen={(m, t) => openPage(m, t, P.live)} className="text-xl font-bold text-primary" compact /><span className="text-xs text-muted-foreground">vacancies</span></div>
-        <div className="flex items-baseline gap-2 rounded-xl border px-3 py-1"><NumButton n={shownTotal!.open.profiles} metric="openProfiles" title="Live profiles today" onOpen={openPage} className="text-xl font-bold" compact /><span className="text-xs text-muted-foreground">job seeker profiles</span></div>
-      </div>}
+    {/* Header: the page and Refresh. */}
+    <div className="flex flex-wrap items-center gap-3">
+      <h1 className="mr-auto text-2xl font-bold sm:text-3xl">{title}</h1>
+      <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={refreshAll} disabled={extrasQ.isFetching} title={readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST` : undefined}><RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", extrasQ.isFetching && "animate-spin motion-reduce:animate-none")} />Refresh</Button>
     </div>
 
     {/* Band: which side, which period, which area. Everything below follows it. */}
@@ -480,18 +480,23 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
         {stateMenu}
         <FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} size="lg" />
         {filters.time === "custom" && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Input type="date" aria-label="From date" value={custom.from} max={custom.to || undefined} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} className="h-9 w-36 text-xs" />to<Input type="date" aria-label="To date" value={custom.to} min={custom.from || undefined} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} className="h-9 w-36 text-xs" /></span>}
-        {scopeKind !== "coordinator" && (instance === "UP" ? <FilterMenu label="District" value={area} options={areaOptions} onValueChange={setArea} /> : <span className="inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs font-medium"><MapPin className="h-3.5 w-3.5" />{district}</span>)}
         {!roles && view === "seeker" && <FilterMenu label="Seeker source" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Self sign-up"]]} onValueChange={setSource} />}
         <span className="flex-1" />
-        <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={refreshAll} disabled={extrasQ.isFetching} title={readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST` : undefined}><RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", extrasQ.isFetching && "animate-spin motion-reduce:animate-none")} />Refresh</Button>
         {activeCount > 0 && <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); setLeave({ big: false, jobstack: false }); }}><X className="mr-1 h-3 w-3" />Clear ({activeCount})</Button>}
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
-        <span>Everything below is for <b>{periodLabel}</b>{area !== "all" ? <> in <b>{areaLabel}</b></> : null}</span>
         {(roles || view === "provider") && <label className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-xs md:min-h-0"><Checkbox checked={leave.big} onCheckedChange={v => setLeave(l => ({ ...l, big: v === true }))} />Leave out big employers (100+ openings in total)<Tip text={DEFINE.bigEmployers} /></label>}
         <label className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-xs md:min-h-0"><Checkbox checked={!leave.jobstack} onCheckedChange={v => setLeave(l => ({ ...l, jobstack: v !== true }))} />Include Feb 2026 JobStack load<Tip text={DEFINE.jobstack} /></label>
       </div>
     </div>
+
+    {/* Where you are: one line for area, organisation and coordinator. */}
+    <nav aria-label="Where you are" className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-base font-semibold">
+      {back && <Button variant="outline" size="sm" className={cn(sizeBtn, "mr-2")} onClick={back}><ChevronLeft className="mr-1 h-4 w-4" />Back</Button>}
+      {crumbs.map((c, i) => <Fragment key={i}>{i > 0 && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}{i === 0 && picker
+        ? <>{scopeKind !== "district" && scopeName && <span className="mr-1">{scopeName}</span>}<FilterMenu label="Area" value={area} options={areaOptions} onValueChange={goArea} active={false} /></>
+        : c.go ? <button type="button" onClick={c.go} className="min-h-11 font-medium text-primary hover:underline md:min-h-0">{c.label}</button> : <span aria-current="page">{c.label}</span>}</Fragment>)}
+    </nav>
 
     {extrasQ.isError && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{extras ? "Couldn't refresh; showing earlier numbers" : "Couldn't load the counts"}{extrasQ.error instanceof Error ? `: ${extrasQ.error.message}` : ""}. <button type="button" className="font-medium underline" onClick={refreshAll}>Try again</button></p>}
 
@@ -500,16 +505,14 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
       {instance === "UP" && extras?.zones && (area === "all" || area === "Ghaziabad") && <ZonesCard zones={extras.zones} />}
     </div> : <>
     <div className={cn(extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
-      <Headline view={view} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined} failed={extrasQ.isError && !extras} onOpen={openPage} />
+      <Headline view={view} today={P && (view === "provider"
+        ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Job posts open today" onOpen={(m, t) => openPage(m, t, P.live)} className="font-medium text-foreground" compact /> open today<Tip text={DEFINE.openToday} /></p>
+        : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.profiles} metric="openProfiles" title="Live profiles today" onOpen={openPage} className="font-medium text-foreground" compact /> live today<Tip text={DEFINE.openToday} /></p>)} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined} failed={extrasQ.isError && !extras} onOpen={openPage} />
     </div>
 
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        {back && <Button variant="outline" size="sm" className={sizeBtn} onClick={back}><ChevronLeft className="mr-1 h-4 w-4" />Back</Button>}
-        <nav aria-label="Where you are" className="mr-auto flex min-w-0 flex-wrap items-center gap-x-1 text-base font-semibold">
-          {crumbs.map((c, i) => <Fragment key={i}>{i > 0 && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}{c.go ? <button type="button" onClick={c.go} className="min-h-11 font-medium text-primary hover:underline md:min-h-0">{c.label}</button> : <span aria-current="page">{c.label}</span>}</Fragment>)}
-          <span className="ml-1 text-sm font-normal text-muted-foreground">· {view === "provider" ? "jobs" : "job seekers"} by {levelWord(level)}</span>
-        </nav>
+        <h2 className="mr-auto text-base font-semibold">{view === "provider" ? "Jobs" : "Job seekers"} by {levelWord(level)}</h2>
         {allowed.length > 1 && <FilterMenu label="See by" value={level} options={allowed.map((l): [Level, string] => [l, LEVEL_LABEL[l]])} onValueChange={setLevel} active={false} />}
         <Button variant="link" size="sm" className={cn(sizeBtn, "px-1 text-xs")} aria-pressed={more} onClick={() => toggleMore(!more)}>{more ? "Show fewer details" : "Show more details"}</Button>
         <Button variant="outline" size="sm" className={cn(sizeBtn, "border-primary text-primary")} onClick={exportCsv} disabled={!extras || !entries.length}><FileDown className="mr-2 h-4 w-4" />Download</Button>
@@ -534,11 +537,11 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
             </tbody>
           </table>
         </div>}
-      <p className="text-xs text-muted-foreground">Rows add up to the Total for {scopeLabel} · {periodLabel}. {level === "qr" ? "QR rows count the people and MSMEs who signed up through each QR link; press QR to see, copy or download the code." : `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} to see what is under it. Click a number to see the records behind it.`}{instance === "UP" && area !== "all" && scopeKind === "district" && !scopeIds ? " People and MSMEs not linked to an organisation have no district, so they count only under All UP." : ""}</p>
+      <p className="text-xs text-muted-foreground">Rows add up to the Total. {level === "qr" ? "QR rows count the people and MSMEs who signed up through each QR link; press QR to see, copy or download the code." : `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} to see what is under it. Click a number to see the records behind it.`}{instance === "UP" && area !== "all" && scopeKind === "district" && !scopeIds ? " People and MSMEs not linked to an organisation have no district, so they count only under All UP." : ""}</p>
     </div>
 
     </>}
-    <p className="pt-2 text-xs text-muted-foreground">{readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST from the Blue Dots tables. ` : ""}{leave.big && extras?.bigLeftOut ? `${fmt(extras.bigLeftOut)} big employers left out. ` : ""}{leave.jobstack ? "Feb 2026 JobStack load left out." : "Feb 2026 JobStack load included."}</p>
+    <p className="pt-2 text-xs text-muted-foreground">{readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST from the Blue Dots tables. ` : ""}{leave.big && extras?.bigLeftOut ? `${fmt(extras.bigLeftOut)} big employers left out. ` : ""}</p>
     <NumberDrawer spec={drawer} onClose={() => setDrawer(null)} instance={instance} scope={scope} leave={leave} names={drawerNames} areaLabel={scopeLabel} periodLabel={periodLabel} />
   </section></QrFieldsCtx.Provider></MoreCtx.Provider></FailedCtx.Provider></TooltipProvider>;
 }

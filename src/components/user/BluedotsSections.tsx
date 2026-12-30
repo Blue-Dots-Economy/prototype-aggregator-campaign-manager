@@ -1,6 +1,6 @@
 // Sections of My Blue Dots: the cards, top jobs and Ghaziabad zones, and the definitions behind every number.
-import { useState, type ReactNode } from "react";
-import { Info } from "lucide-react";
+import { Fragment, useState, type ReactNode } from "react";
+import { ChevronRight, Info } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -61,9 +61,9 @@ export function NumButton({ n, metric, title, onOpen, className, compact }: { n:
   return <button type="button" onClick={() => onOpen(metric, title, n)} title={text !== fmt(n) ? `${fmt(n)}: what this number is made of` : "What this number is made of"} className={cn("rounded tabular-nums underline decoration-dotted decoration-muted-foreground/50 underline-offset-4 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}>{text}</button>;
 }
 
-/** Section 1: what we have, how much of it is live, and the change against the window before. */
-/** Parth's cards: one tab at a time. The first card is the key number; red call lists sit under the card they belong to. */
-export function Headline({ total, prev, days, unlinked, failed, onOpen, view }: { total?: ArmCounts; prev?: ArmCounts; days: number | null; unlinked?: ArmCounts; failed: boolean; onOpen?: OpenNumber; view: "seeker" | "provider" }) {
+/** Parth's cards as a flow, one tab at a time: who joined, then what they posted or published. The last card is the key
+ *  number, with today's open count under it; red call lists sit under the card they belong to. */
+export function Headline({ total, prev, days, unlinked, failed, onOpen, view, today }: { total?: ArmCounts; prev?: ArmCounts; days: number | null; unlinked?: ArmCounts; failed: boolean; onOpen?: OpenNumber; view: "seeker" | "provider"; today?: ReactNode }) {
   const s = total?.seekers, e = total?.employers, p = total?.posts;
   const ps = prev?.seekers, pe = prev?.employers, pp = prev?.posts;
   // Red call lists: the people and MSMEs a coordinator should phone this week.
@@ -71,22 +71,22 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view }: 
     ? <button type="button" onClick={() => onOpen(metric, `${text[0].toUpperCase()}${text.slice(1)}`, n)} className="mt-1 min-h-11 text-left text-[11px] font-semibold text-red-600 sm:text-xs underline-offset-4 hover:underline dark:text-red-400 md:min-h-0">{fmt(n)} {text} · Call list</button>
     : <p className="mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{fmt(n)} {text}</p>);
   const cards: (Figure & { key?: boolean; foot?: ReactNode })[] = view === "provider" ? [
-    { label: "Vacancies", help: DEFINE.periodOpenings, value: p?.periodOpenings, prev: pp?.periodOpenings, key: true },
-    { label: "Job posts", help: DEFINE.periodLive, value: p?.periodLive, prev: pp?.periodLive, metric: "posts" },
     { label: "MSMEs joined", help: DEFINE.joined, value: e?.joined, prev: pe?.joined, metric: "msmes", foot: e && call(e.joined - e.withLiveJob, "have no live job", "noLiveJob") },
+    { label: "Job posts", help: DEFINE.periodLive, value: p?.periodLive, prev: pp?.periodLive, metric: "posts" },
+    { label: "Vacancies", help: DEFINE.periodOpenings, value: p?.periodOpenings, prev: pp?.periodOpenings, key: true, foot: today },
   ] : [
-    { label: "Live profiles", help: DEFINE.live, value: s?.live, prev: ps?.live, metric: "live", key: true, foot: s && <p className="mt-1 text-xs text-muted-foreground"><span className="font-medium text-foreground tabular-nums">{fmt(s.usable)}</span> with a usable profile<Tip text={DEFINE.usable} /></p> },
     { label: "Job seekers joined", help: DEFINE.signedUp, value: s?.signedUp, prev: ps?.signedUp, metric: "seekers", foot: s && call(s.signedUp - s.usable, "have no usable profile", "noUsable") },
+    { label: "Live profiles", help: DEFINE.live, value: s?.live, prev: ps?.live, metric: "live", key: true, foot: <>{s && <p className="mt-1 text-xs text-muted-foreground"><span className="font-medium text-foreground tabular-nums">{fmt(s.usable)}</span> with a usable profile<Tip text={DEFINE.usable} /></p>}{today}</> },
   ];
   const u = unlinked && (unlinked.seekers.signedUp || unlinked.employers.joined) ? unlinked : null;
   return <div className="space-y-2">
-    <div className={cn("grid gap-2 sm:gap-3", cards.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
-      {cards.map(f => <div key={f.label} className={cn("min-w-0 rounded-xl border px-2.5 py-2 sm:px-4 sm:py-3", f.key ? "border-primary/30 bg-primary/5" : "bg-card")}>
+    <div className="flex items-stretch gap-1 sm:gap-2">
+      {cards.map((f, i) => <Fragment key={f.label}>{i > 0 && <ChevronRight aria-hidden className="h-4 w-4 shrink-0 self-center text-muted-foreground/60" />}<div className={cn("min-w-0 flex-1 rounded-xl border px-2.5 py-2 sm:px-4 sm:py-3", f.key ? "border-primary/30 bg-primary/5" : "bg-card")}>
         <div className="flex items-center gap-1 text-xs text-muted-foreground sm:gap-1.5 sm:text-sm">{f.label}<Tip text={f.help} /></div>
         <div className={cn("mt-1 text-xl font-bold tabular-nums sm:text-3xl", f.key && "text-primary")}>{f.value === undefined ? (failed ? "—" : <Skeleton className="h-8 w-20" />) : <NumButton n={f.value} metric={f.metric} title={f.label} onOpen={onOpen} compact />}</div>
         {f.value !== undefined && f.prev !== undefined && days ? <p className="mt-0.5 hidden text-[11px] text-muted-foreground tabular-nums sm:block">{deltaText(f.value, f.prev, days)}</p> : null}
         {f.foot}
-      </div>)}
+      </div></Fragment>)}
     </div>
     {u && <p className="text-xs text-muted-foreground">Includes {fmt(view === "provider" ? u.employers.joined : u.seekers.signedUp)} {view === "provider" ? "MSMEs" : "people"} not linked to an organisation.</p>}
   </div>;
