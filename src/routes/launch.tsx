@@ -102,6 +102,9 @@ function LaunchWizard() {
   const [batchName, setBatchName] = useState("");
   const [campaignDay, setCampaignDay] = useState<string>("Day 1");
   const [campaignDate, setCampaignDate] = useState<string>(() => istDateKey(Date.now()));
+  // The IST day the defaults were set for, and whether the date was picked by hand: a page left open past midnight is caught on Review.
+  const defaultsDay = useRef(istDateKey(Date.now()));
+  const dateTouched = useRef(false);
   const [launching, setLaunching] = useState(false);
   const [batchId, setBatchId] = useState<string | null>(null);
   const [startStatus, setStartStatus] = useState<string | null>(null);
@@ -261,7 +264,8 @@ function LaunchWizard() {
     if (step === 1) return launchAgents.some((agent) => agent.agent_id === agentId);
     if (step === 2) {
       if (source === "cohort") return seekers !== null && !seekersLoading && !seekersError && cohortContacts.length > 0;
-      if (source === "pick") return pickCount > 0;
+      // One region: the campaign type, language and city all come from it.
+      if (source === "pick") return pickCount > 0 && !!launchRegion;
       if (validating || !report || !region) return false;
       if (report.missingCols.length > 0) return false;
       if (report.invalid === 0) return true;
@@ -276,7 +280,7 @@ function LaunchWizard() {
       return true;
     }
     return true;
-  }, [step, program, agentId, launchAgents, report, validating, proceedInvalid, schedule, concurrency, linesValid, maxRetries, retryAfterHrs, available, usageUnknown, source, seekers, seekersLoading, seekersError, cohortContacts.length, pickCount, region, windowEnded]);
+  }, [step, program, agentId, launchAgents, report, validating, proceedInvalid, schedule, concurrency, linesValid, maxRetries, retryAfterHrs, available, usageUnknown, source, seekers, seekersLoading, seekersError, cohortContacts.length, pickCount, region, windowEnded, launchRegion]);
 
   const pickFilters = (): MasterFilters => ({
     program,
@@ -668,7 +672,20 @@ function LaunchWizard() {
     return false;
   };
   useEffect(() => {
-    if (step === 5 || step === 6) checkPassedStart();
+    if (step !== 5 && step !== 6) return;
+    const today = istDateKey(Date.now());
+    if (defaultsDay.current !== today) {
+      const weekday = (key: string) => ((new Date(`${key}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
+      const oldDay = weekday(defaultsDay.current);
+      defaultsDay.current = today;
+      if (!dateTouched.current) setCampaignDate(today);
+      if (schedule.days.length === 1 && schedule.days[0] === oldDay) {
+        setSchedule({ ...schedule, days: [weekday(today)] });
+        setScheduleNote("The date changed since this page opened, so the calling day moved to today. Check the times.");
+        return;
+      }
+    }
+    checkPassedStart();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, schedule]);
 
@@ -782,6 +799,7 @@ function LaunchWizard() {
               onReset={() => { fileValidationRef.current++; setValidating(false); setFile(null); setParsed(null); setReport(null); setProceedInvalid(false); }}
             />
           ) : source === "pick" ? (
+            <>
             <PickDataStep
               program={program}
               confidenceMin={pickConfidenceMin}
@@ -794,6 +812,8 @@ function LaunchWizard() {
               setRegionFilter={(v) => { setPickRegion(v); setPickCount(0); }}
               onResolved={setPickCount}
             />
+            {!launchRegion && <p className="text-xs text-muted-foreground">Pick one region to continue: the campaign name, language and city come from it.</p>}
+            </>
           ) : (
             <CohortStep
               intent={cohortIntent}
@@ -968,7 +988,7 @@ function LaunchWizard() {
             </div>
             <div>
               <Label htmlFor="cdate" className="text-xs">Campaign date</Label>
-              <Input id="cdate" type="date" value={campaignDate} onChange={(e) => setCampaignDate(e.target.value)} className="mt-1" />
+              <Input id="cdate" type="date" value={campaignDate} onChange={(e) => { dateTouched.current = true; setCampaignDate(e.target.value); }} className="mt-1" />
             </div>
           </div>
         </Panel>

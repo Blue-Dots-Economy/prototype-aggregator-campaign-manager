@@ -157,15 +157,13 @@ export const performSync = createServerOnlyFn(async (program: ProgramId, opts?: 
         .from("program_sync_state")
         .upsert({ program }, { onConflict: "program", ignoreDuplicates: true });
 
-      // A manual/forced refresh takes over the lock unconditionally — otherwise a
-      // crashed run leaves status='syncing' and every click silently no-ops.
+      // Every run, forced or not, takes the lock only when no run holds it or the holder is stale (4 min):
+      // a crashed run still frees up, and Refresh during a live sync no longer starts a second, racing one.
       const claim = client
         .from("program_sync_state")
         .update({ status: "syncing", updated_at: runStart })
-        .eq("program", program);
-      if (!opts?.force) {
-        claim.or(`status.neq.syncing,updated_at.lt.${staleThresholdIso}`);
-      }
+        .eq("program", program)
+        .or(`status.neq.syncing,updated_at.lt.${staleThresholdIso}`);
       const { data: claimed, error: claimErr } = await claim.select(
         "program, last_synced_at, row_count",
       );

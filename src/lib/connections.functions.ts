@@ -26,8 +26,8 @@ async function getServerSupabase(program?: string) {
 export const listConnections = createServerFn({ method: "GET" })
   .inputValidator((d: { program: ProgramId }) => d)
   .handler(async ({ data }) => {
-    const { requireSessionRead } = await import("./write-auth.server");
-    await requireSessionRead();
+    const { requireSessionRead, requireAdmin, isLegacyEmail } = await import("./write-auth.server");
+    const email = await requireSessionRead();
     const sb = await getServerSupabase(data.program);
     const { data: rows, error } = await sb
       .from("sheet_connections")
@@ -35,7 +35,10 @@ export const listConnections = createServerFn({ method: "GET" })
       .eq("program", data.program)
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
-    return (rows ?? []) as SheetConnection[];
+    // Everyone else only needs on/off and status (the sidebar dot): sheet IDs and raw errors stay with admins.
+    // Legacy logins keep the full list, unchanged.
+    const full = isLegacyEmail(email) || await requireAdmin().then(() => true, () => false);
+    return ((rows ?? []) as SheetConnection[]).map((r) => full ? r : { ...r, sheet_id: "", tab_name: null, last_error: null });
   });
 
 export const createConnection = createServerFn({ method: "POST" })

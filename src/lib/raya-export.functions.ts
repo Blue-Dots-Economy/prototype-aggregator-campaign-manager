@@ -875,9 +875,10 @@ export const exportBatchToStaging = createServerFn({ method: "POST" })
         program: program,
         agent_name: launchMeta.agentName,
         batch_name: launchMeta.batchName,
-        campaign_day: launchMeta.campaignDay,
+        // Only a day the launch recorded: an invented one would move the next launch's day number.
+        campaign_day: (lb as any)?.campaign_day ?? null,
         campaign_date: launchMeta.campaignDate,
-        campaign_type: launchMeta.campaignType,
+        campaign_type: (lb as any)?.campaign_type ?? null,
         language: launchMeta.language,
         city_campaign: launchMeta.cityCampaign,
         region: launchMeta.region,
