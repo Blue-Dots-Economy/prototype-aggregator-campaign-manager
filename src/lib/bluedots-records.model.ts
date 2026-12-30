@@ -74,9 +74,10 @@ export function topJobs(posts: { role?: string | null; positions: number | null 
 export type ZoneRow = { zone: string; liveProfiles: number; livePosts: number; openings: number };
 export const ZONE_ORDER = [...ZONES, NEARBY, ZONE_UNKNOWN];
 /** Where Ghaziabad's live profiles and live posts sit, by the dot's own point. Rows with no real point are not placed. */
+/** A dot's Ghaziabad zone from its own map point; null when the point is missing or outside Ghaziabad. */
+export const zoneOf = (r: { lat?: number | null; lng?: number | null; is_default_geo?: boolean | null }) => { const p = placeFromPoint(r.lat, r.lng, r.is_default_geo); return p?.district === GZB ? p.zone ?? ZONE_UNKNOWN : null; };
 export function ghaziabadZones(profiles: (ExtrasProfile & { lat?: number | null; lng?: number | null })[], posts: (ExtrasPosting & { lat?: number | null; lng?: number | null })[]): ZoneRow[] {
   const rows = new Map(ZONE_ORDER.map(z => [z, { zone: z, liveProfiles: 0, livePosts: 0, openings: 0 }]));
-  const zoneOf = (r: { lat?: number | null; lng?: number | null; is_default_geo?: boolean | null }) => { const p = placeFromPoint(r.lat, r.lng, r.is_default_geo); return p?.district === GZB ? p.zone ?? ZONE_UNKNOWN : null; };
   for (const p of profiles) { if (p.lifecycle_status !== "live") continue; const z = zoneOf(p); if (z) rows.get(z)!.liveProfiles++; }
   for (const j of posts) { if (j.lifecycle_status !== "live") continue; const z = zoneOf(j); if (!z) continue; const r = rows.get(z)!; r.livePosts++; r.openings += Math.max(0, Number(j.positions ?? 0)); }
   return [...rows.values()];
@@ -156,4 +157,12 @@ export function recordsFor(metric: Metric, d: { users: ExtrasUser[]; profiles: P
     }
   }
   return out.sort((a, b) => b.day.localeCompare(a.day) || a.id.localeCompare(b.id));
+}
+
+/** Top roles per Ghaziabad zone: the same rows as ghaziabadZones, grouped by zone, then counted like topJobs. */
+export function zoneTopJobs<J extends ExtrasPosting & { lat?: number | null; lng?: number | null }, P extends ExtrasProfile & { lat?: number | null; lng?: number | null }>(profiles: P[], posts: J[]): Record<string, RoleRow[]> {
+  const by = new Map(ZONE_ORDER.map(z => [z, { posts: [] as J[], profiles: [] as P[] }]));
+  for (const p of profiles) { if (p.lifecycle_status !== "live") continue; const z = zoneOf(p); if (z) by.get(z)!.profiles.push(p); }
+  for (const j of posts) { if (j.lifecycle_status !== "live") continue; const z = zoneOf(j); if (z) by.get(z)!.posts.push(j); }
+  return Object.fromEntries([...by].map(([z, r]) => [z, topJobs(r.posts, r.profiles)]));
 }

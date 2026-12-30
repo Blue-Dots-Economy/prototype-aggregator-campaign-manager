@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLeave, bigEmployerProviders, employerKey, ghaziabadZones, recordsFor, topJobs, usableProfile, JOBSTACK } from "./bluedots-records.model";
+import { applyLeave, bigEmployerProviders, employerKey, ghaziabadZones, recordsFor, topJobs, usableProfile, zoneTopJobs, JOBSTACK } from "./bluedots-records.model";
 import { districtExtras, UNATTRIBUTED } from "./district-extras.model";
 
 const prof = (created_by: string, lifecycle_status: string, o: Partial<{ role: string | null; geo: boolean; edu: string | null; exp: string | null }> = {}) => ({
@@ -121,5 +121,16 @@ describe("recordsFor matches the counts", () => {
     expect(rec.cells["Job seeker"]).toBe("…3d4e5f");
     expect(JSON.stringify(rec.cells)).not.toContain(long[0].id);
     expect(Object.keys(rec.cells)).not.toContain("Name");
+  });
+});
+
+describe("zoneTopJobs", () => {
+  it("counts each zone's live posts and profiles only, matching ghaziabadZones", () => {
+    const profiles = [{ ...prof("a", "live", { role: "Driver" }), lat: 28.83, lng: 77.57 }, { ...prof("b", "live", { role: "Driver" }), lat: 28.75, lng: 77.29 }, { ...prof("c", "draft"), lat: 28.83, lng: 77.57 }];
+    const posts = [{ ...post("p", 4, { role: "Driver" }), lat: 28.83, lng: 77.57 }, { ...post("q", 9, { role: "Driver", status: "draft" }), lat: 28.83, lng: 77.57 }];
+    const t = zoneTopJobs(profiles, posts);
+    expect(t.Modinagar).toEqual([{ role: expect.any(String), vacancies: 4, seekers: 1, names: ["driver"] }]);
+    expect(t["Loni & Tronica City"].map(r => [r.vacancies, r.seekers])).toEqual([[0, 1]]);
+    expect(t.Vijaynagar).toEqual([]);
   });
 });

@@ -38,7 +38,7 @@ export const isGzbPlace = (text: string | null | undefined) => !!text && GZB_PLA
 const NOIDA_PLACE = /noida|gautam ?buddh?a? ?nagar|नोएडा|नोयडा|गौतम ?बुद्ध ?नगर/i;
 /** Ghaziabad or Noida: the area a JFC login in UP may read. */
 export const isJfcAreaPlace = (text: string | null | undefined) => isGzbPlace(text) || (!!text && NOIDA_PLACE.test(text));
-// UP districts the District filter offers, matched on QR district text, QR location, then names; anything else is "Other UP".
+// UP districts the District filter offers, matched on QR district text, QR location, then names; programmeDistrict() then folds them into the page list.
 // The first seven keep their Hindi spellings. The rest are English names (old names included), as whole words so short ones
 // like Mau or Etah don't match inside other words. Earlier entries win, so a Ghaziabad locality (e.g. Kaushambi) stays Ghaziabad.
 // shortcut: Kaushambi district can't be told apart from the Ghaziabad locality of the same name; add it if a coordinator works there.
@@ -113,6 +113,12 @@ const UP_DISTRICTS: [string, RegExp][] = [
   ["Unnao", /\b(unnao)\b/i],
 ];
 export const UP_DISTRICT_NAMES = UP_DISTRICTS.map(([name]) => name);
+/** The districts the page shows (Parth's spec): Ghaziabad and the six UP TPA districts. Hapur and Baghpat count in Ghaziabad;
+ *  every other district is "Other districts", so the list never spreads across all 75. */
+export const PROGRAMME_DISTRICTS = ["Ghaziabad", "Noida", "Lucknow", "Kanpur", "Varanasi", "Gorakhpur", "Jhansi"];
+const ANCHOR: Record<string, string> = { Hapur: "Ghaziabad", Baghpat: "Ghaziabad" };
+/** A detected district folded into the page's list; null for anything outside it (shown as Other districts). */
+export const programmeDistrict = (d: string | null): string | null => d ? ANCHOR[d] ?? (PROGRAMME_DISTRICTS.includes(d) ? d : null) : null;
 export const upDistrictOf = (text: string | null | undefined): string | null => (text ? UP_DISTRICTS.find(([, re]) => re.test(text))?.[0] ?? null : null);
 /** One district per coordinator: the district most of its QR links name, else its first QR location that names one. */
 export function coordinatorDistricts(links: { coordinator_org_id: string | null; district?: string | null }[], locationDistrict: Map<string, string>): Record<string, string> {

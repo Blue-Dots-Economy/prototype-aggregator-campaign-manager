@@ -14,9 +14,9 @@ import { cn } from "@/lib/utils";
 import { useLiveRollup } from "./live-rollup";
 import { fetchCoordinatorQrs, type ScopedSeekerRow, type QrRow } from "@/lib/scoped-seekers.functions";
 import { fetchDistrictExtras, type Metric } from "@/lib/district-extras.functions";
-import { upDistrictOf, UP_DISTRICT_NAMES, NO_QR, UNATTRIBUTED, sumArms, type ArmCounts, type Coverage, type QrFields } from "@/lib/district-extras.model";
+import { upDistrictOf, programmeDistrict, PROGRAMME_DISTRICTS, NO_QR, UNATTRIBUTED, sumArms, type ArmCounts, type Coverage, type QrFields } from "@/lib/district-extras.model";
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
-import { DEFINE, Headline, NumButton, SectionError, Tip, TopJobsCard, ZonesCard, type OpenNumber } from "./BluedotsSections";
+import { DEFINE, Headline, NumButton, SectionError, Tip, TopJobsSection, type OpenNumber } from "./BluedotsSections";
 import { NumberDrawer, type DrawerSpec } from "./BluedotsDrawer";
 import { Checkbox } from "@/components/ui/checkbox";
 import { previousWindow, toCsv } from "./bluedots-metrics";
@@ -144,11 +144,11 @@ export function customLabel(from: string, to: string): string {
   return from && to ? fmtWindow({ from, to }) : from ? `from ${fmtDay(from)}` : to ? `until ${fmtDay(to)}` : "All time";
 }
 const PERIODS: [Filters["time"], string][] = [["today", "Today"], ["yesterday", "Yesterday"], ["this_week", "This week"], ["last_week", "Last week"], ["last_15_days", "Last 15 days"], ["this_month", "This month"], ["last_month", "Last month"], ["this_year", "This year"], ["all", "All time"], ["custom", "Custom dates"]];
-/** "all", a UP district name, or "other" (no known UP district). */
+/** "all", one of PROGRAMME_DISTRICTS, or "other" (any other district, or none known). */
 type Area = string;
 const OTHER_UP = "other";
 // A coordinator's district: from its QR links and QR locations (server: coordDistricts), else its own or its organisation's name.
-const districtOfCoord = (c: { id: string; name: string }, orgName: string, known: Record<string, string>) => known[c.id] ?? upDistrictOf(c.name) ?? upDistrictOf(orgName) ?? OTHER_UP;
+const districtOfCoord = (c: { id: string; name: string }, orgName: string, known: Record<string, string>) => programmeDistrict(known[c.id] ?? upDistrictOf(c.name) ?? upDistrictOf(orgName)) ?? OTHER_UP;
 function useCurrentIstDate() {
   const [date, setDate] = useState(() => istDateKey(Date.now()));
   useEffect(() => {
@@ -294,7 +294,7 @@ function readSaved(key: string): Partial<Saved> {
       custom: typeof v.custom?.from === "string" && typeof v.custom?.to === "string" ? { from: v.custom.from, to: v.custom.to } : undefined,
       view: v.view === "seeker" || v.view === "provider" ? v.view : undefined,
       source: SOURCES.includes(v.source as Saved["source"]) ? v.source : undefined,
-      area: v.area === "all" || v.area === OTHER_UP || UP_DISTRICT_NAMES.includes(v.area as string) ? v.area : undefined,
+      area: v.area === "all" || v.area === OTHER_UP || PROGRAMME_DISTRICTS.includes(v.area as string) ? v.area : undefined,
       group: LEVELS.includes(v.group as Level) ? v.group : undefined,
       leave: v.leave ? { big: v.leave.big === true, jobstack: v.leave.jobstack === true } : undefined,
     };
@@ -419,10 +419,10 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   const total = useMemo(() => sumArea(extras), [extras, area, areaCoords]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- sumArea reads area and areaCoords, both listed
   const prevTotal = useMemo(() => sumArea(prev), [prev, area, areaCoords]);
-  // District choices: the UP districts that have a coordinator here, then Other UP when some have none.
+  // District choices: the programme districts that have a coordinator here, then Other districts when some are elsewhere.
   const areaOptions = useMemo((): [Area, string][] => {
     const found = new Set(live.orgs.flatMap(o => o.coordinators.map(c => districtOfCoord(c, o.name, coordDistricts))));
-    return [["all", jfcUp ? "Ghaziabad + Noida" : scopeKind === "district" ? "All UP" : "All districts"], ...UP_DISTRICT_NAMES.filter(d => found.has(d)).map((d): [Area, string] => [d, d]), ...(found.has(OTHER_UP) ? [[OTHER_UP, "Other UP"] as [Area, string]] : [])];
+    return [["all", jfcUp ? "Ghaziabad + Noida" : scopeKind === "district" ? "All UP" : "All districts"], ...PROGRAMME_DISTRICTS.filter(d => found.has(d)).map((d): [Area, string] => [d, d]), ...(found.has(OTHER_UP) ? [[OTHER_UP, "Other districts"] as [Area, string]] : [])];
   }, [live.orgs, coordDistricts, jfcUp, scopeKind]);
   const periodLabel = filters.time === "custom" ? customLabel(custom.from, custom.to) : PERIODS.find(([k]) => k === filters.time)?.[1] ?? "";
   const areaLabel = instance === "UP" ? areaOptions.find(([k]) => k === area)?.[1] ?? area : district;
@@ -443,7 +443,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   const needle = find.trim().toLowerCase();
   const hit = (name: string) => name.toLowerCase().includes(needle);
   const sumOf = (ids: string[]) => extras ? sumArms(ids.map(id => extras.arms[id])) : undefined;
-  const byDistrict = level === "district" ? districtTree(orgs, (c, orgName) => districtOfCoord(c, orgName, coordDistricts), [...UP_DISTRICT_NAMES.map((d): [string, string] => [d, d]), [OTHER_UP, "Other UP"]], needle).map(d => ({ ...d, c: sumOf(d.ids) })) : [];
+  const byDistrict = level === "district" ? districtTree(orgs, (c, orgName) => districtOfCoord(c, orgName, coordDistricts), [...PROGRAMME_DISTRICTS.map((d): [string, string] => [d, d]), [OTHER_UP, "Other districts"]], needle).map(d => ({ ...d, c: sumOf(d.ids) })) : [];
   type Entry = { key: string; a: Agg; onDrill?: () => void; qrCoord?: string };
   const reset = () => { setGroup(null); setFind(""); };
   const goArea = (a: Area) => { setArea(a); reset(); };
@@ -522,10 +522,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
 
     {extrasQ.isError && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{extras ? "Couldn't refresh; showing earlier numbers" : "Couldn't load the counts"}{extrasQ.error instanceof Error ? `: ${extrasQ.error.message}` : ""}. <button type="button" className="font-medium underline" onClick={refreshAll}>Try again</button></p>}
 
-    {roles ? <div className={cn("grid gap-4", instance === "UP" && extras?.zones && (area === "all" || area === "Ghaziabad") && "lg:grid-cols-2")}>
-      <TopJobsCard data={extras?.topJobs} loading={extrasQ.isPending} error={extrasQ.isError} retry={refreshAll} periodLabel={periodLabel} note={area !== "all" ? `Covers everyone on this page, not only ${areaLabel}.` : undefined} />
-      {instance === "UP" && extras?.zones && (area === "all" || area === "Ghaziabad") && <ZonesCard zones={extras.zones} />}
-    </div> : <>
+    {roles ? <TopJobsSection data={extras?.topJobs} zones={extras?.zones} zoneTop={extras?.zoneTop} showZones={instance === "UP" && (area === "all" || area === "Ghaziabad")} loading={extrasQ.isPending} error={extrasQ.isError} retry={refreshAll} periodLabel={periodLabel} note={area !== "all" ? `Covers everyone on this page, not only ${areaLabel}.` : undefined} /> : <>
     <div className={cn(extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
       <Headline view={view} today={P && (view === "provider"
         ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Vacancies open today" onOpen={openPage} className="font-medium text-foreground" compact /> vacancies open today<Tip text={DEFINE.openPostsToday} /></p>

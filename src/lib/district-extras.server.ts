@@ -3,7 +3,7 @@ import { rpcRollupRows } from "./rollup.server";
 import { rollupFromCounts, resolveAggregator, type ArmCounts } from "./rollup.model";
 import { readAll } from "./bluedots-v2.server";
 import { JOB } from "./market-map.model";
-import { applyLeave, ghaziabadZones, recordsFor, topJobs, SUMS_OPENINGS, type Leave, type Metric, type Rec, type RoleRow, type ZoneRow } from "./bluedots-records.model";
+import { applyLeave, ghaziabadZones, recordsFor, topJobs, zoneTopJobs, SUMS_OPENINGS, type Leave, type Metric, type Rec, type RoleRow, type ZoneRow } from "./bluedots-records.model";
 import { loadCoordinatorQrs } from "./scoped-seekers.server";
 import { v2DateInScope } from "./bluedots-v2.model";
 import { coordinatorDistricts, coverageOf, districtExtras, extrasTrend, isJfcAreaPlace, upDistrictOf, NO_QR, UNATTRIBUTED, qrFieldStats, type Coverage, type DistrictExtras, type DistrictQr, type QrFields, type Trend, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
@@ -110,7 +110,8 @@ export async function jfcAreaCoords(instance: string): Promise<Set<string>> {
 
 export type LoadedExtras = DistrictExtras & { qrs: DistrictQr[]; qrArms: DistrictExtras["arms"]; qrFields: Record<string, QrFields>; coordDistricts: Record<string, string>; trend: Trend; readAt: number;
   /** Top roles: posts and profiles of the period, and everything open today. */ topJobs: { period: RoleRow[]; open: RoleRow[] };
-  /** Ghaziabad's open posts and live profiles by zone (UP only). */ zones: ZoneRow[] | null;
+  /** Ghaziabad by zone (UP only): the period's rows (same as Top jobs "New in") and everything open today. */ zones: { period: ZoneRow[]; open: ZoneRow[] } | null;
+  /** Top roles per Ghaziabad zone (UP only), for the zone chips in Top jobs. */ zoneTop: { period: Record<string, RoleRow[]>; open: Record<string, RoleRow[]> } | null;
   /** Companies left out by the 100+ openings filter. */ bigLeftOut: number;
   /** Full-district logins only: what no number could place (null for area-limited logins). */ coverage: Coverage | null };
 const TOP = 12;
@@ -156,9 +157,13 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
   const areaProfiles = profiles.filter(p => mineUsers.has(p.created_by) && p.lifecycle_status === "live");
   const cohort = new Set(users.filter(u => v2DateInScope(u.created_at, scope)).map(u => u.id));
   const livePosts = rows.areaPostings.filter(j => j.lifecycle_status === "live");
-  const topJobsOut = { period: topOf(topJobs(livePosts.filter(j => v2DateInScope(j.created_at, scope)), areaProfiles.filter(p => cohort.has(p.created_by)))), open: topOf(topJobs(livePosts, areaProfiles)) };
-  const zones = instance === "UP" ? ghaziabadZones(areaProfiles, livePosts) : null;
-  return { ...districtExtras(users, profiles, applies, postings, providers, coordIds, scope), qrs, qrArms, qrFields: qrFieldStats(users, profiles, postings, providers), coordDistricts, trend, readAt, topJobs: topJobsOut, zones, bigLeftOut: rows.bigLeftOut, coverage: rows.coverage };
+  const periodPosts = livePosts.filter(j => v2DateInScope(j.created_at, scope)), cohortProfiles = areaProfiles.filter(p => cohort.has(p.created_by));
+  const topJobsOut = { period: topOf(topJobs(periodPosts, cohortProfiles)), open: topOf(topJobs(livePosts, areaProfiles)) };
+  const up = instance === "UP";
+  const zones = up ? { period: ghaziabadZones(cohortProfiles, periodPosts), open: ghaziabadZones(areaProfiles, livePosts) } : null;
+  const tops = (m: Record<string, RoleRow[]>) => Object.fromEntries(Object.entries(m).map(([z, r]) => [z, topOf(r)]));
+  const zoneTop = up ? { period: tops(zoneTopJobs(cohortProfiles, periodPosts)), open: tops(zoneTopJobs(areaProfiles, livePosts)) } : null;
+  return { ...districtExtras(users, profiles, applies, postings, providers, coordIds, scope), qrs, qrArms, qrFields: qrFieldStats(users, profiles, postings, providers), coordDistricts, trend, readAt, topJobs: topJobsOut, zones, zoneTop, bigLeftOut: rows.bigLeftOut, coverage: rows.coverage };
 }
 
 /** `total` and `split` add up Openings for vacancy numbers (SUMS_OPENINGS); `count` is always the number of rows. */

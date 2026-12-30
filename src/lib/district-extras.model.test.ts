@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { districtExtras, extrasTrend, isGzbPlace, NO_QR, qrFieldStats, sumArms, UNATTRIBUTED, upDistrictOf, UP_DISTRICT_NAMES, coverageOf } from "./district-extras.model";
+import { districtExtras, extrasTrend, isGzbPlace, NO_QR, qrFieldStats, sumArms, UNATTRIBUTED, upDistrictOf, UP_DISTRICT_NAMES, coverageOf, programmeDistrict, PROGRAMME_DISTRICTS } from "./district-extras.model";
 
 const NOW = Date.parse("2026-12-16T00:00:00Z");
 const u = (id: string, arm = "c1", created_at = "2026-12-01T00:00:00Z", via: string | null = "link") => ({ id, created_at, onboarded_by_org_id: arm, onboarded_via: via });
@@ -235,5 +235,16 @@ describe("coverageOf", () => {
   });
   it("is all zero when everything is placed", () => {
     expect(coverageOf([{ id: "u1", created_at: "2026-12-01T00:00:00Z", onboarded_by_org_id: null, onboarded_via: null }], [], [], [{ created_by: "u1" }], new Set())).toEqual({ unlistedSeekers: 0, unlistedMsmes: 0, orphanPosts: 0, orphanProfiles: 0, undated: 0 });
+  });
+});
+
+describe("programmeDistrict", () => {
+  it("keeps the seven page districts, folds Hapur and Baghpat into Ghaziabad, and leaves the rest out", () => {
+    expect(PROGRAMME_DISTRICTS).toEqual(["Ghaziabad", "Noida", "Lucknow", "Kanpur", "Varanasi", "Gorakhpur", "Jhansi"]);
+    expect(programmeDistrict("Lucknow")).toBe("Lucknow");
+    expect(programmeDistrict("Hapur")).toBe("Ghaziabad");
+    expect(programmeDistrict(upDistrictOf("Baghpat"))).toBe("Ghaziabad");
+    expect(programmeDistrict(upDistrictOf("Meerut"))).toBeNull();
+    expect(programmeDistrict(null)).toBeNull();
   });
 });
