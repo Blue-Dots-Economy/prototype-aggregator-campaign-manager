@@ -13,10 +13,10 @@ import { TermLabel } from "@/components/explain/TermLabel";
 
 type Def = { key: string; label: string; num: string; den: string };
 const KKB_DEFS: Def[] = [
-  { key: "pickup_to_app", label: "Pickup → Application", num: "applicationsTotal", den: "answeredCalls" },
-  { key: "highintent_to_app", label: "High-Intent → Application", num: "applicationsTotal", den: "highIntentCalls" },
+  { key: "pickup_to_app", label: "Pickup → Application", num: "applicationsSubmitted", den: "answeredCalls" },
+  { key: "highintent_to_app", label: "High-Intent → Application", num: "applicationsSubmitted", den: "highIntentCalls" },
   { key: "pickup_to_highintent", label: "Pickup → High-Intent", num: "highIntentCalls", den: "answeredCalls" },
-  { key: "jobsshown_to_app", label: "Jobs shown → Application", num: "applicationsTotal", den: "jobsShownCalls" },
+  { key: "jobsshown_to_app", label: "Jobs shown → Application", num: "applicationsSubmitted", den: "jobsShownCalls" },
 ];
 
 function statusColor(value: number | null, threshold: number | null): string {

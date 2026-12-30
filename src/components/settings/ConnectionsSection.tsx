@@ -68,11 +68,12 @@ export function ConnectionsSection() {
         title="Google Sheets connections"
         description="The dashboard reads enabled sheets server-side via a Google service account. Share each sheet with the address below as a Viewer before connecting."
       >
-        <div className="flex items-center gap-3 rounded-lg bg-muted/40 px-4 py-3 text-sm">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg bg-muted/40 px-4 py-3 text-sm">
           <code className="min-w-0 break-all font-mono text-xs">{DEFAULT_SA_EMAIL}</code>
           <Button
             variant="ghost"
             size="sm"
+            className="shrink-0"
             onClick={() => {
               navigator.clipboard.writeText(DEFAULT_SA_EMAIL).then(
                 () => toast.success("Service account email copied"),

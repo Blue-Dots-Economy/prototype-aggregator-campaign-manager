@@ -13,7 +13,8 @@ export const fetchSessionAlive = createServerFn({ method: "GET" }).handler(async
   try {
     const email = await verifySessionEmail(true);
     return { alive: true as const, email };
-  } catch {
+  } catch (error) {
+    if (!(error instanceof Error) || error.message !== "Please sign in again") throw error;
     return { alive: false as const };
   }
 });

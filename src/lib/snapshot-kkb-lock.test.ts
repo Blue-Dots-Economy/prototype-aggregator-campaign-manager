@@ -13,11 +13,16 @@ vi.mock("@/lib/db.server", () => ({
   sbForRead: () => ({
     from: () => ({
       upsert: mocks.upsert,
+      select: () => {
+        const q = { eq: () => q, maybeSingle: async () => ({ data: null, error: null }) };
+        return q;
+      },
       update: () => {
         const chain = {
           eq: () => chain,
           or: () => chain,
           select: mocks.claim,
+          maybeSingle: async () => ({ data: null, error: null }),
         };
         return chain;
       },
@@ -28,19 +33,18 @@ vi.mock("@/lib/mastersheet-sync.server", () => ({ performMastersheetSync: mocks.
 import { performSync } from "./snapshot.functions";
 
 describe("KKB snapshot sync locking", () => {
-  it("uses the database claim and shares one in-flight mastersheet run", async () => {
+  it("claims independently per request and lets the database refuse a concurrent run", async () => {
     let finish: ((value: unknown) => void) | undefined;
-    mocks.claim.mockResolvedValue({ data: [{ program: "kkb" }], error: null });
+    mocks.claim.mockResolvedValueOnce({ data: [{ program: "kkb" }], error: null })
+      .mockResolvedValueOnce({ data: [], error: null });
     mocks.master.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
     const first = performSync("kkb");
-    const second = performSync("kkb");
     await vi.waitFor(() => expect(mocks.master).toHaveBeenCalledTimes(1));
-    expect(mocks.claim).toHaveBeenCalledTimes(1);
-    finish?.({
-      ok: true, total: 0, lastSyncedAt: "2026-12-13T00:00:00Z",
-      perSource: [],
-    });
-    await expect(Promise.all([first, second])).resolves.toMatchObject([{ ok: true }, { ok: true }]);
+    await expect(performSync("kkb")).resolves.toMatchObject({ skipped: true });
+    expect(mocks.claim).toHaveBeenCalledTimes(2);
+    expect(mocks.master).toHaveBeenCalledTimes(1);
+    finish?.({ ok: true, total: 0, lastSyncedAt: "2026-12-13T00:00:00Z", perSource: [] });
+    await expect(first).resolves.toMatchObject({ ok: true });
   });
 
   it("does not invent a fresh timestamp when every source fails", async () => {

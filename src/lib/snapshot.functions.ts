@@ -140,19 +140,13 @@ export interface SyncResult {
   skipped?: boolean;
 }
 
-// In-process lock as a fast-path guard. The DB status check below guards across
-// processes / serverless invocations.
-const inflight = new Map<ProgramId, Promise<SyncResult>>();
-
 export const performSync = createServerOnlyFn(async (program: ProgramId, opts?: { force?: boolean }): Promise<SyncResult> => {
   const { usesSecondProject } = await import("@/lib/db.server");
   if (usesSecondProject(program)) {
     // Pilot user's data comes from the Raya pipeline in the second project; call_rows is a read-only view there.
     return { ok: true, skipped: true } as any;
   }
-  const existing = inflight.get(program);
-  if (existing && !opts?.force) return existing;
-  const p = (async (): Promise<SyncResult> => {
+  return await (async (): Promise<SyncResult> => {
     const client = await sb(program);
 
     const runStart = new Date().toISOString();
@@ -499,12 +493,6 @@ export const performSync = createServerOnlyFn(async (program: ProgramId, opts?: 
       lastSyncedAt,
     };
   })();
-  inflight.set(program, p);
-  try {
-    return await p;
-  } finally {
-    inflight.delete(program);
-  }
 });
 
 export const syncProgramSnapshot = createServerFn({ method: "POST" })

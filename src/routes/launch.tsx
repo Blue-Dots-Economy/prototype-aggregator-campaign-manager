@@ -174,6 +174,22 @@ function LaunchWizard() {
   const cap = Math.min(usage.data?.cap ?? SERVER_LINE_CAP, SERVER_LINE_CAP);
   const linesValid = Number.isInteger(concurrency) && concurrency >= 1 && concurrency <= SERVER_LINE_CAP;
   const fileValidationRef = useRef(0);
+  const previousProgramRef = useRef(program);
+  const startedBatchRef = useRef<string | null>(null);
+  const startingBatchRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (previousProgramRef.current === program) return;
+    previousProgramRef.current = program;
+    if (batchId) return;
+    fileValidationRef.current++;
+    setStep(1);
+    setFile(null);
+    setParsed(null);
+    setReport(null);
+    setProceedInvalid(false);
+    setValidating(false);
+  }, [program, batchId]);
 
   // Pick from master has its own region filter; the upload step's region does not apply to it.
   const launchRegion = source === "pick" ? (detectRegionFromFilename(pickRegion) ?? "") : region;
@@ -241,10 +257,10 @@ function LaunchWizard() {
   }, [campaignType]);
 
 
-  // Sidebar KKB/DKB switch: follow it on the first step only. Later steps hold a file, agent or batch checked for this program.
+  // A created batch keeps its program; before creation, switching clears the audience below.
   useEffect(() => {
     if (ctxProgram === program) return;
-    if (step > 0 || launching || batchId || requesting || requested) setProgramId(program);
+    if (launching || batchId || requesting || requested) setProgramId(program);
     else setProgram(ctxProgram);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ctxProgram]);
@@ -329,6 +345,7 @@ function LaunchWizard() {
   }, [validateFn]);
 
   const startCreatedBatch = async (id: string, logRows?: number) => {
+    if (startedBatchRef.current === id || startingBatchRef.current === id) return;
     if (usageUnknown) {
       setLaunchError("Concurrency usage is unknown. Use Refresh concurrency before starting this batch.");
       setStartPending(true);
@@ -342,6 +359,7 @@ function LaunchWizard() {
     setLaunching(true);
     setLaunchError(null);
     setStartPending(false);
+    startingBatchRef.current = id;
     try {
       const started: any = await startBatchFn({
         data: {
@@ -358,6 +376,7 @@ function LaunchWizard() {
           selectedStatuses: selectedStatuses.length ? selectedStatuses : ["Pending"],
         },
       });
+      startedBatchRef.current = id;
       const status = started?.status ?? started?.batch?.status ?? "started";
       setStartStatus(String(status));
       appendLaunchLog({
@@ -372,10 +391,16 @@ function LaunchWizard() {
       refreshUsage();
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Start failed";
-      setLaunchError(`${msg}\nBatch ${id} was created but not started. Use Retry start to resume without creating a duplicate batch.`);
-      setStartPending(true);
+      if (startedBatchRef.current === id) {
+        setRecordWarning("The batch started, but the local launch log could not be saved. Do not start it again.");
+        setStartPending(false);
+      } else {
+        setLaunchError(`${msg}\nBatch ${id} was created but not started. Use Retry start to resume without creating a duplicate batch.`);
+        setStartPending(true);
+      }
       toast.error(msg.split("\n")[0]);
     } finally {
+      startingBatchRef.current = null;
       setLaunching(false);
     }
   };
@@ -398,6 +423,10 @@ function LaunchWizard() {
   };
 
   const submitCampaign = async () => {
+    if (!schedule.days.length || schedule.startTime >= schedule.endTime || !linesValid) {
+      toast.error("Pick at least one day, an end time after the start, and valid concurrency.");
+      return;
+    }
     if (createUncertain) {
       toast.error("Verify or rename the unconfirmed Raya batch before requesting another campaign.");
       return;
@@ -474,6 +503,10 @@ function LaunchWizard() {
 
   const launch = async () => {
     if (launching) return;
+    if (!schedule.days.length || schedule.startTime >= schedule.endTime) {
+      setLaunchError("Pick at least one day and an end time after the start.");
+      return;
+    }
     if (!checkPassedStart()) {
       setLaunchError("The start time had passed. Check the new time on this page and press Launch again.");
       return;
@@ -1162,7 +1195,7 @@ function UploadStep({
         </div>
         <p className="text-sm font-medium">Drop CSV here, or click to browse</p>
         <p className="text-xs text-muted-foreground">Required: contact_name, contact_phone. Optional: country_code (default 91).</p>
-        <input ref={inputRef} type="file" accept=".csv" hidden onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+        <input ref={inputRef} type="file" accept=".csv" hidden onClick={(e) => { e.currentTarget.value = ""; }} onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
       </div>
 
       {file && (

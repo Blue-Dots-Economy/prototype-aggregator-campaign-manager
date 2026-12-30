@@ -165,13 +165,13 @@ export function ProgramAnalytics({
   const stateAvgQuery = useProgramAggregates(config, stateAvgFilters, !!comparison);
 
   const prevMetrics = comparison
-    ? stateAvgQuery.data?.metrics
+    ? (stateAvgQuery.isPlaceholderData ? undefined : stateAvgQuery.data?.metrics)
     : prevFilters
-    ? prevQuery.data?.metrics
+    ? (prevQuery.isPlaceholderData ? undefined : prevQuery.data?.metrics)
     : undefined;
   const comparisonQuery = comparison ? stateAvgQuery : prevFilters ? prevQuery : null;
   // DKB high-intent calls are summed per day; the previous period sums the same way (not against an all-time baseline).
-  const prevHighIntentCalls = !comparison && prevFilters && prevQuery.data
+  const prevHighIntentCalls = !comparison && prevFilters && !prevQuery.isPlaceholderData && prevQuery.data
     ? (prevQuery.data.aggregates?.perDay ?? []).reduce((sum, p) => sum + (p.high_intent ?? 0), 0)
     : null;
 
@@ -223,9 +223,9 @@ export function ProgramAnalytics({
   const metrics = data.metrics ?? {};
   const hasMetrics = Object.keys(metrics).length > 0;
   const prevKpis = comparison
-    ? stateAvgQuery.data?.aggregates?.kpis
+    ? (stateAvgQuery.isPlaceholderData ? undefined : stateAvgQuery.data?.aggregates?.kpis)
     : prevFilters
-    ? prevQuery.data?.aggregates?.kpis
+    ? (prevQuery.isPlaceholderData ? undefined : prevQuery.data?.aggregates?.kpis)
     : undefined;
 
   // The baseline query has no date limit, so say "all-time", not "avg".
@@ -550,7 +550,7 @@ export function ProgramAnalytics({
                   <BarChart data={regions} layout="vertical" margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" horizontal={false} />
                     <XAxis type="number" tick={{ fontSize: 11 }} stroke="var(--color-muted-foreground)" />
-                    <YAxis dataKey="region" type="category" tick={{ fontSize: 11 }} stroke="var(--color-muted-foreground)" />
+                    <YAxis width={95} dataKey="region" type="category" tick={{ fontSize: 11 }} stroke="var(--color-muted-foreground)" />
                     <Tooltip {...tooltipStyle} />
                     <Bar dataKey="count" fill="var(--color-chart-2)" radius={[0, 4, 4, 0]} />
                   </BarChart>

@@ -29,7 +29,7 @@ export function buildCohort(seekers: Seeker[], opts: CohortOpts): CohortContact[
   let picked: Seeker[];
   if (opts.intent === "drive") {
     const set = new Set(opts.profileStatuses ?? []);
-    picked = set.size ? withPhone.filter((s) => set.has(s.status)) : withPhone;
+    picked = opts.profileStatuses === undefined ? withPhone : withPhone.filter((s) => set.has(s.status));
   } else {
     const band = opts.confidenceBand ?? "low";
     picked = withPhone.filter((s) => confidenceBandOf(mockConfidence(s)) === band);

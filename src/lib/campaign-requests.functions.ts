@@ -40,6 +40,12 @@ export const submitCampaignRequest = createServerFn({ method: "POST" })
   .inputValidator((data: { request: CampaignRequestInput }) => {
     const r = data?.request;
     if (!r || (r.program !== "kkb" && r.program !== "dkb")) throw new Error("Unknown program.");
+    if (r.schedule) {
+      const s = r.schedule;
+      if (!Array.isArray(s.days) || s.days.length === 0) throw new Error("Pick at least one day of the week.");
+      if (typeof s.start_time !== "string" || typeof s.end_time !== "string" || !s.start_time || !s.end_time || s.start_time >= s.end_time)
+        throw new Error("End time must be after start time.");
+    }
     if (!inRange(r.concurrency, 1, 20)) throw new Error("Concurrency must be between 1 and 20.");
     if (!inRange(r.max_retries, 0, 10)) throw new Error("Max retries must be between 0 and 10.");
     if (!inRange(r.retry_after_hrs, 0, 168)) throw new Error("Retry after must be between 0 and 168 hours.");

@@ -145,7 +145,7 @@ export function VerticalFunnel({
                         aria-label={`Review or copy call IDs for calls that reached ${s.label}`}
                         title={`${s.label} — review or copy call IDs`}
                         className={blockClass}
-                        style={{ width: `${width}%` }}
+                        style={{ width: `${width}%`, minWidth: "min(100%, 18.5rem)" }}
                       >
                         {blockInner}
                       </div>
@@ -162,7 +162,7 @@ export function VerticalFunnel({
                     </DropdownMenuContent>
                   </DropdownMenu>
                 ) : (
-                  <div className={blockClass} style={{ width: `${width}%` }}>
+                  <div className={blockClass} style={{ width: `${width}%`, minWidth: "min(100%, 18.5rem)" }}>
                     {blockInner}
                   </div>
                 )}

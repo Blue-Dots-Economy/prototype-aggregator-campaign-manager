@@ -6,7 +6,7 @@ export type LiveJobsResult =
   | { ok: false; error: string };
 
 // shortcut: public by owner decision — returns aggregate job counts only (no names, contacts or IDs).
-let cache: { at: number; promise: Promise<LiveJobsResult> } | null = null;
+let cache: { at: number; value: LiveJobsResult } | null = null;
 
 async function read(): Promise<LiveJobsResult> {
   const { countLiveJobs } = await import("./ecosystem.bluedot.server");
@@ -21,6 +21,8 @@ async function read(): Promise<LiveJobsResult> {
 
 export const getLiveJobCounts = createServerFn({ method: "POST" }).handler(async () => {
   const now = Date.now();
-  if (!cache || now - cache.at > 5000) cache = { at: now, promise: read() };
-  return cache.promise;
+  if (cache && now - cache.at <= 5000) return cache.value;
+  const value = await read();
+  cache = { at: Date.now(), value };
+  return value;
 });

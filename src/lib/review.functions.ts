@@ -364,13 +364,24 @@ async function loadCallDetail(data: { dataset: ReviewDataset; callId: string; ci
 
     // Fallback: heavy columns still only in the sheet (older calls / summary).
     const channel = ((row as Record<string, unknown> | null)?.channel as string | undefined) ?? "outbound";
-    try {
-      const { sheet_id, tab_name } = await resolveSheet(data.dataset, channel);
-      const detail = await getCallDetail(sheet_id, tab_name ?? undefined, data.callId);
-      if (detail) return detail;
-    } catch (e) {
-      console.error("[fetchCallDetail] sheet fallback failed:", e);
+    const sheetClient = await sb(data.dataset);
+    const { data: sheets, error: sheetError } = await sheetClient.from("sheet_connections")
+      .select("sheet_id, tab_name, channel").eq("program", data.dataset).eq("enabled", true)
+      .order("created_at", { ascending: true });
+    if (sheetError) throw new Error(`Could not read transcript sheet connections: ${sheetError.message}`);
+    const ordered = [...(sheets ?? [])].sort((a, b) =>
+      Number((b.channel ?? "outbound") === channel) - Number((a.channel ?? "outbound") === channel));
+    let readFailed = false;
+    for (const sheet of ordered) {
+      try {
+        const detail = await getCallDetail(sheet.sheet_id, sheet.tab_name ?? undefined, data.callId);
+        if (detail) return detail;
+      } catch (e) {
+        readFailed = true;
+        console.error("[fetchCallDetail] sheet fallback failed:", e);
+      }
     }
+    if (readFailed) throw new Error("Could not read one or more transcript sheets. Please retry.");
     return { call_transcript: transcript, final_summary: summary, call_recording_url: recording, effectiveTab: "supabase" };
   }
 }

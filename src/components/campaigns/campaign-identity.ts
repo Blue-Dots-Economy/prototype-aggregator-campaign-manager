@@ -21,5 +21,7 @@ export function findListedCampaign<T extends CampaignIdentity>(
   region?: string,
 ): T | undefined {
   const matches = sorted.filter((c) => c.campaignType === campaignType && (!date || c.campaignDate === date));
-  return (region ? matches.find((c) => c.region === region) : undefined) ?? matches[0];
+  const regional = region ? matches.filter((c) => c.region === region) : matches;
+  const candidates = regional.length ? regional : matches;
+  return (!date ? candidates.find((c) => c.campaignDate == null) : undefined) ?? candidates[0];
 }

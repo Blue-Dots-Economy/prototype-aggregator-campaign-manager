@@ -153,7 +153,7 @@ export function CampaignSuccessDkb({
       : `Below the ${regionLabel} average`;
   const c3Detail = c3Pass
     ? `Significant outcome (${newJobs.toLocaleString("en-IN")} new jobs + ${active.toLocaleString("en-IN")} ${explain ? "still hiring" : "refreshed"})`
-    : `Weak outcome (${newJobs.toLocaleString("en-IN")} new jobs + ${active.toLocaleString("en-IN")} ${explain ? "still hiring" : "refreshed"})`;
+    : `${outcomeTotal < 10 ? "Too few results" : `Below the ${regionLabel} outcome rate`} (${newJobs.toLocaleString("en-IN")} new jobs + ${active.toLocaleString("en-IN")} ${explain ? "still hiring" : "refreshed"})`;
 
   return (
     <div className={`rounded-lg border ${tone} p-5`}>

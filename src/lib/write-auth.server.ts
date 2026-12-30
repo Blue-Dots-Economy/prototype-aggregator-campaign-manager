@@ -37,7 +37,13 @@ export async function verifySessionIdentity(allowCoordinator = false): Promise<{
     const verified = email.trim().toLowerCase();
     await rememberForProjectChoice(verified);
     return { email: verified, source: token ? "bd_session" : "cm_tokens" };
-  } catch {
+  } catch (error) {
+    const code = (error as { code?: string } | null)?.code;
+    const message = error instanceof Error ? error.message : "";
+    // A failed network/key refresh is not proof that the credential expired.
+    if (error instanceof TypeError || code === "ERR_JWKS_TIMEOUT" || /fetch failed|network|refresh (?:5\d\d|429)|not set/i.test(message)) {
+      throw new Error("Unable to verify session right now.");
+    }
     throw new Error("Please sign in again");
   }
 }

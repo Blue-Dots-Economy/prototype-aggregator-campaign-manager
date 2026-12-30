@@ -154,11 +154,12 @@ export const revalidateConnections = createServerFn({ method: "POST" })
     const { requireAdmin } = await import("./write-auth.server");
     await requireAdmin();
     const sb = await getServerSupabase(data.program);
-    const { data: rows } = await sb
+    const { data: rows, error } = await sb
       .from("sheet_connections")
       .select("*")
       .eq("program", data.program)
       .eq("enabled", true);
+    if (error) throw new Error(error.message);
     const list = (rows ?? []) as SheetConnection[];
     if (list.length === 0 || !process.env.GOOGLE_SERVICE_ACCOUNT_JSON) {
       return { checked: 0 };

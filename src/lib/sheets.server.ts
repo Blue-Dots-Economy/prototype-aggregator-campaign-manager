@@ -347,7 +347,7 @@ async function readSheetForTab(
   const res = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
   if (!res.ok) {
     const text = await res.text();
-    if (res.status === 400 && GRID_LIMIT_RE.test(text)) {
+    if (res.status === 400 && startRow > 2 && GRID_LIMIT_RE.test(text)) {
       return { headers: keptHeaders, rows: [], rowCount: 0, effectiveTab: tab };
     }
     throw new Error(`Sheets read failed (${res.status}): ${text.slice(0, 300)}`);

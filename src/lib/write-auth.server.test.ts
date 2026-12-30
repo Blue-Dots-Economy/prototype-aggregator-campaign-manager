@@ -21,7 +21,7 @@ vi.mock("./db.server", () => ({
   }),
 }));
 
-import { requireLaunch, requireAdmin, requireSessionRead, requireWriteAccess } from "./write-auth.server";
+import { verifySessionEmail, requireLaunch, requireAdmin, requireSessionRead, requireWriteAccess } from "./write-auth.server";
 
 function credential(email = "person@example.com", coordinator = false) {
   mocks.cookie.mockImplementation((name: string) => {
@@ -158,5 +158,16 @@ describe("requireLaunch", () => {
     await expect(requireLaunch()).rejects.toThrow("Unauthorized");
     mocks.cookie.mockReturnValue(undefined);
     await expect(requireLaunch()).rejects.toThrow("Unauthorized");
+  });
+});
+
+describe("session verification network failures", () => {
+  it.each([new TypeError("fetch failed"), Object.assign(new Error("keys unavailable"), { code: "ERR_JWKS_TIMEOUT" }), new Error("refresh 503: service unavailable")])("does not call a transient failure session expiry", async (error) => {
+    mocks.verify.mockRejectedValueOnce(error);
+    await expect(verifySessionEmail()).rejects.toThrow("Unable to verify session right now.");
+  });
+  it("still rejects invalid credentials", async () => {
+    mocks.verify.mockRejectedValueOnce(new Error("bad token"));
+    await expect(verifySessionEmail()).rejects.toThrow("Please sign in again");
   });
 });

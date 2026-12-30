@@ -18,6 +18,15 @@ describe("campaign identity", () => {
     expect(findListedCampaign(list, "KKB_Day24", "2030-01-01")).toBeUndefined();
   });
 
+  it("prefers an undated run when the link has no date, within its region", () => {
+    const undated = c("KKB_Day24", null, "KA");
+    const rows = [...list, undated];
+    expect(findListedCampaign(rows, "KKB_Day24")).toBe(undated);
+    expect(findListedCampaign(rows, "KKB_Day24", undefined, "KA")).toBe(undated);
+    expect(findListedCampaign(rows, "KKB_Day24", "2026-12-10", "KA")).toBe(list[1]);
+    expect(findListedCampaign(rows, "KKB_Day24", undefined, "GZB")).toBe(list[0]);
+  });
+
   it("puts only a single region in the link", () => {
     expect(regionSearch("KA")).toBe("KA");
     expect(regionSearch(null)).toBeUndefined();

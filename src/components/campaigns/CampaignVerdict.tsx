@@ -125,6 +125,7 @@ export function CampaignVerdict({ campaign, region, filters, config: programConf
     channel,
   });
   const causes = useCampaignInsights(campaign, { state: region ?? "all", dateFrom, dateTo, channel });
+  const regionCauses = useCampaignInsights(campaign, { state: region ?? "all", dateFrom: null, dateTo: null, channel });
 
 
   const { worked, didnt, phaseShare, hiTop, sampleCalls } = useMemo(() => {
@@ -150,16 +151,20 @@ export function CampaignVerdict({ campaign, region, filters, config: programConf
     return {
       worked,
       didnt,
-      phaseShare: causes.data?.phaseShare ?? [],
+      phaseShare: causes.isPlaceholderData || regionCauses.isPlaceholderData ? [] : (causes.data?.phaseShare ?? []).flatMap((p) => {
+        const baseline = regionCauses.data?.phaseShare.find((r) => r.phaseKey === p.phaseKey);
+        return baseline ? [{ ...p, regionPct: baseline.regionPct }] : [];
+      }),
       hiTop: causes.data?.highIntentNonApply?.top ?? [],
       sampleCalls: causes.data?.sampleCalls ?? 0,
     };
-  }, [campaignAgg.data, regionAgg.data, causes.data]);
+  }, [campaignAgg.data, regionAgg.data, causes.data, regionCauses.data, causes.isPlaceholderData, regionCauses.isPlaceholderData]);
 
+  if (regionCauses.isError) return <ErrorState title="Campaign insights could not be loaded" message="The all-time drop baseline is unavailable." onRetry={() => void regionCauses.refetch()} />;
   if (causes.isError) return <ErrorState title="Campaign insights could not be loaded" message="Drop causes are unavailable, so this verdict is not shown as complete." onRetry={() => void causes.refetch()} />;
   if (campaignAgg.isError || campaignAgg.data?.error) return <ErrorState title="Campaign insights could not be loaded" message="This campaign's data is unavailable, so no verdict is shown." onRetry={() => void campaignAgg.refetch()} />;
   if (regionAgg.isError || regionAgg.data?.error) return <ErrorState title="Campaign insights could not be loaded" message="The baseline data is unavailable, so no verdict is shown." onRetry={() => void regionAgg.refetch()} />;
-  if (campaignAgg.isLoading || regionAgg.isLoading || causes.isLoading) return <Skeleton className="h-40 rounded-xl" />;
+  if (campaignAgg.isLoading || regionAgg.isLoading || causes.isLoading || regionCauses.isLoading) return <Skeleton className="h-40 rounded-xl" />;
   if (!campaignAgg.data || !regionAgg.data) return null;
 
   const worstPhaseGap = (): { label: string; camp: number; reg: number } | null => {
@@ -182,6 +187,7 @@ export function CampaignVerdict({ campaign, region, filters, config: programConf
   };
 
   const whyFor = (f: Finding, side: "worked" | "didnt"): string | null => {
+    if (f.spec.key === "pickup") return null;
     if (side === "didnt" && f.spec.useHighIntentCause && hiTop.length > 0) {
       const t = hiTop[0];
       return `${Math.round(t.pct)}% of high-intent ${explain ? "calls" : "seekers"} dropped at ${t.phase} on '${t.reason}'.`;
@@ -189,11 +195,11 @@ export function CampaignVerdict({ campaign, region, filters, config: programConf
     if (side === "didnt") {
       const p = worstPhaseGap();
       if (!p) return null;
-      return `${Math.round(p.camp)}% dropped at ${p.label} vs ${Math.round(p.reg)}% in ${scopeWord}.`;
+      return `${Math.round(p.camp)}% of answered calls without an application ended at ${p.label} vs usually ${Math.round(p.reg)}% in ${scopeWord} (all-time).`;
     }
     const p = bestPhaseGap();
     if (!p) return null;
-    return `only ${Math.round(p.camp)}% dropped at ${p.label} vs ${Math.round(p.reg)}% in ${scopeWord}.`;
+    return `only ${Math.round(p.camp)}% of answered calls without an application ended at ${p.label} vs usually ${Math.round(p.reg)}% in ${scopeWord} (all-time).`;
   };
 
   return (

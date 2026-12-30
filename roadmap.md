@@ -89,3 +89,8 @@
 - [x] D24–30: structured jobs, district picker, launch source/date, mobile link, nullable intent and outcome retry.
 - [x] Run regression tests, inspect compilation/build signals and verify affected UI. Item 27 already uses shared permission-filtered navigation, with no positional lookup. Live KA district data remains unavailable from its source; no out-of-scope source-routing change made.
 - [x] Commit the requested audit changes.
+
+## Current-copy bug verification (30 December)
+- [x] Check all 22 reports; skip removed code and preserve prohibited areas.
+- [x] Fix remaining launch, cache, transcript, number and display issues without database access.
+- [ ] Run isolated regression tests, typecheck, full suite and production build; verify layout without live reads.
