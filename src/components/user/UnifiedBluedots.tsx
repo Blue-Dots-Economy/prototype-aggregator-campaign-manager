@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { useLiveRollup } from "./live-rollup";
 import { fetchCoordinatorQrs, type ScopedSeekerRow, type QrRow } from "@/lib/scoped-seekers.functions";
 import { fetchDistrictExtras, type Metric } from "@/lib/district-extras.functions";
-import { upDistrictOf, UP_DISTRICT_NAMES, NO_QR, UNATTRIBUTED, sumArms, type ArmCounts, type QrFields } from "@/lib/district-extras.model";
+import { upDistrictOf, UP_DISTRICT_NAMES, NO_QR, UNATTRIBUTED, sumArms, type ArmCounts, type Coverage, type QrFields } from "@/lib/district-extras.model";
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
 import { DEFINE, Headline, NumButton, SectionError, Tip, TopJobsCard, ZonesCard, type OpenNumber } from "./BluedotsSections";
 import { NumberDrawer, type DrawerSpec } from "./BluedotsDrawer";
@@ -23,6 +23,14 @@ import { previousWindow, toCsv } from "./bluedots-metrics";
 import { instanceOf } from "@/lib/district-instance";
 import { fmtDay, fmtWindow } from "@/lib/district-dashboard.model";
 import { districtTree } from "./district-tree";
+
+/** One plain sentence on whether every record in the tables is counted somewhere on this page. */
+function coverageText(c: Coverage) {
+  const lost = [c.orphanPosts && `${fmt(c.orphanPosts)} job post${c.orphanPosts === 1 ? "" : "s"} whose creator isn't registered as an MSME`, c.orphanProfiles && `${fmt(c.orphanProfiles)} ${c.orphanProfiles === 1 ? "person" : "people"} with a profile who aren't registered as a job seeker`].filter(Boolean);
+  const moved = c.unlistedSeekers + c.unlistedMsmes ? ` ${fmt(c.unlistedSeekers)} job seekers and ${fmt(c.unlistedMsmes)} MSMEs name a coordinator that isn't in the list; they count under "No coordinator on record".` : "";
+  const undated = c.undated ? ` ${fmt(c.undated)} sign-ups have no date, so they count only in All time.` : "";
+  return (lost.length ? `Not counted anywhere: ${lost.join("; ")}.` : "Every job seeker, MSME and job post in the tables is counted.") + moved + undated;
+}
 
 type Status = ScopedSeekerRow["status"];
 const fmt = (n: number) => n.toLocaleString("en-IN");
@@ -404,7 +412,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     return area === "all" && !scopeIds && shows(none) ? [...rows, { id: NO_QR, name: "Not from a QR code", ids: [NO_QR], c: none }] : rows;
   })();
   // People and MSMEs with no coordinator organisation: in the "all" total, so they get their own row there.
-  const unlinked = extras && area === "all" && hasCounts(extras.arms[UNATTRIBUTED], view, windowed) ? { id: UNATTRIBUTED, name: "Not linked to an organisation", ids: [UNATTRIBUTED], c: extras.arms[UNATTRIBUTED] } : null;
+  const unlinked = extras && area === "all" && hasCounts(extras.arms[UNATTRIBUTED], view, windowed) ? { id: UNATTRIBUTED, name: "No coordinator on record", ids: [UNATTRIBUTED], c: extras.arms[UNATTRIBUTED] } : null;
   // Totals add up every arm in the chosen area, shown or not. The server already limits arms to the login's scope.
   const sumArea = (src?: { arms: Record<string, ArmCounts> }) => src ? (area === "all" ? sumArms(Object.values(src.arms)) : sumArms(areaCoords.map(c => src.arms[c.id]))) : undefined;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- sumArea reads area and areaCoords, both listed
@@ -551,11 +559,11 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
             </tbody>
           </table>
         </div>}
-      <p className="text-xs text-muted-foreground">{level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link${area === "all" && !scopeIds ? "; everyone else is under \"Not from a QR code\", so the counts add up to the Total" : ", so they can add up to less than the Total: the rest joined another way"}. Press QR to see, copy or download the code.` : "The counts in the rows add up to the Total; percentages are worked out per row. " + `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} to see what is under it. Click a number to see the records behind it.`}{instance === "UP" && area !== "all" && scopeKind === "district" && !scopeIds ? " People and MSMEs not linked to an organisation have no district, so they count only under All UP." : ""}</p>
+      <p className="text-xs text-muted-foreground">{level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link${area === "all" && !scopeIds ? "; everyone else is under \"Not from a QR code\", so the counts add up to the Total" : ", so they can add up to less than the Total: the rest joined another way"}. Press QR to see, copy or download the code.` : "The counts in the rows add up to the Total; percentages are worked out per row. " + `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} to see what is under it. Click a number to see the records behind it.`}{instance === "UP" && area !== "all" && scopeKind === "district" && !scopeIds ? " People and MSMEs with no coordinator on record have no district, so they count only under All UP." : ""}</p>
     </div>
 
     </>}
-    <p className="pt-2 text-xs text-muted-foreground">{readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST from the Blue Dots tables. ` : ""}{leave.big && extras?.bigLeftOut ? `${fmt(extras.bigLeftOut)} big employers left out. ` : ""}</p>
+    <p className="pt-2 text-xs text-muted-foreground">{readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST from the Blue Dots tables. ` : ""}{leave.big && extras?.bigLeftOut ? `${fmt(extras.bigLeftOut)} big employers left out. ` : ""}{extras?.coverage ? coverageText(extras.coverage) : ""}</p>
     <NumberDrawer spec={drawer} onClose={() => setDrawer(null)} instance={instance} scope={scope} leave={leave} names={drawerNames} areaLabel={scopeLabel} periodLabel={periodLabel} />
   </section></QrFieldsCtx.Provider></MoreCtx.Provider></FailedCtx.Provider></TooltipProvider>;
 }

@@ -311,3 +311,20 @@ export function qrFieldStats(users: ExtrasUser[], profiles: ExtrasProfile[], pos
   }
   return out;
 }
+
+/** What the full-district page could not place, so the page can say whether every record is counted.
+ *  unlisted*: sign-ups naming a coordinator id missing from the hierarchy (counted under "No coordinator on record").
+ *  orphan*: rows no number can count, because their owner is not a registered job seeker or MSME. undated: sign-ups with no readable date (All time only). */
+export type Coverage = { unlistedSeekers: number; unlistedMsmes: number; orphanPosts: number; orphanProfiles: number; undated: number };
+export function coverageOf(users: ExtrasUser[], providers: ExtrasProvider[], postings: { created_by: string }[], profiles: { created_by: string }[], knownArms: Set<string>): Coverage {
+  const unlisted = (id: string | null) => !!id && !knownArms.has(id);
+  const seekerIds = new Set(users.map(u => u.id)), msmeIds = new Set(providers.map(p => p.id));
+  const undated = (d: string | null | undefined) => !Number.isFinite(Date.parse(d ?? ""));
+  return {
+    unlistedSeekers: users.filter(u => unlisted(u.onboarded_by_org_id)).length,
+    unlistedMsmes: providers.filter(p => unlisted(p.onboarded_by_org_id)).length,
+    orphanPosts: postings.filter(j => !msmeIds.has(j.created_by)).length,
+    orphanProfiles: new Set(profiles.filter(p => !seekerIds.has(p.created_by)).map(p => p.created_by)).size,
+    undated: users.filter(u => undated(u.created_at)).length + providers.filter(p => undated(p.created_at)).length,
+  };
+}

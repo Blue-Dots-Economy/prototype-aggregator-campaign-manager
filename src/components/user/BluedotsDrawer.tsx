@@ -68,7 +68,7 @@ export function NumberDrawer({ spec, onClose, instance, scope, leave, names, are
             {split.length > 1 && <section>
               <h4 className="mb-1 text-sm font-semibold">By {spec.byQr ? "QR code" : "coordinator"}</h4>
               <table className="w-full text-sm"><tbody>
-                {splitShown.map(r => <tr key={r.key} className="border-t"><td className="py-1.5 pr-2 break-words">{names.get(r.key) ?? (r.key === "unattributed" ? "Not linked to an organisation" : r.key === "no-qr" ? "Not from a QR code" : `…${r.key.slice(-6)}`)}</td><td className="py-1.5 text-right tabular-nums">{fmt(r.n)}</td></tr>)}
+                {splitShown.map(r => <tr key={r.key} className="border-t"><td className="py-1.5 pr-2 break-words">{names.get(r.key) ?? (r.key === "unattributed" ? "No coordinator on record" : r.key === "no-qr" ? "Not from a QR code" : `…${r.key.slice(-6)}`)}</td><td className="py-1.5 text-right tabular-nums">{fmt(r.n)}</td></tr>)}
               </tbody></table>
               {!showAll && split.length > 25 && <button type="button" className="mt-1 min-h-11 text-xs text-primary md:min-h-0" onClick={() => setShowAll(true)}>{split.length - 25} more</button>}
               <p className={cn("mt-1 text-xs", spec.expected === undefined || spec.expected === sum ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>

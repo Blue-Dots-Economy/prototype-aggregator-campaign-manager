@@ -97,7 +97,7 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view, to
         {f.foot}
       </div></Fragment>)}
     </div>
-    {u && <p className="text-xs text-muted-foreground">Includes {fmt(view === "provider" ? u.employers.joined : u.seekers.signedUp)} {view === "provider" ? "MSMEs" : "people"} not linked to an organisation.</p>}
+    {u && <p className="text-xs text-muted-foreground">Includes {fmt(view === "provider" ? u.employers.joined : u.seekers.signedUp)} {view === "provider" ? "MSMEs" : "people"} with no coordinator on record.</p>}
   </div>;
 }
 

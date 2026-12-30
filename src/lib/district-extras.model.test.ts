@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { districtExtras, extrasTrend, isGzbPlace, NO_QR, qrFieldStats, sumArms, UNATTRIBUTED, upDistrictOf, UP_DISTRICT_NAMES } from "./district-extras.model";
+import { districtExtras, extrasTrend, isGzbPlace, NO_QR, qrFieldStats, sumArms, UNATTRIBUTED, upDistrictOf, UP_DISTRICT_NAMES, coverageOf } from "./district-extras.model";
 
 const NOW = Date.parse("2026-12-16T00:00:00Z");
 const u = (id: string, arm = "c1", created_at = "2026-12-01T00:00:00Z", via: string | null = "link") => ({ id, created_at, onboarded_by_org_id: arm, onboarded_via: via });
@@ -221,3 +221,19 @@ describe("upDistrictOf knows every UP district", () => {
   });
 });
 
+
+describe("coverageOf", () => {
+  it("reports unlisted coordinators, orphan rows and undated sign-ups", () => {
+    const users = [
+      { id: "u1", created_at: "2026-12-01T00:00:00Z", onboarded_by_org_id: "c1", onboarded_via: "link" },
+      { id: "u2", created_at: "2026-12-01T00:00:00Z", onboarded_by_org_id: "ghost", onboarded_via: "link" },
+      { id: "u3", created_at: "", onboarded_by_org_id: null, onboarded_via: null },
+    ];
+    const providers = [{ id: "p1", onboarded_by_org_id: "ghost", created_at: "2026-12-01T00:00:00Z" }];
+    const c = coverageOf(users, providers, [{ created_by: "p1" }, { created_by: "x" }, { created_by: "x" }], [{ created_by: "u1" }, { created_by: "y" }, { created_by: "y" }], new Set(["c1"]));
+    expect(c).toEqual({ unlistedSeekers: 1, unlistedMsmes: 1, orphanPosts: 2, orphanProfiles: 1, undated: 1 });
+  });
+  it("is all zero when everything is placed", () => {
+    expect(coverageOf([{ id: "u1", created_at: "2026-12-01T00:00:00Z", onboarded_by_org_id: null, onboarded_via: null }], [], [], [{ created_by: "u1" }], new Set())).toEqual({ unlistedSeekers: 0, unlistedMsmes: 0, orphanPosts: 0, orphanProfiles: 0, undated: 0 });
+  });
+});
