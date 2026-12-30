@@ -15,8 +15,8 @@ export function previousWindow(from: string | null, to: string | null, now: numb
 /** "+12 vs previous 15 days"; "No change …" at 0. */
 export function deltaText(cur: number, prev: number, days: number): string {
   const d = cur - prev;
-  const window = days === 1 ? "previous day" : `previous ${days} days`;
-  return d === 0 ? `No change vs ${window}` : `${d > 0 ? "+" : "−"}${Math.abs(d).toLocaleString("en-IN")} vs ${window}`;
+  const window = days === 1 ? "the day before" : `the ${days} days before`;
+  return d === 0 ? `Same as ${window}` : `${Math.abs(d).toLocaleString("en-IN")} ${d > 0 ? "more" : "fewer"} than ${window}`;
 }
 
 /** RFC 4180 CSV: fields with a comma, quote or line break are quoted, quotes doubled. Formula-leading text is prefixed with ' so spreadsheets do not run it. */

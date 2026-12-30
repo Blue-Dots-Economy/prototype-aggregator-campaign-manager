@@ -74,12 +74,12 @@ function providerVals(c?: ArmCounts, more = false): Val[] {
     ] satisfies Val[] : []),
     { label: "Vacancies", n: p?.periodOpenings, help: DEFINE.periodOpenings, metric: "vacancies", key: true },
     ...(more ? [
-      share("Has full location", `Share ${of} with a real location.`, p?.periodLocated, p?.periodLive, "of them have a real location (not the default one)", "live job posts created in the period"),
+      share("Has real location", `Share ${of} with a real location.`, p?.periodLocated, p?.periodLive, "of them have a real location (not the default one)", "live job posts created in the period"),
       share("Has job role", `Share ${of} with a job role.`, p?.periodRole, p?.periodLive, "of them name a job role", "live job posts created in the period"),
-      share("Has no. of vacancies", `Share ${of} saying how many people.`, p?.periodPositions, p?.periodLive, "of them say how many people they need", "live job posts created in the period"),
+      share("Says how many needed", `Share ${of} saying how many people they need.`, p?.periodPositions, p?.periodLive, "of them say how many people they need", "live job posts created in the period"),
       share("Has pay", `Share ${of} with pay.`, p?.periodPay, p?.periodLive, "of them give pay", "live job posts created in the period"),
     ] satisfies Val[] : []),
-    share("Has minimum schema", `Share ${of}: ${DEFINE.minSchema}`, p?.periodMin, p?.periodLive, "of them have all five: job role, company name, real location, number of openings and pay", "live job posts created in the period"),
+    share("Complete job post", `Share ${of}: ${DEFINE.minSchema}`, p?.periodMin, p?.periodLive, "of them have all five: job role, company name, real location, number of openings and pay", "live job posts created in the period"),
   ];
 }
 function seekerVals(c?: ArmCounts, more = false): Val[] {
@@ -88,7 +88,7 @@ function seekerVals(c?: ArmCounts, more = false): Val[] {
   return [
     ...(more ? [
       { label: "Job seekers joined", n: s?.signedUp, help: DEFINE.signedUp, metric: "seekers" },
-      { label: "Drafts", n: s && s.started - s.live, help: DEFINE.drafts, metric: "drafts" },
+      { label: "Not published", n: s && s.started - s.live, help: DEFINE.drafts, metric: "drafts" },
     ] satisfies Val[] : []),
     { label: "Live job seekers", n: s?.live, help: DEFINE.live, metric: "live", key: true },
     ...(more ? [
@@ -386,7 +386,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
         {picker && <>{scopeKind !== "district" && scopeName && <span className="text-sm font-medium">{scopeName}</span>}<FilterMenu label="Area" value={area} options={areaOptions} onValueChange={goArea} /><Tip text={DEFINE.area} /></>}
         <FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} size="lg" /><Tip text={DEFINE.period} />
         {filters.time === "custom" && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Input type="date" aria-label="From date" value={custom.from} max={custom.to || undefined} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} className="h-9 w-36 text-xs" />to<Input type="date" aria-label="To date" value={custom.to} min={custom.from || undefined} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} className="h-9 w-36 text-xs" /></span>}
-        {!roles && view === "seeker" && <FilterMenu label="Seeker source" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Self sign-up"]]} onValueChange={setSource} />}{!roles && view === "seeker" && <Tip text={DEFINE.source} />}
+        {!roles && view === "seeker" && <FilterMenu label="Joined through" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Signed up themselves"]]} onValueChange={setSource} />}{!roles && view === "seeker" && <Tip text={DEFINE.source} />}
         <span className="flex-1" />
         {activeCount > 0 && <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); }}><X className="mr-1 h-3 w-3" />Clear ({activeCount})</Button>}
       </div>
@@ -438,6 +438,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
             </tbody>
           </table>
         </div>}
+      <p className="text-xs text-muted-foreground">{level === "qr" ? "Press QR to see, copy or download a code." : `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} name to look inside it.`} Click any underlined number to see the people or jobs behind it.</p>
     </div>
 
     </>}

@@ -27,9 +27,9 @@ describe("previousWindow", () => {
 
 describe("deltaText", () => {
   it("signs the change and names the window", () => {
-    expect(deltaText(15, 3, 15)).toBe("+12 vs previous 15 days");
-    expect(deltaText(2, 1500, 1)).toBe("−1,498 vs previous day");
-    expect(deltaText(4, 4, 7)).toBe("No change vs previous 7 days");
+    expect(deltaText(15, 3, 15)).toBe("12 more than the 15 days before");
+    expect(deltaText(2, 1500, 1)).toBe("1,498 fewer than the day before");
+    expect(deltaText(4, 4, 7)).toBe("Same as the 7 days before");
   });
 });
 
