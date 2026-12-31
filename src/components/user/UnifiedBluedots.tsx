@@ -16,7 +16,7 @@ import { upDistrictOf, programmeDistrict, PROGRAMME_DISTRICTS, NO_QR, UNATTRIBUT
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
 import { DEFINE, Headline, NumButton, SectionError, Tip, TopJobsSection, type OpenNumber } from "./BluedotsSections";
 import { NumberDrawer, type DrawerSpec } from "./BluedotsDrawer";
-import { previousWindow, toCsv } from "./bluedots-metrics";
+import { previousWindow, reportRows, toCsv } from "./bluedots-metrics";
 import { instanceOf } from "@/lib/district-instance";
 import { fmtDay, fmtWindow } from "@/lib/district-dashboard.model";
 import { districtTree } from "./district-tree";
@@ -199,12 +199,11 @@ function ViewIcon({ view }: { view: View }) {
 const LEVEL_LABEL: Record<Level, string> = { district: "District", org: "Organisation", coord: "Coordinator", qr: "QR code" };
 const levelWord = (l: Level) => l === "qr" ? "QR code" : LEVEL_LABEL[l].toLowerCase();
 
-export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = false, scopeKind = "district", scopeName, stateMenu, onePage = false }: {
+export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = false, scopeKind = "district", scopeName, stateMenu }: {
   district: string; title?: string;
   /** UP JFC login: the server limits it to Ghaziabad + Noida coordinators. */ jfcArea?: boolean;
   scopeKind?: ScopeKind; /** Organisation or coordinator name for owner and coordinator logins. */ scopeName?: string;
   /** Admin's State picker, shown first in the toolbar. */ stateMenu?: ReactNode;
-  /** Samadhan: jobs, job seekers and top jobs on one page instead of three tabs. */ onePage?: boolean;
 }) {
   const instance = instanceOf(district) ?? "UP";
   const jfcUp = jfcArea && instance === "UP";
@@ -330,7 +329,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   // Top jobs follows the same District and drill-down picks as the cards: the whole page uses the counts' own list, a pick reads its coordinators.
   const topFn = useServerFn(fetchTopJobs);
   const topIds = pageIds ? [...pageIds].sort() : null;
-  const topQ = useQuery({ queryKey: ["top-jobs", instance, scope.from ?? "", scope.to ?? "", scope.source ?? "", topIds?.join(",") ?? ""], queryFn: () => topFn({ data: { instance, ...scope, ids: topIds! } }), enabled: !!topIds && namesReady && (roles || onePage), staleTime: 5 * 60_000, retry: 1 });
+  const topQ = useQuery({ queryKey: ["top-jobs", instance, scope.from ?? "", scope.to ?? "", scope.source ?? "", topIds?.join(",") ?? ""], queryFn: () => topFn({ data: { instance, ...scope, ids: topIds! } }), enabled: !!topIds && namesReady, staleTime: 5 * 60_000, retry: 1 });
   // Counts kept over from the previous filters are not this period's top jobs.
   const top = topIds ? topQ.data : extrasQ.isPlaceholderData ? undefined : extras;
   const openFor = (rowLabel: string, ids: string[] | null, byQr = false): OpenNumber => (metric, mTitle, expected) => setDrawer({ metric, title: mTitle, rowLabel, ids, byQr, expected });
@@ -371,10 +370,18 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   const emptyText = needle ? `Nothing matches “${find.trim()}”.` : `Nothing to show for ${scopeLabel} · ${periodLabel}.`;
   const activeCount = Number(!!needle) + Number(filters.time !== "last_15_days" && (filters.time !== "custom" || !!custom.from || !!custom.to)) + Number(source !== "all") + Number(area !== "all");
   const vals = view === "provider" ? providerVals : seekerVals;
-  const exportCsv = () => {
-    const head = [LEVEL_LABEL[level], ...vals(undefined, more).map(v => v.pct ? `${v.label} (%)` : v.label)];
-    const cells = (c?: ArmCounts) => vals(c, more).map(v => v.dash ? "" : v.n ?? "");
-    downloadCsv(`my-blue-dots-${view === "provider" ? "jobs" : "job-seekers"}-${scopeLabel}-${periodLabel}.csv`.replace(/[^a-z0-9.+-]+/gi, "-").toLowerCase(), toCsv([[`${title} · ${scopeLabel} · ${periodLabel}`], head, ["Total", ...cells(shownTotal)], ...entries.map(e => [e.a.name, ...cells(e.a.c)])]));
+  // One report for the whole page: both tables at the current level and Top jobs, with every filter on the page applied.
+  const SOURCE_LABEL: Record<typeof source, string> = { all: "All", voice: "Bot call", qr: "QR scan", bulk: "Bulk upload", self: "Signed up themselves" };
+  const topPeriodLabel = /^(Last|This|Today|Yesterday|All)\b/.test(periodLabel) ? periodLabel[0].toLowerCase() + periodLabel.slice(1) : periodLabel;
+  const reportReady = !!extras && !extrasQ.isPlaceholderData && !!top;
+  const exportReport = () => {
+    const table = (v: View) => {
+      const f = v === "provider" ? providerVals : seekerVals;
+      const cells = (c?: ArmCounts) => f(c, true).map(x => x.dash ? "" : x.n ?? "");
+      return { heading: `${VIEW_LABEL[v]} by ${levelWord(level)}`, rows: [[LEVEL_LABEL[level], ...f(undefined, true).map(x => x.pct ? `${x.label} (%)` : x.label)], ["Total", ...cells(shownTotal)], ...entries.map(e => [e.a.name, ...cells(e.a.c)])] };
+    };
+    const filtersUsed: [string, string][] = [["Area", scopeLabel], ["Period", periodLabel], ["Job seekers joined through", SOURCE_LABEL[source]], ...(needle ? [["Find", find.trim()] as [string, string]] : [])];
+    downloadCsv(`my-blue-dots-report-${scopeLabel}-${periodLabel}.csv`.replace(/[^a-z0-9.+-]+/gi, "-").toLowerCase(), toCsv(reportRows({ title, filters: filtersUsed, tables: [table("provider"), table("seeker")], top: [{ heading: `Top jobs: new in ${topPeriodLabel}`, rows: top?.topJobs?.period ?? [] }, { heading: "Top jobs: all open now", rows: top?.topJobs?.open ?? [] }] })));
   };
 
   const tableNote = live.isError || (!live.loading && !live.available)
@@ -386,7 +393,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   const topJobs = <TopJobsSection data={top?.topJobs} zones={top?.zones} zoneTop={top?.zoneTop} showZones={instance === "UP" && area === "Ghaziabad"} loading={topIds ? topQ.isPending : extrasQ.isPending || extrasQ.isPlaceholderData} error={topIds ? topQ.isError || namesFailed : extrasQ.isError} retry={namesFailed ? live.retry : topIds ? () => void topQ.refetch() : refreshAll} periodLabel={periodLabel} note={scopeLabel !== baseLabel || area !== "all" ? `Covers ${scopeLabel} only.` : undefined} />;
   const headline = (v: View) => <Headline view={v} today={P && (v === "provider"
         ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Vacancies open today" onOpen={openPage} className="font-medium text-foreground" compact /> vacancies open today<Tip text={DEFINE.openPostsToday} /></p>
-        : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.livePeople} metric="openProfiles" title="Live job seekers today" onOpen={openPage} className="font-medium text-foreground" compact /> live today<Tip text={DEFINE.openProfilesToday} /></p>)} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined} failed={(extrasQ.isError && !extras) || namesFailed} onOpen={openPage} stack={onePage} />;
+        : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.livePeople} metric="openProfiles" title="Live job seekers today" onOpen={openPage} className="font-medium text-foreground" compact /> live today<Tip text={DEFINE.openProfilesToday} /></p>)} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined} failed={(extrasQ.isError && !extras) || namesFailed} onOpen={openPage} />;
   return <TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError && !extras}><QrFieldsCtx.Provider value={extras?.qrFields}><section className="space-y-5">
     {/* Header: the page, what it shows, when it was read, and Refresh. */}
     <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
@@ -395,20 +402,21 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
         <p className="mt-0.5 truncate text-sm text-muted-foreground">{scopeLabel} · {periodLabel}</p>
       </div>
       {readTime(extras?.readAt) && <span className="text-xs text-muted-foreground">Updated {readTime(extras?.readAt)} IST</span>}
+      <Button variant="outline" size="sm" className={cn(sizeBtn, "border-primary text-primary")} onClick={exportReport} disabled={!reportReady} title="Both tables and Top jobs, with the filters below applied"><FileDown className="h-4 w-4 sm:mr-2" /><span className="sr-only sm:not-sr-only">Download report</span></Button>
       <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={refreshAll} disabled={extrasQ.isFetching}><RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", extrasQ.isFetching && "animate-spin motion-reduce:animate-none")} />Refresh</Button>
     </div>
 
     {/* Band: which side, which period, which area. Everything below follows it. */}
-    <div className={cn("space-y-2 border bg-muted/40 px-3 py-2.5", onePage ? "rounded-2xl" : "rounded-xl")}>
+    <div className={"space-y-2 rounded-2xl border bg-muted/40 px-3 py-2.5"}>
       <div className="flex flex-wrap items-center gap-2">
-        {!onePage && <div role="tablist" aria-label="What to show" className="inline-flex rounded-lg bg-muted p-0.5">
+        <div role="tablist" aria-label="What to show" className="inline-flex rounded-lg bg-muted p-0.5">
           {([["provider", "Jobs"], ["seeker", "Job seekers"], ["roles", "Top jobs"]] as const).map(([k, l]) => { const on = k === "roles" ? roles : !roles && view === k; return <button key={k} type="button" role="tab" aria-selected={on} onClick={() => { if (k === "roles") setRoles(true); else { setRoles(false); setView(k); } }} className={cn("min-h-11 rounded-md px-4 text-sm font-semibold md:min-h-9", on ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>{l}</button>; })}
-        </div>}
+        </div>
         {stateMenu}
         {picker && <>{scopeKind !== "district" && scopeName && <span className="text-sm font-medium">{scopeName}</span>}<FilterMenu label="Area" value={area} options={areaOptions} onValueChange={goArea} /><Tip text={DEFINE.area} /></>}
         <span className="inline-flex items-center gap-2"><FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} /><Tip text={DEFINE.period} /></span>
         {filters.time === "custom" && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Input type="date" aria-label="From date" value={custom.from} max={custom.to || undefined} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} className="h-9 w-36 text-xs" />to<Input type="date" aria-label="To date" value={custom.to} min={custom.from || undefined} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} className="h-9 w-36 text-xs" /></span>}
-        {(onePage || roles || view === "seeker") && <FilterMenu label="Joined through" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Signed up themselves"]]} onValueChange={setSource} />}{(onePage || roles || view === "seeker") && <Tip text={DEFINE.source} />}
+        <FilterMenu label="Joined through" value={source} options={Object.entries(SOURCE_LABEL) as [typeof source, string][]} onValueChange={setSource} /><Tip text={DEFINE.source} />
         <span className="flex-1" />
         {activeCount > 0 && <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); }}><X className="mr-1 h-3 w-3" />Clear ({activeCount})</Button>}
       </div>
@@ -423,22 +431,16 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     {extrasQ.isError && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{extras ? "Couldn't refresh; showing earlier numbers" : "Couldn't load the counts"}{extrasQ.error instanceof Error ? `: ${extrasQ.error.message}` : ""}. <button type="button" className="font-medium underline" onClick={refreshAll}>Try again</button></p>}
 
     {roles ? topJobs : <>
-    <div className={cn(extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
-      {onePage ? <div className="grid gap-4 xl:grid-cols-[3fr_2fr]">
-        {(["provider", "seeker"] as const).map(v => <section key={v} aria-label={VIEW_LABEL[v]} className={cn("grid min-w-0 grid-rows-[auto_1fr] gap-3", `bd-tone-${v}`)}><h2 className="flex items-center gap-2.5 text-lg font-semibold"><ViewIcon view={v} />{VIEW_LABEL[v]}</h2>{headline(v)}</section>)}
-      </div> : headline(view)}
+    <div className={cn(`bd-tone-${view}`, extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
+      {headline(view)}
     </div>
 
-    <div className={cn("space-y-3", onePage && `sm:rounded-2xl sm:border sm:bg-card sm:p-4 bd-tone-${view}`)}>
+    <div className={cn("space-y-3 sm:rounded-2xl sm:border sm:bg-card sm:p-4", `bd-tone-${view}`)}>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className={cn("mr-auto font-semibold", onePage ? "flex items-center gap-2.5 text-lg" : "text-base")}>{onePage && <span className="hidden sm:inline-flex"><ViewIcon view={view} /></span>}{VIEW_LABEL[view]} by {levelWord(level)}</h2>
+        <h2 className="mr-auto flex items-center gap-2.5 text-lg font-semibold"><span className="hidden sm:inline-flex"><ViewIcon view={view} /></span>{VIEW_LABEL[view]} by {levelWord(level)}</h2>
         <Button variant="link" size="sm" className={cn(sizeBtn, "px-1 text-xs")} aria-pressed={more} onClick={() => toggleMore(!more)}>{more ? "Show fewer details" : "Show more details"}</Button>
-        <Button variant="outline" size="sm" className={cn(sizeBtn, "border-primary text-primary")} onClick={exportCsv} disabled={!extras || extrasQ.isPlaceholderData || !entries.length}><FileDown className="h-4 w-4 sm:mr-2" /><span className="sr-only sm:not-sr-only">Download</span></Button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {onePage && <div role="group" aria-label="Table shows" className="inline-flex rounded-lg bg-muted p-0.5">
-          {(["provider", "seeker"] as const).map(v => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cn("min-h-11 rounded-md px-3 text-xs font-semibold md:min-h-8", view === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{VIEW_LABEL[v]}</button>)}
-        </div>}
         {allowed.length > 1 && <div role="group" aria-label="Break down by" className="inline-flex rounded-lg bg-muted p-0.5">
           {allowed.map(l => <button key={l} type="button" aria-pressed={level === l} onClick={() => setLevel(l)} className={cn("min-h-11 rounded-md px-3 text-xs font-semibold md:min-h-8", level === l ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{LEVEL_LABEL[l]}</button>)}
         </div>}
@@ -456,7 +458,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
               <tr className="border-t bg-muted/40 font-bold"><td className="sticky left-0 z-10 bg-muted px-3 py-2.5">Total</td>{vals(shownTotal, more).map(v => <Num key={v.label} v={v} onOpen={openPage} />)}{level === "qr" && <td />}</tr>
               {entries.map(e => <tr key={e.key} className="border-t hover:bg-muted/30">
                 <td className="sticky left-0 z-10 min-w-[7.5rem] bg-card px-3 py-2.5 md:min-w-[12rem]">{e.onDrill ? <button type="button" onClick={e.onDrill} className={cn("min-h-11 text-left font-semibold hover:underline md:min-h-0", keyN(e.a.c) ? "text-primary" : "text-muted-foreground")}>{e.a.name}</button> : <span className={cn("font-medium", !keyN(e.a.c) && "text-muted-foreground")}>{e.a.name}</span>}</td>
-                {vals(e.a.c, more).map(v => <Num key={v.label} v={v} onOpen={openFor(e.a.name, e.a.ids, level === "qr")} max={onePage ? keyMax : undefined} />)}
+                {vals(e.a.c, more).map(v => <Num key={v.label} v={v} onOpen={openFor(e.a.name, e.a.ids, level === "qr")} max={keyMax} />)}
                 {level === "qr" && <td className="px-3 py-1.5 text-right">{e.qrCoord && <QrButton instance={instance} coordId={e.qrCoord} linkId={e.key} title={e.a.name} />}</td>}
               </tr>)}
               {noEntries && <tr><td colSpan={vals(undefined, more).length + 1 + Number(level === "qr")} className="px-3 py-6 text-center text-muted-foreground">{emptyText}</td></tr>}
@@ -465,8 +467,6 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
         </div>}
       <p className="text-xs text-muted-foreground">{level === "qr" ? "Press QR to see, copy or download a code." : `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} name to look inside it.`} Click any underlined number to see the people or jobs behind it.</p>
     </div>
-    {/* Top jobs follows the same District and drill-down picks as the cards and table. */}
-    {onePage && topJobs}
     </>}
     {/* How to read the page and what it counts, out of the way until asked for. */}
     <details className="rounded-lg border bg-muted/30 px-3 text-xs leading-relaxed text-muted-foreground">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyArm, type ArmCounts } from "@/lib/district-extras.model";
-import { deltaText, previousWindow, toCsv } from "./bluedots-metrics";
+import { deltaText, previousWindow, reportRows, toCsv } from "./bluedots-metrics";
 
 const NOW = Date.parse("2026-12-29T06:30:00Z");
 const arm = (signedUp: number, live = 0, joined = 0): ArmCounts => { const a = emptyArm(); a.seekers.signedUp = signedUp; a.seekers.live = live; a.employers.joined = joined; return a; };
@@ -38,5 +38,24 @@ describe("toCsv", () => {
   it("quotes commas, quotes and line breaks and defuses formulas", () => {
     expect(toCsv([["Name", "Live"], ['Shakti, "North"', 4], ["=HYPERLINK()", 0], ["two\nlines", 1]]))
       .toBe('Name,Live\r\n"Shakti, ""North""",4\r\n\'=HYPERLINK(),0\r\n"two\nlines",1');
+  });
+});
+
+describe("reportRows", () => {
+  it("filters first, then each table and each top-jobs list, blank line between", () => {
+    const rows = reportRows({
+      title: "My Blue Dots",
+      filters: [["Area", "Ghaziabad"], ["Period", "Last 15 days"]],
+      tables: [{ heading: "Jobs by organisation", rows: [["Organisation", "Vacancies"], ["Total", 7]] }],
+      top: [{ heading: "Top jobs: new in last 15 days", rows: [{ role: "Tailor", vacancies: 40.4, seekers: 2.6, names: ["Tailor"] }] }],
+    });
+    expect(rows).toEqual([
+      ["My Blue Dots"], ["Area", "Ghaziabad"], ["Period", "Last 15 days"], [],
+      ["Jobs by organisation"], ["Organisation", "Vacancies"], ["Total", 7], [],
+      ["Top jobs: new in last 15 days"], ["Job", "Vacancies", "Job seekers who want it"], ["Tailor", 40, 3],
+    ]);
+  });
+  it("an empty top-jobs list says so", () => {
+    expect(reportRows({ title: "T", filters: [], tables: [], top: [{ heading: "Top jobs: all open now", rows: [] }] }).slice(-1)).toEqual([["None"]]);
   });
 });

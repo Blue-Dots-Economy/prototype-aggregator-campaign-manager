@@ -1,4 +1,4 @@
-// Samadhan sees jobs, job seekers and top jobs on one page; every other login keeps the three tabs.
+// Every login: three tabs (Jobs, Job seekers, Top jobs) under one filter band, and one Download report on top.
 import { writeFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
@@ -20,17 +20,16 @@ vi.mock("@tanstack/react-query", async (orig) => ({ ...(await orig<object>()), u
 import { UnifiedBluedots } from "./UnifiedBluedots";
 
 describe("My Blue Dots layout", () => {
-  it("one page: both sets of cards and top jobs, no tabs", () => {
-    const html = renderToString(<UnifiedBluedots district="Ghaziabad" onePage />);
-    if (process.env.SHOT) writeFileSync(process.env.SHOT, html);
-    for (const t of ["MSMEs joined", "Vacancies", "Job seekers joined", "Live job seekers", "Top jobs"]) expect(html).toContain(t);
-    expect(html).not.toContain('role="tablist"');
-    for (const c of ["bd-tone-provider", "bd-tone-seeker", "width:33.3"]) expect(html).toContain(c);
-  });
-  it("default: tabs, one side at a time", () => {
+  it("every login: Jobs, Job seekers and Top jobs tabs under one filter band, Download report on top", () => {
     const html = renderToString(<UnifiedBluedots district="Ghaziabad" />);
+    if (process.env.SHOT) writeFileSync(process.env.SHOT, html);
     expect(html).toContain('role="tablist"');
+    for (const t of [">Jobs<", ">Job seekers<", ">Top jobs<"]) expect(html).toContain(t);
+    expect(html.indexOf("Download report")).toBeGreaterThan(-1);
+    expect(html.indexOf("Download report")).toBeLessThan(html.indexOf('role="tablist"'));
+    expect(html).toContain("Joined through");
     expect(html).toContain("MSMEs joined");
     expect(html).not.toContain("Job seekers joined");
+    for (const c of ["bd-tone-provider", "width:33.3"]) expect(html).toContain(c);
   });
 });
