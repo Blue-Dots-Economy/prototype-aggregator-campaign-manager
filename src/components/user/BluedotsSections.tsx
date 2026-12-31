@@ -87,10 +87,10 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view, to
   ];
   const u = unlinked && (unlinked.seekers.signedUp || unlinked.employers.joined) ? unlinked : null;
   return <div className={stack ? "flex flex-col gap-2" : "space-y-2"}>
-    <div className={cn("flex items-stretch gap-1 sm:gap-2", stack && "flex-1 flex-col gap-2 sm:flex-row")}>
-      {cards.map((f, i) => <Fragment key={f.label}>{i > 0 && <ChevronRight aria-hidden className={cn("h-4 w-4 shrink-0 self-center text-muted-foreground/60", stack && "hidden sm:block")} />}<div className={cn("min-w-0 flex-1 rounded-xl border px-2.5 py-2 sm:px-4 sm:py-3", f.key ? "border-primary/30 bg-primary/5" : "bg-card")}>
+    <div className={cn("flex items-stretch gap-1 sm:gap-2", stack && "flex-1 flex-col !gap-0 divide-y overflow-hidden rounded-2xl border bg-card sm:flex-row sm:divide-x sm:divide-y-0")}>
+      {cards.map((f, i) => <Fragment key={f.label}>{i > 0 && !stack && <ChevronRight aria-hidden className="h-4 w-4 shrink-0 self-center text-muted-foreground/60" />}<div className={cn("min-w-0 flex-1", stack ? cn("px-4 py-4", f.key && "bg-primary/10") : cn("rounded-xl border px-2.5 py-2 sm:px-4 sm:py-3", f.key ? "border-primary/30 bg-primary/5" : "bg-card"))}>
         <div className="flex items-center gap-1 text-xs text-muted-foreground sm:gap-1.5 sm:text-sm">{f.label}<Tip text={f.help} /></div>
-        <div className={cn("mt-1 text-xl font-bold tabular-nums sm:text-3xl", f.key && "text-primary")}>{f.value === undefined ? (failed ? "—" : <Skeleton className="h-8 w-20" />) : <NumButton n={f.value} metric={f.metric} title={f.label} onOpen={onOpen} compact />}</div>
+        <div className={cn("mt-1 font-bold tabular-nums", stack ? "text-3xl tracking-tight" : cn("text-xl sm:text-3xl", f.key && "text-primary"))}>{f.value === undefined ? (failed ? "—" : <Skeleton className="h-8 w-20" />) : <NumButton n={f.value} metric={f.metric} title={f.label} onOpen={onOpen} compact />}</div>
         {f.value !== undefined && f.prev !== undefined && days ? <p className={cn("mt-0.5 text-[11px] text-muted-foreground tabular-nums", !stack && "hidden sm:block")} title={DEFINE.delta}>{deltaText(f.value, f.prev, days)}</p> : null}
         {f.foot}
       </div></Fragment>)}
@@ -120,19 +120,19 @@ function TopJobsCard({ data, zoneTop, zone, setZone, when, setWhen, loading, err
   const list = (key: "vacancies" | "seekers", head: string, unit: string) => {
     const top = rows.filter(r => r[key] > 0).sort((a, b) => b[key] - a[key] || a.role.localeCompare(b.role)).slice(0, 5);
     const max = top[0]?.[key] ?? 0;
-    return <div className="min-w-0">
-      <h3 className="mb-2 flex items-center gap-1 text-xs font-semibold text-muted-foreground">{head}<Tip text={key === "vacancies" ? DEFINE.needs : DEFINE.wants} /></h3>
-      {!top.length ? <p className="text-xs text-muted-foreground">None in this {when === "period" ? "period" : "view"}.</p> : <ol className="space-y-2">{top.map(r => <li key={r.role}>
+    return <div className={cn("min-w-0", key === "vacancies" ? "bd-tone-provider" : "bd-tone-seeker")}>
+      <h3 className="mb-3 flex items-center gap-1 text-xs font-semibold text-muted-foreground">{head}<Tip text={key === "vacancies" ? DEFINE.needs : DEFINE.wants} /></h3>
+      {!top.length ? <p className="text-xs text-muted-foreground">None in this {when === "period" ? "period" : "view"}.</p> : <ol className="space-y-3">{top.map(r => <li key={r.role}>
         <details className="group">
-          <summary className="flex cursor-pointer list-none items-baseline justify-between gap-2 text-sm"><span className="truncate">{r.role}</span><span className="shrink-0 tabular-nums text-muted-foreground">{fmt(Math.round(r[key]))} {unit}</span></summary>
-          <div className="mt-1 h-1.5 rounded-full bg-muted"><div className="h-1.5 rounded-full bg-primary" style={{ width: `${max ? Math.max(4, (r[key] / max) * 100) : 0}%` }} /></div>
+          <summary className="cursor-pointer list-none rounded [&::-webkit-details-marker]:hidden"><span className="flex items-baseline justify-between gap-2 text-sm"><span className="truncate font-medium">{r.role}</span><span className="shrink-0 tabular-nums text-muted-foreground"><span className="font-semibold text-foreground">{fmt(Math.round(r[key]))}</span> {unit}</span></span>
+          <div className="mt-1.5 h-1.5 rounded-full bg-muted"><div className="h-1.5 rounded-full bg-primary" style={{ width: `${max ? Math.max(4, (r[key] / max) * 100) : 0}%` }} /></div></summary>
           {r.names.length > 1 && <p className="mt-1 text-[11px] text-muted-foreground">Includes: {r.names.slice(0, 12).join(", ")}{r.names.length > 12 ? ` and ${r.names.length - 12} more` : ""}</p>}
         </details>
       </li>)}</ol>}
     </div>;
   };
-  return <SectionCard title="Top jobs" aside={<div role="group" aria-label="Which jobs" className="inline-flex rounded-md border p-0.5 text-xs">
-    {([["period", `New in ${/^(Last|This|Today|Yesterday|All)\b/.test(periodLabel) ? periodLabel[0].toLowerCase() + periodLabel.slice(1) : periodLabel}`], ["open", "All open now"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={when === k} onClick={() => setWhen(k)} className={cn("min-h-11 rounded px-2 md:min-h-7", when === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
+  return <SectionCard title="Top jobs" aside={<div role="group" aria-label="Which jobs" className="inline-flex rounded-lg bg-muted p-0.5 text-xs font-semibold">
+    {([["period", `New in ${/^(Last|This|Today|Yesterday|All)\b/.test(periodLabel) ? periodLabel[0].toLowerCase() + periodLabel.slice(1) : periodLabel}`], ["open", "All open now"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={when === k} onClick={() => setWhen(k)} className={cn("min-h-11 rounded-md px-3 md:min-h-8", when === k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
   </div>}>
     {chips.length > 0 && <div role="group" aria-label="Ghaziabad zone" className="flex flex-wrap gap-1.5 border-b px-4 py-2">
       {[[null, "All zones"] as const, ...chips.map(k => [k, k] as const)].map(([k, l]) => <button key={l} type="button" aria-pressed={picked === k} onClick={() => setZone(k)} className={cn("min-h-11 rounded-full border px-3 text-xs md:min-h-7", picked === k ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}

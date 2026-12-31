@@ -1,7 +1,7 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, X, Search, FileDown } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, X, Search, FileDown, Briefcase, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
@@ -38,9 +38,9 @@ type View = "seeker" | "provider";
 /** True once the counts read has failed: missing numbers then show "—" instead of loading forever. */
 const FailedCtx = createContext(false);
 /** "Show more details": quality % columns in the table, remembered in this browser. */
-function Num({ v, onOpen }: { v: Val; onOpen?: OpenNumber }) {
+function Num({ v, onOpen, max }: { v: Val; onOpen?: OpenNumber; /** Biggest row of the key column: draws the row's bar against it. */ max?: number }) {
   const failed = useContext(FailedCtx);
-  return <td className={cn(td, v.key && "bg-primary/5 font-semibold", v.n ? v.tone : "text-muted-foreground")}>{v.formula ? <Formula v={v} /> : v.n && v.metric && onOpen ? <NumButton n={v.n} metric={v.metric} title={v.label} onOpen={onOpen} /> : valText(v, failed)}</td>;
+  return <td className={cn(td, v.key && "bg-primary/5 font-semibold", v.n ? v.tone : "text-muted-foreground")}>{v.formula ? <Formula v={v} /> : v.n && v.metric && onOpen ? <NumButton n={v.n} metric={v.metric} title={v.label} onOpen={onOpen} /> : valText(v, failed)}{v.key && !!max && <div aria-hidden className="ml-auto mt-1.5 h-1 w-16 rounded-full bg-muted sm:w-24"><div className="h-1 rounded-full bg-primary" style={{ width: `${(v.n ?? 0) / max * 100}%` }} /></div>}</td>;
 }
 /** A % you can open: which two counts it divides, and what each one is. */
 function Formula({ v }: { v: Val }) {
@@ -192,6 +192,10 @@ function downloadCsv(name: string, csv: string) {
 /** Who the page is for. The server limits every count to that scope; this only picks labels and Group by choices. */
 type ScopeKind = "district" | "owner" | "coordinator";
 const VIEW_LABEL: Record<View, string> = { provider: "Jobs", seeker: "Job seekers" };
+function ViewIcon({ view }: { view: View }) {
+  const Icon = view === "provider" ? Briefcase : Users;
+  return <span aria-hidden className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary"><Icon className="h-4 w-4" /></span>;
+}
 const LEVEL_LABEL: Record<Level, string> = { district: "District", org: "Organisation", coord: "Coordinator", qr: "QR code" };
 const levelWord = (l: Level) => l === "qr" ? "QR code" : LEVEL_LABEL[l].toLowerCase();
 
@@ -371,6 +375,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     ? <SectionError text={live.error instanceof Error && live.error.message ? `Couldn't load organisation names: ${live.error.message}.` : "Couldn't load organisation names."} retry={live.retry} />
     : live.loading && !orgs.length ? <div className="space-y-2 p-4" aria-label="Loading breakdown"><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-4/5" /></div>
     : null;
+  const keyMax = Math.max(0, ...entries.map(e => keyN(e.a.c)));
   const sizeBtn = "h-11 md:h-9";
   const topJobs = <TopJobsSection data={top?.topJobs} zones={top?.zones} zoneTop={top?.zoneTop} showZones={instance === "UP" && area === "Ghaziabad"} loading={topIds ? topQ.isPending : extrasQ.isPending} error={topIds ? topQ.isError : extrasQ.isError} retry={topIds ? () => void topQ.refetch() : refreshAll} periodLabel={periodLabel} note={scopeLabel !== baseLabel || area !== "all" ? `Covers ${scopeLabel} only.` : undefined} />;
   const headline = (v: View) => <Headline view={v} today={P && (v === "provider"
@@ -388,7 +393,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     </div>
 
     {/* Band: which side, which period, which area. Everything below follows it. */}
-    <div className="space-y-2 rounded-xl border bg-muted/40 px-3 py-2.5">
+    <div className={cn("space-y-2 border bg-muted/40 px-3 py-2.5", onePage ? "rounded-2xl" : "rounded-xl")}>
       <div className="flex flex-wrap items-center gap-2">
         {!onePage && <div role="tablist" aria-label="What to show" className="inline-flex rounded-lg bg-muted p-0.5">
           {([["provider", "Jobs"], ["seeker", "Job seekers"], ["roles", "Top jobs"]] as const).map(([k, l]) => { const on = k === "roles" ? roles : !roles && view === k; return <button key={k} type="button" role="tab" aria-selected={on} onClick={() => { if (k === "roles") setRoles(true); else { setRoles(false); setView(k); } }} className={cn("min-h-11 rounded-md px-4 text-sm font-semibold md:min-h-9", on ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>{l}</button>; })}
@@ -414,13 +419,13 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     {roles ? topJobs : <>
     <div className={cn(extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
       {onePage ? <div className="grid gap-4 xl:grid-cols-[3fr_2fr]">
-        {(["provider", "seeker"] as const).map(v => <section key={v} aria-label={VIEW_LABEL[v]} className="grid min-w-0 grid-rows-[auto_1fr] gap-2"><h2 className="text-base font-semibold">{VIEW_LABEL[v]}</h2>{headline(v)}</section>)}
+        {(["provider", "seeker"] as const).map(v => <section key={v} aria-label={VIEW_LABEL[v]} className={cn("grid min-w-0 grid-rows-[auto_1fr] gap-3", `bd-tone-${v}`)}><h2 className="flex items-center gap-2.5 text-lg font-semibold"><ViewIcon view={v} />{VIEW_LABEL[v]}</h2>{headline(v)}</section>)}
       </div> : headline(view)}
     </div>
 
-    <div className="space-y-3">
+    <div className={cn("space-y-3", onePage && `sm:rounded-2xl sm:border sm:bg-card sm:p-4 bd-tone-${view}`)}>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto text-base font-semibold">{VIEW_LABEL[view]} by {levelWord(level)}</h2>
+        <h2 className={cn("mr-auto font-semibold", onePage ? "flex items-center gap-2.5 text-lg" : "text-base")}>{onePage && <span className="hidden sm:inline-flex"><ViewIcon view={view} /></span>}{VIEW_LABEL[view]} by {levelWord(level)}</h2>
         <Button variant="link" size="sm" className={cn(sizeBtn, "px-1 text-xs")} aria-pressed={more} onClick={() => toggleMore(!more)}>{more ? "Show fewer details" : "Show more details"}</Button>
         <Button variant="outline" size="sm" className={cn(sizeBtn, "border-primary text-primary")} onClick={exportCsv} disabled={!extras || extrasQ.isPlaceholderData || !entries.length}><FileDown className="h-4 w-4 sm:mr-2" /><span className="sr-only sm:not-sr-only">Download</span></Button>
       </div>
@@ -445,7 +450,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
               <tr className="border-t bg-muted/40 font-bold"><td className="sticky left-0 z-10 bg-muted px-3 py-2.5">Total</td>{vals(shownTotal, more).map(v => <Num key={v.label} v={v} onOpen={openPage} />)}{level === "qr" && <td />}</tr>
               {entries.map(e => <tr key={e.key} className="border-t hover:bg-muted/30">
                 <td className="sticky left-0 z-10 min-w-[7.5rem] bg-card px-3 py-2.5 md:min-w-[12rem]">{e.onDrill ? <button type="button" onClick={e.onDrill} className={cn("min-h-11 text-left font-semibold hover:underline md:min-h-0", keyN(e.a.c) ? "text-primary" : "text-muted-foreground")}>{e.a.name}</button> : <span className={cn("font-medium", !keyN(e.a.c) && "text-muted-foreground")}>{e.a.name}</span>}</td>
-                {vals(e.a.c, more).map(v => <Num key={v.label} v={v} onOpen={openFor(e.a.name, e.a.ids, level === "qr")} />)}
+                {vals(e.a.c, more).map(v => <Num key={v.label} v={v} onOpen={openFor(e.a.name, e.a.ids, level === "qr")} max={onePage ? keyMax : undefined} />)}
                 {level === "qr" && <td className="px-3 py-1.5 text-right">{e.qrCoord && <QrButton instance={instance} coordId={e.qrCoord} linkId={e.key} title={e.a.name} />}</td>}
               </tr>)}
               {noEntries && <tr><td colSpan={vals(undefined, more).length + 1 + Number(level === "qr")} className="px-3 py-6 text-center text-muted-foreground">{emptyText}</td></tr>}

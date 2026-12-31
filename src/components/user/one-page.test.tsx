@@ -12,7 +12,7 @@ const arm = (k: number) => {
   a.open.livePeople = 900 * k;
   return a;
 };
-const jobs = [{ role: "Tailor", vacancies: 40, seekers: 25, names: ["Tailor"] }];
+const jobs = [["Tailor", 40, 25], ["Machine operator", 31, 12], ["Helper", 22, 34], ["Packer", 9, 18]].map(([role, vacancies, seekers]) => ({ role, vacancies, seekers, names: [role] }));
 const extras = { arms: { c1: arm(3), c2: arm(1) }, qrArms: {}, qrs: [], qrFields: {}, coordDistricts: { c1: "Ghaziabad", c2: "Lucknow" }, readAt: 0, topJobs: { period: jobs, open: jobs } };
 vi.mock("./live-rollup", () => ({ useLiveRollup: () => ({ orgs: [{ id: "o1", name: "Org one", coordinators: [{ id: "c1", name: "Coord one" }] }, { id: "o2", name: "Org two", coordinators: [{ id: "c2", name: "Coord two" }] }], loading: false, available: true, isError: false, error: null, refresh: () => {}, retry: () => {} }) }));
 vi.mock("@tanstack/react-start", async (orig) => ({ ...(await orig<object>()), useServerFn: () => async () => ({}) }));
@@ -25,6 +25,7 @@ describe("My Blue Dots layout", () => {
     if (process.env.SHOT) writeFileSync(process.env.SHOT, html);
     for (const t of ["MSMEs joined", "Vacancies", "Job seekers joined", "Live job seekers", "Top jobs"]) expect(html).toContain(t);
     expect(html).not.toContain('role="tablist"');
+    for (const c of ["bd-tone-provider", "bd-tone-seeker", "width:33.3"]) expect(html).toContain(c);
   });
   it("default: tabs, one side at a time", () => {
     const html = renderToString(<UnifiedBluedots district="Ghaziabad" />);
