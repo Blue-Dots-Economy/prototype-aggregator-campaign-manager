@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 export type Theme = "light" | "dark" | "system";
 const KEY = "rozgar-theme";
 
-// Dark by default. Only the pilot login can pick another theme; AppShell locks every other login to dark.
+// Dark by default; every login can switch in the top bar. The sign-in page and ATLAS are locked to dark (setForcedDark).
 export function getStoredTheme(): Theme {
   if (typeof window === "undefined") return "dark";
   try {
@@ -13,7 +13,7 @@ export function getStoredTheme(): Theme {
   return "dark";
 }
 let forcedDark = false;
-// Locks the page to dark whatever the stored choice; the stored choice is kept for the pilot login.
+// Locks the page to dark whatever the stored choice; the stored choice is kept.
 export function setForcedDark(on: boolean): void {
   forcedDark = on;
   applyTheme(getStoredTheme());
@@ -21,8 +21,10 @@ export function setForcedDark(on: boolean): void {
 function systemPrefersDark(): boolean {
   return typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
+/** What the user picked, whether or not the page is locked to dark right now. */
+export const prefersDark = (theme: Theme): boolean => theme === "dark" || (theme === "system" && systemPrefersDark());
 export function resolveDark(theme: Theme): boolean {
-  return forcedDark || theme === "dark" || (theme === "system" && systemPrefersDark());
+  return forcedDark || prefersDark(theme);
 }
 export function applyTheme(theme: Theme): void {
   if (typeof document === "undefined") return;

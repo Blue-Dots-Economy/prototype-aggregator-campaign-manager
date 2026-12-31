@@ -4,7 +4,6 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { Button } from "@/components/ui/button";
 import { PilotLogo } from "./PilotLogo";
 import { PilotNavList } from "./PilotNavList";
-import { ThemeToggle } from "./ThemeToggle";
 
 export function PilotMobileNav() {
   const [open, setOpen] = useState(false);
@@ -23,7 +22,6 @@ export function PilotMobileNav() {
         <nav aria-label="Main" className="flex flex-1 flex-col overflow-y-auto px-3 pb-3">
           <PilotNavList onNavigate={() => setOpen(false)} />
         </nav>
-        <div className="border-t border-sidebar-border px-4 py-2 sm:hidden"><ThemeToggle /></div>
       </SheetContent>
     </Sheet>
   );

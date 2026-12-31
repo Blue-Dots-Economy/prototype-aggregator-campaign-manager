@@ -46,6 +46,10 @@ describe("shell", () => {
     expect(render("hhh", "hhh@example.org", "/user-level-analysis")).toContain("Select program");
     expect(render("hhh", "hhh@example.org", "/campaigns")).toContain("Campaign Overview");
   });
+  it("every login has the light and dark switch, except on ATLAS, which is always dark", () => {
+    for (const [role, email] of [["admin", "a@b.org"], ["samadhan", "samadhan@example.org"], ["user", "u@b.org"], ["admin", "gaurav.khandelwal@ekstepplus.org"]]) expect(render(role, email, "/user-level-analysis"), role).toContain('aria-label="Dark mode"');
+    expect(render("admin", "a@b.org", "/atlas")).not.toContain('aria-label="Dark mode"');
+  });
   it("JFC does not see launch links", () => {
     expect(render("jfc", "jfc@example.org", "/campaigns")).not.toContain('href="/launch"');
   });

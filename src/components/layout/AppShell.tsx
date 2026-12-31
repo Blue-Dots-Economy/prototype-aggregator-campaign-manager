@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import { setForcedDark, useTheme } from "@/lib/theme";
 import { useAuth } from "@/auth/context";
 import { isResultsPilot } from "@/auth/permissions";
@@ -14,7 +15,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const pilot = isResultsPilot(session?.email);
   const { setTheme } = useTheme();
-  // Every login is dark only, except the pilot, who gets the bluedotsdashboard palette with light and dark.
+  // ATLAS has its own dark palette, so the light choice waits outside it.
+  const darkOnly = useRouterState({ select: (s) => s.location.pathname.startsWith("/atlas") });
+  // Every login opens dark and can switch, except the pilot, who gets the bluedotsdashboard palette and opens light.
   useEffect(() => {
     document.documentElement.classList.toggle("bd-pilot", pilot);
     if (pilot) {
@@ -22,10 +25,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       try { stored = window.localStorage.getItem("rozgar-theme"); } catch { /* storage blocked */ }
       if (!stored) setTheme("light"); // bluedotsdashboard opens light
     }
-    setForcedDark(!pilot);
+    setForcedDark(darkOnly);
     // Leaving the shell (sign out) goes back to the dark default of the sign-in page and other logins.
     return () => { document.documentElement.classList.remove("bd-pilot"); setForcedDark(true); };
-  }, [pilot, setTheme]);
+  }, [pilot, darkOnly, setTheme]);
   if (pilot) {
     return (
       <div className="flex min-h-screen w-full bg-background">

@@ -12,7 +12,7 @@ export function PilotTopBar() {
       {/* Phones show where they are next to the menu; wide screens have the sidebar for that. */}
       <p className="min-w-0 flex-1 truncate text-sm font-medium lg:sr-only">{pilotTitleFor(pathname)}</p>
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
-        <span className="hidden sm:contents"><ThemeToggle /></span>
+        <ThemeToggle />
         <AccountMenu />
       </div>
     </header>

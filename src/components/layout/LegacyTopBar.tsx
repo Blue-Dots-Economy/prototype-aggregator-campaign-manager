@@ -7,6 +7,7 @@ import { canSyncSnapshot, isDistrictReadOnly, isResultsPilot } from "@/auth/perm
 import { Link, useRouterState } from "@tanstack/react-router";
 import { LegacyMobileNav as MobileNav } from "./LegacyMobileNav";
 import { AccountMenu } from "./AccountMenu";
+import { ThemeToggle } from "./pilot/ThemeToggle";
 import {
   useSyncProgram,
   useProgramSyncInfo,
@@ -88,6 +89,7 @@ export function LegacyTopBar() {
             </Button>}
           </>
         )}
+        {!pathname.startsWith("/atlas") && <ThemeToggle />}
         <AccountMenu />
       </div>
     </header>
