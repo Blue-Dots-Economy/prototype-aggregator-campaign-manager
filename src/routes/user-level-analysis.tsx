@@ -74,9 +74,9 @@ type AdminDistrict = (typeof ADMIN_DISTRICTS)[number];
 
 export const Route = createFileRoute("/user-level-analysis")({
   head: () => ({ meta: [
-    { title: "My Blue Dots | Blue Dots Dashboard" },
+    { title: "People & Jobs | Blue Dots Dashboard" },
     { name: "description", content: "Live Blue Dots organisation, coordinator unit, and participant lifecycle analysis." },
-    { property: "og:title", content: "My Blue Dots | Blue Dots Dashboard" },
+    { property: "og:title", content: "People & Jobs | Blue Dots Dashboard" },
     { property: "og:description", content: "Live organisation and coordinator unit rollups with participant lifecycle analysis." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
@@ -140,7 +140,7 @@ function UserLevelAnalysis() {
   // Only district-wide roles can read the live list; without a district the server refuses it.
   if (session && session.role !== "ecosystem" && !session.district) {
     return <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">
-      My Bluedots is not available for this sign-in yet: no district is linked to it. Ask an admin to set your district.
+      People & Jobs is not available for this sign-in yet: no district is linked to it. Ask an admin to set your district.
     </div>;
   }
   return <LiveBluedots />;
@@ -396,7 +396,7 @@ function LiveBluedots() {
   if (live.isPending || (live.isError && !live.data)) {
     return (
       <div className="space-y-6">
-        <h1 className="text-3xl font-bold tracking-tight">My Bluedots</h1>
+        <h1 className="text-3xl font-bold tracking-tight">People & Jobs</h1>
         <div role={live.isError ? "alert" : "status"} className="py-12 text-center text-muted-foreground">
           {live.isError ? (live.error instanceof Error && live.error.message ? live.error.message : "Live participant data could not be loaded.") : "Loading live participants…"}
           {live.isError && <Button variant="outline" className="ml-3" onClick={() => refetch()}>Retry</Button>}
@@ -411,7 +411,7 @@ function LiveBluedots() {
       {/* Header */}
       <div className="space-y-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">My Bluedots</h1>
+          <h1 className="text-3xl font-bold tracking-tight">People & Jobs</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Activity &amp; Status of the Bluedots
           </p>

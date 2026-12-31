@@ -282,7 +282,7 @@ export function CohortStep({
     setProfileStatuses(profileStatuses.includes(s) ? profileStatuses.filter((x) => x !== s) : [...profileStatuses, s]);
 
   return (
-    <Panel title="Step 3 · Create cohort" description="Build an audience from My Blue Dots">
+    <Panel title="Step 3 · Create cohort" description="Build an audience from People & Jobs">
       <div className="grid gap-3 sm:grid-cols-2 max-w-xl mb-5">
         {([
           { id: "drive", icon: Rocket, title: "Drive Applications", desc: "Call seekers to push them to apply." },
@@ -363,9 +363,9 @@ export function CohortStep({
 
       <div className="mt-5 flex items-baseline gap-2 border-t border-border pt-4">
         {loading ? (
-          <span className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading My Blue Dots…</span>
+          <span className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading People & Jobs…</span>
         ) : error ? (
-          <div role="alert" className="flex items-center gap-3 text-sm text-destructive"><span>My Blue Dots could not be loaded: {error}</span><Button size="sm" variant="outline" onClick={onRetry}>Retry</Button></div>
+          <div role="alert" className="flex items-center gap-3 text-sm text-destructive"><span>People & Jobs could not be loaded: {error}</span><Button size="sm" variant="outline" onClick={onRetry}>Retry</Button></div>
         ) : (
           <>
             <span className="text-2xl font-semibold tabular-nums">{count.toLocaleString("en-IN")}</span>

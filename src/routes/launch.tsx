@@ -192,7 +192,7 @@ function LaunchWizard() {
       setSeekersLoading(true);
       loadSeekersAsync()
         .then((r) => setSeekers(r.seekers))
-        .catch((error) => setSeekersError(error instanceof Error ? error.message : "My Blue Dots could not be loaded."))
+        .catch((error) => setSeekersError(error instanceof Error ? error.message : "People & Jobs could not be loaded."))
         .finally(() => setSeekersLoading(false));
     }
   }, [source, seekers, seekersLoading, seekersError]);
@@ -930,7 +930,7 @@ function LaunchWizard() {
             <Field label="Agent" value={agentName || agentId} mono />
             <Field label="Agent id" value={agentId} mono />
             <Field label="Batch name" value={batchName} />
-            <Field label="Audience" value={source === "cohort" ? "Cohort · My Blue Dots" : source === "pick" ? "Master record · Pick" : "Bulk upload"} />
+            <Field label="Audience" value={source === "cohort" ? "Cohort · People & Jobs" : source === "pick" ? "Master record · Pick" : "Bulk upload"} />
             {source === "cohort" ? (
               <>
                 <Field label="Cohort intent" value={cohortIntent === "drive" ? "Drive Applications" : "Fill Missing Information"} />

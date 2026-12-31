@@ -35,7 +35,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: "",
     items: [
-      { to: "/user-level-analysis", label: "My Bluedots", icon: Users },
+      { to: "/user-level-analysis", label: "People & Jobs", icon: Users },
       {
         to: "/",
         label: "Campaign Overview",
@@ -220,7 +220,7 @@ export function LegacySidebar() {
         {role !== "voicera" && <div
           role="group"
           aria-label="Select program"
-          title={programLocked ? "Program filter doesn't apply on My Bluedots" : undefined}
+          title={programLocked ? "Program filter doesn't apply on People & Jobs" : undefined}
           className="mt-5 inline-flex rounded-lg bg-sidebar-accent p-1 w-full"
         >
           {(["kkb", "dkb"] as const).map((id) => (

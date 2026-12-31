@@ -61,7 +61,7 @@ export async function issueBlueDotsSession(email: string) {
   const token = await new SignJWT({ email }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("12h").sign(signingKey());
   setCookie("bd_session", token, { httpOnly: true, secure: import.meta.env.PROD, sameSite: "lax", path: "/", maxAge: 43200 });
 }
-export const NO_MY_BLUEDOTS = "My Bluedots is not available for this sign-in yet";
+export const NO_MY_BLUEDOTS = "People & Jobs is not available for this sign-in yet";
 const COORDINATOR_ISSUER = "https://auth-bluedots.bluedotseconomy.org/auth/realms/bluedots";
 let coordinatorKeys: ReturnType<typeof createRemoteJWKSet> | undefined;
 /** Claims of a Keycloak coordinator login (cm_tokens), only after the issuer's signature is verified; null if absent or invalid. */

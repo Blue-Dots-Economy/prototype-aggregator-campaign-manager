@@ -240,7 +240,7 @@ function KpiRow({ now, prev, kkbDaily, deltaLabel, profiles }: { now: Partial<Re
         info={<>Different people who applied to at least one job on a job seeker (KKB) call. Counted in people, not calls.</>} />
       <KpiTile {...common} label="Joined Blue Dots" value={profilesReady ? fmtInt(profiles.t.joined) : "–"}
         footnote={profilesReady ? `${fmtInt(profiles.v.joined)} through a bot call` : profiles.failed ? "Could not load" : "Loading…"}
-        info={<>Job seekers who created a Blue Dots account in the selected dates, any channel. Same count as My Bluedots.</>} />
+        info={<>Job seekers who created a Blue Dots account in the selected dates, any channel. Same count as People & Jobs.</>} />
       <KpiTile {...common} label="Employers who posted jobs" value={fmtInt(num(d, "newJobsPosted"))} delta={pct(num(d, "newJobsPosted"), num(pd, "newJobsPosted"))}
         footnote={`${fmtInt(num(d, "newOpenings"))} openings, from employer (DKB) calls`}
         info={<>Different employers (phone numbers) who posted a new job on a job provider (DKB) call. Openings add up the vacancies on those posts.</>} />
@@ -526,13 +526,13 @@ type ProfilesRead = ReturnType<typeof useProfiles>;
 function Profiles({ p }: { p: ProfilesRead }) {
   const { loading, failed, t, v, where } = p;
   return (
-    <Section title="Blue Dotted profiles" info="Counts from the Blue Dots app, the same read as My Bluedots, for people who joined in the selected dates." description={`Job seekers who joined Blue Dots in this range, ${where}. Same counts as My Bluedots.`}>
+    <Section title="Blue Dotted profiles" info="Counts from the Blue Dots app, the same read as People & Jobs, for people who joined in the selected dates." description={`Job seekers who joined Blue Dots in this range, ${where}. Same counts as People & Jobs.`}>
       {failed ? <p className="text-sm text-muted-foreground">Profiles could not load: {(failed.error as Error | null)?.message ?? "unknown error"}</p> : loading ? <Skeleton className="h-24" /> : (
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-6">
           <Tile label="Joined Blue Dots" info="Job seekers who created a Blue Dots account in the selected dates, any channel." value={fmtInt(t.joined)} sub="Unique job seekers" />
           <Tile label="Joined through a bot call" info="Of those, people whose account was created through a voice bot call." value={fmtInt(v.joined)} sub={`${fmtPct(ratio(v.joined, t.joined))} of everyone who joined`} />
           <Tile label="Started a profile" info="People who started a profile (live or draft), from the ones who joined in these dates." value={fmtInt(t.profiles)} sub="Live or draft profile" />
-          <Tile label="Live job seekers" info="People from this group with a published profile employers can see. Someone with two profiles counts once. Same as Live job seekers on My Bluedots." value={fmtInt(t.live)} sub={`${fmtPct(ratio(t.live, t.joined))} of joined`} />
+          <Tile label="Live job seekers" info="People from this group with a published profile employers can see. Someone with two profiles counts once. Same as Live job seekers on People & Jobs." value={fmtInt(t.live)} sub={`${fmtPct(ratio(t.live, t.joined))} of joined`} />
           <Tile label="Profiles with a location" info="Live profiles where the person gave a real location instead of the default area. Counts profiles, so one person with two live profiles counts twice." value={fmtInt(t.withLocation)} sub={`${fmtPct(ratio(t.withLocation, t.liveCounted))} of live profiles`} />
           <Tile label="Applied in the app" info="People from this group who applied to a job inside the Blue Dots app, any time." value={fmtInt(t.appliedInApp)} sub="Of those who joined, applied on Blue Dots" />
         </div>

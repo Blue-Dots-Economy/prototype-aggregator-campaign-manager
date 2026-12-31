@@ -195,7 +195,7 @@ const VIEW_LABEL: Record<View, string> = { provider: "Jobs", seeker: "Job seeker
 const LEVEL_LABEL: Record<Level, string> = { district: "District", org: "Organisation", coord: "Coordinator", qr: "QR code" };
 const levelWord = (l: Level) => l === "qr" ? "QR code" : LEVEL_LABEL[l].toLowerCase();
 
-export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = false, scopeKind = "district", scopeName, stateMenu }: {
+export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = false, scopeKind = "district", scopeName, stateMenu }: {
   district: string; title?: string;
   /** UP JFC login: the server limits it to Ghaziabad + Noida coordinators. */ jfcArea?: boolean;
   scopeKind?: ScopeKind; /** Organisation or coordinator name for owner and coordinator logins. */ scopeName?: string;
@@ -377,7 +377,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
       return { heading: `${VIEW_LABEL[v]} by ${levelWord(level)}`, rows: [[LEVEL_LABEL[level], ...f(undefined, true).map(x => x.pct ? `${x.label} (%)` : x.label)], ["Total", ...cells(shownTotal)], ...entries.map(e => [e.a.name, ...cells(e.a.c)])] };
     };
     const filtersUsed: [string, string][] = [["Area", scopeLabel], ["Period", periodLabel], ["Job seekers joined through", SOURCE_LABEL[source]], ...(needle ? [["Find", find.trim()] as [string, string]] : [])];
-    downloadCsv(`my-blue-dots-report-${scopeLabel}-${periodLabel}.csv`.replace(/[^a-z0-9.+-]+/gi, "-").toLowerCase(), toCsv(reportRows({ title, filters: filtersUsed, tables: [table("provider"), table("seeker")], top: [{ heading: `Top jobs: new in ${topPeriodLabel}`, rows: top?.topJobs?.period ?? [] }, { heading: "Top jobs: all open now", rows: top?.topJobs?.open ?? [] }] })));
+    downloadCsv(`people-and-jobs-report-${scopeLabel}-${periodLabel}.csv`.replace(/[^a-z0-9.+-]+/gi, "-").toLowerCase(), toCsv(reportRows({ title, filters: filtersUsed, tables: [table("provider"), table("seeker")], top: [{ heading: `Top jobs: new in ${topPeriodLabel}`, rows: top?.topJobs?.period ?? [] }, { heading: "Top jobs: all open now", rows: top?.topJobs?.open ?? [] }] })));
   };
 
   const tableNote = live.isError || (!live.loading && !live.available)

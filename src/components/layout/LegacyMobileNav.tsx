@@ -42,7 +42,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: "",
     items: [
-      { to: "/user-level-analysis", label: "My Bluedots", icon: Users },
+      { to: "/user-level-analysis", label: "People & Jobs", icon: Users },
       {
         to: "/",
         label: "Campaign Overview",
