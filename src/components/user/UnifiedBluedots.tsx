@@ -108,7 +108,7 @@ function FilterMenu<T extends string>({ label, value, options, onValueChange, ac
   const lg = size === "lg";
   return <DropdownMenu>
     <DropdownMenuTrigger asChild>
-      <Button variant="outline" aria-label={`${label}: ${selected}`} className={cn("inline-flex h-auto items-center gap-1.5 rounded-lg border bg-muted/40 shadow-none", lg ? "gap-2 border-primary/40 bg-primary/10 px-3.5 py-2 text-base font-extrabold text-foreground" : "px-2.5 py-1.5 text-[13px]", !lg && active && "border-primary/30 bg-primary/10 text-foreground")}>
+      <Button variant="outline" aria-label={`${label}: ${selected}`} className={cn("inline-flex h-auto min-h-11 items-center gap-1.5 rounded-lg border bg-muted/40 shadow-none md:min-h-9", lg ? "gap-2 border-primary/40 bg-primary/10 px-3.5 py-2 text-base font-extrabold text-foreground" : "px-2.5 py-1.5 text-[13px]", !lg && active && "border-primary/30 bg-primary/10 text-foreground")}>
         {lg ? <CalendarDays className="h-4 w-4 text-primary" /> : <span className={cn("text-xs text-muted-foreground", active && "text-primary/80")}>{label}</span>}
         <span>{selected}</span><ChevronDown className={cn("opacity-60", lg ? "h-4 w-4" : "h-3 w-3")} />
       </Button>
@@ -395,9 +395,9 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
         </div>}
         {stateMenu}
         {picker && <>{scopeKind !== "district" && scopeName && <span className="text-sm font-medium">{scopeName}</span>}<FilterMenu label="Area" value={area} options={areaOptions} onValueChange={goArea} /><Tip text={DEFINE.area} /></>}
-        <span className="inline-flex items-center gap-2"><FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} size="lg" /><Tip text={DEFINE.period} /></span>
+        <span className="inline-flex items-center gap-2"><FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} /><Tip text={DEFINE.period} /></span>
         {filters.time === "custom" && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Input type="date" aria-label="From date" value={custom.from} max={custom.to || undefined} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} className="h-9 w-36 text-xs" />to<Input type="date" aria-label="To date" value={custom.to} min={custom.from || undefined} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} className="h-9 w-36 text-xs" /></span>}
-        {(onePage || roles || view === "seeker") && <FilterMenu label={onePage ? "Job seekers joined through" : "Joined through"} value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Signed up themselves"]]} onValueChange={setSource} />}{(onePage || roles || view === "seeker") && <Tip text={DEFINE.source} />}
+        {(onePage || roles || view === "seeker") && <FilterMenu label="Joined through" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Signed up themselves"]]} onValueChange={setSource} />}{(onePage || roles || view === "seeker") && <Tip text={DEFINE.source} />}
         <span className="flex-1" />
         {activeCount > 0 && <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); }}><X className="mr-1 h-3 w-3" />Clear ({activeCount})</Button>}
       </div>
@@ -422,7 +422,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto text-base font-semibold">{VIEW_LABEL[view]} by {levelWord(level)}</h2>
         <Button variant="link" size="sm" className={cn(sizeBtn, "px-1 text-xs")} aria-pressed={more} onClick={() => toggleMore(!more)}>{more ? "Show fewer details" : "Show more details"}</Button>
-        <Button variant="outline" size="sm" className={cn(sizeBtn, "border-primary text-primary")} onClick={exportCsv} disabled={!extras || extrasQ.isPlaceholderData || !entries.length}><FileDown className="mr-2 h-4 w-4" />Download</Button>
+        <Button variant="outline" size="sm" className={cn(sizeBtn, "border-primary text-primary")} onClick={exportCsv} disabled={!extras || extrasQ.isPlaceholderData || !entries.length}><FileDown className="h-4 w-4 sm:mr-2" /><span className="sr-only sm:not-sr-only">Download</span></Button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {onePage && <div role="group" aria-label="Table shows" className="inline-flex rounded-lg bg-muted p-0.5">

@@ -74,8 +74,8 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view, to
   const s = total?.seekers, e = total?.employers, p = total?.posts;
   const ps = prev?.seekers, pe = prev?.employers, pp = prev?.posts;
   // Red call lists: the people and MSMEs a coordinator should phone this week.
-  const call = (n: number, text: string, metric: "noLiveJob" | "noUsable") => n > 0 && <span className="mt-1 flex items-start gap-1">{onOpen
-    ? <button type="button" onClick={() => onOpen(metric, `${text[0].toUpperCase()}${text.slice(1)}`, n)} className="min-h-11 text-left text-[11px] font-semibold text-red-600 sm:text-xs underline-offset-4 hover:underline dark:text-red-400 md:min-h-0">{fmt(n)} {text} · Call list</button>
+  const call = (n: number, text: string, metric: "noLiveJob" | "noUsable") => n > 0 && <span className="mt-1 flex items-center gap-1">{onOpen
+    ? <button type="button" onClick={() => onOpen(metric, `${text[0].toUpperCase()}${text.slice(1)}`, n)} className="min-h-11 text-left text-[11px] font-semibold text-red-600 sm:text-xs underline-offset-4 hover:underline dark:text-red-400 md:min-h-0">{fmt(n)} {text} · <span className="whitespace-nowrap">Call list</span></button>
     : <span className="text-xs font-semibold text-red-600 dark:text-red-400">{fmt(n)} {text}</span>}<Tip text={DEFINE[metric]} /></span>;
   const cards: (Figure & { key?: boolean; foot?: ReactNode })[] = view === "provider" ? [
     { label: "MSMEs joined", help: DEFINE.joined, value: e?.joined, prev: pe?.joined, metric: "msmes", foot: e && call(e.joined - e.withLiveJob, "have no live job", "noLiveJob") },
@@ -132,7 +132,7 @@ function TopJobsCard({ data, zoneTop, zone, setZone, when, setWhen, loading, err
     </div>;
   };
   return <SectionCard title="Top jobs" aside={<div role="group" aria-label="Which jobs" className="inline-flex rounded-md border p-0.5 text-xs">
-    {([["period", `New in ${periodLabel}`], ["open", "All open now"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={when === k} onClick={() => setWhen(k)} className={cn("min-h-11 rounded px-2 md:min-h-7", when === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
+    {([["period", `New in ${/^(Last|This|Today|Yesterday|All)\b/.test(periodLabel) ? periodLabel[0].toLowerCase() + periodLabel.slice(1) : periodLabel}`], ["open", "All open now"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={when === k} onClick={() => setWhen(k)} className={cn("min-h-11 rounded px-2 md:min-h-7", when === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
   </div>}>
     {chips.length > 0 && <div role="group" aria-label="Ghaziabad zone" className="flex flex-wrap gap-1.5 border-b px-4 py-2">
       {[[null, "All zones"] as const, ...chips.map(k => [k, k] as const)].map(([k, l]) => <button key={l} type="button" aria-pressed={picked === k} onClick={() => setZone(k)} className={cn("min-h-11 rounded-full border px-3 text-xs md:min-h-7", picked === k ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
