@@ -86,9 +86,8 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view, to
     { label: "Live job seekers", help: DEFINE.live, value: s?.live, prev: ps?.live, metric: "live", foot: <>{s && <p className="mt-1 text-xs text-muted-foreground"><span className="font-medium text-foreground tabular-nums">{fmt(s.usable)}</span> with a usable <span className="whitespace-nowrap">profile{s.live ? <span title={`${fmt(s.usable)} ÷ ${fmt(s.live)} live job seekers`}> ({Math.round(s.usable / s.live * 100)}%)</span> : null} <Tip text={DEFINE.usable} /></span></p>}{today}</> },
   ];
   const u = unlinked && (view === "provider" ? unlinked.employers.joined : unlinked.seekers.signedUp) > 0 ? unlinked : null;
-  // Sits inside its own panel: a row of figures on tablets, a column when the three panels share a row.
-  return <div>
-    <div className="flex flex-col divide-y sm:flex-row sm:divide-x sm:divide-y-0 lg:flex-col lg:divide-x-0 lg:divide-y">
+  return <div className="space-y-2">
+    <div className="flex flex-col divide-y rounded-md border bg-card sm:flex-row sm:divide-x sm:divide-y-0">
       {cards.map(f => <div key={f.label} className="min-w-0 flex-1 px-4 py-3">
         <div className="flex items-center gap-1 text-xs text-muted-foreground sm:gap-1.5 sm:text-sm">{f.label}<Tip text={f.help} /></div>
         <div className="mt-1 text-2xl font-semibold tabular-nums">{f.value === undefined ? (failed ? "—" : <Skeleton className="h-8 w-20" />) : <NumButton n={f.value} metric={f.metric} title={f.label} onOpen={onOpen} compact />}</div>
@@ -96,7 +95,7 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view, to
         {f.foot}
       </div>)}
     </div>
-    {u && <p className="border-t px-4 py-2 text-xs text-muted-foreground">Includes {fmt(view === "provider" ? u.employers.joined : u.seekers.signedUp)} {view === "provider" ? "MSMEs" : "people"} with no coordinator on record.</p>}
+    {u && <p className="text-xs text-muted-foreground">Includes {fmt(view === "provider" ? u.employers.joined : u.seekers.signedUp)} {view === "provider" ? "MSMEs" : "people"} with no coordinator on record.</p>}
   </div>;
 }
 
@@ -110,7 +109,7 @@ export function TopJobsSection({ data, zones, zoneTop, showZones, loading, error
   const [when, setWhen] = useState<When>("period");
   const [zone, setZone] = useState<string | null>(null);
   const z = showZones ? zones?.[when] : undefined;
-  return <div className="grid gap-4">
+  return <div className={cn("grid gap-4", z && "lg:grid-cols-2")}>
     <TopJobsCard data={data} zoneTop={showZones ? zoneTop?.[when] : undefined} zone={zone} setZone={setZone} when={when} setWhen={setWhen} loading={loading} error={error} retry={retry} periodLabel={periodLabel} note={note} />
     {z && <ZonesCard zones={z} label={when === "period" ? `new in ${midPeriod(periodLabel)}` : "open today"} zone={zone} setZone={setZone} />}
   </div>;
@@ -139,8 +138,8 @@ function TopJobsCard({ data, zoneTop, zone, setZone, when, setWhen, loading, err
     {chips.length > 0 && <div role="group" aria-label="Ghaziabad zone" className="flex flex-wrap gap-1.5 border-b px-4 py-2">
       {[[null, "All zones"] as const, ...chips.map(k => [k, k] as const)].map(([k, l]) => <button key={l} type="button" aria-pressed={picked === k} onClick={() => setZone(k)} className={cn("min-h-11 rounded-md border px-3 text-xs md:min-h-7", picked === k ? "border-foreground/60 font-semibold text-foreground" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
     </div>}
-    {error && !data ? <SectionError text="Couldn't load top jobs." retry={retry} /> : loading && !data ? <div className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-1"><Skeleton className="h-32" /><Skeleton className="h-32" /></div>
-      : <div className="grid gap-6 p-4 sm:grid-cols-2 lg:grid-cols-1">{list("vacancies", "Employers need", "openings")}{list("seekers", "Job seekers want", "people")}</div>}
+    {error && !data ? <SectionError text="Couldn't load top jobs." retry={retry} /> : loading && !data ? <div className="grid gap-4 p-4 sm:grid-cols-2"><Skeleton className="h-32" /><Skeleton className="h-32" /></div>
+      : <div className="grid gap-6 p-4 sm:grid-cols-2">{list("vacancies", "Employers need", "openings")}{list("seekers", "Job seekers want", "people")}</div>}
     <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">Similar role names are merged; open a role to see the names it covers. A post naming several roles shares its openings between them.{picked ? ` Showing ${picked} only, placed by each profile's or post's own map point.` : note ? ` ${note}` : ""}</p>
   </SectionCard>;
 }
