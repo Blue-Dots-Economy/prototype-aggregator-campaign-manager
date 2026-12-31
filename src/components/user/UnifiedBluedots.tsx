@@ -344,18 +344,17 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const days = extras?.days ?? null;
   const windowed = !!scope.from || !!scope.to || !!scope.source;
   const inArea = (c: { id: string; name: string }, orgName: string) => inDistrict(c, orgName) || (!!placedArea && !!placedArea[c.id]);
-  // Rows with nothing on either side are left out here, and each side hides its own empty rows below; organisation rows add up all their coordinators.
+  // Every listed organisation and coordinator of the area, with or without counts; organisation rows add up all their coordinators.
   const liveOrgs = useMemo(() => {
     const sum = (ids: string[]) => extras ? sumArms(ids.map(id => extras.arms[id])) : undefined;
-    const shows = (c?: ArmCounts) => rowShows(c, "provider", windowed) || rowShows(c, "seeker", windowed);
     // A district shows only its own coordinators, so an organisation working in two districts splits between them.
     return live.orgs.map(o => {
       const mine = o.coordinators.filter(c => inArea(c, o.name));
       const ids = mine.map(c => c.id);
-      return { id: o.id, name: o.name, ids, c: sum(ids), coords: mine.map(c => ({ id: c.id, name: c.name, ids: [c.id], c: sum([c.id]) })).filter(c => shows(c.c)) };
+      return { id: o.id, name: o.name, ids, c: sum(ids), coords: mine.map(c => ({ id: c.id, name: c.name, ids: [c.id], c: sum([c.id]) })) };
     }).filter(o => o.coords.length > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- inArea reads area and coordDistricts, both listed
-  }, [live.orgs, extras, windowed, area, coordDistricts, placedArea]);
+  }, [live.orgs, extras, area, coordDistricts, placedArea]);
   // Remembered per district, so switching district never shows the previous one's organisations.
   const lastOrgs = useRef<{ instance: string; orgs: typeof liveOrgs }>({ instance, orgs: [] });
   useEffect(() => { if (liveOrgs.length) lastOrgs.current = { instance, orgs: liveOrgs }; }, [liveOrgs, instance]);
@@ -462,7 +461,8 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
       ? orgs.filter(o => !needle || hit(o.name) || o.coords.some(c => hit(c.name))).map(o => ({ key: o.id, a: o, onDrill: () => goOrg(o) }))
       : orgs.flatMap(o => o.coords.filter(c => !scopeIds || scopeIds.includes(c.id)).map(c => ({ key: c.id, a: { ...c, name: !org && scopeKind === "district" ? `${c.name} · ${o.name}` : c.name }, onDrill: () => goCoord(c) }))).filter(e => !needle || hit(e.a.name))
     // Biggest first, like Parth's; rows with nothing stay at the bottom, greyed.
-    ).filter(e => rowShows(e.a.c, v, windowed, level === "qr")).sort((x, y) => keyN(v, y.a.c) - keyN(v, x.a.c) || x.a.name.localeCompare(y.a.name));
+    // Every organisation shows, also with 0, and so does every coordinator of a picked one; the other lists leave empty rows out.
+    ).filter(e => level === "org" || (level === "coord" && !!org) || rowShows(e.a.c, v, windowed, level === "qr")).sort((x, y) => keyN(v, y.a.c) - keyN(v, x.a.c) || x.a.name.localeCompare(y.a.name));
     if (level !== "qr" && !scopeIds && unlinked && rowShows(unlinked.c, v, windowed, true) && (!needle || hit(unlinked.name))) list.push({ key: UNATTRIBUTED, a: unlinked });
     return list;
   };
