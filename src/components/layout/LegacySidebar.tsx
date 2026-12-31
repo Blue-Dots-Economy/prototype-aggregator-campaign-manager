@@ -217,7 +217,7 @@ export function LegacySidebar() {
           <div className="text-lg font-semibold tracking-tight">Dashboard</div>
         )}
 
-        {role !== "voicera" && <div
+        {role !== "voicera" && role !== "samadhan" && <div
           role="group"
           aria-label="Select program"
           title={programLocked ? "Program filter doesn't apply on People & Jobs" : undefined}

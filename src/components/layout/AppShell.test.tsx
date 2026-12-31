@@ -41,6 +41,9 @@ describe("shell", () => {
     expect(html).not.toContain("Campaign Overview");
     for (const l of ['href="/campaigns"', 'href="/review"']) expect(html, l).not.toContain(l);
     expect(html).toContain('href="/user-level-analysis"');
+    // One page that is not split by program, so no KKB / DKB buttons.
+    expect(html).not.toContain("Select program");
+    expect(render("hhh", "hhh@example.org", "/user-level-analysis")).toContain("Select program");
     expect(render("hhh", "hhh@example.org", "/campaigns")).toContain("Campaign Overview");
   });
   it("JFC does not see launch links", () => {

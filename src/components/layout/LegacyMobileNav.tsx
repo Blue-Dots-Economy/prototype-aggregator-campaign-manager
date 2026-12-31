@@ -227,7 +227,7 @@ export function LegacyMobileNav() {
         </SheetHeader>
 
         <div className="px-5 pb-4">
-          {session?.role !== "voicera" && <div
+          {role !== "voicera" && role !== "samadhan" && <div
             role="group"
             aria-label="Select program"
             className="inline-flex rounded-lg bg-muted p-1 w-full"
