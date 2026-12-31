@@ -1,4 +1,4 @@
-// Pure maths behind My Blue Dots: comparison window, "needs attention" lists and CSV export.
+// Pure maths behind My Blue Dots: comparison window and which rows show.
 import type { ArmCounts } from "@/lib/district-extras.model";
 type View = "provider" | "seeker";
 
@@ -19,16 +19,6 @@ export function deltaText(cur: number, prev: number, days: number): string {
   const d = cur - prev;
   const window = days === 1 ? "the day before" : `the ${days} days before`;
   return d === 0 ? `Same as ${window}` : `${Math.abs(d).toLocaleString("en-IN")} ${d > 0 ? "more" : "fewer"} than ${window}`;
-}
-
-/** RFC 4180 CSV: fields with a comma, quote or line break are quoted, quotes doubled. Formula-leading text is prefixed with ' so spreadsheets do not run it. */
-export function toCsv(rows: (string | number)[][]): string {
-  const cell = (v: string | number) => {
-    let s = String(v);
-    if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  return rows.map(r => r.map(cell).join(",")).join("\r\n");
 }
 
 /** Whether an arm has anything to count on one side of the page. */

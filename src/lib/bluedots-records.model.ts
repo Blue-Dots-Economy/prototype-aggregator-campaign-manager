@@ -1,8 +1,7 @@
 // My Blue Dots, second layer: the records behind each number, Top jobs and Ghaziabad zones.
 // Pure functions over the rows the extras read already holds; no names or mobiles of job seekers ever leave here.
-import { hasJobRole } from "./district-extras.model";
 import { placeFromPoint, roleGroup, splitOpenings, splitRoles, GZB, ZONES, ZONE_UNKNOWN, NEARBY } from "./district-dashboard.model";
-import { profileChecks, v2DateInScope } from "./bluedots-v2.model";
+import { hasJobRole, profileChecks, v2DateInScope } from "./bluedots-v2.model";
 import { sourceOf, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
 
 /** Feb 2026 import of old JobStack accounts. */
@@ -16,15 +15,15 @@ export function usableProfile(p: ExtrasProfile): boolean {
 }
 
 // ---------- Top jobs ----------
-export type RoleRow = { role: string; vacancies: number; seekers: number; names: string[] };
+export type RoleRow = { role: string; vacancies: number; /** MSMEs with an open post for the role. */ msmes: number; seekers: number; names: string[] };
 /** Employers' openings and job seekers' wanted roles, merged into role groups. A post naming several roles shares its openings equally. */
-export function topJobs(posts: { role?: string | null; positions: number | null }[], profiles: { created_by: string; role_wanted_raw: string | null }[]): RoleRow[] {
-  const rows = new Map<string, { vacancies: number; seekers: Set<string>; names: Set<string> }>();
-  const get = (g: string) => { let r = rows.get(g); if (!r) { r = { vacancies: 0, seekers: new Set(), names: new Set() }; rows.set(g, r); } return r; };
+export function topJobs(posts: { created_by: string; role?: string | null; positions: number | null }[], profiles: { created_by: string; role_wanted_raw: string | null }[]): RoleRow[] {
+  const rows = new Map<string, { vacancies: number; msmes: Set<string>; seekers: Set<string>; names: Set<string> }>();
+  const get = (g: string) => { let r = rows.get(g); if (!r) { r = { vacancies: 0, msmes: new Set(), seekers: new Set(), names: new Set() }; rows.set(g, r); } return r; };
   for (const j of posts) {
     const parts = splitRoles(j.role).map(raw => [raw, roleGroup(raw)] as const).filter((x): x is readonly [string, string] => !!x[1]);
     const shares = splitOpenings(Math.max(0, Number(j.positions ?? 0)), parts.length);
-    parts.forEach(([raw, g], i) => { const r = get(g); r.vacancies += shares[i]; r.names.add(raw.trim().toLowerCase()); });
+    parts.forEach(([raw, g], i) => { const r = get(g); r.vacancies += shares[i]; r.msmes.add(j.created_by); r.names.add(raw.trim().toLowerCase()); });
   }
   for (const p of profiles) for (const raw of splitRoles(p.role_wanted_raw)) {
     const g = roleGroup(raw);
@@ -33,7 +32,7 @@ export function topJobs(posts: { role?: string | null; positions: number | null 
     r.seekers.add(p.created_by);
     r.names.add(raw.trim().toLowerCase());
   }
-  return [...rows].map(([role, r]) => ({ role, vacancies: r.vacancies, seekers: r.seekers.size, names: [...r.names].sort() }));
+  return [...rows].map(([role, r]) => ({ role, vacancies: r.vacancies, msmes: r.msmes.size, seekers: r.seekers.size, names: [...r.names].sort() }));
 }
 
 // ---------- Ghaziabad zones ----------
@@ -117,7 +116,7 @@ export function recordsFor(metric: Metric, d: { users: ExtrasUser[]; profiles: P
         const arm = p ? armOf(p.onboarded_by_org_id) : null;
         if (arm === null || !p) continue;
         const pay = j.salary_min != null || j.salary_max != null ? [j.salary_min, j.salary_max].filter(v => v != null).map(v => Number(v).toLocaleString("en-IN")).join("–") : "";
-        const missing = [!hasJobRole(j.role) && "job role", j.is_default_geo !== false && "location", !(Number(j.positions ?? 0) > 0) && "number of vacancies", !pay && "pay", !j.employer?.trim() && "company name"].filter(Boolean).join(", ");
+        const missing = [!hasJobRole(j.role) && "job role", j.is_default_geo !== false && "location", !(Number(j.positions ?? 0) > 0) && "how many needed", !pay && "pay", !j.employer?.trim() && "company name"].filter(Boolean).join(", ");
         out.push({ id: j.item_id, arm, qr: p.onboarded_source_id ?? null, day: ist(j.created_at), cells: { MSME: j.employer?.trim() || "Name not given", "Job role": j.role?.trim() || "—", Vacancies: Math.max(0, Number(j.positions ?? 0)), Pay: pay || "—", Posted: ist(j.created_at) || "—", Missing: missing || "—", Listing: listingUrl(j.item_id) } });
       }
     }

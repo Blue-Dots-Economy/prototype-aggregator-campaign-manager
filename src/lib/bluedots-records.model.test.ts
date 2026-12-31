@@ -33,10 +33,11 @@ describe("job post Missing", () => {
 
 describe("topJobs", () => {
   it("shares a multi-role post's openings and counts each seeker once per role", () => {
-    const rows = topJobs([{ role: "Driver / Helper", positions: 5 }, { role: "driver", positions: 2 }], [{ created_by: "s1", role_wanted_raw: "Driver, delivery" }, { created_by: "s1", role_wanted_raw: "Driver" }]);
+    const rows = topJobs([{ created_by: "m1", role: "Driver / Helper", positions: 5 }, { created_by: "m2", role: "driver", positions: 2 }, { created_by: "m2", role: "Driver", positions: 0 }], [{ created_by: "s1", role_wanted_raw: "Driver, delivery" }, { created_by: "s1", role_wanted_raw: "Driver" }]);
     const driver = rows.find(r => r.role === "Driver")!;
     expect(driver.vacancies).toBe(5); // 3 of the shared 5 (first takes the remainder) + 2
     expect(driver.seekers).toBe(1);
+    expect(driver.msmes).toBe(2); // each MSME once, however many posts
     expect(rows.find(r => r.role === "Helper")!.vacancies).toBe(2);
   });
 });
@@ -118,7 +119,7 @@ describe("zoneTopJobs", () => {
     const profiles = [{ ...prof("a", "live", { role: "Driver" }), lat: 28.83, lng: 77.57 }, { ...prof("b", "live", { role: "Driver" }), lat: 28.75, lng: 77.29 }, { ...prof("c", "draft"), lat: 28.83, lng: 77.57 }];
     const posts = [{ ...post("p", 4, { role: "Driver" }), lat: 28.83, lng: 77.57 }, { ...post("q", 9, { role: "Driver", status: "draft" }), lat: 28.83, lng: 77.57 }];
     const t = zoneTopJobs(profiles, posts);
-    expect(t.Modinagar).toEqual([{ role: expect.any(String), vacancies: 4, seekers: 1, names: ["driver"] }]);
+    expect(t.Modinagar).toEqual([{ role: expect.any(String), vacancies: 4, msmes: 1, seekers: 1, names: ["driver"] }]);
     expect(t["Loni & Tronica City"].map(r => [r.vacancies, r.seekers])).toEqual([[0, 1]]);
     expect(t.Vijaynagar).toEqual([]);
   });

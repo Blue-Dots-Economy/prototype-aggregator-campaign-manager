@@ -31,7 +31,7 @@ function coverageText(c: Coverage) {
   const lost = [c.orphanPosts && `${fmt(c.orphanPosts)} job post${c.orphanPosts === 1 ? "" : "s"} whose creator isn't registered as an MSME`, c.orphanProfiles && `${fmt(c.orphanProfiles)} ${c.orphanProfiles === 1 ? "person" : "people"} with a profile who aren't registered as a job seeker`].filter(Boolean);
   const moved = c.unlistedSeekers + c.unlistedMsmes ? ` ${fmt(c.unlistedSeekers)} job seekers and ${fmt(c.unlistedMsmes)} MSMEs name a coordinator that isn't in the list; they count under "No coordinator on record".` : "";
   const undated = c.undated ? ` ${fmt(c.undated)} sign-ups have no date, so they count only in All time.` : "";
-  return (lost.length ? `Not counted anywhere: ${lost.join("; ")}.` : "Every job seeker, MSME and job post in the tables is counted.") + moved + undated + " Test accounts are left out.";
+  return (lost.length ? `Not counted anywhere: ${lost.join("; ")}.` : "Every job seeker, MSME and job post on Blue Dots is counted.") + moved + undated + " Test accounts are left out.";
 }
 
 const fmt = (n: number) => n.toLocaleString("en-IN");
@@ -40,7 +40,6 @@ type Agg = { id: string; name: string; ids: string[]; c?: ArmCounts };
 type View = "seeker" | "provider";
 /** True once the counts read has failed: missing numbers then show "—" instead of loading forever. */
 const FailedCtx = createContext(false);
-/** "Show more details": quality % columns in the table, remembered in this browser. */
 function Num({ v, onOpen }: { v: Val; onOpen?: OpenNumber }) {
   const failed = useContext(FailedCtx);
   return <td className={cn(td, v.key && "font-semibold", v.n ? v.tone : "text-muted-foreground")}>{v.formula ? <Formula v={v} /> : v.n && v.metric && onOpen ? <NumButton n={v.n} metric={v.metric} title={v.label} onOpen={onOpen} /> : valText(v, failed)}</td>;
@@ -62,7 +61,6 @@ type Val = { label: string; n?: number; tone?: string; help: string; pct?: boole
 const valText = (v: Val, failed: boolean) => v.dash ? "–" : v.n === undefined ? (failed ? "—" : "…") : v.pct ? `${v.n}%` : fmt(v.n);
 /** A quality share: red under 50%, "–" when there is nothing to divide by. Keeps its two counts so the cell can show the sum. */
 const share = (label: string, help: string, n: number | undefined, base: number | undefined, numText: string, baseText: string): Val => base === undefined || n === undefined ? { label, help, pct: true } : !base ? { label, help, dash: true } : { label, help, pct: true, n: Math.round(n / base * 100), tone: Math.round(n / base * 100) < 50 ? "text-red-600 dark:text-red-400" : undefined, formula: { num: n, base, numText, baseText } };
-/** Whether a flat row (QR or unlinked) has anything to show in this view and period. */
 // Parth's table: the key number (the same figure as the highlighted card), then the quality share that matters most.
 // "Show more details" adds the other counts in flow order (joined, then posts or profiles) and the rest of the shares.
 export function providerVals(c?: ArmCounts, more = false): Val[] {
@@ -209,21 +207,26 @@ function readSaved(key: string): Partial<Saved> {
   try { return cleanSaved(JSON.parse(window.sessionStorage.getItem(key) ?? "{}") as Partial<Saved>); } catch { return {}; }
 }
 // The page link carries the filters, so a copied link opens the same view. It wins over the tab's saved filters.
-type LinkFilters = Pick<Saved, "time" | "custom" | "source" | "area">;
+type LinkFilters = Pick<Saved, "time" | "custom" | "source" | "area"> & { /** The open tab; Jobs is the default. */ tab?: "seekers" | "top"; org?: string; coord?: string };
 export function filtersFromSearch(search: string): Partial<LinkFilters> {
   const q = new URLSearchParams(search);
   const time = q.get("period") as Saved["time"] | null;
   const custom = time === "custom" ? { from: q.get("from") ?? "", to: q.get("to") ?? "" } : undefined;
+  const id = (k: string) => { const v = q.get(k); return v && v.length <= 150 ? { [k]: v } : {}; };
+  const tab = q.get("show");
   const { view: _v, group: _g, ...rest } = cleanSaved({ time: time ?? undefined, custom, source: (q.get("joined") ?? undefined) as Saved["source"] | undefined, area: q.get("area") ?? undefined });
-  return rest;
+  return { ...rest, ...(tab === "seekers" || tab === "top" ? { tab } : {}), ...id("org"), ...id("coord") };
 }
 export function searchWithFilters(search: string, f: LinkFilters): string {
   const q = new URLSearchParams(search);
-  for (const k of ["period", "from", "to", "joined", "area"]) q.delete(k);
+  for (const k of ["period", "from", "to", "joined", "area", "show", "org", "coord"]) q.delete(k);
   if (f.time !== "last_15_days") q.set("period", f.time);
   if (f.time === "custom") { if (f.custom.from) q.set("from", f.custom.from); if (f.custom.to) q.set("to", f.custom.to); }
   if (f.source !== "all") q.set("joined", f.source);
   if (f.area !== "all") q.set("area", f.area);
+  if (f.tab) q.set("show", f.tab);
+  if (f.org) q.set("org", f.org);
+  if (f.coord) q.set("coord", f.coord);
   const out = q.toString();
   return out ? `?${out}` : "";
 }
@@ -244,12 +247,21 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const instance = instanceOf(district) ?? "UP";
   const jfcUp = jfcArea && instance === "UP";
   const storeKey = `bluedots_filters_${title}_${scopeKind}_${district}`;
-  const [saved] = useState(() => ({ ...readSaved(storeKey), ...(typeof window === "undefined" ? {} : filtersFromSearch(window.location.search)) }));
+  // A link with any filter is the whole view: what this tab saved earlier must not mix into it. Only Group by, which no link carries, stays.
+  const [{ saved, link }] = useState(() => {
+    const saved = readSaved(storeKey), link = typeof window === "undefined" ? {} : filtersFromSearch(window.location.search);
+    return { link, saved: Object.keys(link).length ? { group: saved.group, view: link.tab === "seekers" ? "seeker" as const : "provider" as const, ...link } : saved };
+  });
+  // Organisation and coordinator names only; every number comes from the one live read below.
+  const live = useLiveRollup(instance);
   // The user's own Group by pick; null = the default for the district filter.
   const [group, setGroup] = useState<Level | null>(saved.group ?? null);
   // Parth's drill-down: click a district, organisation or coordinator to see what is under it; the breadcrumbs go back up.
-  const [org, setOrg] = useState<{ id: string; name: string } | null>(null);
-  const [coord, setCoord] = useState<{ id: string; name: string } | null>(null);
+  // A pick from the link has only its id; the name comes with the loaded list.
+  const [orgPicked, setOrg] = useState<{ id: string; name: string } | null>(scopeKind === "district" && link.org ? { id: link.org, name: "…" } : null);
+  const [coordPicked, setCoord] = useState<{ id: string; name: string } | null>(link.coord ? { id: link.coord, name: "…" } : null);
+  const org = orgPicked && (live.orgs.find(o => o.id === orgPicked.id) ?? orgPicked);
+  const coord = coordPicked && (live.orgs.flatMap(o => o.coordinators).find(c => c.id === coordPicked.id) ?? coordPicked);
   const [filters, setFilters] = useState<Filters>({ time: saved.time ?? "last_15_days" });
   const [custom, setCustom] = useState(saved.custom ?? { from: "", to: "" });
   // A coordinator has one arm, so it has no district choice.
@@ -265,14 +277,13 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const setArea = (a: Area) => { setAreaState(a); setOrg(null); setCoord(null); };
   const setLevel = (l: Level) => setGroup(l);
   const [view, setView] = useState<View>(saved.view ?? "provider");
-  // Top jobs tab: not remembered, the page opens on Jobs or Job seekers.
-  const [roles, setRoles] = useState(false);
+  // Top jobs tab: kept in the link only, so the menu opens the page on Jobs or Job seekers.
+  const [roles, setRoles] = useState(link.tab === "top");
   const [source, setSource] = useState<Saved["source"]>(saved.source ?? "all");
-  // Off by default so the figures match what the page always showed; on, they drop big employers or the Feb 2026 JobStack load.
   useEffect(() => {
     try { window.sessionStorage.setItem(storeKey, JSON.stringify({ time: filters.time, custom, view, source, area, group } satisfies Saved)); } catch { /* ignore */ }
-    try { const { pathname, search, hash } = window.location; const next = searchWithFilters(search, { time: filters.time, custom, source, area }); if (next !== search) window.history.replaceState(window.history.state, "", pathname + next + hash); } catch { /* ignore */ }
-  }, [storeKey, filters.time, custom, view, source, area, group]);
+    try { const { pathname, search, hash } = window.location; const next = searchWithFilters(search, { time: filters.time, custom, source, area, tab: roles ? "top" : view === "seeker" ? "seekers" : undefined, org: orgPicked?.id, coord: coordPicked?.id }); if (next !== search) window.history.replaceState(window.history.state, "", pathname + next + hash); } catch { /* ignore */ }
+  }, [storeKey, filters.time, custom, view, source, area, group, roles, orgPicked?.id, coordPicked?.id]);
   const [more, setMore] = useState(false);
   useEffect(() => { try { setMore(window.localStorage.getItem("bluedots_more_details") === "1"); } catch { /* ignore */ } }, []);
   const toggleMore = (on: boolean) => { setMore(on); try { window.localStorage.setItem("bluedots_more_details", on ? "1" : "0"); } catch { /* ignore */ } };
@@ -282,8 +293,6 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   // Source narrows seekers only; MSME counts never depend on it.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- currentIstDate re-anchors open periods at IST midnight
   const scope = useMemo(() => ({ ...(filters.time === "custom" ? customRange(custom.from, custom.to) : timeRange(filters.time, Date.now())), source: source === "all" ? null : source }), [filters.time, custom, source, currentIstDate]);
-  // Organisation and coordinator names only; every number comes from the one live read below.
-  const live = useLiveRollup(instance);
   // Owner and coordinator logins often carry an id as their name: show the name from the loaded list.
   const mine = scopeKind === "owner" ? live.orgs : scopeKind === "coordinator" ? live.orgs.flatMap(o => o.coordinators) : [];
   const scopeName = (mine.length === 1 && mine[0].name) || (givenName && !looksLikeId(givenName) ? givenName : scopeKind === "owner" ? "Your organisation" : "Your QR codes");
@@ -340,7 +349,11 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   // A picked district needs every coordinator name; until then its totals are unknown, not 0.
   // Every page of names is in: a later page that failed leaves some coordinators out.
   const allNames = live.available && !live.isPending && !live.hasNextPage;
-  const namesReady = area === "all" || allNames;
+  // An organisation from the link needs its name row too: its coordinators are not known before that.
+  const namesReady = (area === "all" || allNames) && (!org || !!coord || live.orgs.some(o => o.id === org.id));
+  // A link to an organisation or coordinator this login or district does not have falls back to the whole page.
+  const badPick = allNames && !!extras && ((!!org && !live.orgs.some(o => o.id === org.id && o.coordinators.some(c => inArea(c, o.name)))) || (!!coord && !areaCoords.some(c => c.id === coord.id)));
+  useEffect(() => { if (badPick) { setOrg(null); setCoord(null); } }, [badPick]);
   const namesFailed = !namesReady && !live.loading;
   const sumArea = (src?: { arms: Record<string, ArmCounts> }) => src && namesReady ? (area === "all" ? sumArms(Object.values(src.arms)) : sumArms(areaCoords.map(c => src.arms[c.id]))) : undefined;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- sumArea reads area and areaCoords, both listed
@@ -357,7 +370,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const baseLabel = scopeKind === "district" ? areaLabel : [scopeName, area !== "all" ? areaLabel : null].filter(Boolean).join(" · ");
   const scopeLabel = [baseLabel, org?.name, coord?.name].filter(Boolean).join(" · ");
   // Cards, Open today and the Total row follow the drill-down, like Parth's.
-  const scopeSum = (src?: { arms: Record<string, ArmCounts> }) => src && scopeIds ? sumArms(scopeIds.map(id => src.arms[id])) : undefined;
+  const scopeSum = (src?: { arms: Record<string, ArmCounts> }) => src && scopeIds && namesReady ? sumArms(scopeIds.map(id => src.arms[id])) : undefined;
   const shownTotal = scopeIds ? scopeSum(extras) : total;
   const shownPrev = scopeIds ? scopeSum(prev) : prevTotal;
   const P = shownTotal?.posts;
@@ -538,8 +551,8 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
     <details className="border-t text-xs leading-relaxed text-muted-foreground">
       <summary className="flex min-h-11 cursor-pointer items-center font-medium text-foreground md:min-h-9">About these numbers</summary>
       <div className="space-y-2 pb-3">
-        {!roles && <p>{level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link. ${DEFINE.noQr} Press QR to see, copy or download the code.` : "The counts in the rows add up to the Total; percentages are worked out per row. " + `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} to see what is under it. Click a number to see the records behind it.`}{instance === "UP" && area !== "all" && scopeKind === "district" && !scopeIds ? " People and MSMEs with no coordinator on record have no district, so they count only under All UP." : ""}</p>}
-        <p>{readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST from the Blue Dots tables. ` : ""}{extras?.coverage ? coverageText(extras.coverage) : ""}</p>
+        {!roles && <p>{level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link. ${DEFINE.noQr} Press QR to see, copy or download the code.` : "The counts in the rows add up to the Total; percentages are worked out per row. " + `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} to see what is under it. Click a number to see the records behind it.`}{instance === "UP" && area !== "all" && scopeKind === "district" && !jfcUp && !scopeIds ? " People and MSMEs with no coordinator on record have no district, so they count only under All UP." : ""}</p>}
+        <p>{readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST from Blue Dots. ` : ""}{extras?.coverage ? coverageText(extras.coverage) : ""}</p>
       </div>
     </details>
     <NumberDrawer spec={drawer} onClose={() => setDrawer(null)} instance={instance} scope={scope} names={drawerNames} areaLabel={scopeLabel} periodLabel={periodLabel} sourceLabel={source === "all" ? undefined : SOURCE_LABEL[source]} readAt={extras?.readAt} />

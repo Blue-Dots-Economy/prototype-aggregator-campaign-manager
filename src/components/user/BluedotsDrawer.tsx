@@ -1,4 +1,4 @@
-// "What this number is made of": the records behind any number on My Blue Dots, split one level down, with a CSV download.
+// "What this number is made of": the records behind any number on My Blue Dots, split one level down, with an Excel download.
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -8,7 +8,9 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { fetchNumberRecords, type Metric } from "@/lib/district-extras.functions";
 import { KIND } from "@/lib/bluedots-records.model";
 import { cn } from "@/lib/utils";
-import { toCsv } from "./bluedots-metrics";
+import { saveXlsx } from "@/lib/xlsx";
+import { toast } from "sonner";
+import { recordsSheet } from "./bluedots-report";
 
 const fmt = (n: number) => n.toLocaleString("en-IN");
 export type DrawerSpec = {
@@ -52,11 +54,8 @@ export function NumberDrawer({ spec, onClose, instance, scope, names, areaLabel,
   const sum = split.reduce((s, r) => s + r.n, 0);
   const download = () => {
     if (!d || !spec) return;
-    const csv = toCsv([[`${spec.title} · ${scopeText}`], cols, ...d.rows.map(r => cols.map(c => r.cells[c] ?? ""))]);
-    const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url; a.download = `blue-dots-${spec.title}-${spec.rowLabel}-${open ? "open-today" : periodLabel}.csv`.replace(/[^a-z0-9.+-]+/gi, "-").toLowerCase();
-    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    const name = `${spec.title}, ${spec.rowLabel}, ${open ? "open today" : periodLabel}.xlsx`.replace(/[\\/:*?"<>|·]+/g, " ").replace(/\s+/g, " ");
+    saveXlsx(recordsSheet(spec.title, scopeText, cols, d.rows.map(r => r.cells)), name).catch(e => { console.error("list download failed", e); toast.error("The list could not be made. Try again."); });
   };
   return <Sheet open={!!spec} onOpenChange={o => { if (!o) { onClose(); setShowAll(false); } }}>
     <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">

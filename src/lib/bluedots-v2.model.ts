@@ -51,9 +51,10 @@ export function v2TimeRange(key: V2Period, now: number): { from: string | null; 
 export const emptyV2Fields = (): V2Fields => ({ total: 0, role: 0, location: 0, experience: 0, age: 0, education: 0 });
 const emptyMode = (): V2Mode => ({ stats: { dots: 0, new7d: 0, active: 0, atRisk: 0, inactive: 0, strong: 0, moderate: 0, weak: 0, applied: 0 }, fields: emptyV2Fields() });
 export const emptyV2Modes = (): V2Modes => ({ live: emptyMode(), combined: emptyMode() });
+/** A job role that says something: "NA", "Any", "None" or only signs is not one. The same rule for posts and profiles. */
+export const hasJobRole = (role: string | null | undefined) => { const r = (role ?? '').trim(); return /\p{L}/u.test(r) && !/^(n[\s./]*a\.?|any|none)$/i.test(r); };
 export function profileChecks(p: Omit<V2Profile, 'item_id' | 'created_at'>) {
-  const role = (p.role_wanted_raw ?? '').trim();
-  return { role: !!role && role.toLowerCase() !== 'any', location: p.is_default_geo === false, experience: !!(p.work_experience ?? '').trim(), age: !!(p.age_masked ?? '').trim(), education: !!(p.education_category ?? '').trim() };
+  return { role: hasJobRole(p.role_wanted_raw), location: p.is_default_geo === false, experience: !!(p.work_experience ?? '').trim(), age: !!(p.age_masked ?? '').trim(), education: !!(p.education_category ?? '').trim() };
 }
 export function addV2Profile(f: V2Fields, p: Omit<V2Profile, 'item_id' | 'created_at'>) {
   f.total++;

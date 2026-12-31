@@ -53,6 +53,18 @@ function inShort(side: ReportSide, days: number | null): string {
 }
 const byVacancies = (rows: RoleRow[]) => [...rows].sort((a, b) => b.vacancies - a.vacancies || b.seekers - a.seekers || a.role.localeCompare(b.role));
 
+/** The records behind one number as a one-sheet Excel file. */
+export function recordsSheet(title: string, subtitle: string, columns: string[], records: Record<string, string | number>[]): XSheet[] {
+  return [{
+    // Excel allows 31 characters and none of []:*?/\ in a sheet name.
+    name: title.replace(/[[\]:*?/\\]/g, " ").slice(0, 31), cols: columns.map((c) => (c === "Listing" ? 60 : c === "Missing" ? 34 : 24)), landscape: true, headerRow: 4,
+    filter: `A4:${colName(columns.length - 1)}${4 + records.length}`,
+    rows: [{ cells: [{ v: title, s: "title" }], height: 30 }, { cells: [{ v: subtitle, s: "subtitle" }] }, { cells: [] },
+      { cells: columns.map((c): XCell => ({ v: c, s: typeof records[0]?.[c] === "number" ? "headNum" : "head" })), height: 22 },
+      ...records.map((r) => ({ cells: columns.map((c): XCell => ({ v: r[c] ?? "", s: typeof r[c] === "number" ? "int" : "cell" })) }))],
+  }];
+}
+
 export function buildReport(r: ReportInput): XSheet[] {
   const subtitle = `${r.scope} · ${r.period}`;
 
@@ -105,21 +117,21 @@ export function buildReport(r: ReportInput): XSheet[] {
     };
   });
 
-  const roleCells = (x: RoleRow): XCell[] => { const short = shortOf(x); return [{ v: x.role, s: "cell" }, { v: Math.round(x.vacancies), s: "int" }, { v: x.seekers, s: "int" }, short ? { v: short, s: "int" } : { v: "Enough", s: "dash" }]; };
-  const ROLE_HEAD: XCell[] = [{ v: "Job", s: "head" }, { v: "Vacancies", s: "headNum" }, { v: "Job seekers who want it", s: "headNum" }, { v: "Shortage", s: "headNum" }];
+  const roleCells = (x: RoleRow): XCell[] => { const short = shortOf(x); return [{ v: x.role, s: "cell" }, { v: Math.round(x.vacancies), s: "int" }, { v: x.msmes, s: "int" }, { v: x.seekers, s: "int" }, short ? { v: short, s: "int" } : { v: "Enough", s: "dash" }]; };
+  const ROLE_HEAD: XCell[] = [{ v: "Job", s: "head" }, { v: "Vacancies", s: "headNum" }, { v: "MSMEs hiring", s: "headNum" }, { v: "Job seekers who want it", s: "headNum" }, { v: "Shortage", s: "headNum" }];
   // One table on its own sheet, header in row 4 like the Jobs and Job seekers sheets.
   const table = (name: string, cols: number[], head: XCell[], body: XCell[][], total?: XCell[]): XSheet => ({
     name, cols, headerRow: 4, filter: body.length ? `A4:${colName(head.length - 1)}${4 + body.length}` : undefined,
     rows: [{ cells: [{ v: name, s: "title" }], height: 30 }, { cells: [{ v: subtitle, s: "subtitle" }] }, { cells: [] }, { cells: head, height: 22 },
       ...(body.length ? body.map((cells) => ({ cells, height: 18 * Math.max(...cells.map((c, i) => lines(String(c.v), cols[i]))) })) : [{ cells: [{ v: "None", s: "note" as const }] }]), ...(total ? [{ cells: total, height: 20 }] : [])],
   });
-  const sheets = [table("Top jobs", [46, 16, 26, 18], ROLE_HEAD, byVacancies(r.top).map(roleCells))];
+  const sheets = [table("Top jobs", [46, 16, 16, 26, 18], ROLE_HEAD, byVacancies(r.top).map(roleCells))];
   if (r.zones) {
     const zones = r.zones.rows, sum = (k: "liveProfiles" | "livePosts" | "openings"): XCell => ({ v: zones.reduce((t, z) => t + z[k], 0), s: "totalInt" });
     sheets.push(
       table("Ghaziabad by zone", [30, 16, 16, 16], [{ v: "Zone", s: "head" }, { v: "Live profiles", s: "headNum" }, { v: "Live job posts", s: "headNum" }, { v: "Vacancies", s: "headNum" }],
         zones.map((z) => [{ v: z.zone, s: "cell" }, { v: z.liveProfiles, s: "int" }, { v: z.livePosts, s: "int" }, { v: z.openings, s: "int" }]), [{ v: "Total", s: "total" }, sum("liveProfiles"), sum("livePosts"), sum("openings")]),
-      table("Top jobs by zone", [30, 46, 16, 26, 18], [{ v: "Zone", s: "head" }, ...ROLE_HEAD], Object.entries(r.zones.top).flatMap(([zone, list]) => byVacancies(list).map((x): XCell[] => [{ v: zone, s: "cell" }, ...roleCells(x)]))),
+      table("Top jobs by zone", [30, 46, 16, 16, 26, 18], [{ v: "Zone", s: "head" }, ...ROLE_HEAD], Object.entries(r.zones.top).flatMap(([zone, list]) => byVacancies(list).map((x): XCell[] => [{ v: zone, s: "cell" }, ...roleCells(x)]))),
     );
   }
 

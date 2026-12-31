@@ -114,7 +114,7 @@ export function QrNumbers({ stats }: { stats?: QrStats }) {
       { label: "Vacancies", n: p.periodOpenings, help: DEFINE.periodOpenings },
     ]} />}
     {f.total > 0 && <FieldTable of={f.total === 1 ? "live job seeker profile" : "live job seeker profiles"} base={f.total} fields={[
-      { label: "Has role wanted", n: f.role, help: "The profile names a job role. \"Any\" does not count." },
+      { label: "Has role wanted", n: f.role, help: "The profile names a job role. \"Any\" and \"NA\" do not count." },
       { label: "Has location", n: f.location, help: "The profile has a real location, not the default one." },
       { label: "Has education", n: f.education, help: "The profile gives an education level." },
       { label: "Has experience", n: f.experience, help: "The profile gives work experience." },

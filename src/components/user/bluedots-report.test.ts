@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { colName, xlsxFiles, type XSheet } from "@/lib/xlsx";
-import { buildReport, type ReportInput } from "./bluedots-report";
+import { buildReport, recordsSheet, type ReportInput } from "./bluedots-report";
 
 const input: ReportInput = {
   title: "People & Jobs", scope: "All UP", period: "17 Dec 2026 to 31 Dec 2026", level: "Organisation", covers: [["Area", "All UP"]], days: 15, notes: [],
@@ -9,7 +9,7 @@ const input: ReportInput = {
     total: [{ n: 1200 }, { n: 1, base: 3 }], before: [1000, undefined], also: [{ label: "Vacancies open today", help: "Open now", n: 50 }],
     rows: [{ name: "=A&B <Trust>", values: [{ n: 100 }, { n: 40, base: 100 }] }, { name: "Small", values: [{ n: 4 }, { n: 1, base: 4 }] }, { name: "None", values: [{}, { n: 0, base: 0 }] }],
   }],
-  top: [{ role: "Helper", vacancies: 2, seekers: 1 }, { role: "Tailor", vacancies: 9, seekers: 1 }] as ReportInput["top"],
+  top: [{ role: "Helper", vacancies: 2, msmes: 1, seekers: 1 }, { role: "Tailor", vacancies: 9, msmes: 3, seekers: 1 }] as ReportInput["top"],
 };
 const sheet = (name: string, over: Partial<ReportInput> = {}) => buildReport({ ...input, ...over }).find((s) => s.name === name) as XSheet;
 const row = (s: XSheet, first: string) => s.rows.find((r) => r.cells[0]?.v === first)!.cells;
@@ -57,7 +57,7 @@ describe("People & Jobs report", () => {
   it("lists the job with the most vacancies first", () => {
     const names = sheet("Top jobs").rows.map((r) => r.cells[0]?.v);
     expect(names.indexOf("Tailor")).toBeLessThan(names.indexOf("Helper"));
-    expect(row(sheet("Top jobs"), "Tailor").map((c) => c.v)).toEqual(["Tailor", 9, 1, 8]);
+    expect(row(sheet("Top jobs"), "Tailor").map((c) => c.v)).toEqual(["Tailor", 9, 3, 1, 8]);
   });
 });
 
@@ -67,5 +67,15 @@ describe("xlsx", () => {
     const files = xlsxFiles(buildReport(input)), jobs = files["xl/worksheets/sheet2.xml"];
     expect(jobs).toContain('t="inlineStr"><is><t xml:space="preserve">=A&amp;B &lt;Trust&gt;</t>');
     expect(jobs).not.toContain("<f>");
+  });
+});
+
+describe("recordsSheet", () => {
+  it("one sheet: title, what it covers, a header and one row per record", () => {
+    const [s] = recordsSheet("Have no live job / today: every single MSME", "Total · All UP", ["MSME", "Live posts"], [{ MSME: "=1+1", "Live posts": 0 }]);
+    expect(s.name.length).toBeLessThanOrEqual(31);
+    expect(s.name).not.toMatch(/[[\]:*?/\\]/);
+    expect(s.rows.slice(3).map((r) => r.cells.map((c) => c.v))).toEqual([["MSME", "Live posts"], ["=1+1", 0]]);
+    expect(xlsxFiles([s])["xl/worksheets/sheet1.xml"]).not.toContain("<f>");
   });
 });

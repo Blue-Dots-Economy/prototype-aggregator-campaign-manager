@@ -21,7 +21,7 @@ const arm = (k: number) => {
 };
 const total = arm(1), prev = arm(0.5), unlinked = arm(0.1);
 for (const a of [prev, unlinked]) { a.seekers.signedUp = Math.round(a.seekers.signedUp); a.seekers.live = Math.round(a.seekers.live); a.employers.joined = Math.round(a.employers.joined); }
-const role = (name: string, vacancies: number, seekers: number) => ({ role: name, vacancies, seekers, names: [name] });
+const role = (name: string, vacancies: number, seekers: number) => ({ role: name, vacancies, msmes: vacancies - 2, seekers, names: [name] });
 const top = [role("Tailor", 641, 97), role("Helper", 23, 733)], zoneTop = { Loni: [role("Packer", 71, 31)], Vaishali: [role("Driver", 43, 19)] };
 const zones = [{ zone: "Loni", liveProfiles: 311, livePosts: 53, openings: 211 }, { zone: "Vaishali", liveProfiles: 127, livePosts: 29, openings: 83 }];
 
@@ -48,7 +48,7 @@ describe("the report has every number on the page", () => {
   });
   it("each zone's top jobs", () => {
     const s = sheets.find((x) => x.name === "Top jobs by zone")!;
-    expect(s.rows.slice(4).map((r) => r.cells.map((c) => c.v))).toEqual([["Loni", "Packer", 71, 31, 40], ["Vaishali", "Driver", 43, 19, 24]]);
+    expect(s.rows.slice(4).map((r) => r.cells.map((c) => c.v))).toEqual([["Loni", "Packer", 71, 69, 31, 40], ["Vaishali", "Driver", 43, 41, 19, 24]]);
   });
   it("leaves the zone sheets out for other areas", () => {
     expect(buildReport({ title: "t", scope: "Lucknow", period: "p", level: "Organisation", covers: [], days: null, notes: [], sides: [], top }).map((s) => s.name)).toEqual(["Report", "Top jobs"]);

@@ -12,6 +12,12 @@ describe("filters in the page link", () => {
     expect(searchWithFilters("?tab=x&period=today", { time: "custom", custom: { from: "2026-12-01", to: "2026-12-15" }, source: "self", area: "Lucknow" }))
       .toBe("?tab=x&period=custom&from=2026-12-01&to=2026-12-15&joined=self&area=Lucknow");
   });
+  it("keeps the open tab, organisation and coordinator", () => {
+    const f = { time: "last_15_days" as const, custom: { from: "", to: "" }, source: "all" as const, area: "all", tab: "top" as const, org: "o-1", coord: "c-1" };
+    expect(searchWithFilters("?d=Ghaziabad", f)).toBe("?d=Ghaziabad&show=top&org=o-1&coord=c-1");
+    expect(filtersFromSearch("?d=Ghaziabad&show=top&org=o-1&coord=c-1")).toEqual({ tab: "top", org: "o-1", coord: "c-1" });
+    expect(Object.keys(filtersFromSearch(`?show=map&org=&coord=${"x".repeat(151)}`))).toEqual([]);
+  });
   it("round-trips", () => {
     const f = { time: "this_month" as const, custom: { from: "", to: "" }, source: "voice" as const, area: "Ghaziabad" };
     expect(filtersFromSearch(searchWithFilters("", f))).toEqual({ time: "this_month", source: "voice", area: "Ghaziabad" });

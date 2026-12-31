@@ -110,7 +110,7 @@ export function normaliseRole(raw: string): string { return raw.toLowerCase().re
 /** Merges a role name into its group: the first rule that matches wins; unmatched names are their own group. */
 export function roleGroup(raw: string): string | null {
   const n = normaliseRole(raw);
-  if (!n || n === "any" || n === "na" || n === "none") return null;
+  if (!n || n === "any" || n === "na" || n === "n a" || n === "none") return null;
   for (const [re, g] of ROLE_RULES) if (re.test(n)) return g;
   return titleCase(n);
 }

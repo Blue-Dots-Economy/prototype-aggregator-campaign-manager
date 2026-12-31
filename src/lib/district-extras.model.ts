@@ -1,5 +1,5 @@
 // Every number on My Blue Dots, per coordinator arm, from one live read. Counts only; no participant rows.
-import { addV2Profile, emptyV2Fields, istDateKey, profileChecks, v2DateInScope, type V2Fields, type V2Profile } from "./bluedots-v2.model";
+import { addV2Profile, emptyV2Fields, hasJobRole, istDateKey, profileChecks, v2DateInScope, type V2Fields, type V2Profile } from "./bluedots-v2.model";
 
 /** Seekers who signed up in the period (cohort), and where that cohort is now. */
 export type ArmSeekers = {
@@ -289,9 +289,6 @@ export function qrTotals(byCoord: Record<string, Record<string, ArmCounts>>, ids
   for (const qrs of ids ? ids.map(id => byCoord[id] ?? {}) : Object.values(byCoord)) for (const [qr, c] of Object.entries(qrs)) found.set(qr, [...(found.get(qr) ?? []), c]);
   return Object.fromEntries([...found].map(([qr, list]) => [qr, sumArms(list)]));
 }
-
-/** A post names a job role; "NA" and "Any" are not one. */
-export const hasJobRole = (role: string | null | undefined) => !!role?.trim() && !/^(n\/?a|any)$/i.test(role.trim());
 
 /** One QR link, all time, for its dialog: the same counts as its table row on All time, plus when people signed up (job seekers and MSMEs together). */
 export type QrStats = { all: ArmCounts; last7: number; last30: number; first: string | null; last: string | null };

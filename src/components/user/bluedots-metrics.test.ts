@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyArm, type ArmCounts } from "@/lib/district-extras.model";
-import { looksLikeId, rowShows, deltaText, previousWindow, toCsv } from "./bluedots-metrics";
+import { looksLikeId, rowShows, deltaText, previousWindow } from "./bluedots-metrics";
 
 const NOW = Date.parse("2026-12-29T06:30:00Z");
 const arm = (signedUp: number, live = 0, joined = 0): ArmCounts => { const a = emptyArm(); a.seekers.signedUp = signedUp; a.seekers.live = live; a.employers.joined = joined; return a; };
@@ -31,13 +31,6 @@ describe("deltaText", () => {
     expect(deltaText(15, 3, 15)).toBe("12 more than the 15 days before");
     expect(deltaText(2, 1500, 1)).toBe("1,498 fewer than the day before");
     expect(deltaText(4, 4, 7)).toBe("Same as the 7 days before");
-  });
-});
-
-describe("toCsv", () => {
-  it("quotes commas, quotes and line breaks and defuses formulas", () => {
-    expect(toCsv([["Name", "Live"], ['Shakti, "North"', 4], ["=HYPERLINK()", 0], ["two\nlines", 1]]))
-      .toBe('Name,Live\r\n"Shakti, ""North""",4\r\n\'=HYPERLINK(),0\r\n"two\nlines",1');
   });
 });
 

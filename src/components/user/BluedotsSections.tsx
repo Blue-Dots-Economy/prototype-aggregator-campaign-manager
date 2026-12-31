@@ -14,17 +14,13 @@ const fmt = (n: number) => n.toLocaleString("en-IN");
 /** Plain-language meaning of every figure; the same text in the headline, funnel, table and the notes. */
 export const DEFINE = {
   signedUp: "People who signed up in the period, by any route (bot call, QR scan, bulk upload, self sign-up). Each person counted once.",
-  started: "Of those, people who started a job profile (live or draft).",
   live: "People who joined in this period and have a profile employers can see right now. Someone with two profiles counts once.",
   drafts: "People who started a profile but have not published it yet.",
   applied: "People who joined in this period and have applied to at least one job (at any time).",
-  livePct: "Live ÷ Signed up in the same row.",
   joined: "Shops and small businesses (MSMEs) that signed up in this period. Each one counted once.",
   withLiveJob: "Of those MSMEs, how many have at least one job open right now.",
   periodLive: "Jobs posted in this period that are open now, by any MSME in this area (also ones that joined earlier). Unpublished and closed jobs are left out.",
   periodOpenings: "How many people those open jobs need in total. One job can need several people.",
-  periodLocated: "Share of those live jobs that carry a real location instead of the default one.",
-  fields: "Share of live profiles with each field filled. Counts profiles, so one person with two live profiles counts twice.",
   usable: "A live profile with a real location plus a job role, education or experience, so it can be matched to jobs.",
   minSchema: "A job post that has all five: job role, company name, real location, number of people needed and pay.",
   period: "Shows people and MSMEs who joined, and jobs posted, between these dates. The 'today' numbers ignore it.",
@@ -37,6 +33,7 @@ export const DEFINE = {
   noUsable: "People who joined in this period whose profile is not ready to match yet (no profile, not published, or missing location or details).",
   delta: "Compared with the same number of days just before, up to the same time of day.",
   needs: "People needed on open jobs, grouped by job role.",
+  hiring: "MSMEs with at least one of these open jobs. One MSME can need several roles.",
   short: "Vacancies minus the job seekers who want that job. One person can want several jobs, so the real shortage can be bigger.",
   wants: "Job seekers with a live profile who want each job role. One person can want several roles.",
 } as const;
@@ -116,6 +113,7 @@ export function TopJobsSection({ data, zones, zoneTop, showZones, loading, error
 
 const ROLE_COLS = [
   { key: "vacancies", label: "Vacancies", help: DEFINE.needs, of: (r: RoleRow) => Math.round(r.vacancies) },
+  { key: "msmes", label: "MSMEs hiring", help: DEFINE.hiring, of: (r: RoleRow) => r.msmes },
   { key: "seekers", label: "Job seekers", help: DEFINE.wants, of: (r: RoleRow) => r.seekers },
   { key: "short", label: "Shortage", help: DEFINE.short, of: shortOf },
 ] as const;
@@ -137,11 +135,11 @@ function TopJobsCard({ data, zoneTop, zone, setZone, loading, error, retry, note
       : !rows.length ? <p className="px-4 py-6 text-center text-sm text-muted-foreground">No jobs posted and no job seekers joined in this period.</p>
       : <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead className="bg-muted text-xs text-muted-foreground"><tr><th scope="col" className="px-4 py-2 text-left font-medium">Job</th>
-          {ROLE_COLS.map(c => <th key={c.key} scope="col" aria-sort={sort === c.key ? "descending" : undefined} className="px-2 py-2 text-right font-medium last:pr-4 sm:px-3"><span className="inline-flex items-center gap-1"><button type="button" onClick={() => setSort(c.key)} title={`Sort by ${c.label.toLowerCase()}`} className={cn("min-h-11 hover:text-foreground md:min-h-0", sort === c.key && "font-semibold text-foreground")}>{c.label}{sort === c.key && <ArrowDown className="ml-0.5 inline h-3 w-3" aria-hidden />}</button><span className="hidden sm:inline-flex"><Tip text={c.help} /></span></span></th>)}
+          {ROLE_COLS.map(c => <th key={c.key} scope="col" aria-sort={sort === c.key ? "descending" : undefined} className={cn("px-2 py-2 text-right font-medium last:pr-4 sm:px-3", c.key === "msmes" && "hidden sm:table-cell")}><span className="inline-flex items-center gap-1"><button type="button" onClick={() => setSort(c.key)} title={`Sort by ${c.label.toLowerCase()}`} className={cn("min-h-11 hover:text-foreground md:min-h-0", sort === c.key && "font-semibold text-foreground")}>{c.label}{sort === c.key && <ArrowDown className="ml-0.5 inline h-3 w-3" aria-hidden />}</button><span className="hidden sm:inline-flex"><Tip text={c.help} /></span></span></th>)}
         </tr></thead>
         <tbody>{rows.slice(0, all ? undefined : ROLES_SHOWN).map(r => <tr key={r.role} className="border-t align-top">
           <td className="px-4 py-2.5">{r.names.length > 1 ? <details><summary className="ml-4 cursor-pointer list-outside font-medium">{r.role}</summary><p className="mt-1 text-[11px] text-muted-foreground">Includes: {r.names.slice(0, 12).join(", ")}{r.names.length > 12 ? ` and ${r.names.length - 12} more` : ""}</p></details> : <span className="ml-4 block font-medium">{r.role}</span>}</td>
-          {ROLE_COLS.map(c => <td key={c.key} className={cn("px-2 py-2.5 text-right tabular-nums last:pr-4 sm:px-3", sort === c.key && "font-semibold")}>{c.key === "short" && !c.of(r) ? <span className="font-normal text-muted-foreground">Enough</span> : fmt(c.of(r))}</td>)}
+          {ROLE_COLS.map(c => <td key={c.key} className={cn("px-2 py-2.5 text-right tabular-nums last:pr-4 sm:px-3", c.key === "msmes" && "hidden sm:table-cell", sort === c.key && "font-semibold")}>{c.key === "short" && !c.of(r) ? <span className="font-normal text-muted-foreground">Enough</span> : fmt(c.of(r))}</td>)}
         </tr>)}</tbody>
       </table></div>}
     {rows.length > ROLES_SHOWN && <button type="button" onClick={() => setAll(!all)} className="min-h-11 w-full border-t px-4 text-left text-xs font-medium hover:underline md:min-h-9">{all ? `Show ${ROLES_SHOWN}` : `Show all ${rows.length}`}</button>}
@@ -158,6 +156,6 @@ function ZonesCard({ zones, label, zone, setZone }: { zones: ZoneRow[]; label: s
       <tbody>{zones.map(z => <tr key={z.zone} className={cn("border-t", zone === z.zone && "bg-primary/5")}><td className="px-4 py-1.5"><button type="button" onClick={() => setZone(zone === z.zone ? null : z.zone)} className="min-h-11 text-left underline decoration-muted-foreground/60 underline-offset-4 hover:decoration-current md:min-h-0" title="Show this zone's top jobs">{z.zone}</button></td><td className="px-3 py-1.5 text-right tabular-nums">{fmt(z.liveProfiles)}</td><td className="px-3 py-1.5 text-right tabular-nums">{fmt(z.livePosts)}</td><td className="px-4 py-1.5 text-right tabular-nums">{fmt(z.openings)}</td></tr>)}</tbody>
       <tfoot className="border-t font-semibold"><tr><td className="px-4 py-1.5">Total</td><td className="px-3 py-1.5 text-right tabular-nums">{fmt(sum.p)}</td><td className="px-3 py-1.5 text-right tabular-nums">{fmt(sum.j)}</td><td className="px-4 py-1.5 text-right tabular-nums">{fmt(sum.o)}</td></tr></tfoot>
     </table></div>
-    <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">Placed by the profile's or post's own map point. Points outside Ghaziabad and dots still on the default location are left out, so this can be less than the cards; "Zone not known" holds Ghaziabad points outside every zone; "Nearby districts" are Hapur and Baghpat. Click a zone to see its top jobs.</p>
+    <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">Placed by the profile's or post's own map point. Points outside Ghaziabad, and profiles and posts still on the default location, are left out, so this can be less than the cards; "Zone not known" holds Ghaziabad points outside every zone; "Nearby districts" are Hapur and Baghpat. Click a zone to see its top jobs.</p>
   </SectionCard>;
 }
