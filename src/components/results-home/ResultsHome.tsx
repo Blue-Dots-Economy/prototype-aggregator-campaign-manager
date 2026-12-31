@@ -3,6 +3,7 @@
 // campaign data as Campaign Overview, plus applications and Blue Dotted profiles. Location quality
 // on calls (pincode, landmark) needs the Raya call copy, which is empty in this project.
 import { useMemo, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { useQueries } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
@@ -177,7 +178,7 @@ function Story({ outcomes, outcomesFailed, now, prev, deltaLabel, profiles, prev
             <span className="block font-display text-base font-semibold text-brand-navy">More detail</span>
             <span className="block text-xs text-muted-foreground">Why calls ended, intent, applications, profiles, change vs before, cities, regions</span>
           </span>
-          <span aria-hidden className="text-sm text-muted-foreground transition-transform group-open:rotate-180">▾</span>
+          <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
         </summary>
         <div className="space-y-3 border-t p-3 sm:p-4">
           <WhatMoved now={now} prev={prev} ready={prevReady} failed={prevFailed} />

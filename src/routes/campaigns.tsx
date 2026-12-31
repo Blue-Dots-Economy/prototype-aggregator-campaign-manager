@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { format } from "date-fns";
-import { Search, ArrowRight, ExternalLink, ShieldAlert, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
+import { Radio, Search, ArrowRight, ExternalLink, ShieldAlert, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
 import { useProgram } from "@/programs/context";
 import { useCampaignList } from "@/programs/useProgramAggregates";
 import { humanizeCampaignType } from "@/lib/campaign-name";
@@ -359,7 +359,7 @@ function LiveBatchCard({ batch, onOpen, compact }: { batch: LiveBatch; onOpen: (
       <button onClick={onOpen} className={cn("block w-full text-left", compact ? "p-3" : "p-4")}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0"><div className="flex items-center gap-2">{isRunning && <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" /></span>}<p className="truncate text-sm font-semibold text-foreground">{batch.batchName}</p></div><p className="mt-0.5 truncate text-xs text-muted-foreground">{batch.agentName}</p></div>
-          <Badge variant="outline" className={cn("shrink-0", statusBadgeClass(batch.status))}>{isRunning ? "● Live" : batch.status || "—"}</Badge>
+          <Badge variant="outline" className={cn("shrink-0", statusBadgeClass(batch.status))}>{isRunning ? <><Radio className="mr-1 h-3 w-3" aria-hidden />Live</> : batch.status || "—"}</Badge>
         </div>
         <div className={cn(compact ? "mt-2" : "mt-3", "space-y-1")}><Progress value={p} className="h-1.5" /><p className="text-[11px] text-muted-foreground tabular-nums">{batch.estimated && batch.dialed === 0 ? "No counts from Raya yet" : `${batch.estimated ? "≈" : ""}${batch.dialed} / ${batch.total || "?"} dialed · ${batch.pickedUp} picked up`}</p></div>
       </button>
@@ -406,7 +406,7 @@ function LiveBatchDetailDialog({ batch, program, onClose }: { batch: LiveBatch |
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-3xl">
-        <DialogHeader><DialogTitle className="flex items-center gap-3"><span>{batch?.batchName || "Batch"}</span>{batch && <Badge variant="outline" className={statusBadgeClass(status)}>{isRunning ? "● Live" : status || "—"}</Badge>}{canStop && <span className="ml-auto text-[11px] font-normal text-muted-foreground">{query.isFetching ? "Refreshing…" : `Updated ${agoSec}s ago`}</span>}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle className="flex items-center gap-3"><span>{batch?.batchName || "Batch"}</span>{batch && <Badge variant="outline" className={statusBadgeClass(status)}>{isRunning ? <><Radio className="mr-1 h-3 w-3" aria-hidden />Live</> : status || "—"}</Badge>}{canStop && <span className="ml-auto text-[11px] font-normal text-muted-foreground">{query.isFetching ? "Refreshing…" : `Updated ${agoSec}s ago`}</span>}</DialogTitle></DialogHeader>
         {!batch ? null : (
           <div className="space-y-5">
             <div><div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground tabular-nums"><span>{estimated && dialed === 0 ? "No counts from Raya yet" : `${estimated ? "≈" : ""}${dialed} / ${total || "?"} dialed`}</span><span>{estimated ? "≈" : ""}{p}%</span></div><Progress value={p} className="h-2" /></div>

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { SOURCE_LABEL, termOf } from "@/lib/glossary";
 import { TermInfo } from "@/components/explain/TermInfo";
 import { useExplain } from "@/components/explain/ExplainContext";
@@ -133,12 +134,12 @@ function TrendPill({ pct }: { pct: number }) {
   const cls = positive
     ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
     : "bg-rose-500/10 text-rose-700 dark:text-rose-400";
-  const display = `${positive ? "↑" : "↓"} ${Math.abs(pct).toFixed(0)}%`;
+  const Arrow = positive ? ArrowUp : ArrowDown;
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${cls}`}
     >
-      {display}
+      <Arrow className="h-3 w-3" role="img" aria-label={positive ? "Up" : "Down"} />{Math.abs(pct).toFixed(0)}%
     </span>
   );
 }

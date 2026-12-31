@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { Download, LoaderCircle } from "lucide-react";
+import { Check, Download, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { fetchNumberRecords, type Metric } from "@/lib/district-extras.functions";
@@ -79,7 +79,7 @@ export function NumberDrawer({ spec, onClose, instance, scope, names, areaLabel,
               </tbody></table>
               {!showAll && split.length > 25 && <button type="button" className="mt-1 min-h-11 text-xs text-primary md:min-h-0" onClick={() => setShowAll(true)}>{split.length - 25} more</button>}
               <p className={cn("mt-1 text-xs", spec.expected === undefined || spec.expected === sum ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>
-                Adds up to {fmt(sum)}{spec.expected === undefined || spec.expected === sum ? " ✓" : `, the page shows ${fmt(spec.expected)} (counts read at different times; Refresh to align)`}
+                Adds up to {fmt(sum)}{spec.expected === undefined || spec.expected === sum ? <Check className="ml-1 inline h-3.5 w-3.5" role="img" aria-label="Matches the page" /> : `, the page shows ${fmt(spec.expected)} (counts read at different times; Refresh to align)`}
               </p>
             </section>}
             <section>

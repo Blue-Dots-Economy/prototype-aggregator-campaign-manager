@@ -1,6 +1,6 @@
 // Sections of My Blue Dots: the cards, top jobs and Ghaziabad zones, and the definitions behind every number.
 import { useState, type ReactNode } from "react";
-import { Info } from "lucide-react";
+import { ArrowDown, Info } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -137,7 +137,7 @@ function TopJobsCard({ data, zoneTop, zone, setZone, loading, error, retry, note
       : !rows.length ? <p className="px-4 py-6 text-center text-sm text-muted-foreground">No jobs posted and no job seekers joined in this period.</p>
       : <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead className="bg-muted text-xs text-muted-foreground"><tr><th scope="col" className="px-4 py-2 text-left font-medium">Job</th>
-          {ROLE_COLS.map(c => <th key={c.key} scope="col" aria-sort={sort === c.key ? "descending" : undefined} className="px-2 py-2 text-right font-medium last:pr-4 sm:px-3"><span className="inline-flex items-center gap-1"><button type="button" onClick={() => setSort(c.key)} title={`Sort by ${c.label.toLowerCase()}`} className={cn("min-h-11 hover:text-foreground md:min-h-0", sort === c.key && "font-semibold text-foreground")}>{c.label}{sort === c.key && " ↓"}</button><span className="hidden sm:inline-flex"><Tip text={c.help} /></span></span></th>)}
+          {ROLE_COLS.map(c => <th key={c.key} scope="col" aria-sort={sort === c.key ? "descending" : undefined} className="px-2 py-2 text-right font-medium last:pr-4 sm:px-3"><span className="inline-flex items-center gap-1"><button type="button" onClick={() => setSort(c.key)} title={`Sort by ${c.label.toLowerCase()}`} className={cn("min-h-11 hover:text-foreground md:min-h-0", sort === c.key && "font-semibold text-foreground")}>{c.label}{sort === c.key && <ArrowDown className="ml-0.5 inline h-3 w-3" aria-hidden />}</button><span className="hidden sm:inline-flex"><Tip text={c.help} /></span></span></th>)}
         </tr></thead>
         <tbody>{rows.slice(0, all ? undefined : ROLES_SHOWN).map(r => <tr key={r.role} className="border-t align-top">
           <td className="px-4 py-2.5">{r.names.length > 1 ? <details><summary className="ml-4 cursor-pointer list-outside font-medium">{r.role}</summary><p className="mt-1 text-[11px] text-muted-foreground">Includes: {r.names.slice(0, 12).join(", ")}{r.names.length > 12 ? ` and ${r.names.length - 12} more` : ""}</p></details> : <span className="ml-4 block font-medium">{r.role}</span>}</td>

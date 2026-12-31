@@ -1,23 +1,16 @@
-import { flushSync } from "react-dom";
-import { applyTheme, prefersDark, useTheme } from "@/lib/theme";
+import { Moon, Sun } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { prefersDark, useTheme } from "@/lib/theme";
 
-/** Day and night switch, kept in this browser. The new look opens as a circle from the switch where the browser can do it. */
+/** Light and dark switch, kept in this browser. The icon is the look you switch to: a sun in dark mode, a moon in light mode. */
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
   const dark = prefersDark(theme);
-  const flip = (el: HTMLElement) => {
-    const next = dark ? "light" : "dark";
-    const apply = () => { flushSync(() => setTheme(next)); applyTheme(next); };
-    if (!document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { apply(); return; }
-    const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
-    const r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
-    document.startViewTransition(apply).ready.then(() => {
-      document.documentElement.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] }, { duration: 550, easing: "ease-in-out", pseudoElement: "::view-transition-new(root)" });
-    }).catch(() => { /* a skipped animation still switches the theme */ });
-  };
   return (
-    <button type="button" role="switch" aria-checked={dark} aria-label="Dark mode" title={dark ? "Switch to light mode" : "Switch to dark mode"} onClick={(e) => flip(e.currentTarget)} className="bd-theme">
-      <span className="bd-theme-sky" aria-hidden><i className="bd-theme-stars" /><i className="bd-theme-cloud" /><i className="bd-theme-orb" /></span>
-    </button>
+    <Button type="button" variant="ghost" size="icon" role="switch" aria-checked={dark} aria-label="Dark mode" title={dark ? "Switch to light mode" : "Switch to dark mode"} onClick={() => setTheme(dark ? "light" : "dark")} className="h-11 w-11 shrink-0 md:h-9 md:w-9">
+      {/* Picked by CSS, so the icon always matches the page on screen. */}
+      <Sun className="hidden dark:block" aria-hidden />
+      <Moon className="dark:hidden" aria-hidden />
+    </Button>
   );
 }
