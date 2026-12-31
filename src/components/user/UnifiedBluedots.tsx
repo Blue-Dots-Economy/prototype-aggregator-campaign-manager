@@ -24,7 +24,7 @@ import { toast } from "sonner";
 import { instanceOf } from "@/lib/district-instance";
 import { fmtDay, fmtWindow } from "@/lib/district-dashboard.model";
 import { districtTree } from "./district-tree";
-import { QrButton, QrFieldsCtx } from "./QrDetail";
+import { QrButton, QrStatsCtx } from "./QrDetail";
 
 /** One plain sentence on whether every record in the tables is counted somewhere on this page. */
 function coverageText(c: Coverage) {
@@ -65,7 +65,7 @@ const share = (label: string, help: string, n: number | undefined, base: number 
 /** Whether a flat row (QR or unlinked) has anything to show in this view and period. */
 // Parth's table: the key number (the same figure as the highlighted card), then the quality share that matters most.
 // "Show more details" adds the other counts in flow order (joined, then posts or profiles) and the rest of the shares.
-function providerVals(c?: ArmCounts, more = false): Val[] {
+export function providerVals(c?: ArmCounts, more = false): Val[] {
   const e = c?.employers, p = c?.posts;
   const of = "of live jobs posted in the period";
   return [
@@ -84,7 +84,7 @@ function providerVals(c?: ArmCounts, more = false): Val[] {
     share("Complete job post", `Share ${of}: ${DEFINE.minSchema}`, p?.periodMin, p?.periodLive, "of them have all five: job role, company name, real location, number of people needed and pay", "live job posts created in the period"),
   ];
 }
-function seekerVals(c?: ArmCounts, more = false): Val[] {
+export function seekerVals(c?: ArmCounts, more = false): Val[] {
   const s = c?.seekers, f = s?.fields;
   const of = "of live profiles of the people who signed up";
   return [
@@ -458,7 +458,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const headline = (v: View) => <Headline view={v} today={P && (v === "provider"
         ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Vacancies open today" onOpen={openPage} className="font-medium text-foreground" compact /> vacancies open <span className="whitespace-nowrap">today <Tip text={DEFINE.openPostsToday} /></span></p>
         : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.livePeople} metric="openProfiles" title="All live job seekers today" onOpen={openPage} className="font-medium text-foreground" compact /> live job seekers today <span className="whitespace-nowrap">in all <Tip text={DEFINE.openProfilesToday} /></span></p>)} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={unlinkedShown} failed={(extrasQ.isError && !extras) || namesFailed} onOpen={openPage} />;
-  return <TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError && !extras}><QrFieldsCtx.Provider value={extras?.qrFields}><section className="space-y-5">
+  return <TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError && !extras}><QrStatsCtx.Provider value={extras?.qrStats}><section className="space-y-5">
     {/* Header: the page, what it shows, when it was read, and Refresh. */}
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <div className="mr-auto min-w-0">
@@ -543,5 +543,5 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
       </div>
     </details>
     <NumberDrawer spec={drawer} onClose={() => setDrawer(null)} instance={instance} scope={scope} names={drawerNames} areaLabel={scopeLabel} periodLabel={periodLabel} sourceLabel={source === "all" ? undefined : SOURCE_LABEL[source]} readAt={extras?.readAt} />
-  </section></QrFieldsCtx.Provider></FailedCtx.Provider></TooltipProvider>;
+  </section></QrStatsCtx.Provider></FailedCtx.Provider></TooltipProvider>;
 }

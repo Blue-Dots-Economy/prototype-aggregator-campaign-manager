@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { districtExtras, qrArmsByCoord, qrTotals, isGzbPlace, NO_QR, qrFieldStats, sumArms, UNATTRIBUTED, upDistrictOf, UP_DISTRICT_NAMES, coverageOf, isJfcAreaPlace, withoutTestAccounts, programmeDistrict, PROGRAMME_DISTRICTS } from "./district-extras.model";
+import { districtExtras, qrArmsByCoord, qrTotals, isGzbPlace, NO_QR, qrStats, sumArms, UNATTRIBUTED, upDistrictOf, UP_DISTRICT_NAMES, coverageOf, isJfcAreaPlace, withoutTestAccounts, programmeDistrict, PROGRAMME_DISTRICTS } from "./district-extras.model";
 
 const NOW = Date.parse("2026-12-16T00:00:00Z");
 const u = (id: string, arm = "c1", created_at = "2026-12-01T00:00:00Z", via: string | null = "link") => ({ id, created_at, onboarded_by_org_id: arm, onboarded_via: via });
@@ -104,14 +104,18 @@ describe("districtExtras unique MSMEs", () => {
   });
 });
 
-describe("qrFieldStats", () => {
-  it("splits field completion by the QR each seeker or MSME came through", () => {
-    const users = [{ ...u("a"), onboarded_source_id: "q1" }];
-    const providers = [{ id: "p1", onboarded_by_org_id: "c1", onboarded_source_id: "q2" }];
+describe("qrStats", () => {
+  it("gives each QR link its All time table row, and counts sign-ups by whole IST days", () => {
+    const users = [{ ...u("a"), created_at: "2026-10-01T00:00:00Z", onboarded_source_id: "q1" }, { ...u("b"), created_at: "bad", onboarded_source_id: "q1" }, { ...u("c"), onboarded_source_id: "deleted" }];
+    // 9 Dec 00:00 IST is the first moment of the last 7 days on 15 Dec.
+    const providers = [{ id: "p1", onboarded_by_org_id: "c1", created_at: "2026-12-08T18:30:00Z", onboarded_source_id: "q1" }, { id: "p2", onboarded_by_org_id: "c1", created_at: "2026-12-08T18:29:00Z", onboarded_source_id: "q1" }];
     const postings = [{ created_by: "p1", created_at: null, lifecycle_status: "live", positions: 3, is_default_geo: false, salary_min: 10000 }, { created_by: "p1", created_at: null, lifecycle_status: "draft", positions: 0 }];
-    const r = qrFieldStats(users, [prof("a", "live")], postings, providers);
-    expect(r.q1.seekers.total).toBe(1);
-    expect(r.q2.postings).toEqual({ total: 2, live: 1, salary: 1, location: 1, positions: 1 });
+    const now = Date.parse("2026-12-15T06:00:00Z");
+    const r = qrStats(users, [prof("a", "live")], [], postings, providers, ["c1"], ["q1", "q2"], now);
+    expect(Object.keys(r)).toEqual(["q1"]);
+    expect(r.q1).toMatchObject({ last7: 1, last30: 2, first: "2026-10-01T00:00:00Z", last: "2026-12-08T18:30:00Z" });
+    expect(r.q1.all).toEqual(qrTotals(qrArmsByCoord(users, [prof("a", "live")], [], postings, providers, ["c1"], ["q1", "q2"], {}, now), null).q1);
+    expect(r.q1.all.posts).toMatchObject({ total: 2, periodLive: 1, periodPay: 1, periodLocated: 1, periodPositions: 1 });
   });
 });
 

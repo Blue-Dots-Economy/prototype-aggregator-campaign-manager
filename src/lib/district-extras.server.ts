@@ -6,7 +6,7 @@ import { JOB } from "./market-map.model";
 import { recordsFor, topJobsBlock, SUMS_OPENINGS, type Metric, type Rec, type RoleRow, type ZoneRow } from "./bluedots-records.model";
 import { loadCoordinatorQrs } from "./scoped-seekers.server";
 import { v2DateInScope } from "./bluedots-v2.model";
-import { coordinatorDistricts, coverageOf, districtExtras, qrArmsByCoord, isJfcAreaPlace, upDistrictOf, withoutTestAccounts, NO_QR, UNATTRIBUTED, qrFieldStats, type Coverage, type DistrictExtras, type DistrictQr, type QrFields, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
+import { coordinatorDistricts, coverageOf, districtExtras, qrArmsByCoord, isJfcAreaPlace, upDistrictOf, withoutTestAccounts, NO_QR, UNATTRIBUTED, qrStats, type Coverage, type DistrictExtras, type DistrictQr, type QrStats, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
 
 // shortcut: QR names are cached per district for 10 minutes, so a QR created meanwhile shows its raw title until then.
 const QR_TTL = 10 * 60_000;
@@ -115,7 +115,7 @@ export async function jfcAreaCoords(instance: string): Promise<Set<string>> {
   return out;
 }
 
-export type LoadedExtras = DistrictExtras & { qrs: DistrictQr[]; /** Counts by coordinator, then QR link (NO_QR for everyone else). */ qrArms: Record<string, DistrictExtras["arms"]>; qrFields: Record<string, QrFields>; coordDistricts: Record<string, string>; readAt: number;
+export type LoadedExtras = DistrictExtras & { qrs: DistrictQr[]; /** Counts by coordinator, then QR link (NO_QR for everyone else). */ qrArms: Record<string, DistrictExtras["arms"]>; qrStats: Record<string, QrStats>; coordDistricts: Record<string, string>; readAt: number;
   /** Top roles: posts and profiles of the period. */ topJobs: RoleRow[];
   /** Ghaziabad by zone (UP only), for the period. */ zones: ZoneRow[] | null;
   /** Top roles per Ghaziabad zone (UP only), for the zone chips in Top jobs. */ zoneTop: Record<string, RoleRow[]> | null;
@@ -161,7 +161,7 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
   const qrArms = qrArmsByCoord(users, profiles, applies, postings, providers, coordIds, qrs.map(q => q.id), scope);
   // Top jobs and zones read the same people and posts as the cards: this area.
   const { topJobs: topJobsOut, zones, zoneTop } = topJobsBlock(users, profiles, rows.areaPostings, scope, instance === "UP");
-  return { ...districtExtras(users, profiles, applies, postings, providers, coordIds, scope), qrs, qrArms, qrFields: qrFieldStats(users, profiles, postings, providers), coordDistricts, readAt, topJobs: topJobsOut, zones, zoneTop, coverage: rows.coverage };
+  return { ...districtExtras(users, profiles, applies, postings, providers, coordIds, scope), qrs, qrArms, qrStats: qrStats(users, profiles, applies, postings, providers, coordIds, qrs.map(q => q.id)), coordDistricts, readAt, topJobs: topJobsOut, zones, zoneTop, coverage: rows.coverage };
 }
 
 /** `total` and `split` add up Vacancies for vacancy numbers (SUMS_OPENINGS); `count` is always the number of rows. */

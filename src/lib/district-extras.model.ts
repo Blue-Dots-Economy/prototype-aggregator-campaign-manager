@@ -1,5 +1,5 @@
 // Every number on My Blue Dots, per coordinator arm, from one live read. Counts only; no participant rows.
-import { addV2Profile, emptyV2Fields, profileChecks, v2DateInScope, type V2Fields, type V2Profile } from "./bluedots-v2.model";
+import { addV2Profile, emptyV2Fields, istDateKey, profileChecks, v2DateInScope, type V2Fields, type V2Profile } from "./bluedots-v2.model";
 
 /** Seekers who signed up in the period (cohort), and where that cohort is now. */
 export type ArmSeekers = {
@@ -293,23 +293,23 @@ export function qrTotals(byCoord: Record<string, Record<string, ArmCounts>>, ids
 /** A post names a job role; "NA" and "Any" are not one. */
 export const hasJobRole = (role: string | null | undefined) => !!role?.trim() && !/^(n\/?a|any)$/i.test(role.trim());
 
-/** Per QR link, all time: the field completion of what it brought, seekers' live profiles and MSMEs' postings. */
-export type QrFields = { seekers: V2Fields; postings: { total: number; live: number; salary: number; location: number; positions: number } };
-export function qrFieldStats(users: ExtrasUser[], profiles: ExtrasProfile[], postings: ExtrasPosting[], providers: ExtrasProvider[]): Record<string, QrFields> {
-  const out: Record<string, QrFields> = {};
-  const get = (id: string) => (out[id] ??= { seekers: emptyV2Fields(), postings: { total: 0, live: 0, salary: 0, location: 0, positions: 0 } });
-  const seekerQr = new Map(users.filter(u => u.onboarded_source_id).map(u => [u.id, u.onboarded_source_id!]));
-  for (const p of profiles) { const q = seekerQr.get(p.created_by); if (q && p.lifecycle_status === "live") addV2Profile(get(q).seekers, p); }
-  const providerQr = new Map(providers.filter(p => p.onboarded_source_id).map(p => [p.id, p.onboarded_source_id!]));
-  for (const j of postings) {
-    const q = providerQr.get(j.created_by);
-    if (!q) continue;
-    const t = get(q).postings;
-    t.total++;
-    if (j.lifecycle_status === "live") t.live++;
-    if (j.salary_min != null || j.salary_max != null) t.salary++;
-    if (j.is_default_geo === false) t.location++;
-    if (Number(j.positions ?? 0) > 0) t.positions++;
+/** One QR link, all time, for its dialog: the same counts as its table row on All time, plus when people signed up (job seekers and MSMEs together). */
+export type QrStats = { all: ArmCounts; last7: number; last30: number; first: string | null; last: string | null };
+export function qrStats(users: ExtrasUser[], profiles: ExtrasProfile[], applies: ExtrasApply[], postings: ExtrasPosting[], providers: ExtrasProvider[], coordIds: string[], linkIds: string[], now = Date.now()): Record<string, QrStats> {
+  const arms = qrTotals(qrArmsByCoord(users, profiles, applies, postings, providers, coordIds, linkIds, {}, now), null);
+  // Whole IST days, today included, like the page's Last 7 days.
+  const today = Date.parse(`${istDateKey(now)}T00:00:00+05:30`);
+  const out: Record<string, QrStats> = {};
+  for (const r of [...users, ...providers]) {
+    const id = r.onboarded_source_id;
+    if (!id || id === NO_QR || !arms[id]) continue;
+    const s = (out[id] ??= { all: arms[id], last7: 0, last30: 0, first: null, last: null });
+    const at = Date.parse(r.created_at ?? "");
+    if (!Number.isFinite(at)) continue;
+    if (at >= today - 6 * DAY) s.last7++;
+    if (at >= today - 29 * DAY) s.last30++;
+    if (!s.first || at < Date.parse(s.first)) s.first = r.created_at!;
+    if (!s.last || at > Date.parse(s.last)) s.last = r.created_at!;
   }
   return out;
 }

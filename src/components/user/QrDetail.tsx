@@ -1,14 +1,15 @@
-// My Blue Dots: one QR link's button, its detail dialog (funnel, field completion, link) and PNG download.
+// My Blue Dots: one QR link's button, its detail dialog (counts, field completion, link) and PNG download.
 import { createContext, useContext, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Copy, Download, LoaderCircle } from "lucide-react";
 import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { fetchCoordinatorQrs, type QrRow } from "@/lib/scoped-seekers.functions";
-import type { QrFields } from "@/lib/district-extras.model";
+import type { QrStats } from "@/lib/district-extras.model";
+import { DEFINE, Tip } from "./BluedotsSections";
 
 const fmt = (n: number) => n.toLocaleString("en-IN");
 
@@ -25,39 +26,34 @@ function qrDate(iso: string | null) {
   if (!iso) return "—";
   const d = new Date(iso); return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 }
-function FunnelStage({ n, label, sub, tone }: { n: number; label: string; sub: string; tone?: string }) {
-  return <div className="flex-1 rounded-xl border bg-muted/20 px-3 py-2.5">
-    <div className={cn("text-xl font-bold leading-none tabular-nums", tone)}>{fmt(n)}</div>
-    <div className="mt-1 text-[11px] text-muted-foreground">{label}</div>
-    <div className="text-[10px] text-muted-foreground/70">{sub}</div>
-  </div>;
+/** The same strip of figures as the cards on the page. */
+function Strip({ items }: { items: { label: string; n: number; help: string; sub?: string }[] }) {
+  return <div className="flex divide-x rounded-md border bg-card">{items.map(f => <div key={f.label} className="min-w-0 flex-1 px-3 py-2.5">
+    <div className="text-xs text-muted-foreground">{f.label} <Tip text={f.help} /></div>
+    <div className="mt-1 text-xl font-semibold tabular-nums">{fmt(f.n)}</div>
+    {f.sub && <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">{f.sub}</p>}
+  </div>)}</div>;
 }
 function CopyLink({ url }: { url: string }) {
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
   useEffect(() => { if (!copied) return; const t = setTimeout(() => setCopied(null), 2000); return () => clearTimeout(t); }, [copied]);
-  return <Button variant="outline" size="sm" disabled={!url} className="w-full" onClick={() => navigator.clipboard.writeText(url).then(() => setCopied("yes"), () => setCopied("no"))}>
+  return <Button variant="outline" size="sm" disabled={!url} className="h-11 w-full md:h-9" onClick={() => navigator.clipboard.writeText(url).then(() => setCopied("yes"), () => setCopied("no"))}>
     <Copy className="mr-2 h-3.5 w-3.5" /><span aria-live="polite">{copied === "yes" ? "Link copied" : copied === "no" ? "Couldn't copy" : "Copy link"}</span>
   </Button>;
 }
-export const QrFieldsCtx = createContext<Record<string, QrFields> | undefined>(undefined);
-const FIELDS: { key: "role" | "location" | "experience" | "age" | "education"; label: string }[] = [
-  { key: "role", label: "Job role" }, { key: "location", label: "Location" },
-  { key: "experience", label: "Experience" }, { key: "age", label: "Age" }, { key: "education", label: "Education" },
-];
-function FieldBars({ caption, items, full }: { caption: string; items: { label: string; pct: number }[]; full?: boolean }) {
-  const sorted = [...items].sort((a, b) => a.pct - b.pct);
-  const bar = (p: number) => p < 40 ? "bg-rose-500" : p < 75 ? "bg-amber-500" : "bg-emerald-500";
-  const txt = (p: number) => p < 40 ? "text-rose-600 dark:text-rose-400" : p < 75 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400";
-  return <div className={cn("px-4 py-3", full && "md:col-span-2")}>
-    <div className="mb-2 flex items-center gap-2"><span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Field completion</span><span className="text-[11px] text-muted-foreground/70">{caption}</span></div>
-    <div className="space-y-1.5">
-      {sorted.map(f => <div key={f.label} className="flex items-center gap-2.5">
-        <span className="w-16 shrink-0 text-[11px] text-muted-foreground">{f.label}</span>
-        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className={cn("block h-full rounded-full", bar(f.pct))} style={{ width: `${f.pct}%` }} /></span>
-        <span className={cn("w-7 shrink-0 text-right text-[11px] font-semibold tabular-nums", txt(f.pct))}>{f.pct}%</span>
-      </div>)}
-    </div>
-  </div>;
+export const QrStatsCtx = createContext<Record<string, QrStats> | undefined>(undefined);
+type Field = { label: string; n: number; help: string };
+/** Field completion: filled ÷ base, one row per detail, emptiest first. Names, base and the red rule are the table's. */
+function FieldTable({ of, base, fields }: { of: string; base: number; fields: Field[] }) {
+  const rows = fields.map(f => ({ ...f, pct: Math.round(f.n / base * 100) })).sort((a, b) => a.pct - b.pct);
+  return <section>
+    <h3 className="text-sm font-semibold">Field completion: {of}</h3>
+    <p className="mt-0.5 text-xs text-muted-foreground">How many of the {fmt(base)} {of} have each detail filled in. % = filled in ÷ {fmt(base)}. Red when under 50%.</p>
+    <table className="mt-2 w-full text-sm">
+      <thead className="bg-muted text-xs text-muted-foreground"><tr><th scope="col" className="px-3 py-1.5 text-left font-medium">Detail</th><th scope="col" className="px-3 py-1.5 text-right font-medium">Filled in</th><th scope="col" className="px-3 py-1.5 text-right font-medium">%</th></tr></thead>
+      <tbody>{rows.map(f => <tr key={f.label} className="border-t"><td className="px-3 py-1.5">{f.label} <Tip text={f.help} /></td><td className="px-3 py-1.5 text-right tabular-nums">{fmt(f.n)}</td><td className={cn("px-3 py-1.5 text-right tabular-nums", f.pct < 50 && "text-red-600 dark:text-red-400")}>{f.pct}%</td></tr>)}</tbody>
+    </table>
+  </section>;
 }
 /** QR row: opens the code itself. The coordinator's QR list is read only when someone asks for it. */
 export function QrButton({ instance, coordId, linkId, title }: { instance: string; coordId: string; linkId: string; title: string }) {
@@ -72,7 +68,7 @@ export function QrButton({ instance, coordId, linkId, title }: { instance: strin
   </>;
 }
 function QrDetailDialog({ qr, onClose }: { qr: QrRow | null; onClose: () => void }) {
-  const qf = useContext(QrFieldsCtx)?.[qr?.linkId ?? ""];
+  const stats = useContext(QrStatsCtx)?.[qr?.linkId ?? ""];
   const [img, setImg] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
@@ -80,51 +76,61 @@ function QrDetailDialog({ qr, onClose }: { qr: QrRow | null; onClose: () => void
     if (qr?.url) QRCode.toDataURL(qr.url, { width: 320, margin: 2, errorCorrectionLevel: "M" }).then(d => { if (alive) setImg(d); }).catch(() => {});
     return () => { alive = false; };
   }, [qr?.url]);
-  const pct = (n: number) => qr?.seekers ? Math.round(n / qr.seekers * 100) : 0;
   return <Dialog open={!!qr} onOpenChange={o => { if (!o) onClose(); }}>
     <DialogContent className="max-w-2xl">
       {qr && <>
-        <DialogHeader>
-          <DialogTitle className="pr-6 text-base leading-snug">{qr.title}</DialogTitle>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span>{[qr.location, qr.eventDate ? `Event ${qrDate(qr.eventDate)}` : null].filter(Boolean).join(" · ") || "—"}</span>
-            <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase", qr.status === "live" ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400")}>{qr.status}</span>
-          </div>
+        <DialogHeader className="pr-6 text-left">
+          <DialogDescription>{[qr.location, qr.eventDate ? `Event ${qrDate(qr.eventDate)}` : null].filter(Boolean).join(" · ")}{(qr.location || qr.eventDate) && " · "}<span className={cn(qr.status !== "live" && "text-red-600 dark:text-red-400")}>{qr.status === "live" ? "Code is live" : `Code is ${qr.status}`}</span></DialogDescription>
+          <DialogTitle className="text-xl leading-snug">{qr.title}</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
-          <div className="flex flex-col items-center gap-3">
-            <div className="rounded-xl bg-white p-3">{img ? <img src={img} alt="QR code" className="h-[150px] w-[150px]" /> : <div className="h-[150px] w-[150px] animate-pulse rounded bg-muted" />}</div>
-            <Button variant="outline" size="sm" disabled={!qr.url} className="w-full" onClick={() => downloadQr(qr.url, qr.title)}><Download className="mr-2 h-3.5 w-3.5" />Download PNG</Button>
+        <div className="grid gap-5 sm:grid-cols-[180px_minmax(0,1fr)]">
+          <div className="flex flex-col items-center gap-2">
+            <div className="rounded-md border bg-white p-2">{img ? <img src={img} alt="QR code" className="h-[150px] w-[150px]" /> : <div className="h-[150px] w-[150px] animate-pulse rounded bg-muted" />}</div>
+            <Button variant="outline" size="sm" disabled={!qr.url} className="h-11 w-full md:h-9" onClick={() => downloadQr(qr.url, qr.title)}><Download className="mr-2 h-3.5 w-3.5" />Download PNG</Button>
             <CopyLink url={qr.url} />
-            <p className="break-all text-center text-[10px] text-muted-foreground">{qr.url || "—"}</p>
+            <p className="break-all text-center text-[11px] text-muted-foreground">{qr.url || "—"}</p>
           </div>
-          <div className="space-y-3">
-            <p className="text-xs text-muted-foreground">All time, whatever period the page shows.</p>
-            {qr.seekers > 0 && <div className="flex items-stretch gap-2">
-              <FunnelStage n={qr.seekers} label="Job seekers" sub="via this QR" />
-              <span className="self-center text-muted-foreground">→</span>
-              <FunnelStage n={qr.liveProfiles} label="Live profile" sub={`${pct(qr.liveProfiles)}% of job seekers`} tone="text-emerald-600 dark:text-emerald-400" />
-              <span className="self-center text-muted-foreground">→</span>
-              <FunnelStage n={qr.applied} label="Applied" sub={`${pct(qr.applied)}% of job seekers`} tone="text-blue-600 dark:text-blue-400" />
-            </div>}
-            {qr.providers > 0 && <div className="flex items-stretch gap-2">
-              <FunnelStage n={qr.providers} label="MSMEs" sub="via this QR" />
-              <span className="self-center text-muted-foreground">→</span>
-              <FunnelStage n={qf?.postings.total ?? 0} label="Job posts" sub="any status" />
-              <span className="self-center text-muted-foreground">→</span>
-              <FunnelStage n={qf?.postings.live ?? 0} label="Live job posts" sub="visible to job seekers" tone="text-violet-600 dark:text-violet-400" />
-            </div>}
-            {qr.seekers > 0 && !!qf?.seekers.total && <div className="rounded-xl border bg-muted/20"><FieldBars caption={`live job seeker profiles · ${fmt(qf.seekers.total)}`} items={FIELDS.map(f => ({ label: f.label, pct: Math.round(qf.seekers[f.key] / qf.seekers.total * 100) }))} /></div>}
-            {qr.providers > 0 && !!qf?.postings.total && <div className="rounded-xl border bg-muted/20"><FieldBars caption={`MSME job posts · ${fmt(qf.postings.total)}`} items={[{ label: "Pay", pct: Math.round(qf.postings.salary / qf.postings.total * 100) }, { label: "Location", pct: Math.round(qf.postings.location / qf.postings.total * 100) }, { label: "Vacancies", pct: Math.round(qf.postings.positions / qf.postings.total * 100) }]} /></div>}
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl border bg-muted/20 px-3 py-2.5 text-[11px] sm:grid-cols-4">
-              <div><dt className="text-muted-foreground">Last 7 days</dt><dd className="font-semibold tabular-nums">{fmt(qr.brought7d)}</dd></div>
-              <div><dt className="text-muted-foreground">Last 30 days</dt><dd className="font-semibold tabular-nums">{fmt(qr.brought30d)}</dd></div>
-              <div><dt className="text-muted-foreground">First sign-up</dt><dd className="font-semibold">{qrDate(qr.firstSignup)}</dd></div>
-              <div><dt className="text-muted-foreground">Last sign-up</dt><dd className="font-semibold">{qrDate(qr.lastSignup)}</dd></div>
-            </dl>
-          </div>
+          <QrNumbers stats={stats} />
         </div>
       </>}
     </DialogContent>
   </Dialog>;
+}
+/** Everything this code brought, all time, in the page's own words. */
+export function QrNumbers({ stats }: { stats?: QrStats }) {
+  if (!stats) return <p className="text-sm text-muted-foreground">Nobody has signed up through this code yet.</p>;
+  const { seekers: s, employers: e, posts: p } = stats.all, f = s.fields;
+  const ofJoined = (n: number) => `${Math.round(n / s.signedUp * 100)}% of those who joined`;
+  return <div className="min-w-0 space-y-4">
+    <p className="text-xs text-muted-foreground">Everything this code has brought since it was made. The table follows the filters you pick, so its numbers can be smaller.</p>
+    {s.signedUp > 0 && <Strip items={[
+      { label: "Job seekers joined", n: s.signedUp, help: "People who signed up through this code. Each person counted once." },
+      { label: "Joined and live now", n: s.live, help: "Of those, people with a profile employers can see right now. Someone with two profiles counts once.", sub: ofJoined(s.live) },
+      { label: "Applied", n: s.applied, help: "Of those, people who have applied to at least one job.", sub: ofJoined(s.applied) },
+    ]} />}
+    {e.joined > 0 && <Strip items={[
+      { label: "MSMEs joined", n: e.joined, help: "Shops and small businesses that signed up through this code. Each one counted once." },
+      { label: "Job posts", n: p.periodLive, help: "Jobs these MSMEs posted that are open now. Unpublished and closed jobs are left out.", sub: p.total > p.periodLive ? `${fmt(p.total)} with unpublished and closed` : undefined },
+      { label: "Vacancies", n: p.periodOpenings, help: DEFINE.periodOpenings },
+    ]} />}
+    {f.total > 0 && <FieldTable of={f.total === 1 ? "live job seeker profile" : "live job seeker profiles"} base={f.total} fields={[
+      { label: "Has role wanted", n: f.role, help: "The profile names a job role. \"Any\" does not count." },
+      { label: "Has location", n: f.location, help: "The profile has a real location, not the default one." },
+      { label: "Has education", n: f.education, help: "The profile gives an education level." },
+      { label: "Has experience", n: f.experience, help: "The profile gives work experience." },
+      { label: "Has age", n: f.age, help: "The profile gives an age." },
+    ]} />}
+    {p.periodLive > 0 && <FieldTable of={p.periodLive === 1 ? "live job post" : "live job posts"} base={p.periodLive} fields={[
+      { label: "Has location", n: p.periodLocated, help: "The post has a real location, not the default one." },
+      { label: "Has job role", n: p.periodRole, help: "The post names a job role. \"Any\" and \"NA\" do not count." },
+      { label: "Says how many needed", n: p.periodPositions, help: "The post says how many people it needs." },
+      { label: "Has pay", n: p.periodPay, help: "The post gives a lowest or highest pay." },
+    ]} />}
+    <section>
+      <h3 className="text-sm font-semibold">Sign-ups <Tip text="Job seekers and MSMEs together. Days are counted in India time, today included." /></h3>
+      <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
+        {[["Last 7 days", fmt(stats.last7)], ["Last 30 days", fmt(stats.last30)], ["First", qrDate(stats.first)], ["Latest", qrDate(stats.last)]].map(([k, v]) => <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="font-medium tabular-nums">{v}</dd></div>)}
+      </dl>
+    </section>
+  </div>;
 }
