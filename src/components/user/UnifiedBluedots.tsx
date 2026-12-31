@@ -14,7 +14,7 @@ import type { ScopedSeekerRow } from "@/lib/scoped-seekers.functions";
 import { fetchDistrictExtras, fetchTopJobs, type Metric } from "@/lib/district-extras.functions";
 import { upDistrictOf, programmeDistrict, PROGRAMME_DISTRICTS, NO_QR, UNATTRIBUTED, sumArms, type ArmCounts, type Coverage } from "@/lib/district-extras.model";
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
-import { DEFINE, Headline, NumButton, SectionError, Tip, TopJobsSection, type OpenNumber } from "./BluedotsSections";
+import { DEFINE, Headline, NumButton, SectionCard, SectionError, Tip, TopJobsSection, type OpenNumber } from "./BluedotsSections";
 import { NumberDrawer, type DrawerSpec } from "./BluedotsDrawer";
 import { previousWindow, reportRows, toCsv } from "./bluedots-metrics";
 import { instanceOf } from "@/lib/district-instance";
@@ -226,7 +226,6 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const setLevel = (l: Level) => setGroup(l);
   const [view, setView] = useState<View>(saved.view ?? "provider");
   // Top jobs tab: not remembered, the page opens on Jobs or Job seekers.
-  const [roles, setRoles] = useState(false);
   const [source, setSource] = useState<Saved["source"]>(saved.source ?? "all");
   // Off by default so the figures match what the page always showed; on, they drop big employers or the Feb 2026 JobStack load.
   useEffect(() => {
@@ -414,11 +413,6 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
       </div>
     </div>
 
-    {/* The three windows. The filters above act on all of them. */}
-    <div role="tablist" aria-label="What to show" className="flex gap-6 border-b">
-      {([["provider", "Jobs"], ["seeker", "Job seekers"], ["roles", "Top jobs"]] as const).map(([k, l]) => { const on = k === "roles" ? roles : !roles && view === k; return <button key={k} type="button" role="tab" aria-selected={on} onClick={() => { if (k === "roles") setRoles(true); else { setRoles(false); setView(k); } }} className={cn("-mb-px min-h-11 border-b-2 text-base font-semibold", on ? "border-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>{l}</button>; })}
-    </div>
-
     {/* Where you are, only after clicking into an organisation or coordinator. */}
     {crumbs.length > 1 && <nav aria-label="Where you are" className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-base font-semibold">
       {back && <Button variant="outline" size="sm" className={cn(sizeBtn, "mr-2")} onClick={back}><ChevronLeft className="mr-1 h-4 w-4" />Back</Button>}
@@ -427,9 +421,10 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
 
     {extrasQ.isError && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{extras ? "Couldn't refresh; showing earlier numbers" : "Couldn't load the counts"}{extrasQ.error instanceof Error ? `: ${extrasQ.error.message}` : ""}. <button type="button" className="font-medium underline" onClick={refreshAll}>Try again</button></p>}
 
-    {roles ? topJobs : <>
-    <div className={cn(extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
-      {headline(view)}
+    {/* The three windows. The filters above act on all of them. */}
+    <div className={cn("grid items-start gap-4 lg:grid-cols-3", extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
+      {(["provider", "seeker"] as const).map(v => <SectionCard key={v} title={VIEW_LABEL[v]}>{headline(v)}</SectionCard>)}
+      {topJobs}
     </div>
 
     <div className="space-y-3">
@@ -438,6 +433,9 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
         <Button variant="link" size="sm" className={cn(sizeBtn, "px-1 text-xs")} aria-pressed={more} onClick={() => toggleMore(!more)}>{more ? "Show fewer details" : "Show more details"}</Button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="Table shows" className="inline-flex rounded-lg bg-muted p-0.5">
+          {(["provider", "seeker"] as const).map(v => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cn("min-h-11 rounded-md px-3 text-xs font-semibold md:min-h-8", view === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{VIEW_LABEL[v]}</button>)}
+        </div>
         {allowed.length > 1 && <div role="group" aria-label="Break down by" className="inline-flex rounded-lg bg-muted p-0.5">
           {allowed.map(l => <button key={l} type="button" aria-pressed={level === l} onClick={() => setLevel(l)} className={cn("min-h-11 rounded-md px-3 text-xs font-semibold md:min-h-8", level === l ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{LEVEL_LABEL[l]}</button>)}
         </div>}
@@ -464,12 +462,11 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
         </div>}
       <p className="text-xs text-muted-foreground">{level === "qr" ? "Press QR to see, copy or download a code." : `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} name to look inside it.`} Click any underlined number to see the people or jobs behind it.</p>
     </div>
-    </>}
     {/* How to read the page and what it counts, out of the way until asked for. */}
     <details className="border-t text-xs leading-relaxed text-muted-foreground">
       <summary className="flex min-h-11 cursor-pointer items-center font-medium text-foreground md:min-h-9">About these numbers</summary>
       <div className="space-y-2 pb-3">
-        {!roles && <p>{level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link${area === "all" && !scopeIds ? "; everyone else is under \"Not from a QR code\", so the counts add up to the Total" : ", so they can add up to less than the Total: the rest joined another way"}. Press QR to see, copy or download the code.` : "The counts in the rows add up to the Total; percentages are worked out per row. " + `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} to see what is under it. Click a number to see the records behind it.`}{instance === "UP" && area !== "all" && scopeKind === "district" && !scopeIds ? " People and MSMEs with no coordinator on record have no district, so they count only under All UP." : ""}</p>}
+        <p>{level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link${area === "all" && !scopeIds ? "; everyone else is under \"Not from a QR code\", so the counts add up to the Total" : ", so they can add up to less than the Total: the rest joined another way"}. Press QR to see, copy or download the code.` : "The counts in the rows add up to the Total; percentages are worked out per row. " + `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} to see what is under it. Click a number to see the records behind it.`}{instance === "UP" && area !== "all" && scopeKind === "district" && !scopeIds ? " People and MSMEs with no coordinator on record have no district, so they count only under All UP." : ""}</p>
         <p>{readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST from the Blue Dots tables. ` : ""}{extras?.coverage ? coverageText(extras.coverage) : ""}</p>
       </div>
     </details>

@@ -20,16 +20,14 @@ vi.mock("@tanstack/react-query", async (orig) => ({ ...(await orig<object>()), u
 import { UnifiedBluedots } from "./UnifiedBluedots";
 
 describe("My Blue Dots layout", () => {
-  it("every login: filters above the Jobs, Job seekers and Top jobs tabs, Download report on top", () => {
+  it("every login: Jobs, Job seekers and Top jobs side by side under the filters, Download report on top", () => {
     const html = renderToString(<UnifiedBluedots district="Ghaziabad" />);
     if (process.env.SHOT) writeFileSync(process.env.SHOT, html);
-    expect(html).toContain('role="tablist"');
-    for (const t of [">Jobs<", ">Job seekers<", ">Top jobs<"]) expect(html).toContain(t);
-    expect(html.indexOf("Download report")).toBeGreaterThan(-1);
-    expect(html.indexOf("Download report")).toBeLessThan(html.indexOf('role="tablist"'));
-    expect(html.indexOf("Joined through")).toBeGreaterThan(-1);
-    expect(html.indexOf("Joined through")).toBeLessThan(html.indexOf('role="tablist"'));
-    expect(html).toContain("MSMEs joined");
-    expect(html).not.toContain("Job seekers joined");
+    expect(html).not.toContain('role="tablist"');
+    for (const t of ["MSMEs joined", "Vacancies", "Job seekers joined", "Live job seekers", "Top jobs", "Tailor"]) expect(html).toContain(t);
+    const panels = html.indexOf("MSMEs joined");
+    expect(html.indexOf("Joined through")).toBeLessThan(panels);
+    expect(html.indexOf("Download report")).toBeLessThan(panels);
+    expect(html).toContain('aria-label="Table shows"');
   });
 });
