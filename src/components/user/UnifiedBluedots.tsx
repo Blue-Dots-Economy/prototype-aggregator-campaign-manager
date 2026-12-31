@@ -16,7 +16,10 @@ import { upDistrictOf, programmeDistrict, PROGRAMME_DISTRICTS, NO_QR, UNATTRIBUT
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
 import { DEFINE, Headline, NumButton, SectionError, Tip, TopJobsSection, type OpenNumber } from "./BluedotsSections";
 import { NumberDrawer, type DrawerSpec } from "./BluedotsDrawer";
-import { looksLikeId, hasCounts, previousWindow, reportRows, rowShows, toCsv } from "./bluedots-metrics";
+import { looksLikeId, hasCounts, previousWindow, rowShows } from "./bluedots-metrics";
+import { buildReport, type ReportSide } from "./bluedots-report";
+import { saveXlsx } from "@/lib/xlsx";
+import { toast } from "sonner";
 import { instanceOf } from "@/lib/district-instance";
 import { fmtDay, fmtWindow } from "@/lib/district-dashboard.model";
 import { districtTree } from "./district-tree";
@@ -180,13 +183,6 @@ function readSaved(key: string): Partial<Saved> {
   } catch { return {}; }
 }
 const readTime = (t?: number) => t ? new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : null;
-function downloadCsv(name: string, csv: string) {
-  const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url; a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  URL.revokeObjectURL(url);
-}
 
 /** Who the page is for. The server limits every count to that scope; this only picks labels and Group by choices. */
 type ScopeKind = "district" | "owner" | "coordinator";
@@ -379,14 +375,42 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const SOURCE_LABEL: Record<typeof source, string> = { all: "All", voice: "Bot call", qr: "QR scan", bulk: "Bulk upload", self: "Signed up themselves" };
   const topPeriodLabel = /^(Last|This|Today|Yesterday|All)\b/.test(periodLabel) ? periodLabel[0].toLowerCase() + periodLabel.slice(1) : periodLabel;
   const reportReady = !!extras && !extrasQ.isPlaceholderData && !!top && allNames;
-  const exportReport = () => {
-    const table = (v: View) => {
+  const [exporting, setExporting] = useState(false);
+  const exportReport = async () => {
+    if (exporting || !extras) return;
+    const side = (v: View): ReportSide => {
       const f = v === "provider" ? providerVals : seekerVals;
-      const cells = (c?: ArmCounts) => f(c, true).map(x => x.dash ? "" : x.n ?? "");
-      return { heading: `${VIEW_LABEL[v]} by ${levelWord(level)}`, rows: [[LEVEL_LABEL[level], ...f(undefined, true).map(x => x.pct ? `${x.label} (%)` : x.label)], ["Total", ...cells(shownTotal)], ...entriesFor(v).map(e => [e.a.name, ...cells(e.a.c)])] };
+      const values = (c?: ArmCounts) => f(c, true).map(x => x.pct || x.dash ? { n: x.formula?.num, base: x.formula?.base } : { n: x.n });
+      const b = shownPrev;
+      const before: Record<string, number | undefined> = v === "provider"
+        ? { "MSMEs joined": b?.employers.joined, "Job posts": b?.posts.periodLive, "Vacancies": b?.posts.periodOpenings }
+        : { "Job seekers joined": b?.seekers.signedUp, "Live job seekers": b?.seekers.live };
+      const measures = f(undefined, true).map(x => ({ label: x.label, help: x.help, pct: x.pct }));
+      return {
+        name: VIEW_LABEL[v], measures, total: values(shownTotal), before: measures.map(m => before[m.label]),
+        today: v === "provider" ? { label: "Vacancies open today", help: DEFINE.openPostsToday, n: P?.openings } : { label: "Live job seekers today", help: DEFINE.openProfilesToday, n: shownTotal?.open.livePeople },
+        rows: entriesFor(v).map(e => ({ name: e.a.name, values: values(e.a.c) })),
+      };
     };
-    const filtersUsed: [string, string][] = [["Area", scopeLabel], ["Period", periodLabel], ["Job seekers joined through", SOURCE_LABEL[source]], ...(needle ? [["Find", find.trim()] as [string, string]] : [])];
-    downloadCsv(`${title.replace("&", "and")}-report-${scopeLabel}-${periodLabel}.csv`.replace(/[^a-z0-9.+-]+/gi, "-").toLowerCase(), toCsv(reportRows({ title, filters: filtersUsed, tables: [table("provider"), table("seeker")], top: [{ heading: `Top jobs: new in ${topPeriodLabel}`, rows: top?.topJobs?.period ?? [] }, { heading: "Top jobs: all open now", rows: top?.topJobs?.open ?? [] }] })));
+    const readAt = extras.readAt || Date.now();
+    // The real dates behind "Last 15 days"; an open period ends when the numbers were read.
+    const dates = scope.from ? fmtWindow({ from: istDateKey(Date.parse(scope.from)), to: istDateKey(scope.to ? Date.parse(scope.to) - 1 : readAt) }) : periodLabel;
+    const period = filters.time === "custom" || dates === periodLabel ? dates : `${periodLabel} (${dates})`;
+    setExporting(true);
+    try {
+      await saveXlsx(buildReport({
+        title, scope: scopeLabel, period, level: LEVEL_LABEL[level], days: prevWin && prev ? prevWin.days : null, find: needle ? find.trim() : undefined,
+        covers: [["Area", scopeLabel], ["Period", period], ["Job seekers joined through", SOURCE_LABEL[source]], ["Tables split by", LEVEL_LABEL[level]], ...(needle ? [["Tables show only names with", find.trim()] as [string, string]] : []), ["Numbers read", `${fmtDay(istDateKey(readAt))}, ${readTime(readAt)} IST, from Blue Dots`]],
+        notes: [...(prevWin && prev ? [DEFINE.delta] : []), ...(level === "qr" && (area !== "all" || scopeIds) ? ["QR rows can add up to less than the Total: the rest joined another way."] : []), ...(extras.coverage ? [coverageText(extras.coverage)] : [])],
+        sides: [side("provider"), side("seeker")],
+        top: [{ heading: `New in ${topPeriodLabel}`, rows: top?.topJobs?.period ?? [] }, { heading: "All open now", rows: top?.topJobs?.open ?? [] }],
+      }), `${title.replace("&", "and")} report, ${scopeLabel}, ${dates}.xlsx`.replace(/[\\/:*?"<>|·]+/g, " ").replace(/\s+/g, " "));
+    } catch (e) {
+      console.error("report download failed", e);
+      toast.error("The report could not be made. Try again.");
+    } finally {
+      setExporting(false);
+    }
   };
 
   const tableNote = live.isError || (!live.loading && !live.available)
@@ -407,7 +431,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
       </div>
       <div className="flex items-center gap-1">{readTime(extras?.readAt) && <span className="text-xs text-muted-foreground"><span className="sr-only sm:not-sr-only">Updated </span>{readTime(extras?.readAt)} IST</span>}
       <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={refreshAll} disabled={extrasQ.isFetching}><RefreshCw className={cn("h-3.5 w-3.5 sm:mr-1.5", extrasQ.isFetching && "animate-spin motion-reduce:animate-none")} /><span className="sr-only sm:not-sr-only">Refresh</span></Button></div>
-      <Button variant="outline" size="sm" className={sizeBtn} onClick={exportReport} disabled={!reportReady} title="Both tables and Top jobs, with the filters below applied"><FileDown className="h-4 w-4 sm:mr-2" /><span className="sr-only sm:not-sr-only">Download report</span></Button>
+      <Button variant="outline" size="sm" className={sizeBtn} onClick={() => void exportReport()} disabled={!reportReady || exporting} title={reportReady ? "Excel report: summary, both tables and Top jobs, with the filters below applied" : "Ready once all the numbers and names have loaded"}><FileDown className="h-4 w-4 sm:mr-2" /><span className="sr-only sm:not-sr-only">{exporting ? "Preparing…" : "Download report"}</span></Button>
     </div>
 
     {/* Filters: which area, which period, how people joined. Everything below follows them. */}

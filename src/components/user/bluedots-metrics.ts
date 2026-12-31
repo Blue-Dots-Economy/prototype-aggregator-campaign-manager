@@ -1,6 +1,5 @@
 // Pure maths behind My Blue Dots: comparison window, "needs attention" lists and CSV export.
 import type { ArmCounts } from "@/lib/district-extras.model";
-import type { RoleRow } from "@/lib/bluedots-records.model";
 type View = "provider" | "seeker";
 
 const DAY = 86_400_000;
@@ -30,17 +29,6 @@ export function toCsv(rows: (string | number)[][]): string {
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return rows.map(r => r.map(cell).join(",")).join("\r\n");
-}
-
-type Cell = string | number;
-/** The whole page as one CSV: the filters in use, each table, then each top-jobs list, a blank line between parts. */
-export function reportRows({ title, filters, tables, top }: { title: string; filters: [string, string][]; tables: { heading: string; rows: Cell[][] }[]; top: { heading: string; rows: RoleRow[] }[] }): Cell[][] {
-  const parts: Cell[][][] = [
-    [[title], ...filters],
-    ...tables.map(t => [[t.heading], ...t.rows]),
-    ...top.map(t => [[t.heading], ...(t.rows.length ? [["Job", "Vacancies", "Job seekers who want it"], ...t.rows.map(r => [r.role, Math.round(r.vacancies), Math.round(r.seekers)])] : [["None"]])]),
-  ];
-  return parts.flatMap((p, i) => (i ? [[], ...p] : p));
 }
 
 /** Whether an arm has anything to count on one side of the page. */
