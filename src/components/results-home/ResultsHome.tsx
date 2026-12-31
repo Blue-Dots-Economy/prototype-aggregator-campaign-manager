@@ -15,11 +15,11 @@ import { HubliUnavailableNotice } from "@/components/HubliUnavailableNotice";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { registry } from "@/programs/registry";
-import { useCampaignList, useProgramAggregates, type OverviewFilters as Filters } from "@/programs/useProgramAggregates";
+import { useCampaignList, useKkbCallOutcomes, useProgramAggregates, type OverviewFilters as Filters } from "@/programs/useProgramAggregates";
 import type { AggregatePayload } from "@/lib/snapshot.functions";
 import { fetchDistrictExtras } from "@/lib/district-extras.functions";
 import {
-  storySummary, countsOf, dailyOf, instancesFor, istInstants, profileTotals, lastDays, movedRows, num, pctChange, pointsChange, previousRange, ratio, recentCampaigns,
+  applicationsOf, storySummary, countsOf, dailyOf, instancesFor, istInstants, profileTotals, lastDays, movedRows, num, pctChange, pointsChange, previousRange, ratio, recentCampaigns,
   type DayPoint, type Program, type Range,
 } from "@/lib/results-home";
 
@@ -29,7 +29,7 @@ const fmtPts = (p: number | null) => (p == null ? "" : `${p >= 0 ? "+" : "−"}$
 const fmtDelta = (p: number | null) => (p == null ? "–" : `${p >= 0 ? "+" : "−"}${Math.abs(p).toFixed(0)}%`);
 const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 const CITY = { GZB: "Ghaziabad", KA: "Hubli-Dharwad" } as const;
-const COLORS = { calls: "var(--color-chart-1)", answered: "var(--color-chart-2)", engaged: "var(--color-chart-3)", applied: "var(--color-chart-4)" };
+const COLORS = { rows: "var(--color-chart-1)", answered: "var(--color-chart-2)", engaged: "var(--color-chart-3)", applied: "var(--color-chart-4)" };
 const tooltipStyle = { contentStyle: { background: "var(--color-card)", border: "1px solid var(--color-border)", borderRadius: 8, fontSize: 12 } } as const;
 
 const DEFAULT_DAYS = 30;
@@ -61,6 +61,9 @@ export function ResultsHome() {
   const listFilters = { state: value.state, channel: value.channel, dateFrom: range.from, dateTo: range.to };
   const kkbList = useCampaignList(registry.kkb, listFilters);
   const dkbList = useCampaignList(registry.dkb, listFilters);
+
+  // Same read as Campaign Overview: the aggregate payload fills outcomes for DKB only.
+  const outcomes = useKkbCallOutcomes({ ...base, dateFrom: range.from, dateTo: range.to }, nowSettled);
 
   const profiles = useProfiles(value.state, range);
   const loading = !now.kkb.data || !now.dkb.data;
@@ -94,7 +97,7 @@ export function ResultsHome() {
       </div>
 
       {/* missingSource is only ever Hubli-Dharwad. */}
-      {missing || kkbList.kaUnavailable ? <HubliUnavailableNotice /> : null}
+      {missing || kkbList.kaUnavailable || outcomes.kaUnavailable ? <HubliUnavailableNotice /> : null}
 
       {failed ? (
         <Alert variant="destructive">
@@ -115,7 +118,7 @@ export function ResultsHome() {
         </div>
       ) : (
         <>
-          <Story now={now.data} prev={prevReady ? before.data : {}} deltaLabel={`vs ${fmtDate(prev.from)} – ${fmtDate(prev.to)}`} profiles={profiles}
+          <Story outcomes={ready(outcomes) ? outcomes.data ?? [] : null} outcomesFailed={outcomes.isError} now={now.data} prev={prevReady ? before.data : {}} deltaLabel={`vs ${fmtDate(prev.from)} – ${fmtDate(prev.to)}`} profiles={profiles}
             prevReady={prevReady} prevFailed={anyFailed(before.kkb, before.dkb)}
             cities={allCities ? <CitySplit gzb={gzb.data} ka={ka.data} loading={!ready(gzb.kkb, gzb.dkb, ka.kkb, ka.dkb)} failed={anyFailed(gzb.kkb, gzb.dkb, ka.kkb, ka.dkb)} onPick={(state) => setValue({ ...value, state })} /> : null}
             campaigns={<RecentCampaigns rows={recentCampaigns({ kkb: kkbList.data, dkb: dkbList.data })} loading={kkbList.isLoading || dkbList.isLoading} failed={kkbList.isError || dkbList.isError} />} />
@@ -126,7 +129,9 @@ export function ResultsHome() {
 }
 
 /** Short on purpose: the answer first (sentences, 4 numbers, the two funnels, the trend, the campaigns), every other breakdown behind "More detail". */
-function Story({ now, prev, deltaLabel, profiles, prevReady, prevFailed, cities, campaigns }: {
+function Story({ outcomes, outcomesFailed, now, prev, deltaLabel, profiles, prevReady, prevFailed, cities, campaigns }: {
+  /** null while loading. */
+  outcomes: { outcome: string; n: number }[] | null; outcomesFailed: boolean;
   now: Partial<Record<Program, AggregatePayload>>; prev: Partial<Record<Program, AggregatePayload>>; deltaLabel: string;
   profiles: ProfilesRead; prevReady: boolean; prevFailed: boolean; cities: React.ReactNode; campaigns: React.ReactNode;
 }) {
@@ -135,16 +140,15 @@ function Story({ now, prev, deltaLabel, profiles, prevReady, prevFailed, cities,
   const daily = dailyOf([kkb, dkb]);
   const calls = num(k, "totalCalls") + num(d, "totalCalls");
   const answered = num(k, "answeredCalls") + num(d, "answeredCalls");
-  const apps = num(k, "totalApplications"); const callsWithApp = num(k, "applicationsTotal");
-  const appsKnown = typeof k?.totalApplications === "number" && !(apps === 0 && callsWithApp > 0);
+  const apps = applicationsOf(k);
   const profilesReady = !profiles.loading && !profiles.failed;
   const lines = storySummary({
     calls, answered, people: num(k, "seekers"), engagedCalls: num(k, "engagedCalls"), kkbAnswered: num(k, "answeredCalls"),
-    highIntent: num(k, "highIntentSeekers"), appliedPeople: num(k, "appliedSeekers"), applications: apps, applicationsKnown: appsKnown,
+    highIntent: num(k, "highIntentSeekers"), appliedPeople: num(k, "appliedSeekers"), applications: apps ?? 0, applicationsKnown: apps != null,
     joined: profilesReady ? profiles.t.joined : null, joinedByCall: profilesReady ? profiles.v.joined : null,
     jobsPosted: num(d, "newJobsPosted"), openings: num(d, "newOpenings"),
   });
-  const drops = countsOf([kkb?.aggregates.drops ?? [], dkb?.aggregates.drops ?? []], (r) => r.reason, (r) => r.count);
+  const drops = countsOf([kkb?.aggregates.drops ?? []], (r) => r.reason, (r) => r.count);
   return (
     <>
       <section aria-labelledby="glance-title" className="rounded-xl border bg-card p-4 sm:p-5">
@@ -154,7 +158,7 @@ function Story({ now, prev, deltaLabel, profiles, prevReady, prevFailed, cities,
         </ul>
       </section>
 
-      <KpiRow now={now} prev={prev} daily={daily} deltaLabel={deltaLabel} profiles={profiles} />
+      <KpiRow now={now} prev={prev} kkbDaily={dailyOf([kkb])} deltaLabel={deltaLabel} profiles={profiles} />
 
       <div className="grid gap-3 lg:grid-cols-2">
         <SeekerFunnel kkb={kkb} />
@@ -177,24 +181,25 @@ function Story({ now, prev, deltaLabel, profiles, prevReady, prevFailed, cities,
           <WhatMoved now={now} prev={prev} ready={prevReady} failed={prevFailed} />
           {cities}
           <div className="grid gap-3 lg:grid-cols-2">
-            <CountList title="Why calls ended" description="Drop reasons on calls that did not finish, both programs." rows={drops}
+            <CountList title="Why calls ended (KKB)" description="Drop reasons on job seeker calls that did not finish." rows={drops}
               info="The reason recorded when a call ended early. % is the share of all calls with a reason." />
-            <CountList title="Call outcomes (KKB)" description="How each answered job seeker call ended."
-              rows={countsOf([kkb?.aggregates.outcomes ?? []], (r) => r.outcome, (r) => r.count)}
-              info="The final outcome the bot recorded on each KKB call, for example applied, not interested, call back." />
+            <CountList title="Call outcomes (KKB)" description="How every uploaded job seeker row ended, including ones not dialled."
+              rows={countsOf([outcomes ?? []], (r) => r.outcome, (r) => r.n)}
+              empty={outcomesFailed ? "Call outcomes could not load. Refresh to try again." : outcomes ? undefined : "Loading…"}
+              info="The outcome recorded on each KKB row, answered or not. Same numbers as Call outcomes on Campaign Overview. The total is rows uploaded, so it can be higher than Total calls." />
             <CountList title="Intent score (KKB)" description="How keen people were to get a job, scored on the call."
-              rows={countsOf([kkb?.aggregates.intents ?? []], (r) => `Score ${r.score}`, (r) => r.count)}
-              info="Intent score the bot gave each answered job seeker call. 5 or more = high intent." />
-            <CountList title="Job status (KKB)" description="What people said about their work today."
-              rows={countsOf([kkb?.aggregates.jobStatus ?? []], (r) => r.status, (r) => r.count)}
-              info="Current job status people told the job seeker bot, for example unemployed or working." />
+              rows={countsOf([(kkb?.aggregates.intents ?? []).filter((r) => Number(r.score) > 0)], (r) => `Score ${r.score}`, (r) => r.count)}
+              info="Job seeker calls with an intent score of 1 to 10. Calls without a score are left out. 5 or more = high intent. Counts calls, not people." />
+            <CountList title="Job status (DKB)" description="What employers said about the job they were called for."
+              rows={countsOf([dkb?.aggregates.jobStatus ?? []], (r) => r.status, (r) => r.count)}
+              info="The job status recorded on each employer call, for example active or closed. Counts calls, so an employer called twice counts twice." />
           </div>
           <Applications kkb={kkb} />
           <Profiles p={profiles} />
           <LocationCaptured />
-          <CountList title="Calls by region" description="Where the calls went, both programs."
-            rows={countsOf([kkb?.aggregates.regions ?? [], dkb?.aggregates.regions ?? []], (r) => r.region, (r) => r.count)}
-            info="Calls grouped by the region recorded on the contact." />
+          <CountList title="Rows by region (KKB)" description="Where the uploaded job seeker contacts are."
+            rows={countsOf([kkb?.aggregates.regions ?? []], (r) => r.region, (r) => r.count)}
+            info="Rows uploaded, grouped by campaign city. Includes contacts not dialled yet, so it can be higher than Total calls." />
         </div>
       </details>
     </>
@@ -211,7 +216,7 @@ function Skeletons() {
   );
 }
 
-function KpiRow({ now, prev, daily, deltaLabel, profiles }: { now: Partial<Record<Program, AggregatePayload>>; prev: Partial<Record<Program, AggregatePayload>>; daily: DayPoint[]; deltaLabel: string; profiles: ProfilesRead }) {
+function KpiRow({ now, prev, kkbDaily, deltaLabel, profiles }: { now: Partial<Record<Program, AggregatePayload>>; prev: Partial<Record<Program, AggregatePayload>>; kkbDaily: DayPoint[]; deltaLabel: string; profiles: ProfilesRead }) {
   const k = now.kkb?.metrics; const d = now.dkb?.metrics;
   const pk = prev.kkb?.metrics; const pd = prev.dkb?.metrics;
   const hasPrev = !!(pk || pd);
@@ -219,31 +224,31 @@ function KpiRow({ now, prev, daily, deltaLabel, profiles }: { now: Partial<Recor
   const answered = num(k, "answeredCalls") + num(d, "answeredCalls");
   const pCalls = num(pk, "totalCalls") + num(pd, "totalCalls");
   const pct = (c: number, p: number) => (hasPrev ? pctChange(c, p) : null);
-  const spark = (f: (x: DayPoint) => number) => (daily.length >= 2 ? daily.map(f) : undefined);
+  const spark = (f: (x: DayPoint) => number) => (kkbDaily.length >= 2 ? kkbDaily.map(f) : undefined);
   const applied = num(k, "appliedSeekers");
   const profilesReady = !profiles.loading && !profiles.failed;
   const common = { deltaLabel };
   return (
     <KpiStrip>
-      <KpiTile {...common} label="Total calls" value={fmtInt(calls)} delta={pct(calls, pCalls)} series={spark((x) => x.calls)} color={COLORS.calls}
+      <KpiTile {...common} label="Total calls" value={fmtInt(calls)} delta={pct(calls, pCalls)} color={COLORS.rows}
         footnote={`${fmtPct(ratio(answered, calls))} answered (${fmtInt(answered)})`}
-        info={<>Every call the KKB and DKB bots made in the selected dates, answered or not, test calls left out. The change compares with the same number of days just before.</>} />
+        info={<>Every call the KKB and DKB bots dialled in the selected dates, answered or not, test calls left out. Contacts uploaded but not dialled are not counted. The change compares with the same number of days just before.</>} />
       <KpiTile {...common} label="People who applied" value={fmtInt(applied)} delta={pct(applied, num(pk, "appliedSeekers"))} series={spark((x) => x.applied)} color={COLORS.applied}
         footnote={`${fmtPct(ratio(applied, num(k, "answeredSeekers")))} of ${fmtInt(num(k, "answeredSeekers"))} job seekers who answered`}
         info={<>Different people who applied to at least one job on a job seeker (KKB) call. Counted in people, not calls.</>} />
       <KpiTile {...common} label="Joined Blue Dots" value={profilesReady ? fmtInt(profiles.t.joined) : "–"}
         footnote={profilesReady ? `${fmtInt(profiles.v.joined)} through a bot call` : profiles.failed ? "Could not load" : "Loading…"}
         info={<>Job seekers who created a Blue Dots account in the selected dates, any channel. Same count as My Bluedots.</>} />
-      <KpiTile {...common} label="Jobs posted" value={fmtInt(num(d, "newJobsPosted"))} delta={pct(num(d, "newJobsPosted"), num(pd, "newJobsPosted"))}
+      <KpiTile {...common} label="Employers who posted jobs" value={fmtInt(num(d, "newJobsPosted"))} delta={pct(num(d, "newJobsPosted"), num(pd, "newJobsPosted"))}
         footnote={`${fmtInt(num(d, "newOpenings"))} openings, from employer (DKB) calls`}
-        info={<>New job posts employers created through the job provider (DKB) bot calls. One post can have several openings.</>} />
+        info={<>Different employers (phone numbers) who posted a new job on a job provider (DKB) call. Openings add up the vacancies on those posts.</>} />
     </KpiStrip>
   );
 }
 
 function DailyChart({ daily }: { daily: DayPoint[] }) {
   return (
-    <Section title="Daily trend" info="Each line is a daily total for both programs. Applied counts calls with an application (KKB) plus DKB results." description="Calls, answered, engaged and applied per day, both programs.">
+    <Section title="Daily trend" info="Each line is a daily total for both programs, counted in calls. Rows uploaded includes contacts not dialled yet, so it can be higher than Total calls. Applied or job posted = KKB calls with a submitted application plus DKB calls where a job was posted." description="Rows uploaded, answered, engaged and results per day, both programs.">
       {daily.length === 0 ? <p className="text-sm text-muted-foreground">No days with calls in this range.</p> : (
         <div className="h-72">
           <ResponsiveContainer width="100%" height="100%">
@@ -253,10 +258,10 @@ function DailyChart({ daily }: { daily: DayPoint[] }) {
               <YAxis tick={{ fontSize: 11 }} width={48} tickFormatter={(v: number) => fmtInt(v)} />
               <Tooltip {...tooltipStyle} labelFormatter={(l) => fmtDate(String(l))} formatter={(v: number) => fmtInt(v)} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Line type="monotone" dataKey="calls" name="Calls" stroke={COLORS.calls} dot={false} strokeWidth={2} />
+              <Line type="monotone" dataKey="rows" name="Rows uploaded" stroke={COLORS.rows} dot={false} strokeWidth={2} />
               <Line type="monotone" dataKey="answered" name="Answered" stroke={COLORS.answered} dot={false} strokeWidth={2} />
               <Line type="monotone" dataKey="engaged" name="Engaged" stroke={COLORS.engaged} dot={false} strokeWidth={2} />
-              <Line type="monotone" dataKey="applied" name="Applied / results" stroke={COLORS.applied} dot={false} strokeWidth={2} />
+              <Line type="monotone" dataKey="applied" name="Applied or job posted" stroke={COLORS.applied} dot={false} strokeWidth={2} />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -265,8 +270,8 @@ function DailyChart({ daily }: { daily: DayPoint[] }) {
   );
 }
 
-function Delta({ cur, prev }: { cur: number; prev: number }) {
-  const p = pctChange(cur, prev);
+function Delta({ cur, prev }: { cur: number | null; prev: number | null }) {
+  const p = cur == null ? null : pctChange(cur, prev);
   return <span className={p == null ? "text-muted-foreground" : p >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}>{fmtDelta(p)}</span>;
 }
 
@@ -290,7 +295,7 @@ function WhatMoved({ now, prev, ready, failed }: { now: Partial<Record<Program, 
                   <td className="py-2 pr-4 text-right tabular-nums"><Delta cur={r.calls} prev={r.prevCalls} /></td>
                   <td className="py-2 pr-4 text-right tabular-nums">{fmtPct(r.connect)}</td>
                   <td className="py-2 pr-4 text-right tabular-nums text-muted-foreground">{fmtPts(pointsChange(r.connect, r.prevConnect)) || "–"}</td>
-                  <td className="py-2 pr-4 text-right tabular-nums">{fmtInt(r.applied)} <span className="text-xs text-muted-foreground">{r.label === "KKB" ? "applications" : "jobs posted"}</span></td>
+                  <td className="py-2 pr-4 text-right tabular-nums">{r.applied == null ? "Not reported" : fmtInt(r.applied)} <span className="text-xs text-muted-foreground">{r.label === "KKB" ? "applications" : "employers who posted"}</span></td>
                   <td className="py-2 text-right tabular-nums"><Delta cur={r.applied} prev={r.prevApplied} /></td>
                 </tr>
               ))}
@@ -304,15 +309,15 @@ function WhatMoved({ now, prev, ready, failed }: { now: Partial<Record<Program, 
 
 function RecentCampaigns({ rows, loading, failed }: { rows: ReturnType<typeof recentCampaigns>; loading: boolean; failed: boolean }) {
   return (
-    <Section title="Recent campaigns" info="One row per campaign and day. Answered % = answered ÷ calls. Converted = calls with an application (KKB) or a result (DKB)." description="Newest first, both programs, in the selected range."
+    <Section title="Recent campaigns" info="One row per campaign and day. Rows uploaded includes contacts not dialled, so it can be higher than Calls on the campaign's own page. Engaged and High intent count calls. Converted = calls with a submitted application (KKB) or employers actively hiring (DKB)." description="Newest first, both programs, in the selected range."
       action={<Button asChild variant="ghost" size="sm"><Link to="/results/campaigns">All campaigns</Link></Button>}>
       {failed ? <p className="text-sm text-muted-foreground">Campaigns could not load. Refresh to try again.</p> : loading ? <Skeleton className="h-40" /> : rows.length === 0 ? <p className="text-sm text-muted-foreground">No campaigns in this range.</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-xs text-muted-foreground"><tr className="text-left">
               <th className="py-2 pr-4 font-medium">Date</th><th className="py-2 pr-4 font-medium">Campaign</th><th className="py-2 pr-4 font-medium">Where</th>
-              <th className="py-2 pr-4 font-medium text-right">Calls</th><th className="py-2 pr-4 font-medium text-right">Answered</th>
-              <th className="py-2 pr-4 font-medium text-right">Engaged</th><th className="py-2 pr-4 font-medium text-right">High intent</th><th className="py-2 font-medium text-right">Converted</th>
+              <th className="py-2 pr-4 font-medium text-right">Rows uploaded</th><th className="py-2 pr-4 font-medium text-right">Answered (% of rows)</th>
+              <th className="py-2 pr-4 font-medium text-right">Engaged calls</th><th className="py-2 pr-4 font-medium text-right">High-intent calls</th><th className="py-2 font-medium text-right">Converted</th>
             </tr></thead>
             <tbody>
               {rows.map((c, i) => (
@@ -347,7 +352,7 @@ function CitySplit({ gzb, ka, loading, failed, onPick }: { gzb: Partial<Record<P
             <thead className="text-xs text-muted-foreground"><tr className="text-left">
               <th className="px-4 py-2 font-medium">City</th><th className="px-4 py-2 font-medium text-right">Calls</th><th className="px-4 py-2 font-medium text-right">Connect rate</th>
               <th className="px-4 py-2 font-medium text-right">Engaged (KKB)</th><th className="px-4 py-2 font-medium text-right">Calls with an application</th>
-              <th className="px-4 py-2 font-medium text-right">Jobs posted (DKB)</th><th className="px-4 py-2 font-medium text-right">Avg talk time (KKB)</th>
+              <th className="px-4 py-2 font-medium text-right">Employers who posted (DKB)</th><th className="px-4 py-2 font-medium text-right">Avg talk time (KKB)</th>
             </tr></thead>
             <tbody>
               {cities.map(({ key, data }) => {
@@ -431,25 +436,27 @@ function SeekerFunnel({ kkb }: { kkb?: AggregatePayload }) {
 
 function ProviderFunnel({ dkb }: { dkb?: AggregatePayload }) {
   const d = dkb?.metrics;
+  // newJobsPosted counts employers; this funnel counts calls.
+  const posted = (d?.providerFunnel as { key: string; calls: number }[] | undefined)?.find((s) => s.key === "new_jobs");
   return (
     <Section title="Job provider funnel (DKB)" info="Each step counts calls. The % is the share of DKB calls that reached that step." description="Calls at each step; share of calls made.">
       <Stages rows={[
         { label: "Called", value: num(d, "totalCalls") },
         { label: "Answered", value: num(d, "answeredCalls") },
         { label: "Productive", value: num(d, "productiveCalls") },
-        { label: "Jobs posted", value: num(d, "newJobsPosted") },
+        ...(posted ? [{ label: "Job posted", value: posted.calls }] : []),
       ]} />
       <p className="mt-4 pt-3 border-t text-sm flex justify-between"><span className="text-muted-foreground">New openings in those posts</span><span className="tabular-nums">{fmtInt(num(d, "newOpenings"))}</span></p>
     </Section>
   );
 }
 
-function CountList({ title, description, rows, info }: { title: string; description: string; rows: { label: string; count: number }[]; info: string }) {
+function CountList({ title, description, rows, info, empty = "Nothing recorded in this range." }: { title: string; description: string; rows: { label: string; count: number }[]; info: string; empty?: string }) {
   const total = rows.reduce((s, r) => s + r.count, 0);
   const shown = rows.slice(0, 10);
   return (
     <Section title={title} description={description} info={info}>
-      {shown.length === 0 ? <p className="text-sm text-muted-foreground">Nothing recorded in this range.</p> : (
+      {shown.length === 0 ? <p className="text-sm text-muted-foreground">{empty}</p> : (
         <ul className="space-y-2">
           {shown.map((r) => (
             <li key={r.label} className="space-y-1">
@@ -476,17 +483,15 @@ function Tile({ label, value, sub, info }: { label: string; value: string; sub?:
 function Applications({ kkb }: { kkb?: AggregatePayload }) {
   const k = kkb?.metrics;
   const calls = num(k, "totalCalls");
-  const apps = num(k, "totalApplications");
+  const apps = applicationsOf(k);
   const callsWithApp = num(k, "applicationsTotal");
-  // Older data sources do not send totalApplications; do not show 0 when calls did have applications.
-  const appsKnown = typeof k?.totalApplications === "number" && !(apps === 0 && callsWithApp > 0);
   return (
     <Section title="Job applications on calls (KKB)" info="Applications made by talking to the bot. In-app applications are in the Blue Dotted profiles panel." description="Applications job seekers made through the bot during calls in this range.">
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-5">
-        <Tile label="Calls made" info="Every KKB call in the selected dates, answered or not." value={fmtInt(calls)} sub={`${fmtInt(num(k, "answeredCalls"))} answered`} />
-        <Tile label="Applications submitted" info="Total jobs applied to on KKB calls. One call where a person applies to three jobs adds 3." value={appsKnown ? fmtInt(apps) : "Not reported"} sub="Every job applied to, summed" />
+        <Tile label="Calls made" info="Every KKB call dialled in the selected dates, answered or not." value={fmtInt(calls)} sub={`${fmtInt(num(k, "answeredCalls"))} answered`} />
+        <Tile label="Applications submitted" info="Total jobs applied to on KKB calls. One call where a person applies to three jobs adds 3." value={apps == null ? "Not reported" : fmtInt(apps)} sub="Every job applied to, summed" />
         <Tile label="Calls with an application" info="Answered KKB calls with at least one application, submitted or blocked." value={fmtInt(callsWithApp)} sub={`${fmtPct(ratio(callsWithApp, num(k, "answeredCalls")))} of answered calls`} />
-        <Tile label="Applications per call" info="Applications submitted ÷ calls made. The line below divides by answered calls instead." value={appsKnown && calls ? (apps / calls).toFixed(2) : "–"} sub={`${appsKnown && num(k, "answeredCalls") ? (apps / num(k, "answeredCalls")).toFixed(2) : "–"} per answered call`} />
+        <Tile label="Applications per call" info="Applications submitted ÷ calls made. The line below divides by answered calls instead." value={apps != null && calls ? (apps / calls).toFixed(2) : "–"} sub={`${apps != null && num(k, "answeredCalls") ? (apps / num(k, "answeredCalls")).toFixed(2) : "–"} per answered call`} />
         <Tile label="People who applied on a call" info="Different people (phone numbers) who applied to at least one job on a KKB call." value={fmtInt(num(k, "appliedSeekers"))} sub={`of ${fmtInt(num(k, "answeredSeekers"))} people who answered`} />
       </div>
     </Section>
@@ -524,9 +529,9 @@ function Profiles({ p }: { p: ProfilesRead }) {
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-6">
           <Tile label="Joined Blue Dots" info="Job seekers who created a Blue Dots account in the selected dates, any channel." value={fmtInt(t.joined)} sub="Unique job seekers" />
           <Tile label="Joined through a bot call" info="Of those, people whose account was created through a voice bot call." value={fmtInt(v.joined)} sub={`${fmtPct(ratio(v.joined, t.joined))} of everyone who joined`} />
-          <Tile label="Profiles created" info="People who started a profile (live or draft), from the ones who joined in these dates." value={fmtInt(t.profiles)} sub="Live or draft profile" />
-          <Tile label="Live profiles" info="Profiles that are published and visible to employers." value={fmtInt(t.live)} sub={`${fmtPct(ratio(t.live, t.joined))} of joined`} />
-          <Tile label="Profiles with a location" info="Live profiles where the person gave a real location instead of the default area." value={fmtInt(t.withLocation)} sub={`${fmtPct(ratio(t.withLocation, t.liveCounted))} of live profiles`} />
+          <Tile label="Started a profile" info="People who started a profile (live or draft), from the ones who joined in these dates." value={fmtInt(t.profiles)} sub="Live or draft profile" />
+          <Tile label="Live job seekers" info="People from this group with a published profile employers can see. Someone with two profiles counts once. Same as Live job seekers on My Bluedots." value={fmtInt(t.live)} sub={`${fmtPct(ratio(t.live, t.joined))} of joined`} />
+          <Tile label="Profiles with a location" info="Live profiles where the person gave a real location instead of the default area. Counts profiles, so one person with two live profiles counts twice." value={fmtInt(t.withLocation)} sub={`${fmtPct(ratio(t.withLocation, t.liveCounted))} of live profiles`} />
           <Tile label="Applied in the app" info="People from this group who applied to a job inside the Blue Dots app, any time." value={fmtInt(t.appliedInApp)} sub="Of those who joined, applied on Blue Dots" />
         </div>
       )}

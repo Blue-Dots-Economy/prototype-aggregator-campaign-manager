@@ -3,13 +3,14 @@ import type { ArmCounts } from "@/lib/district-extras.model";
 
 const DAY = 86_400_000;
 
-/** The window of the same length just before [from, to) (open `to` = now). None for All time or spans over 366 days. */
+/** [from, to) moved back by whole days (open or future `to` = now), so a part-day period compares with the same hours, not with a late slice of the day before. None for All time or spans over 366 days. */
 export function previousWindow(from: string | null, to: string | null, now: number): { from: string; to: string; days: number } | null {
   if (!from) return null;
-  const start = Date.parse(from), end = to ? Date.parse(to) : now;
+  const start = Date.parse(from), end = to ? Math.min(Date.parse(to), now) : now;
   const span = end - start;
   if (!Number.isFinite(span) || span <= 0 || span > 366 * DAY) return null;
-  return { from: new Date(start - span).toISOString(), to: new Date(start).toISOString(), days: Math.max(1, Math.ceil(span / DAY - 1e-9)) };
+  const days = Math.max(1, Math.ceil(span / DAY - 1e-9));
+  return { from: new Date(start - days * DAY).toISOString(), to: new Date(end - days * DAY).toISOString(), days };
 }
 
 /** "+12 vs previous 15 days"; "No change …" at 0. */

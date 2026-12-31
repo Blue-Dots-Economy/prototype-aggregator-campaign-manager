@@ -249,7 +249,7 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
     if (!periodLive.has(j.created_by)) { periodLive.add(j.created_by); arm.posts.periodMsmes++; }
     arm.posts.periodOpenings += openings;
     if (j.is_default_geo === false) arm.posts.periodLocated++;
-    const hasRole = !!j.role?.trim() && !/^(na|any)$/i.test(j.role.trim()), hasPay = j.salary_min != null || j.salary_max != null;
+    const hasRole = hasJobRole(j.role), hasPay = j.salary_min != null || j.salary_max != null;
     if (hasRole) arm.posts.periodRole++;
     if (openings > 0) arm.posts.periodPositions++;
     if (hasPay) arm.posts.periodPay++;
@@ -259,6 +259,9 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
   }
   return { arms, listings, vacancies };
 }
+
+/** A post names a job role; "NA" and "Any" are not one. */
+export const hasJobRole = (role: string | null | undefined) => !!role?.trim() && !/^(na|any)$/i.test(role.trim());
 
 /** Per QR link, all time: the field completion of what it brought, seekers' live profiles and MSMEs' postings. */
 export type QrFields = { seekers: V2Fields; postings: { total: number; live: number; salary: number; location: number; positions: number } };

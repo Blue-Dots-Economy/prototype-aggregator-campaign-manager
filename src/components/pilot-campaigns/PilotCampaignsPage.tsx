@@ -100,8 +100,8 @@ export function PilotCampaignsPage() {
                     <TableHead className="hidden sm:table-cell">Stage</TableHead>
                     <TableHead className="hidden lg:table-cell">Day</TableHead>
                     <TableHead className="hidden lg:table-cell text-right">Contacts</TableHead>
-                    <TableHead className="hidden sm:table-cell text-right">Calls</TableHead>
-                    <TableHead className="hidden sm:table-cell text-right">Connect rate</TableHead>
+                    <TableHead className="hidden sm:table-cell text-right">Calls or rows</TableHead>
+                    <TableHead className="hidden sm:table-cell text-right">Answered</TableHead>
                     <TableHead className="hidden sm:table-cell">Last activity</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -141,8 +141,8 @@ function Row({ c, program }: { c: CampaignRow; program: ProgramId }) {
       <TableCell className="hidden sm:table-cell"><StageBadge stage={c.stage} /></TableCell>
       <TableCell className="hidden lg:table-cell whitespace-nowrap">{fmtDay(c.day)}</TableCell>
       <TableCell className="hidden lg:table-cell text-right tabular-nums">{fmtInt(c.contacts)}</TableCell>
-      <TableCell className="hidden sm:table-cell text-right tabular-nums">{fmtInt(c.calls)}</TableCell>
-      <TableCell className="hidden sm:table-cell text-right tabular-nums">{c.calls && c.connected != null ? fmtPct(c.connected, c.calls) : "—"}</TableCell>
+      <TableCell className="hidden sm:table-cell text-right tabular-nums">{fmtInt(c.calls)}{c.result ? <span className="block text-xs text-muted-foreground">rows uploaded</span> : null}</TableCell>
+      <TableCell className="hidden sm:table-cell text-right tabular-nums">{c.calls && c.connected != null ? fmtPct(c.connected, c.calls) : "—"}{c.result && c.calls ? <span className="block text-xs text-muted-foreground">of rows</span> : null}</TableCell>
       <TableCell className="hidden sm:table-cell whitespace-nowrap">{fmtDay(c.lastActivity)}</TableCell>
     </TableRow>
   );

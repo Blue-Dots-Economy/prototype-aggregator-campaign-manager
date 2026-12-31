@@ -80,7 +80,7 @@ function QrDetailDialog({ qr, onClose }: { qr: QrRow | null; onClose: () => void
     if (qr?.url) QRCode.toDataURL(qr.url, { width: 320, margin: 2, errorCorrectionLevel: "M" }).then(d => { if (alive) setImg(d); }).catch(() => {});
     return () => { alive = false; };
   }, [qr?.url]);
-  const pct = (n: number) => qr && qr.brought ? Math.round(n / qr.brought * 100) : 0;
+  const pct = (n: number) => qr?.seekers ? Math.round(n / qr.seekers * 100) : 0;
   return <Dialog open={!!qr} onOpenChange={o => { if (!o) onClose(); }}>
     <DialogContent className="max-w-2xl">
       {qr && <>
@@ -99,12 +99,13 @@ function QrDetailDialog({ qr, onClose }: { qr: QrRow | null; onClose: () => void
             <p className="break-all text-center text-[10px] text-muted-foreground">{qr.url || "—"}</p>
           </div>
           <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">All time, whatever period the page shows.</p>
             {qr.seekers > 0 && <div className="flex items-stretch gap-2">
               <FunnelStage n={qr.seekers} label="Seekers" sub="via this QR" />
               <span className="self-center text-muted-foreground">→</span>
-              <FunnelStage n={qr.liveProfiles} label="Live profile" sub={`${pct(qr.liveProfiles)}% of brought`} tone="text-emerald-600 dark:text-emerald-400" />
+              <FunnelStage n={qr.liveProfiles} label="Live profile" sub={`${pct(qr.liveProfiles)}% of seekers`} tone="text-emerald-600 dark:text-emerald-400" />
               <span className="self-center text-muted-foreground">→</span>
-              <FunnelStage n={qr.applied} label="Applied" sub={`${pct(qr.applied)}% of brought`} tone="text-blue-600 dark:text-blue-400" />
+              <FunnelStage n={qr.applied} label="Applied" sub={`${pct(qr.applied)}% of seekers`} tone="text-blue-600 dark:text-blue-400" />
             </div>}
             {qr.providers > 0 && <div className="flex items-stretch gap-2">
               <FunnelStage n={qr.providers} label="MSMEs" sub="via this QR" />

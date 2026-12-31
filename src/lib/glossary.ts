@@ -49,12 +49,12 @@ export const TERMS: readonly Term[] = [
   {
     id: "kkb-engaged", area: "Campaign calls (KKB)", label: "Engaged", source: "snapshot",
     meaning: "Answered calls where the bot marked the person as taking part.",
-    definition: "Rows where both call_answered and call_engaged are true. The engaged flag is written by the voice bot; this dashboard does not recount conversation turns.",
+    definition: "Rows where both call_answered and call_engaged are true. The engaged flag is written by the voice bot; this dashboard does not recount conversation turns. In people views, different phone numbers with at least one such call.",
   },
   {
     id: "kkb-jobs-shown", area: "Campaign calls (KKB)", label: "Jobs shown", source: "snapshot",
     meaning: "Engaged calls where the bot presented at least one job.",
-    definition: "Rows that are answered and engaged and whose jobs_shown value is yes/true/1.",
+    definition: "Rows that are answered and engaged and whose jobs_shown value is yes/true/1. In people views, different phone numbers with at least one such call.",
   },
   {
     id: "kkb-high-intent", area: "Campaign calls (KKB)", label: "High-intent calls", source: "snapshot",
@@ -62,9 +62,14 @@ export const TERMS: readonly Term[] = [
     definition: "Rows that are answered and have intent_score ≥ 5. A missing score is stored as 0, so it never counts as high intent. This counts calls, not people: one person called twice can count twice.",
   },
   {
+    id: "kkb-high-intent-seekers", area: "Campaign calls (KKB)", label: "High-intent seekers", source: "snapshot",
+    meaning: "People with at least one answered call scored 5 or more (out of 10).",
+    definition: "Different phone numbers with at least one answered call whose intent_score is 5 or more. Someone called twice counts once, so this is at most the number of high-intent calls.",
+  },
+  {
     id: "kkb-applications", area: "Campaign calls (KKB)", label: "Applications", source: "snapshot",
     meaning: "Answered calls with an application attempt, submitted or blocked.",
-    definition: "Answered rows where applied_to_job is true, or jobs_applied is filled (submitted), or jobs_failed_to_apply is filled (blocked: the bot tried but the application failed). Submitted and blocked are shown separately under the number.",
+    definition: "Answered rows where applied_to_job is true, or jobs_applied is filled (submitted), or jobs_failed_to_apply is filled (blocked: the bot tried but the application failed). Submitted and blocked calls are shown separately under the number. In people views, different phone numbers with at least one such call.",
   },
   {
     id: "pickup-rate", area: "Campaign calls (KKB and DKB)", label: "Pickup rate", source: "snapshot",
@@ -75,7 +80,7 @@ export const TERMS: readonly Term[] = [
   {
     id: "productive-conversations", area: "Campaign calls (KKB and DKB)", label: "Productive conversations", source: "snapshot",
     meaning: "Share of calls answered and lasting more than 30 seconds.",
-    definition: "Answered calls longer than 30 seconds divided by calls made. The small trend line beside it shows a different daily measure: engaged calls as a share of all rows that day.",
+    definition: "Answered calls longer than 30 seconds divided by calls made.",
     formula: "Answered and > 30 s ÷ calls made",
   },
   {
@@ -125,7 +130,7 @@ export const TERMS: readonly Term[] = [
     definition: "Different phone numbers with at least one call where job_status is active. Openings for them are summed from reported vacancies, so a provider called twice can be counted twice. These are what providers told the bot, not Blue Dots listings.",
   },
   {
-    id: "dkb-new-jobs", area: "Campaign calls (DKB)", label: "New jobs posted", source: "snapshot",
+    id: "dkb-new-jobs", area: "Campaign calls (DKB)", label: "Providers who posted new jobs", source: "snapshot",
     meaning: "Providers who posted a new listing during the call.",
     definition: "Different phone numbers with new_job_posted = yes. New openings add every number up to 500 found in new_job_vacancies on those calls.",
   },
@@ -142,12 +147,12 @@ export const TERMS: readonly Term[] = [
   {
     id: "campaign-success", area: "Campaign detail", label: "Is this campaign successful?", source: "snapshot",
     meaning: "A yes/no check against the previous campaign and the region.",
-    definition: "KKB score = 0.5 × applications/answered + 0.2 × high-intent/answered + 0.2 × engaged/answered + 0.1 × answered/calls. It passes when the score beats the previous campaign in the same language, beats the region on the same date, and the application rate is at least the region's with 10+ applications. The region figure includes this campaign.",
+    definition: "KKB score = 0.5 × applications/answered + 0.2 × high-intent/answered + 0.2 × engaged/answered + 0.1 × answered/calls. It passes when the application rate is at least the region's with 10+ applications, and the score beats the previous campaign in the same language and region or the region itself (the region alone when there is no earlier campaign). The region figure covers all its campaigns, all dates, and includes this campaign.",
   },
   {
     id: "campaign-verdict", area: "Campaign detail", label: "What worked / what didn't", source: "snapshot",
-    meaning: "Metrics at least 15% better or worse than the region on the same date.",
-    definition: "Each rate is compared with the region's pooled rate for the same date. The ± chip is the relative difference (e.g. 20% vs 25% is -20%), not percentage points. Up to three items each side.",
+    meaning: "Metrics at least 15% better or worse than the region across all its campaigns.",
+    definition: "Each rate is compared with the region's pooled rate over all dates. The ± chip is the relative difference (e.g. 20% vs 25% is -20%), not percentage points. Up to three items each side.",
   },
   {
     id: "region-baseline", area: "Campaign detail", label: "Compared to region average", source: "snapshot",
@@ -155,12 +160,12 @@ export const TERMS: readonly Term[] = [
     definition: "The baseline is every call in the region with no date limit. For count cards (calls, high-intent calls) this compares one campaign with all campaigns, so the arrow is not a like-for-like change.",
   },
   {
-    id: "completed-calls", area: "Campaigns list", label: "Calls", source: "snapshot",
+    id: "completed-calls", area: "Campaigns list", label: "Rows uploaded", source: "snapshot",
     meaning: "Every row for this campaign day in the sheet, dialled or not.",
     definition: "Rows for the campaign type and date with the channel filter. Includes not-dialled rows, so it can be higher than Calls made on the campaign page.",
   },
   {
-    id: "completed-answered", area: "Campaigns list", label: "Answered", source: "snapshot",
+    id: "completed-answered", area: "Campaigns list", label: "Answered of rows", source: "snapshot",
     meaning: "Share of the campaign's rows that were answered.",
     definition: "Rows with call_answered true divided by all rows, including not-dialled rows.",
     formula: "Answered rows ÷ all rows",
@@ -180,7 +185,7 @@ export const TERMS: readonly Term[] = [
   {
     id: "review-total", area: "Call review", label: "Calls to review", source: "snapshot",
     meaning: "Calls in this program that were answered or attempted.",
-    definition: "All sheet rows for the program except those whose outcome is unanswered, no answer, pending, failure, not dialled or dialing. It does not check that a recording exists, and it ignores the filters below.",
+    definition: "All sheet rows for the program except those whose outcome is unanswered, no answer, pending, failure, not dialled or dialing. It does not check that a recording exists. It follows the filters below, except the Pending/Reviewed tab and the Call ID search.",
   },
   {
     id: "review-reviewed", area: "Call review", label: "Reviewed", source: "app",

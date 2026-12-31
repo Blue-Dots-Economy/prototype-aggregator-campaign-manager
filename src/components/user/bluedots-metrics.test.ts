@@ -9,11 +9,12 @@ describe("previousWindow", () => {
   it("shifts a closed window back by its own length", () => {
     expect(previousWindow("2026-12-10T18:30:00Z", "2026-12-25T18:30:00Z", NOW)).toEqual({ from: "2026-11-25T18:30:00.000Z", to: "2026-12-10T18:30:00.000Z", days: 15 });
   });
-  it("treats an open window as ending now", () => {
-    const w = previousWindow("2026-12-28T18:30:00Z", null, NOW)!;
-    expect(w.to).toBe("2026-12-28T18:30:00.000Z");
-    expect(Date.parse(w.to) - Date.parse(w.from)).toBe(NOW - Date.parse("2026-12-28T18:30:00Z"));
-    expect(w.days).toBe(1);
+  it("compares Today so far with the same hours yesterday", () => {
+    // 12:00 IST on 29 Dec: midnight to noon, against midnight to noon on 28 Dec.
+    const same = { from: "2026-12-27T18:30:00.000Z", to: "2026-12-28T06:30:00.000Z", days: 1 };
+    expect(previousWindow("2026-12-28T18:30:00Z", null, NOW)).toEqual(same);
+    // A custom period ending today ends now too.
+    expect(previousWindow("2026-12-28T18:30:00Z", "2026-12-29T18:30:00Z", NOW)).toEqual(same);
   });
   it("counts a part day as a day, so Last 15 days says 15 all day", () => {
     // Last 15 days from 15 Dec (IST midnight), read at 09:00 IST on 29 Dec: 14 days and 9 hours have passed.

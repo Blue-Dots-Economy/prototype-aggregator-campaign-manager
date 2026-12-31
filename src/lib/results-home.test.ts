@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { storySummary, countsOf, dailyOf, instancesFor, istInstants, profileTotals, lastDays, movedRows, num, pctChange, pointsChange, previousRange, ratio, recentCampaigns, todayIst } from "./results-home";
+import { applicationsOf, storySummary, countsOf, dailyOf, instancesFor, istInstants, profileTotals, lastDays, movedRows, num, pctChange, pointsChange, previousRange, ratio, recentCampaigns, todayIst } from "./results-home";
 import type { AggregatePayload } from "./snapshot.functions";
 
 const payload = (metrics: Record<string, number>, perDay: Array<Record<string, unknown>> = []) =>
@@ -37,7 +37,7 @@ describe("results-home numbers", () => {
       undefined,
     ]);
     expect(d.map((x) => x.date)).toEqual(["2026-12-01", "2026-12-02"]);
-    expect(d[1]).toEqual({ date: "2026-12-02", calls: 15, answered: 5, engaged: 2, applied: 1, highIntent: 1 });
+    expect(d[1]).toEqual({ date: "2026-12-02", rows: 15, answered: 5, engaged: 2, applied: 1, highIntent: 1 });
   });
   it("counts merge labels and drop zeros", () => {
     const rows = countsOf([[{ reason: "busy", count: 2 }, { reason: "", count: 1 }], [{ reason: "busy", count: 3 }, { reason: "x", count: 0 }]], (r) => r.reason, (r) => r.count);
@@ -50,11 +50,23 @@ describe("results-home numbers", () => {
   });
   it("moved rows compare each program with its previous period", () => {
     const rows = movedRows(
-      { kkb: payload({ totalCalls: 100, answeredCalls: 50, applicationsSubmitted: 5 }), dkb: payload({ totalCalls: 10, answeredCalls: 5, newJobsPosted: 2 }) },
-      { kkb: payload({ totalCalls: 40, answeredCalls: 10, applicationsSubmitted: 1 }) },
+      { kkb: payload({ totalCalls: 100, answeredCalls: 50, applicationsSubmitted: 5, applicationsTotal: 6, totalApplications: 8 }), dkb: payload({ totalCalls: 10, answeredCalls: 5, newJobsPosted: 2 }) },
+      { kkb: payload({ totalCalls: 40, answeredCalls: 10, applicationsSubmitted: 1, totalApplications: 2 }) },
     );
-    expect(rows[0]).toMatchObject({ label: "KKB", calls: 100, prevCalls: 40, connect: 0.5, prevConnect: 0.25, applied: 5, prevApplied: 1 });
+    expect(rows[0]).toMatchObject({ label: "KKB", calls: 100, prevCalls: 40, connect: 0.5, prevConnect: 0.25, applied: 8, prevApplied: 2 }); // jobs applied to, as the "Applications submitted" tile
     expect(rows[1]).toMatchObject({ label: "DKB", prevCalls: 0, prevConnect: null, applied: 2 });
+  });
+});
+
+describe("applicationsOf", () => {
+  it("is the jobs applied to, never calls with an application", () => {
+    expect(applicationsOf({ totalApplications: 8, applicationsSubmitted: 5, applicationsTotal: 6 })).toBe(8);
+    expect(applicationsOf({ totalApplications: 0, applicationsSubmitted: 0, applicationsTotal: 3 })).toBe(0); // only blocked attempts
+  });
+  it("is null when the source did not report it", () => {
+    expect(applicationsOf(undefined)).toBeNull();
+    expect(applicationsOf({ applicationsTotal: 6 })).toBeNull();
+    expect(applicationsOf({ totalApplications: 0, applicationsSubmitted: 5 })).toBeNull();
   });
 });
 
@@ -83,13 +95,13 @@ describe("storySummary", () => {
       "200 job seeker calls became a real conversation, and 60 people clearly want a job now.",
       "30 people applied to 45 jobs on a call.",
       "80 people joined Blue Dots, 50 of them through a bot call.",
-      "Employers posted 7 new jobs with 15 openings.",
+      "7 employers posted new jobs, with 15 openings.",
     ]);
   });
   it("leaves out what is not known or is zero", () => {
     const s = storySummary({ ...base, applicationsKnown: false, joined: null, jobsPosted: 0, openings: 0 });
     expect(s[2]).toBe("30 people applied to a job on a call.");
     expect(s.join(" ")).not.toContain("joined Blue Dots");
-    expect(s.join(" ")).not.toContain("Employers posted");
+    expect(s.join(" ")).not.toContain("employers posted");
   });
 });

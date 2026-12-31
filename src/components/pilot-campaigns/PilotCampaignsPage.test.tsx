@@ -22,7 +22,7 @@ import { PilotCampaignsPage } from "./PilotCampaignsPage";
 describe("PilotCampaignsPage", () => {
   it("renders tabs with counts and one row per campaign", () => {
     const html = renderToString(<PilotCampaignsPage />);
-    for (const t of ["Campaigns", "Planned", "Scheduled", "Running", "Finished", "All", "Connect rate", "Last activity", "KKB · Hindi · Day 24", "Hubli recall 1", "Seeker bot"]) expect(html, t).toContain(t);
+    for (const t of ["Campaigns", "Planned", "Scheduled", "Running", "Finished", "All", "Calls or rows", "rows uploaded", "of rows", "Last activity", "KKB · Hindi · Day 24", "Hubli recall 1", "Seeker bot"]) expect(html, t).toContain(t);
     expect(html).toContain("1,200");
     expect(html).toContain("40.0%");
   });

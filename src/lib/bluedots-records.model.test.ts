@@ -21,6 +21,16 @@ describe("usableProfile", () => {
   });
 });
 
+describe("job post Missing", () => {
+  it("treats NA and Any as no job role, like the Has job role column", () => {
+    const providers = [{ id: "m", onboarded_by_org_id: "c1", onboarded_source_id: null, created_at: "2026-12-12T00:00:00Z" }] as unknown as Parameters<typeof recordsFor>[1]["providers"];
+    const missing = (role: string) => recordsFor("openPosts", { users: [], profiles: [], applies: [], postings: [post("m", 2, { role })], providers }, {}, id => id)[0].cells.Missing;
+    expect(missing("NA")).toBe("job role");
+    expect(missing(" any ")).toBe("job role");
+    expect(missing("Helper")).toBe("—");
+  });
+});
+
 describe("topJobs", () => {
   it("shares a multi-role post's openings and counts each seeker once per role", () => {
     const rows = topJobs([{ role: "Driver / Helper", positions: 5 }, { role: "driver", positions: 2 }], [{ created_by: "s1", role_wanted_raw: "Driver, delivery" }, { created_by: "s1", role_wanted_raw: "Driver" }]);

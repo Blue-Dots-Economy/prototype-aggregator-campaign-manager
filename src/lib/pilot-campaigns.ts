@@ -66,6 +66,7 @@ export interface CampaignRow {
   /** YYYY-MM-DD */
   day: string | null;
   contacts: number | null;
+  /** Finished: rows uploaded (dialled or not). Live: calls dialled. */
   calls: number | null;
   connected: number | null;
   lastActivity: string | null;

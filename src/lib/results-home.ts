@@ -43,7 +43,13 @@ export function pctChange(cur: number, prev: number | null | undefined): number 
   return prev == null || prev === 0 ? null : ((cur - prev) / prev) * 100;
 }
 
-export interface DayPoint { date: string; calls: number; answered: number; engaged: number; applied: number; highIntent: number }
+/** Jobs applied to on KKB calls, the one "applications" number of the Results pages. null when the data source did not report it. */
+export function applicationsOf(m: ProgramMetricsRaw | undefined): number | null {
+  if (typeof m?.totalApplications !== "number") return null;
+  return m.totalApplications === 0 && num(m, "applicationsSubmitted") > 0 ? null : m.totalApplications;
+}
+
+export interface DayPoint { date: string; /** Rows uploaded: the daily data has no dialled count. */ rows: number; answered: number; engaged: number; applied: number; highIntent: number }
 
 /** Per-day rows of several payloads, summed by date and sorted. */
 export function dailyOf(payloads: (AggregatePayload | undefined)[]): DayPoint[] {
@@ -52,8 +58,8 @@ export function dailyOf(payloads: (AggregatePayload | undefined)[]): DayPoint[] 
     for (const r of p?.aggregates.perDay ?? []) {
       const date = r.date || r.day;
       if (!date) continue;
-      const d = byDate.get(date) ?? { date, calls: 0, answered: 0, engaged: 0, applied: 0, highIntent: 0 };
-      d.calls += r.rows || 0;
+      const d = byDate.get(date) ?? { date, rows: 0, answered: 0, engaged: 0, applied: 0, highIntent: 0 };
+      d.rows += r.rows || 0;
       d.answered += r.answered || 0;
       d.engaged += r.engaged || 0;
       d.applied += r.converted || 0;
@@ -83,7 +89,7 @@ export function recentCampaigns(lists: Partial<Record<Program, CampaignListItem[
   return all.sort((a, b) => (b.campaignDate ?? "").localeCompare(a.campaignDate ?? "") || b.totalCalls - a.totalCalls).slice(0, limit);
 }
 
-export interface MovedRow { label: string; calls: number; prevCalls: number; connect: number | null; prevConnect: number | null; applied: number; prevApplied: number }
+export interface MovedRow { label: string; calls: number; prevCalls: number; connect: number | null; prevConnect: number | null; applied: number | null; prevApplied: number | null }
 
 /** What moved: per program, calls, connect rate and results now vs the previous period, biggest call swing first. */
 export function movedRows(now: Partial<Record<Program, AggregatePayload>>, prev: Partial<Record<Program, AggregatePayload>>): MovedRow[] {
@@ -91,13 +97,12 @@ export function movedRows(now: Partial<Record<Program, AggregatePayload>>, prev:
   for (const program of ["kkb", "dkb"] as const) {
     const n = now[program]?.metrics; const p = prev[program]?.metrics;
     if (!n && !p) continue;
-    // Submitted applications, as the "Applications submitted" tile; applicationsTotal also counts blocked attempts.
-    const result = program === "kkb" ? "applicationsSubmitted" : "newJobsPosted";
+    const result = (m: ProgramMetricsRaw | undefined) => (program === "kkb" ? applicationsOf(m) : num(m, "newJobsPosted"));
     rows.push({
       label: program.toUpperCase(),
       calls: num(n, "totalCalls"), prevCalls: num(p, "totalCalls"),
       connect: ratio(num(n, "answeredCalls"), num(n, "totalCalls")), prevConnect: ratio(num(p, "answeredCalls"), num(p, "totalCalls")),
-      applied: num(n, result), prevApplied: num(p, result),
+      applied: result(n), prevApplied: result(p),
     });
   }
   return rows.sort((a, b) => Math.abs(b.calls - b.prevCalls) - Math.abs(a.calls - a.prevCalls));
@@ -135,6 +140,7 @@ export interface StoryInput {
   appliedPeople: number; applications: number; applicationsKnown: boolean;
   /** null while Blue Dots profiles are loading or failed. */
   joined: number | null; joinedByCall: number | null;
+  /** Employers who posted, not posts. */
   jobsPosted: number; openings: number;
 }
 
@@ -146,6 +152,6 @@ export function storySummary(i: StoryInput): string[] {
   if (i.kkbAnswered) out.push(`${int(i.engagedCalls)} job seeker calls became a real conversation, and ${int(i.highIntent)} people clearly want a job now.`);
   out.push(i.applicationsKnown ? `${int(i.appliedPeople)} people applied to ${int(i.applications)} jobs on a call.` : `${int(i.appliedPeople)} people applied to a job on a call.`);
   if (i.joined) out.push(`${int(i.joined)} people joined Blue Dots${i.joinedByCall ? `, ${int(i.joinedByCall)} of them through a bot call` : ""}.`);
-  if (i.jobsPosted) out.push(`Employers posted ${int(i.jobsPosted)} new jobs with ${int(i.openings)} openings.`);
+  if (i.jobsPosted) out.push(`${int(i.jobsPosted)} employers posted new jobs, with ${int(i.openings)} openings.`);
   return out;
 }

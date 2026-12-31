@@ -15,7 +15,7 @@ import { CampaignVerdictDkb } from "@/components/campaigns/CampaignVerdictDkb";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { callsPerDay, findCampaign, formatSchedule, funnel, type CampaignRow, fmtDay, fmtInt, fmtPct } from "@/lib/pilot-campaigns";
-import { num, ratio } from "@/lib/results-home";
+import { applicationsOf, num, ratio } from "@/lib/results-home";
 import type { AggregatePayload } from "@/lib/snapshot.functions";
 import { useProgram } from "@/programs/context";
 import { registry, type ProgramConfig, type ProgramId } from "@/programs/registry";
@@ -178,6 +178,7 @@ function Results({ config, c, data }: { config: ProgramConfig; c: CampaignRow; d
   const calls = num(m, "totalCalls");
   const answered = num(m, "answeredCalls");
   const connect = ratio(answered, calls);
+  const apps = applicationsOf(m);
   const f = funnel(dkb
     ? [
         { label: "Called", value: calls },
@@ -204,18 +205,18 @@ function Results({ config, c, data }: { config: ProgramConfig; c: CampaignRow; d
   return (
     <>
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
-        <MetricCard label="Calls" value={calls} trend={spark((r) => r.rows)} sub={`${days.length} calling day${days.length === 1 ? "" : "s"}`} />
+        <MetricCard label="Calls" value={calls} sub={`${days.length} calling day${days.length === 1 ? "" : "s"}`} />
         <MetricCard label="Connect rate" value={connect == null ? "—" : connect * 100} format="percent" sub={`${fmtInt(answered)} answered of calls dialled`} />
         {dkb ? (
           <>
             <MetricCard label="Productive calls" value={num(m, "productiveCalls")} sub={`${fmtPct(num(m, "productiveCalls"), calls)} of calls`} />
-            <MetricCard label="Jobs posted" value={num(m, "newJobsPosted")} />
+            <MetricCard label="Employers who posted jobs" value={num(m, "newJobsPosted")} />
             <MetricCard label="New openings" value={num(m, "newOpenings")} />
           </>
         ) : (
           <>
             <MetricCard label="Engaged" value={num(m, "engagedSeekers")} trend={spark((r) => r.engaged)} sub={`${fmtPct(num(m, "engagedSeekers"), num(m, "answeredSeekers"))} of answered people`} />
-            <MetricCard label="Applied" value={num(m, "appliedSeekers")} trend={spark((r) => r.converted)} sub={`${fmtInt(num(m, "totalApplications") || num(m, "applicationsTotal"))} applications`} />
+            <MetricCard label="Applied" value={num(m, "appliedSeekers")} trend={spark((r) => r.converted)} sub={apps == null ? "Applications not reported" : `${fmtInt(apps)} applications`} />
             <MetricCard label="High intent" value={num(m, "highIntentSeekers")} trend={spark((r) => r.high_intent)} />
           </>
         )}

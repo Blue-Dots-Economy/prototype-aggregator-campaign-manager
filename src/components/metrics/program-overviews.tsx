@@ -172,7 +172,6 @@ export function KkbOverviewMetrics({
   stageDurations?: Record<string, number>;
   callOutcomes?: CallOutcomeCount[];
 }) {
-  const explain = useExplain();
   const countPrev = compareCounts ? previous : undefined;
   const appRate = m.answeredSeekers > 0 ? (m.appliedSeekers / m.answeredSeekers) * 100 : 0;
   const productivePct = m.totalCalls > 0 ? (m.productiveCalls / m.totalCalls) * 100 : 0;
@@ -216,10 +215,10 @@ export function KkbOverviewMetrics({
   const stageDefs: Array<{ key: string; label: string; description: string; color: FunnelColor; extraSub?: string; term?: string }> = [
     { key: "calls", label: "Calls made", description: "All dialled attempts", color: "blue", extraSub: topExtraSub, term: "kkb-calls-made" },
     { key: "picked", label: "Picked up", description: "Seeker answered", color: "green", term: "kkb-picked-up" },
-    { key: "engaged", label: "Engaged", description: explain ? "Bot marked the person as taking part" : "3+ real conversation turns", color: "green", term: "kkb-engaged" },
+    { key: "engaged", label: "Engaged", description: "Bot marked the person as taking part", color: "green", term: "kkb-engaged" },
     { key: "jobs", label: "Jobs shown", description: "Bot presented openings", color: "amber", term: "kkb-jobs-shown" },
     { key: "intent", label: "High-Intent (≥5)", description: "Intent score ≥ 5", color: "coral", term: "kkb-high-intent" },
-    { key: "apps", label: "Applications", description: `${(m.applicationsSubmitted ?? 0).toLocaleString("en-IN")} submitted + ${(m.applicationsBlocked ?? 0).toLocaleString("en-IN")} blocked`, color: "coral", term: "kkb-applications" },
+    { key: "apps", label: "Applications", description: `${(m.applicationsSubmitted ?? 0).toLocaleString("en-IN")} submitted + ${(m.applicationsBlocked ?? 0).toLocaleString("en-IN")} blocked calls`, color: "coral", term: "kkb-applications" },
   ];
   // Every percentage compares like with like: seeker stages against seekers, call stages against calls.
   const inDim = (dim: "calls" | "seekers", key: string) => (dim === "seekers" ? seekersByStage[key] : callsByStage[key]) ?? 0;
@@ -231,7 +230,7 @@ export function KkbOverviewMetrics({
     const dropAnn = next ? stepText(inDim(dimOf(next.key), s.key), valOf(next.key), dropLabels[s.key] ?? "drop") : undefined;
     const mixed = dim === "seekers";
     return {
-      key: s.key, label: s.label, description: s.description, value, color: s.color, term: s.term,
+      key: s.key, label: s.label, description: s.description, value, color: s.color, term: s.key === "intent" && dim === "seekers" ? "kkb-high-intent-seekers" : s.term,
       unit: dim === "seekers" ? "seekers" : undefined,
       // "" hides the arrow text rather than letting the funnel compare calls with seekers.
       nextAnnotation: next ? (dropAnn ?? "") : undefined,
@@ -270,8 +269,7 @@ export function KkbOverviewMetrics({
                 comparisonLabel={comparisonLabel}
               />
               <MetricCard
-                term="kkb-high-intent"
-                legacyLabel="High Intent Seekers"
+                term="kkb-high-intent-seekers"
                 value={m.highIntentSeekers}
                 sub={previous ? undefined : "Seekers with intent score ≥ 5"}
                 previous={prev(countPrev, "highIntentSeekers")}

@@ -388,7 +388,7 @@ function ReviewHub() {
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <StatCard label={explain ? <TermLabel id="review-total" /> : "Total Call Recordings"} value={stats.total} />
+        <StatCard label={explain ? <TermLabel id="review-total" /> : "Calls to review"} value={stats.total} />
         <StatCard label={explain ? <TermLabel id="review-pending" /> : "Pending"} value={statusMap ? stats.pending : "—"} tone="text-amber-600" />
         <StatCard label={explain ? <TermLabel id="review-reviewed" /> : "Reviewed"} value={statusMap ? stats.reviewed : "—"} tone="text-emerald-600" />
       </div>

@@ -33,7 +33,7 @@ export const DEFINE = {
   openProfilesToday: "Job seekers in this area with a profile employers can see right now, whenever they joined.",
   noLiveJob: "MSMEs that joined in this period but have no open job now. Open the list to call them.",
   noUsable: "People who joined in this period whose profile is not ready to match yet (no profile, not published, or missing location or details). Open the list to call them.",
-  delta: "Compared with the same number of days just before this period.",
+  delta: "Compared with the same number of days just before, up to the same time of day. Jobs and vacancies count only posts still open today, so earlier posts that have closed since are missing.",
   needs: "People needed on open jobs, grouped by job role.",
   wants: "Job seekers with a live profile who want each job role. One person can want several roles.",
 } as const;

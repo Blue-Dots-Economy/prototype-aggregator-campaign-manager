@@ -1,5 +1,6 @@
 // My Blue Dots, second layer: the records behind each number, Top jobs and Ghaziabad zones.
 // Pure functions over the rows the extras read already holds; no names or mobiles of job seekers ever leave here.
+import { hasJobRole } from "./district-extras.model";
 import { placeFromPoint, roleGroup, splitOpenings, splitRoles, GZB, ZONES, ZONE_UNKNOWN, NEARBY } from "./district-dashboard.model";
 import { profileChecks, v2DateInScope } from "./bluedots-v2.model";
 import { sourceOf, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
@@ -116,7 +117,7 @@ export function recordsFor(metric: Metric, d: { users: ExtrasUser[]; profiles: P
         const arm = p ? armOf(p.onboarded_by_org_id) : null;
         if (arm === null || !p) continue;
         const pay = j.salary_min != null || j.salary_max != null ? [j.salary_min, j.salary_max].filter(v => v != null).map(v => Number(v).toLocaleString("en-IN")).join("–") : "";
-        const missing = [!j.role?.trim() && "job role", j.is_default_geo !== false && "location", !(Number(j.positions ?? 0) > 0) && "no. of openings", !pay && "pay", !j.employer?.trim() && "company name"].filter(Boolean).join(", ");
+        const missing = [!hasJobRole(j.role) && "job role", j.is_default_geo !== false && "location", !(Number(j.positions ?? 0) > 0) && "no. of openings", !pay && "pay", !j.employer?.trim() && "company name"].filter(Boolean).join(", ");
         out.push({ id: j.item_id, arm, qr: p.onboarded_source_id ?? null, day: ist(j.created_at), cells: { MSME: j.employer?.trim() || "Name not given", "Job role": j.role?.trim() || "—", Openings: Math.max(0, Number(j.positions ?? 0)), Pay: pay || "—", Posted: ist(j.created_at) || "—", Missing: missing || "—", Listing: listingUrl(j.item_id) } });
       }
     }

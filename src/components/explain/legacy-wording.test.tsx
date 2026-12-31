@@ -9,10 +9,10 @@ const as = (pilot: boolean, el: React.ReactNode) => renderToString(<ExplainConte
 
 describe("legacy wording for non-pilot logins", () => {
   it("MetricCard uses legacyLabel only for non-pilot", () => {
-    const card = <MetricCard term="kkb-high-intent" legacyLabel="High Intent Seekers" value={5} />;
-    expect(as(false, card)).toContain("High Intent Seekers");
+    const card = <MetricCard term="kkb-high-intent" legacyLabel="Old wording" value={5} />;
+    expect(as(false, card)).toContain("Old wording");
     expect(as(true, card)).toContain("High-intent calls");
-    expect(as(true, card)).not.toContain("High Intent Seekers");
+    expect(as(true, card)).not.toContain("Old wording");
   });
   it("Ecosystem seeker cards keep old sub lines for non-pilot only", () => {
     const tab = <SeekersTab jobs={[]} counts={{ profiles: 100, accounts: 50, orgs: 10 }} />;
