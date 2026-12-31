@@ -1,7 +1,7 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, X, Search, FileDown } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, X, Search, FileDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PeriodPicker } from "./PeriodPicker";
@@ -318,7 +318,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const mine = scopeKind === "owner" ? live.orgs : scopeKind === "coordinator" ? live.orgs.flatMap(o => o.coordinators) : [];
   const scopeName = (mine.length === 1 && mine[0].name) || (givenName && !looksLikeId(givenName) ? givenName : scopeKind === "owner" ? "Your organisation" : "Your QR codes");
   const extrasFn = useServerFn(fetchDistrictExtras);
-  // Set by Refresh only, so that one read skips the server's 2-minute shared table cache.
+  // Set by Try again only, so that one read skips the server's 2-minute shared table cache.
   const freshNext = useRef(false);
   const extrasQ = useQuery({ queryKey: ["district-extras", instance, scope.from ?? "", scope.to ?? "", scope.source ?? ""], queryFn: async () => {
     const fresh = freshNext.current; freshNext.current = false;
@@ -510,14 +510,12 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
         ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Vacancies open today" onOpen={openPage} className="font-medium text-foreground" /> vacancies open <span className="whitespace-nowrap">today <Tip text={DEFINE.openPostsToday} /></span></p>
         : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.livePeople} metric="openProfiles" title="All live job seekers today" onOpen={openPage} className="font-medium text-foreground" /> live job seekers today <span className="whitespace-nowrap">in all <Tip text={DEFINE.openProfilesToday} /></span></p>)} total={shownTotal} prev={shownPrev} days={days} unlinked={unlinkedShown} failed={(extrasQ.isError && !extras) || namesFailed} onOpen={openPage} />;
   return <TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError && !extras}><QrStatsCtx.Provider value={extras?.qrStats}><section className="space-y-5">
-    {/* Header: the page, what it shows, when it was read, and Refresh. */}
+    {/* Header: the page, what it shows, and the report. */}
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <div className="mr-auto min-w-0">
         <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
         <p className="mt-0.5 truncate text-sm text-muted-foreground">{scopeLabel} · {periodLabel}</p>
       </div>
-      <div className="flex items-center gap-1">{readTime(extras?.readAt) && <span className="text-xs text-muted-foreground"><span className="sr-only sm:not-sr-only">Updated </span>{readTime(extras?.readAt)} IST</span>}
-      <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={refreshAll} disabled={extrasQ.isFetching}><RefreshCw className={cn("h-3.5 w-3.5 sm:mr-1.5", extrasQ.isFetching && "animate-spin motion-reduce:animate-none")} /><span className="sr-only sm:not-sr-only">Refresh</span></Button></div>
       <Button variant="outline" size="sm" className={sizeBtn} onClick={() => void exportReport()} disabled={!reportReady || exporting} title={reportReady ? "Excel report: summary, both tables and Top jobs, with the filters below applied" : "Ready once all the numbers and names have loaded"}><FileDown className="h-4 w-4 sm:mr-2" /><span className="sr-only sm:not-sr-only">{exporting ? "Preparing…" : "Download report"}</span></Button>
     </div>
 

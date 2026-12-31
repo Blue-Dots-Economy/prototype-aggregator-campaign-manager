@@ -72,7 +72,7 @@ export function NumberDrawer({ spec, onClose, instance, scope, names, areaLabel,
           : d && <div className="mt-4 space-y-5">
             <Button variant="outline" className="h-11 md:h-9" onClick={download} disabled={!d.rows.length}><Download className="mr-2 h-4 w-4" />Download these {fmt(d.rows.length)}</Button>
             {d.capped && <p className="text-xs text-muted-foreground">The download holds the {bySize ? "largest" : "newest"} {fmt(d.rows.length)} of {fmt(d.count)}.</p>}
-            {split.length < 2 && spec.expected !== undefined && spec.expected !== d.total && <p className="text-xs text-amber-600 dark:text-amber-400">The page shows {fmt(spec.expected)}: counts read at different times. Refresh to align.</p>}
+            {split.length < 2 && spec.expected !== undefined && spec.expected !== d.total && <p className="text-xs text-amber-600 dark:text-amber-400">The page shows {fmt(spec.expected)}: counts read at different times. Reload the page to align.</p>}
             {split.length > 1 && <section>
               <h4 className="mb-1 text-sm font-semibold">By {d.by === "qr" ? "QR code or how they joined" : "coordinator"}</h4>
               <table className="w-full text-sm"><tbody>
@@ -80,7 +80,7 @@ export function NumberDrawer({ spec, onClose, instance, scope, names, areaLabel,
               </tbody></table>
               {!showAll && split.length > 25 && <button type="button" className="mt-1 min-h-11 text-xs text-primary md:min-h-0" onClick={() => setShowAll(true)}>{split.length - 25} more</button>}
               <p className={cn("mt-1 text-xs", spec.expected === undefined || spec.expected === sum ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>
-                Adds up to {fmt(sum)}{spec.expected === undefined || spec.expected === sum ? <Check className="ml-1 inline h-3.5 w-3.5" role="img" aria-label="Matches the page" /> : `, the page shows ${fmt(spec.expected)} (counts read at different times; Refresh to align)`}
+                Adds up to {fmt(sum)}{spec.expected === undefined || spec.expected === sum ? <Check className="ml-1 inline h-3.5 w-3.5" role="img" aria-label="Matches the page" /> : `, the page shows ${fmt(spec.expected)} (counts read at different times; Reload the page to align)`}
               </p>
             </section>}
             <section>
