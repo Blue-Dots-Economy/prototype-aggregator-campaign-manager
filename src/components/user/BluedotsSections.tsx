@@ -102,17 +102,19 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view, to
 /** Top roles: what employers need against what job seekers want, in the period or open today. */
 type When = "period" | "open";
 /** Top jobs and, on UP, Ghaziabad by zone: one "New in / All open now" switch and one zone pick drive both cards. */
-export function TopJobsSection({ data, zones, zoneTop, showZones, loading, error, retry, periodLabel, note }: { data?: { period: RoleRow[]; open: RoleRow[] }; zones?: { period: ZoneRow[]; open: ZoneRow[] } | null; zoneTop?: { period: Record<string, RoleRow[]>; open: Record<string, RoleRow[]> } | null; showZones: boolean; loading: boolean; error: boolean; retry: () => void; periodLabel: string; note?: string }) {
+/** District chips in Top jobs: the page's own District filter, so picking one narrows every tab. */
+export type DistrictChips = { options: [string, string][]; value: string; onPick: (v: string) => void };
+export function TopJobsSection({ data, zones, zoneTop, showZones, loading, error, retry, periodLabel, note, districts }: { data?: { period: RoleRow[]; open: RoleRow[] }; zones?: { period: ZoneRow[]; open: ZoneRow[] } | null; zoneTop?: { period: Record<string, RoleRow[]>; open: Record<string, RoleRow[]> } | null; showZones: boolean; loading: boolean; error: boolean; retry: () => void; periodLabel: string; note?: string; districts?: DistrictChips }) {
   const [when, setWhen] = useState<When>("period");
   const [zone, setZone] = useState<string | null>(null);
   const z = showZones ? zones?.[when] : undefined;
   return <div className={cn("grid gap-4", z && "lg:grid-cols-2")}>
-    <TopJobsCard data={data} zoneTop={showZones ? zoneTop?.[when] : undefined} zone={zone} setZone={setZone} when={when} setWhen={setWhen} loading={loading} error={error} retry={retry} periodLabel={periodLabel} note={note} />
+    <TopJobsCard data={data} zoneTop={showZones ? zoneTop?.[when] : undefined} zone={zone} setZone={setZone} when={when} setWhen={setWhen} loading={loading} error={error} retry={retry} periodLabel={periodLabel} note={note} districts={districts} />
     {z && <ZonesCard zones={z} label={when === "period" ? `new in ${periodLabel}` : "open today"} zone={zone} setZone={setZone} />}
   </div>;
 }
 
-function TopJobsCard({ data, zoneTop, zone, setZone, when, setWhen, loading, error, retry, periodLabel, note }: { data?: { period: RoleRow[]; open: RoleRow[] }; zoneTop?: Record<string, RoleRow[]>; zone: string | null; setZone: (z: string | null) => void; when: When; setWhen: (w: When) => void; loading: boolean; error: boolean; retry: () => void; periodLabel: string; note?: string }) {
+function TopJobsCard({ data, zoneTop, zone, setZone, when, setWhen, loading, error, retry, periodLabel, note, districts }: { data?: { period: RoleRow[]; open: RoleRow[] }; zoneTop?: Record<string, RoleRow[]>; zone: string | null; setZone: (z: string | null) => void; when: When; setWhen: (w: When) => void; loading: boolean; error: boolean; retry: () => void; periodLabel: string; note?: string; districts?: DistrictChips }) {
   const picked = zoneTop && zone ? zone : null;
   const rows = (picked ? zoneTop![picked] : data?.[when]) ?? [];
   // Zones with something to show in this view; the picked one stays so it can be switched off.
@@ -134,8 +136,11 @@ function TopJobsCard({ data, zoneTop, zone, setZone, when, setWhen, loading, err
   return <SectionCard title="Top jobs" aside={<div role="group" aria-label="Which jobs" className="inline-flex rounded-md border p-0.5 text-xs">
     {([["period", `New in ${periodLabel}`], ["open", "All open now"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={when === k} onClick={() => setWhen(k)} className={cn("min-h-11 rounded px-2 md:min-h-7", when === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
   </div>}>
+    {districts && districts.options.length > 1 && <div role="group" aria-label="District" className="flex flex-wrap gap-1.5 border-b px-4 py-2">
+      {districts.options.map(([k, l]) => <button key={k} type="button" aria-pressed={districts.value === k} onClick={() => districts.onPick(k)} className={cn("min-h-11 rounded-full border px-3 text-xs md:min-h-7", districts.value === k ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
+    </div>}
     {chips.length > 0 && <div role="group" aria-label="Ghaziabad zone" className="flex flex-wrap gap-1.5 border-b px-4 py-2">
-      {[[null, "Whole page"] as const, ...chips.map(k => [k, k] as const)].map(([k, l]) => <button key={l} type="button" aria-pressed={picked === k} onClick={() => setZone(k)} className={cn("min-h-11 rounded-full border px-3 text-xs md:min-h-7", picked === k ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
+      {[[null, "All zones"] as const, ...chips.map(k => [k, k] as const)].map(([k, l]) => <button key={l} type="button" aria-pressed={picked === k} onClick={() => setZone(k)} className={cn("min-h-11 rounded-full border px-3 text-xs md:min-h-7", picked === k ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
     </div>}
     {error && !data ? <SectionError text="Couldn't load top jobs." retry={retry} /> : loading && !data ? <div className="grid gap-4 p-4 sm:grid-cols-2"><Skeleton className="h-32" /><Skeleton className="h-32" /></div>
       : <div className="grid gap-6 p-4 sm:grid-cols-2">{list("vacancies", "Employers need", "openings")}{list("seekers", "Job seekers want", "people")}</div>}
