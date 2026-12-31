@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
-import { ATLAS_PILOT_EMAILS, RESULTS_PILOT_EMAILS } from "@/auth/permissions";
+import { ATLAS_PILOT_EMAILS, RESULTS_PILOT_EMAILS, TEMP_PASSWORD } from "@/auth/permissions";
 
 // Users page of the Samadhan login. Role and district are always set here, never taken from the browser.
-export interface SamadhanUser { email: string; name: string | null; active: boolean; hasPassword: boolean }
+export interface SamadhanUser { email: string; name: string | null; active: boolean; hasPassword: boolean; /** Someone else chose the password and they have not set their own yet. */ temporary: boolean }
 
 async function manager() {
   const { requireSamadhanManager } = await import("./write-auth.server");
@@ -19,9 +19,9 @@ function assertPassword(v: unknown): asserts v is string {
 
 export const listSamadhanUsers = createServerFn({ method: "GET" }).handler(async (): Promise<SamadhanUser[]> => {
   const { db } = await manager();
-  const { data, error } = await db.from("app_users").select("email,name,active,password_hash").eq("role", "samadhan").order("email");
+  const { data, error } = await db.from("app_users").select("email,name,active,password_hash,node_type").eq("role", "samadhan").order("email");
   if (error) throw new Error("Could not load users.");
-  return (data ?? []).map((u) => ({ email: u.email, name: u.name, active: u.active, hasPassword: !!u.password_hash }));
+  return (data ?? []).map((u) => ({ email: u.email, name: u.name, active: u.active, hasPassword: !!u.password_hash, temporary: u.node_type === TEMP_PASSWORD }));
 });
 
 export const addSamadhanUser = createServerFn({ method: "POST" })
@@ -44,7 +44,7 @@ export const addSamadhanUser = createServerFn({ method: "POST" })
     }
     const { error } = await db.rpc("upsert_app_user", {
       _email: email, _name: name, _role: "samadhan", _district: caller.district ?? "",
-      _program: "", _node_type: "", _node_name: "", _password: data.password, _active: true,
+      _program: "", _node_type: TEMP_PASSWORD, _node_name: "", _password: data.password, _active: true,
     });
     if (error) throw new Error("Could not add the user. Try again.");
     console.info("[samadhan-users] added", { by: caller.email, email });
@@ -58,15 +58,39 @@ export const resetSamadhanPassword = createServerFn({ method: "POST" })
     const email = cleanEmail(data.email);
     assertPassword(data.password);
     const { data: u, error: readError } = await db.from("app_users")
-      .select("name,role,district,program,node_type,node_name,active").eq("email", email).maybeSingle();
+      .select("name,role,district,program,node_name,active").eq("email", email).maybeSingle();
     if (readError) throw new Error("Could not check this user. Try again.");
     if (!u || u.role !== "samadhan") throw new Error("You can only reset passwords of Samadhan users.");
-    // The function writes every column, so all but the password go back as they are.
+    // The function writes every column, so all but the password and its mark go back as they are.
     const { error } = await db.rpc("upsert_app_user", {
       _email: email, _name: u.name ?? "", _role: "samadhan", _district: u.district ?? "", _program: u.program ?? "",
-      _node_type: u.node_type ?? "", _node_name: u.node_name ?? "", _password: data.password, _active: u.active,
+      _node_type: TEMP_PASSWORD, _node_name: u.node_name ?? "", _password: data.password, _active: u.active,
     });
     if (error) throw new Error("Could not reset the password. Try again.");
     console.info("[samadhan-users] password reset", { by: caller.email, email });
     return { ok: true };
+  });
+
+/** First sign-in with a password someone else chose: proves that password, saves the person's own, then signs them in.
+ *  Public like resolveLogin: there is no session before this. */
+export const setFirstPassword = createServerFn({ method: "POST" })
+  .inputValidator((d: { email: string; password: string; newPassword: string }) => d)
+  .handler(async ({ data }) => {
+    const email = cleanEmail(data.email), password = typeof data.password === "string" ? data.password : "";
+    const { sbForAuth } = await import("./db.server");
+    const db = sbForAuth();
+    const { data: rows, error } = await db.rpc("app_user_login", { _email: email, _password: password || null });
+    if (error) throw new Error("Could not save your password. Try again.");
+    const u = (Array.isArray(rows) ? rows[0] : rows) as Record<string, string | null> | undefined;
+    if (!password || u?.role !== "samadhan" || u.node_type !== TEMP_PASSWORD) return { role: null };
+    assertPassword(data.newPassword);
+    if (data.newPassword === password) throw new Error("Choose a password different from the one you were given.");
+    const { error: saveError } = await db.rpc("upsert_app_user", {
+      _email: email, _name: u.name ?? "", _role: "samadhan", _district: u.district ?? "", _program: u.program ?? "",
+      _node_type: "", _node_name: u.node_name ?? "", _password: data.newPassword, _active: true,
+    });
+    if (saveError) throw new Error("Could not save your password. Try again.");
+    const { issueBlueDotsSession } = await import("./blue-dots-auth.server");
+    await issueBlueDotsSession(email);
+    return { role: "samadhan" as const, name: u.name, district: u.district, program: u.program, node_type: null, node_name: u.node_name };
   });

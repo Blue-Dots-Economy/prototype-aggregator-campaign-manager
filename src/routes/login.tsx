@@ -49,6 +49,27 @@ function LoginPage() {
   }, []);
 
   const [pending, setPending] = useState(false);
+  // First sign-in with a password someone else chose: the person sets their own before they get in.
+  const [firstTime, setFirstTime] = useState(false);
+  const [own, setOwn] = useState({ first: "", again: "" });
+  const [ownError, setOwnError] = useState("");
+
+  const onSetPassword = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (pending) return;
+    if (own.first !== own.again) return setOwnError("The two passwords are not the same.");
+    setPending(true);
+    setOwnError("");
+    try {
+      const s = await login(email, password, own.first);
+      if (s && s !== "set-password") navigate({ to: postLoginPath(s, redirect) });
+      else { setFirstTime(false); setPassword(""); setError("refused"); } // reset again, or switched off, since this step opened
+    } catch (err) {
+      setOwnError(err instanceof Error && err.message ? err.message : "Could not save your password. Try again.");
+    } finally {
+      setPending(false);
+    }
+  };
 
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -57,7 +78,8 @@ function LoginPage() {
     setPending(true);
     try {
       const s = await login(email, password);
-      if (s) navigate({ to: postLoginPath(s, redirect) });
+      if (s === "set-password") { setOwn({ first: "", again: "" }); setOwnError(""); setFirstTime(true); }
+      else if (s) navigate({ to: postLoginPath(s, redirect) });
       else setError("refused");
     } catch {
       // Network or server failure: say so, it is not a wrong password.
@@ -79,11 +101,22 @@ function LoginPage() {
       <div className="relative z-10 w-full max-w-sm rounded-2xl border border-border bg-card/90 backdrop-blur-sm p-8 shadow-sm">
 
         <div className="flex flex-col items-center text-center">
-          <h1 className="text-2xl font-semibold text-foreground">Dashboard</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Sign in to continue</p>
+          <h1 className="text-2xl font-semibold text-foreground">{firstTime ? "Set your password" : "Dashboard"}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{firstTime ? "The one you were given works only once. Choose your own to continue." : "Sign in to continue"}</p>
         </div>
 
-        <form onSubmit={onSubmit} className="mt-6 space-y-4">
+        {firstTime ? <form onSubmit={onSetPassword} className="mt-6 space-y-4">
+          {/* Lets the browser save the new password under the right email. */}
+          <input type="email" autoComplete="username" value={email} readOnly hidden />
+          {([["first", "New password"], ["again", "New password again"]] as const).map(([k, label]) => <div key={k} className="space-y-1.5">
+            <label className="text-xs font-medium text-foreground" htmlFor={`own-${k}`}>{label}</label>
+            <Input id={`own-${k}`} type="password" autoComplete="new-password" autoFocus={k === "first"} required minLength={8} maxLength={72} value={own[k]} onChange={(e) => { setOwn({ ...own, [k]: e.target.value }); setOwnError(""); }} aria-invalid={!!ownError || undefined} aria-describedby={ownError ? "own-error" : "own-help"} />
+          </div>)}
+          <p id="own-help" className="text-xs text-muted-foreground">At least 8 characters. Nobody else can see it.</p>
+          {ownError && <p id="own-error" role="alert" className="text-xs text-rose-600">{ownError}</p>}
+          <Button type="submit" className="w-full" disabled={pending}>{pending ? "Saving…" : "Save and sign in"}</Button>
+          <Button type="button" variant="ghost" className="w-full" disabled={pending} onClick={() => { setFirstTime(false); setPassword(""); }}>Back</Button>
+        </form> : <form onSubmit={onSubmit} className="mt-6 space-y-4">
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-foreground" htmlFor="email">Email</label>
             <Input
@@ -114,7 +147,8 @@ function LoginPage() {
             <p id="login-error" role="alert" className="text-xs text-rose-600">{error === "unavailable" ? "Sign-in is not working right now. Your details may be correct, so try again in a few minutes." : "Not an authorised email, or wrong admin password."}</p>
           )}
           <Button type="submit" className="w-full" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</Button>
-        </form>
+          <p className="text-center text-xs text-muted-foreground">Forgot your password? Ask the person who gave you this login to reset it.</p>
+        </form>}
       </div>
     </div>
   );

@@ -26,7 +26,7 @@ export function SamadhanUsers() {
   const save = useMutation({
     mutationFn: () => adding ? addFn({ data: form }) : resetFn({ data: { email: form.email, password: form.password } }),
     onSuccess: () => {
-      toast.success(adding ? "User added. Share the password with them yourself." : "Password reset. Share the new one with them yourself.");
+      toast.success(adding ? "User added. Send them the password; they set their own when they sign in." : "Password reset. Send them the new one; they set their own when they sign in.");
       close();
       void qc.invalidateQueries({ queryKey: ["samadhan-users"] });
     },
@@ -52,7 +52,7 @@ export function SamadhanUsers() {
         {!users.data ? <TableRow><TableCell colSpan={4}><Skeleton className="h-24 w-full" /></TableCell></TableRow> : users.data.map((u) => <TableRow key={u.email}>
           <TableCell className="break-all font-medium">{u.email}</TableCell>
           <TableCell className="hidden sm:table-cell">{u.name || "–"}</TableCell>
-          <TableCell className={u.active && u.hasPassword ? "text-muted-foreground" : "text-red-600 dark:text-red-400"}>{!u.active ? "Switched off" : u.hasPassword ? "Active" : "No password set"}</TableCell>
+          <TableCell className={u.active && u.hasPassword ? "text-muted-foreground" : "text-red-600 dark:text-red-400"}>{!u.active ? "Switched off" : !u.hasPassword ? "No password set" : u.temporary ? "Not set their own password yet" : "Active"}</TableCell>
           <TableCell className="text-right"><Button variant="outline" size="sm" className="h-11 md:h-8" aria-label={`${u.hasPassword ? "Reset" : "Set"} password for ${u.email}`} onClick={() => open("reset", u.email)}>{u.hasPassword ? "Reset password" : "Set password"}</Button></TableCell>
         </TableRow>)}
       </TableBody>
@@ -63,19 +63,19 @@ export function SamadhanUsers() {
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
             <DialogTitle>{adding ? "Add user" : "Reset password"}</DialogTitle>
-            <DialogDescription className="break-words">{adding ? "They get the same access as you." : `New password for ${form.email}. The old one stops working.`}</DialogDescription>
+            <DialogDescription className="break-words">{adding ? "They get the same access as you." : `For ${form.email}. Their old password stops working.`}</DialogDescription>
           </DialogHeader>
           {adding && <>
             <div><Label htmlFor="su-email">Email</Label><Input id="su-email" type="email" required autoComplete="off" className="mt-1" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
             <div><Label htmlFor="su-name">Name (optional)</Label><Input id="su-name" autoComplete="off" maxLength={100} className="mt-1" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
           </>}
           <div>
-            <Label htmlFor="su-pass">Password</Label>
+            <Label htmlFor="su-pass">Temporary password</Label>
             <div className="relative mt-1">
               <Input id="su-pass" type={show ? "text" : "password"} required minLength={8} maxLength={72} autoComplete="new-password" aria-describedby="su-pass-help" className="pr-11" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
               <button type="button" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted-foreground hover:text-foreground">{show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
             </div>
-            <p id="su-pass-help" className="mt-1 text-xs text-muted-foreground">At least 8 characters. No email is sent.</p>
+            <p id="su-pass-help" className="mt-1 text-xs text-muted-foreground">At least 8 characters. No email is sent, so send it to them yourself. They must set their own when they first sign in.</p>
           </div>
           {save.isError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{save.error instanceof Error ? save.error.message : "Could not save. Try again."}</p>}
           <DialogFooter className="gap-2">

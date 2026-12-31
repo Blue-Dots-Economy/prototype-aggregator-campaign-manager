@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { TEMP_PASSWORD } from "@/auth/permissions";
 
 // Auth + reviewer tables live wherever auth lives. Use the flag-based selector so that
 // today (cutover off) everything runs on the CURRENT project exactly as before, and at
@@ -19,7 +20,7 @@ const ECOSYSTEM_CREDENTIALS: Record<string, string> = {
 
 export const resolveLogin = createServerFn({ method: "POST" })
   .inputValidator((d: { email: string; password?: string }) => d)
-  .handler(async ({ data }): Promise<{ role: "admin" | "user" | "ecosystem" | "jfc" | "jfc_readonly" | "hhh" | "samadhan" | "owner" | "coordinator" | "voicera" | null; name?: string | null; district?: string | null; program?: string | null; node_type?: string | null; node_name?: string | null }> => {
+  .handler(async ({ data }): Promise<{ role: "admin" | "user" | "ecosystem" | "jfc" | "jfc_readonly" | "hhh" | "samadhan" | "owner" | "coordinator" | "voicera" | null; name?: string | null; district?: string | null; program?: string | null; node_type?: string | null; node_name?: string | null; /** Right password, but someone else chose it: no session until setFirstPassword. */ mustSetPassword?: boolean }> => {
     const email = (data.email || "").trim().toLowerCase();
     const password = data.password || "";
     const client = await sb();
@@ -28,6 +29,7 @@ export const resolveLogin = createServerFn({ method: "POST" })
       const { data: rows, error } = await client.rpc("app_user_login", { _email: email, _password: password || null });
       if (error) throw error;
       const row = (Array.isArray(rows) ? rows[0] : rows) as Record<string, string> | undefined;
+      if (row?.role === "samadhan" && row.node_type === TEMP_PASSWORD) return { role: null, mustSetPassword: true };
       if (row?.role) {
         // Separate signed, httpOnly credential for server-only Blue Dots mirrors.
         const { issueBlueDotsSession } = await import("./blue-dots-auth.server");

@@ -79,3 +79,7 @@ export function isResultsPilot(email?: string | null) {
 export function isResultsPilotRoute(pathname: string) {
   return pathname === "/results" || pathname.startsWith("/results/");
 }
+
+/** Marks a Samadhan login whose password someone else chose: it must set its own before it gets a session.
+ *  shortcut: kept in app_users.node_type, which Samadhan logins do not use, so no table change; give it its own column if other roles need it. */
+export const TEMP_PASSWORD = "Temporary password";

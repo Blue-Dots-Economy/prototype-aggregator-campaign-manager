@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
 import { resolveLogin } from "@/lib/reviewers.functions";
+import { setFirstPassword } from "@/lib/samadhan-users.functions";
 import { endSession, fetchSessionAlive } from "@/lib/session.functions";
 import { canRestoreStoredSession, isPilotSessionError, pilotSessionLost, PILOT_SESSION_NOTICE_KEY } from "@/auth/pilot-session";
 
@@ -34,7 +35,8 @@ type AuthContextValue = {
   isAuthenticated: boolean;
   isAdmin: boolean;
   hydrated: boolean;
-  login: (email: string, password: string) => Promise<Session | null>;
+  /** "set-password": the password is right but someone else chose it; call again with the person's own `newPassword`. */
+  login: (email: string, password: string, newPassword?: string) => Promise<Session | "set-password" | null>;
   loginCoordinator: (identity: { email: string; name?: string | null; org_id?: string | null; aggregator_id?: string | null; district?: string | null }) => Session;
   logout: () => Promise<void>;
 };
@@ -55,6 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const resolve = useServerFn(resolveLogin);
+  const setFirst = useServerFn(setFirstPassword);
   const endServerSession = useServerFn(endSession);
   const sessionRef = useRef<Session | null>(null);
   const logoutRef = useRef<() => Promise<void>>(async () => {});
@@ -102,8 +105,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true; };
   }, []);
 
-  const login = async (email: string, password: string) => {
-    const res = await resolve({ data: { email, password } });
+  const login = async (email: string, password: string, newPassword?: string) => {
+    const res = newPassword ? await setFirst({ data: { email, password, newPassword } }) : await resolve({ data: { email, password } });
+    if ("mustSetPassword" in res && res.mustSetPassword) return "set-password" as const;
     if (res?.role) {
       const s: Session = { email: email.trim().toLowerCase(), role: res.role, name: res.name ?? null, district: res.district ?? null, program: res.program ?? null, nodeType: res.node_type ?? null, nodeName: res.node_name ?? null };
       const raw = JSON.stringify(s);

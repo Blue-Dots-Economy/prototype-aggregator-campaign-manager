@@ -1,5 +1,6 @@
 import { getCookie } from "@tanstack/react-start/server";
 import { createRemoteJWKSet, jwtVerify } from "jose";
+import { TEMP_PASSWORD } from "@/auth/permissions";
 import { assertWritableRole } from "@/auth/write-policy";
 
 const LEGACY_EMAILS = ["admin@bluedots.com", "sanketika@bluedots.com", "aggregator-coordinator@bluedots.com", "aggregator-owner@bluedots.com", "ecosystem@bluedots.com"];
@@ -116,8 +117,9 @@ export async function requireSamadhanManager(): Promise<{ email: string; distric
   let email: string;
   try { email = await verifySessionEmail(); } catch { throw new Error("Unauthorized"); }
   const { sbForAuth } = await import("./db.server");
-  const { data: actor, error } = await sbForAuth().from("app_users").select("role,active,district,password_hash").eq("email", email).maybeSingle();
+  const { data: actor, error } = await sbForAuth().from("app_users").select("role,active,district,password_hash,node_type").eq("email", email).maybeSingle();
   if (error || !actor || actor.active !== true || actor.role !== "samadhan") throw new Error("Unauthorized");
   if (!actor.password_hash) throw new Error("Your login has no password yet, so it cannot manage users. Ask a Blue Dots admin to set one, then sign in again.");
+  if (actor.node_type === TEMP_PASSWORD) throw new Error("Your password was reset. Sign out, sign in with the new one and set your own.");
   return { email, district: actor.district };
 }

@@ -21,6 +21,14 @@ describe("resolveLogin", () => {
     m.rpc.mockRejectedValue(new Error("network"));
     await expect(login()).rejects.toThrow("not available");
   });
+  it("gives no session while the password is one someone else chose", async () => {
+    m.rpc.mockResolvedValue({ data: [{ role: "samadhan", node_type: "Temporary password" }], error: null });
+    expect(await login()).toEqual({ role: null, mustSetPassword: true });
+    expect(m.issue).not.toHaveBeenCalled();
+    // Only Samadhan logins use the mark; the same text on another role changes nothing.
+    m.rpc.mockResolvedValue({ data: [{ role: "owner", node_type: "Temporary password" }], error: null });
+    expect((await login()).role).toBe("owner");
+  });
   it("signs in a known login", async () => {
     m.rpc.mockResolvedValue({ data: [{ role: "samadhan" }], error: null });
     expect((await login()).role).toBe("samadhan");

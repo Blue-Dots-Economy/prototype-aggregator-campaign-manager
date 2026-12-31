@@ -56,4 +56,5 @@
 
 ## Public server functions (no auth middleware, by owner decision)
 - `getLiveJobCounts` (`src/lib/live-jobs.functions.ts`) and the `/live-jobs` page: aggregate UP/KA job counts only, 5 s shared cache; never add names, contacts or IDs to its response.
+- `setFirstPassword` (`src/lib/samadhan-users.functions.ts`): first sign-in of a Samadhan login whose password someone else chose. It must prove that password; `resolveLogin` gives such a login no session.
 - The sign-in circle transition sets `signInTransition.active` (`src/lib/reveal.ts`) so AuthGate does not redirect off /login mid-animation.
