@@ -6,7 +6,7 @@ import { Check, Download, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { fetchNumberRecords, type Metric } from "@/lib/district-extras.functions";
-import { KIND } from "@/lib/bluedots-records.model";
+import { KIND, SUMS_OPENINGS } from "@/lib/bluedots-records.model";
 import { cn } from "@/lib/utils";
 import { saveXlsx } from "@/lib/xlsx";
 import { toast } from "sonner";
@@ -47,6 +47,7 @@ export function NumberDrawer({ spec, onClose, instance, scope, names, areaLabel,
   const d = q.data;
   const open = spec?.metric === "openPosts" || spec?.metric === "openProfiles";
   const kind = spec && KIND[spec.metric];
+  const bySize = !!spec && SUMS_OPENINGS.has(spec.metric);
   const scopeText = spec ? [spec.rowLabel, areaLabel, open ? "open today" : periodLabel, sourceLabel && (kind === "seeker" || kind === "profile") ? `joined through: ${sourceLabel}` : null].filter(Boolean).join(" · ") : "";
   const cols = d?.rows[0] ? Object.keys(d.rows[0].cells) : [];
   const split = d?.split ?? [];
@@ -69,7 +70,7 @@ export function NumberDrawer({ spec, onClose, instance, scope, names, areaLabel,
           : q.isError ? <p role="alert" className="py-10 text-center text-sm text-muted-foreground">Couldn't load the records. <Button variant="link" onClick={() => void q.refetch()}>Retry</Button></p>
           : d && <div className="mt-4 space-y-5">
             <Button variant="outline" className="h-11 md:h-9" onClick={download} disabled={!d.rows.length}><Download className="mr-2 h-4 w-4" />Download these {fmt(d.rows.length)}</Button>
-            {d.capped && <p className="text-xs text-muted-foreground">The download holds the newest {fmt(d.rows.length)} of {fmt(d.count)}.</p>}
+            {d.capped && <p className="text-xs text-muted-foreground">The download holds the {bySize ? "largest" : "newest"} {fmt(d.rows.length)} of {fmt(d.count)}.</p>}
             {split.length < 2 && spec.expected !== undefined && spec.expected !== d.total && <p className="text-xs text-amber-600 dark:text-amber-400">The page shows {fmt(spec.expected)}: counts read at different times. Refresh to align.</p>}
             {split.length > 1 && <section>
               <h4 className="mb-1 text-sm font-semibold">By {spec.byQr ? "QR code" : "coordinator"}</h4>
@@ -82,7 +83,7 @@ export function NumberDrawer({ spec, onClose, instance, scope, names, areaLabel,
               </p>
             </section>}
             <section>
-              <h4 className="mb-1 text-sm font-semibold">{d.count > SHOWN ? `Latest ${SHOWN} of ${fmt(d.count)}${d.total !== d.count ? " job posts" : ""}` : "All of them"}</h4>
+              <h4 className="mb-1 text-sm font-semibold">{d.count > SHOWN ? `${bySize ? "Largest" : "Latest"} ${SHOWN} of ${fmt(d.count)}${d.total !== d.count ? " job posts" : ""}` : "All of them"}</h4>
               {!d.rows.length ? <p className="text-sm text-muted-foreground">Nothing to show.</p> : <div className="overflow-x-auto"><table className="w-full text-xs">
                 <thead className="text-muted-foreground"><tr>{cols.map(c => <th key={c} scope="col" className="px-2 py-1.5 text-left font-medium whitespace-nowrap">{c}</th>)}</tr></thead>
                 <tbody>{d.rows.slice(0, SHOWN).map(r => <tr key={r.id} className="border-t align-top">{cols.map(c => <td key={c} className="px-2 py-1.5 break-words">{c === "Listing" ? <a className="text-primary underline-offset-2 hover:underline" href={String(r.cells[c])} target="_blank" rel="noreferrer">Open</a> : String(r.cells[c])}</td>)}</tr>)}</tbody>

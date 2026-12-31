@@ -21,6 +21,17 @@ describe("usableProfile", () => {
   });
 });
 
+describe("records order", () => {
+  it("lists the largest posts first behind a vacancy number, and the newest first behind the rest", () => {
+    const providers = [{ id: "m", onboarded_by_org_id: "c1", onboarded_source_id: null, created_at: "2026-12-01T00:00:00Z" }] as unknown as Parameters<typeof recordsFor>[1]["providers"];
+    const postings = [post("m", 2, { at: "2026-12-14T00:00:00Z" }), post("m", 9000, { at: "2026-12-02T00:00:00Z" }), post("m", 30, { at: "2026-12-10T00:00:00Z" })];
+    const order = (m: Parameters<typeof recordsFor>[0]) => recordsFor(m, { users: [], profiles: [], applies: [], postings, providers }, {}, id => id).map(r => r.cells.Vacancies);
+    expect(order("vacancies")).toEqual([9000, 30, 2]);
+    expect(order("openPosts")).toEqual([9000, 30, 2]);
+    expect(order("posts")).toEqual([2, 30, 9000]);
+  });
+});
+
 describe("job post Missing", () => {
   it("treats NA and Any as no job role, like the Has job role column", () => {
     const providers = [{ id: "m", onboarded_by_org_id: "c1", onboarded_source_id: null, created_at: "2026-12-12T00:00:00Z" }] as unknown as Parameters<typeof recordsFor>[1]["providers"];

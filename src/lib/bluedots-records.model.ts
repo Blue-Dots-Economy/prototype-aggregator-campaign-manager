@@ -121,7 +121,9 @@ export function recordsFor(metric: Metric, d: { users: ExtrasUser[]; profiles: P
       }
     }
   }
-  return out.sort((a, b) => b.day.localeCompare(a.day) || a.id.localeCompare(b.id));
+  // Vacancy numbers list the largest posts first, so one mistyped count stands out; every other list is newest first.
+  const size = (r: Rec) => SUMS_OPENINGS.has(metric) ? Number(r.cells.Vacancies) || 0 : 0;
+  return out.sort((a, b) => size(b) - size(a) || b.day.localeCompare(a.day) || a.id.localeCompare(b.id));
 }
 
 /** Top roles per Ghaziabad zone: the same rows as ghaziabadZones, grouped by zone, then counted like topJobs. */

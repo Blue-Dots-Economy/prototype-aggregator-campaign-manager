@@ -60,12 +60,9 @@ export function SectionError({ text, retry }: { text: string; retry: () => void 
 
 type Figure = { label: string; help: string; value?: number; prev?: number; tone?: string; metric?: Metric };
 /** A count that opens its records, when the page passes `onOpen`. */
-// Big numbers in lakh/crore (12K, 3.5L, 2.3Cr); the exact figure shows on hover.
-const compactFmt = (n: number) => n < 10_000 ? fmt(n) : n.toLocaleString("en-IN", { notation: "compact", maximumFractionDigits: 1 });
-export function NumButton({ n, metric, title, onOpen, className, compact }: { n: number; metric?: Metric; title: string; onOpen?: OpenNumber; className?: string; compact?: boolean }) {
-  const text = compact ? compactFmt(n) : fmt(n);
-  if (!onOpen || !metric) return <span className={className} title={text !== fmt(n) ? fmt(n) : undefined}>{text}</span>;
-  return <button type="button" onClick={() => onOpen(metric, title, n)} title={text !== fmt(n) ? `${fmt(n)}: what this number is made of` : "What this number is made of"} className={cn("rounded tabular-nums underline decoration-dotted decoration-muted-foreground/50 underline-offset-4 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}>{text}</button>;
+export function NumButton({ n, metric, title, onOpen, className }: { n: number; metric?: Metric; title: string; onOpen?: OpenNumber; className?: string }) {
+  if (!onOpen || !metric) return <span className={className}>{fmt(n)}</span>;
+  return <button type="button" onClick={() => onOpen(metric, title, n)} title="What this number is made of" className={cn("rounded tabular-nums underline decoration-dotted decoration-muted-foreground/50 underline-offset-4 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}>{fmt(n)}</button>;
 }
 
 /** Parth's cards as a flow, one tab at a time: who joined, then what they posted or published. The last card has
@@ -92,7 +89,7 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view, to
     <div className="flex flex-col divide-y rounded-md border bg-card sm:flex-row sm:divide-x sm:divide-y-0">
       {cards.map(f => <div key={f.label} className="min-w-0 flex-1 px-4 py-3">
         <div className="flex items-center gap-1 text-xs text-muted-foreground sm:gap-1.5 sm:text-sm">{f.label}<Tip text={f.help} /></div>
-        <div className="mt-1 text-2xl font-semibold tabular-nums">{f.value === undefined ? (failed ? "—" : <Skeleton className="h-8 w-20" />) : <NumButton n={f.value} metric={f.metric} title={f.label} onOpen={onOpen} compact />}</div>
+        <div className="mt-1 text-2xl font-semibold tabular-nums">{f.value === undefined ? (failed ? "—" : <Skeleton className="h-8 w-20" />) : <NumButton n={f.value} metric={f.metric} title={f.label} onOpen={onOpen} />}</div>
         {f.value !== undefined && f.prev !== undefined && days ? <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums" title={DEFINE.delta}>{deltaText(f.value, f.prev, days)}</p> : null}
         {f.foot}
       </div>)}
