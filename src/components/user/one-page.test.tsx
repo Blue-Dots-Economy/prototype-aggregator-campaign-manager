@@ -1,0 +1,35 @@
+// Samadhan sees jobs, job seekers and top jobs on one page; every other login keeps the three tabs.
+import { writeFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import { renderToString } from "react-dom/server";
+import { emptyArm } from "@/lib/district-extras.model";
+
+const arm = (k: number) => {
+  const a = emptyArm();
+  Object.assign(a.seekers, { signedUp: 300 * k, started: 200 * k, live: 150 * k, usable: 90 * k });
+  Object.assign(a.employers, { joined: 20 * k, withLiveJob: 12 * k });
+  Object.assign(a.posts, { periodLive: 30 * k, periodOpenings: 1200 * k, periodMin: 11 * k, openings: 5000 * k, live: 80 * k });
+  a.open.livePeople = 900 * k;
+  return a;
+};
+const jobs = [{ role: "Tailor", vacancies: 40, seekers: 25, names: ["Tailor"] }];
+const extras = { arms: { c1: arm(3), c2: arm(1) }, qrArms: {}, qrs: [], qrFields: {}, coordDistricts: { c1: "Ghaziabad", c2: "Lucknow" }, readAt: 0, topJobs: { period: jobs, open: jobs } };
+vi.mock("./live-rollup", () => ({ useLiveRollup: () => ({ orgs: [{ id: "o1", name: "Org one", coordinators: [{ id: "c1", name: "Coord one" }] }, { id: "o2", name: "Org two", coordinators: [{ id: "c2", name: "Coord two" }] }], loading: false, available: true, isError: false, error: null, refresh: () => {}, retry: () => {} }) }));
+vi.mock("@tanstack/react-start", async (orig) => ({ ...(await orig<object>()), useServerFn: () => async () => ({}) }));
+vi.mock("@tanstack/react-query", async (orig) => ({ ...(await orig<object>()), useQuery: ({ queryKey }: { queryKey: unknown[] }) => ({ data: queryKey[0] === "district-extras" ? extras : undefined, isPending: false, isError: false, isFetching: false, isPlaceholderData: false, refetch: () => {} }) }));
+import { UnifiedBluedots } from "./UnifiedBluedots";
+
+describe("My Blue Dots layout", () => {
+  it("one page: both sets of cards and top jobs, no tabs", () => {
+    const html = renderToString(<UnifiedBluedots district="Ghaziabad" onePage />);
+    if (process.env.SHOT) writeFileSync(process.env.SHOT, html);
+    for (const t of ["MSMEs joined", "Vacancies", "Job seekers joined", "Live job seekers", "Top jobs"]) expect(html).toContain(t);
+    expect(html).not.toContain('role="tablist"');
+  });
+  it("default: tabs, one side at a time", () => {
+    const html = renderToString(<UnifiedBluedots district="Ghaziabad" />);
+    expect(html).toContain('role="tablist"');
+    expect(html).toContain("MSMEs joined");
+    expect(html).not.toContain("Job seekers joined");
+  });
+});

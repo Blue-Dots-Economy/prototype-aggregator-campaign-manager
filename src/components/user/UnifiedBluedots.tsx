@@ -191,14 +191,16 @@ function downloadCsv(name: string, csv: string) {
 
 /** Who the page is for. The server limits every count to that scope; this only picks labels and Group by choices. */
 type ScopeKind = "district" | "owner" | "coordinator";
+const VIEW_LABEL: Record<View, string> = { provider: "Jobs", seeker: "Job seekers" };
 const LEVEL_LABEL: Record<Level, string> = { district: "District", org: "Organisation", coord: "Coordinator", qr: "QR code" };
 const levelWord = (l: Level) => l === "qr" ? "QR code" : LEVEL_LABEL[l].toLowerCase();
 
-export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = false, scopeKind = "district", scopeName, stateMenu }: {
+export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = false, scopeKind = "district", scopeName, stateMenu, onePage = false }: {
   district: string; title?: string;
   /** UP JFC login: the server limits it to Ghaziabad + Noida coordinators. */ jfcArea?: boolean;
   scopeKind?: ScopeKind; /** Organisation or coordinator name for owner and coordinator logins. */ scopeName?: string;
   /** Admin's State picker, shown first in the toolbar. */ stateMenu?: ReactNode;
+  /** Samadhan: jobs, job seekers and top jobs on one page instead of three tabs. */ onePage?: boolean;
 }) {
   const instance = instanceOf(district) ?? "UP";
   const jfcUp = jfcArea && instance === "UP";
@@ -365,6 +367,10 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     : live.loading && !orgs.length ? <div className="space-y-2 p-4" aria-label="Loading breakdown"><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-4/5" /></div>
     : null;
   const sizeBtn = "h-11 md:h-9";
+  const topJobs = <TopJobsSection data={extras?.topJobs} zones={extras?.zones} zoneTop={extras?.zoneTop} showZones={instance === "UP" && (area === "all" || area === "Ghaziabad")} loading={extrasQ.isPending} error={extrasQ.isError} retry={refreshAll} periodLabel={periodLabel} note={area !== "all" ? `Covers ${onePage ? "all of UP" : "everyone on this page"}, not only ${areaLabel}.` : undefined} />;
+  const headline = (v: View) => <Headline view={v} today={P && (v === "provider"
+        ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Vacancies open today" onOpen={openPage} className="font-medium text-foreground" compact /> vacancies open today<Tip text={DEFINE.openPostsToday} /></p>
+        : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.livePeople} metric="openProfiles" title="Live job seekers today" onOpen={openPage} className="font-medium text-foreground" compact /> live today<Tip text={DEFINE.openProfilesToday} /></p>)} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined} failed={extrasQ.isError && !extras} onOpen={openPage} stack={onePage} />;
   return <TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError && !extras}><QrFieldsCtx.Provider value={extras?.qrFields}><section className="space-y-5">
     {/* Header: the page, what it shows, when it was read, and Refresh. */}
     <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
@@ -379,14 +385,14 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     {/* Band: which side, which period, which area. Everything below follows it. */}
     <div className="space-y-2 rounded-xl border bg-muted/40 px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label="What to show" className="inline-flex rounded-lg bg-muted p-0.5">
+        {!onePage && <div role="tablist" aria-label="What to show" className="inline-flex rounded-lg bg-muted p-0.5">
           {([["provider", "Jobs"], ["seeker", "Job seekers"], ["roles", "Top jobs"]] as const).map(([k, l]) => { const on = k === "roles" ? roles : !roles && view === k; return <button key={k} type="button" role="tab" aria-selected={on} onClick={() => { if (k === "roles") setRoles(true); else { setRoles(false); setView(k); } }} className={cn("min-h-11 rounded-md px-4 text-sm font-semibold md:min-h-9", on ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>{l}</button>; })}
-        </div>
+        </div>}
         {stateMenu}
         {picker && <>{scopeKind !== "district" && scopeName && <span className="text-sm font-medium">{scopeName}</span>}<FilterMenu label="Area" value={area} options={areaOptions} onValueChange={goArea} /><Tip text={DEFINE.area} /></>}
-        <FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} size="lg" /><Tip text={DEFINE.period} />
+        <span className="inline-flex items-center gap-2"><FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} size="lg" /><Tip text={DEFINE.period} /></span>
         {filters.time === "custom" && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Input type="date" aria-label="From date" value={custom.from} max={custom.to || undefined} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} className="h-9 w-36 text-xs" />to<Input type="date" aria-label="To date" value={custom.to} min={custom.from || undefined} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} className="h-9 w-36 text-xs" /></span>}
-        {!roles && view === "seeker" && <FilterMenu label="Joined through" value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Signed up themselves"]]} onValueChange={setSource} />}{!roles && view === "seeker" && <Tip text={DEFINE.source} />}
+        {(onePage || !roles && view === "seeker") && <FilterMenu label={onePage ? "Job seekers joined through" : "Joined through"} value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Signed up themselves"]]} onValueChange={setSource} />}{(onePage || !roles && view === "seeker") && <Tip text={DEFINE.source} />}
         <span className="flex-1" />
         {activeCount > 0 && <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); }}><X className="mr-1 h-3 w-3" />Clear ({activeCount})</Button>}
       </div>
@@ -400,20 +406,23 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
 
     {extrasQ.isError && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{extras ? "Couldn't refresh; showing earlier numbers" : "Couldn't load the counts"}{extrasQ.error instanceof Error ? `: ${extrasQ.error.message}` : ""}. <button type="button" className="font-medium underline" onClick={refreshAll}>Try again</button></p>}
 
-    {roles ? <TopJobsSection data={extras?.topJobs} zones={extras?.zones} zoneTop={extras?.zoneTop} showZones={instance === "UP" && (area === "all" || area === "Ghaziabad")} loading={extrasQ.isPending} error={extrasQ.isError} retry={refreshAll} periodLabel={periodLabel} note={area !== "all" ? `Covers everyone on this page, not only ${areaLabel}.` : undefined} /> : <>
+    {roles ? topJobs : <>
     <div className={cn(extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
-      <Headline view={view} today={P && (view === "provider"
-        ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Vacancies open today" onOpen={openPage} className="font-medium text-foreground" compact /> vacancies open today<Tip text={DEFINE.openPostsToday} /></p>
-        : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.livePeople} metric="openProfiles" title="Live job seekers today" onOpen={openPage} className="font-medium text-foreground" compact /> live today<Tip text={DEFINE.openProfilesToday} /></p>)} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined} failed={extrasQ.isError && !extras} onOpen={openPage} />
+      {onePage ? <div className="grid gap-4 xl:grid-cols-[3fr_2fr]">
+        {(["provider", "seeker"] as const).map(v => <section key={v} aria-label={VIEW_LABEL[v]} className="grid min-w-0 grid-rows-[auto_1fr] gap-2"><h2 className="text-base font-semibold">{VIEW_LABEL[v]}</h2>{headline(v)}</section>)}
+      </div> : headline(view)}
     </div>
 
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto text-base font-semibold">{view === "provider" ? "Jobs" : "Job seekers"} by {levelWord(level)}</h2>
+        <h2 className="mr-auto text-base font-semibold">{VIEW_LABEL[view]} by {levelWord(level)}</h2>
         <Button variant="link" size="sm" className={cn(sizeBtn, "px-1 text-xs")} aria-pressed={more} onClick={() => toggleMore(!more)}>{more ? "Show fewer details" : "Show more details"}</Button>
         <Button variant="outline" size="sm" className={cn(sizeBtn, "border-primary text-primary")} onClick={exportCsv} disabled={!extras || extrasQ.isPlaceholderData || !entries.length}><FileDown className="mr-2 h-4 w-4" />Download</Button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        {onePage && <div role="group" aria-label="Table shows" className="inline-flex rounded-lg bg-muted p-0.5">
+          {(["provider", "seeker"] as const).map(v => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cn("min-h-11 rounded-md px-3 text-xs font-semibold md:min-h-8", view === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{VIEW_LABEL[v]}</button>)}
+        </div>}
         {allowed.length > 1 && <div role="group" aria-label="Break down by" className="inline-flex rounded-lg bg-muted p-0.5">
           {allowed.map(l => <button key={l} type="button" aria-pressed={level === l} onClick={() => setLevel(l)} className={cn("min-h-11 rounded-md px-3 text-xs font-semibold md:min-h-8", level === l ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{LEVEL_LABEL[l]}</button>)}
         </div>}
@@ -440,7 +449,8 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
         </div>}
       <p className="text-xs text-muted-foreground">{level === "qr" ? "Press QR to see, copy or download a code." : `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} name to look inside it.`} Click any underlined number to see the people or jobs behind it.</p>
     </div>
-
+    {/* Top jobs has no organisation or coordinator cut, so it steps aside after a drill-down. */}
+    {onePage && !scopeIds && topJobs}
     </>}
     {/* How to read the page and what it counts, out of the way until asked for. */}
     <details className="rounded-lg border bg-muted/30 px-3 text-xs leading-relaxed text-muted-foreground">

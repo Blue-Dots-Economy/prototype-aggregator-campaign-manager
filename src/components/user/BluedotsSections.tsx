@@ -70,7 +70,7 @@ export function NumButton({ n, metric, title, onOpen, className, compact }: { n:
 
 /** Parth's cards as a flow, one tab at a time: who joined, then what they posted or published. The last card is the key
  *  number, with today's open count under it; red call lists sit under the card they belong to. */
-export function Headline({ total, prev, days, unlinked, failed, onOpen, view, today }: { total?: ArmCounts; prev?: ArmCounts; days: number | null; unlinked?: ArmCounts; failed: boolean; onOpen?: OpenNumber; view: "seeker" | "provider"; today?: ReactNode }) {
+export function Headline({ total, prev, days, unlinked, failed, onOpen, view, today, stack = false }: { total?: ArmCounts; prev?: ArmCounts; days: number | null; unlinked?: ArmCounts; failed: boolean; onOpen?: OpenNumber; view: "seeker" | "provider"; today?: ReactNode; /** Cards one under the other on phones, change line included. */ stack?: boolean }) {
   const s = total?.seekers, e = total?.employers, p = total?.posts;
   const ps = prev?.seekers, pe = prev?.employers, pp = prev?.posts;
   // Red call lists: the people and MSMEs a coordinator should phone this week.
@@ -86,12 +86,12 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view, to
     { label: "Live job seekers", help: DEFINE.live, value: s?.live, prev: ps?.live, metric: "live", key: true, foot: <>{s && <p className="mt-1 text-xs text-muted-foreground"><span className="font-medium text-foreground tabular-nums">{fmt(s.usable)}</span> with a usable profile{s.live ? <span title={`${fmt(s.usable)} ÷ ${fmt(s.live)} live job seekers`}> ({Math.round(s.usable / s.live * 100)}%)</span> : null}<Tip text={DEFINE.usable} /></p>}{today}</> },
   ];
   const u = unlinked && (unlinked.seekers.signedUp || unlinked.employers.joined) ? unlinked : null;
-  return <div className="space-y-2">
-    <div className="flex items-stretch gap-1 sm:gap-2">
-      {cards.map((f, i) => <Fragment key={f.label}>{i > 0 && <ChevronRight aria-hidden className="h-4 w-4 shrink-0 self-center text-muted-foreground/60" />}<div className={cn("min-w-0 flex-1 rounded-xl border px-2.5 py-2 sm:px-4 sm:py-3", f.key ? "border-primary/30 bg-primary/5" : "bg-card")}>
+  return <div className={stack ? "flex flex-col gap-2" : "space-y-2"}>
+    <div className={cn("flex items-stretch gap-1 sm:gap-2", stack && "flex-1 flex-col gap-2 sm:flex-row")}>
+      {cards.map((f, i) => <Fragment key={f.label}>{i > 0 && <ChevronRight aria-hidden className={cn("h-4 w-4 shrink-0 self-center text-muted-foreground/60", stack && "hidden sm:block")} />}<div className={cn("min-w-0 flex-1 rounded-xl border px-2.5 py-2 sm:px-4 sm:py-3", f.key ? "border-primary/30 bg-primary/5" : "bg-card")}>
         <div className="flex items-center gap-1 text-xs text-muted-foreground sm:gap-1.5 sm:text-sm">{f.label}<Tip text={f.help} /></div>
         <div className={cn("mt-1 text-xl font-bold tabular-nums sm:text-3xl", f.key && "text-primary")}>{f.value === undefined ? (failed ? "—" : <Skeleton className="h-8 w-20" />) : <NumButton n={f.value} metric={f.metric} title={f.label} onOpen={onOpen} compact />}</div>
-        {f.value !== undefined && f.prev !== undefined && days ? <p className="mt-0.5 hidden text-[11px] text-muted-foreground tabular-nums sm:block" title={DEFINE.delta}>{deltaText(f.value, f.prev, days)}</p> : null}
+        {f.value !== undefined && f.prev !== undefined && days ? <p className={cn("mt-0.5 text-[11px] text-muted-foreground tabular-nums", !stack && "hidden sm:block")} title={DEFINE.delta}>{deltaText(f.value, f.prev, days)}</p> : null}
         {f.foot}
       </div></Fragment>)}
     </div>

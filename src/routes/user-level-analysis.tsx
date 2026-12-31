@@ -135,7 +135,7 @@ function UserLevelAnalysis() {
     return <UnifiedBluedots district={session.district} scopeKind="coordinator" scopeName={session.nodeName ?? "Your QR codes"} />;
   }
   if ((session?.role === "jfc" || session?.role === "jfc_readonly" || session?.role === "hhh" || session?.role === "samadhan" || session?.role === "user") && session.district) {
-    return <UnifiedBluedots district={session.district} jfcArea={session.role === "jfc"} />;
+    return <UnifiedBluedots district={session.district} jfcArea={session.role === "jfc"} onePage={session.role === "samadhan"} />;
   }
   // Only district-wide roles can read the live list; without a district the server refuses it.
   if (session && session.role !== "ecosystem" && !session.district) {
