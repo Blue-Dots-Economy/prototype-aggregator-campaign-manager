@@ -79,7 +79,7 @@ export function providerVals(c?: ArmCounts, more = false): Val[] {
       share("Says how many needed", `Share ${of} saying how many people they need.`, p?.periodPositions, p?.periodLive, "of them say how many people they need", "live job posts created in the period"),
       share("Has pay", `Share ${of} with pay.`, p?.periodPay, p?.periodLive, "of them give pay", "live job posts created in the period"),
     ] satisfies Val[] : []),
-    share("Complete job post", `Share ${of}: ${DEFINE.minSchema}`, p?.periodMin, p?.periodLive, "of them have all five: job role, company name, real location, number of people needed and pay", "live job posts created in the period"),
+    share("Jobs with minimum schema", `Share ${of}: ${DEFINE.minSchema}`, p?.periodMin, p?.periodLive, "of them have all five: job role, company name, real location, number of people needed and pay", "live job posts created in the period"),
   ];
 }
 export function seekerVals(c?: ArmCounts, more = false): Val[] {
@@ -280,10 +280,31 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   // Top jobs tab: kept in the link only, so the menu opens the page on Jobs or Job seekers.
   const [roles, setRoles] = useState(link.tab === "top");
   const [source, setSource] = useState<Saved["source"]>(saved.source ?? "all");
+  const lastStep = useRef<string | null>(null), fromBack = useRef(false);
   useEffect(() => {
     try { window.sessionStorage.setItem(storeKey, JSON.stringify({ time: filters.time, custom, view, source, area, group } satisfies Saved)); } catch { /* ignore */ }
-    try { const { pathname, search, hash } = window.location; const next = searchWithFilters(search, { time: filters.time, custom, source, area, tab: roles ? "top" : view === "seeker" ? "seekers" : undefined, org: orgPicked?.id, coord: coordPicked?.id }); if (next !== search) window.history.replaceState(window.history.state, "", pathname + next + hash); } catch { /* ignore */ }
+    try {
+      const { pathname, search, hash } = window.location; const next = searchWithFilters(search, { time: filters.time, custom, source, area, tab: roles ? "top" : view === "seeker" ? "seekers" : undefined, org: orgPicked?.id, coord: coordPicked?.id });
+      // A new district, organisation or coordinator is a step the browser's Back button undoes; other changes replace the entry.
+      const step = [area, orgPicked?.id ?? "", coordPicked?.id ?? ""].join("|"), stepped = lastStep.current !== null && lastStep.current !== step && !fromBack.current;
+      lastStep.current = step; fromBack.current = false;
+      if (next !== search) window.history[stepped ? "pushState" : "replaceState"](window.history.state, "", pathname + next + hash);
+    } catch { /* ignore */ }
   }, [storeKey, filters.time, custom, view, source, area, group, roles, orgPicked?.id, coordPicked?.id]);
+  // Browser or phone Back after a drill-down: go up one level instead of leaving the page.
+  useEffect(() => {
+    const onBack = () => {
+      const l = filtersFromSearch(window.location.search);
+      fromBack.current = true;
+      setAreaState(scopeKind === "coordinator" ? "all" : l.area ?? "all");
+      setOrg(scopeKind === "district" && l.org ? { id: l.org, name: "…" } : null);
+      setCoord(l.coord ? { id: l.coord, name: "…" } : null);
+      reset();
+    };
+    window.addEventListener("popstate", onBack);
+    return () => window.removeEventListener("popstate", onBack);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only clears Group by and the Find box
+  }, [scopeKind]);
   const [more, setMore] = useState(false);
   useEffect(() => { try { setMore(window.localStorage.getItem("bluedots_more_details") === "1"); } catch { /* ignore */ } }, []);
   const toggleMore = (on: boolean) => { setMore(on); try { window.localStorage.setItem("bluedots_more_details", on ? "1" : "0"); } catch { /* ignore */ } };

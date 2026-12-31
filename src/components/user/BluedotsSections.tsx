@@ -6,7 +6,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import type { ArmCounts } from "@/lib/district-extras.model";
 import type { Metric, RoleRow, TopGap, ZoneRow } from "@/lib/district-extras.functions";
-import { shortOf } from "@/lib/bluedots-records.model";
 import { deltaText } from "./bluedots-metrics";
 
 const fmt = (n: number) => n.toLocaleString("en-IN");
@@ -34,7 +33,6 @@ export const DEFINE = {
   delta: "Compared with the same number of days just before, up to the same time of day.",
   needs: "People needed on open jobs, grouped by job role.",
   hiring: "MSMEs with at least one of these open jobs. One MSME can need several roles.",
-  short: "Vacancies minus the job seekers who want that job. One person can want several jobs, so the real shortage can be bigger.",
   wants: "Job seekers with a live profile who want each job role. One person can want several roles.",
 } as const;
 
@@ -130,7 +128,6 @@ const ROLE_COLS = [
   { key: "vacancies", label: "Vacancies", help: DEFINE.needs, of: (r: RoleRow) => Math.round(r.vacancies) },
   { key: "msmes", label: "MSMEs hiring", help: DEFINE.hiring, of: (r: RoleRow) => r.msmes },
   { key: "seekers", label: "Job seekers", help: DEFINE.wants, of: (r: RoleRow) => r.seekers },
-  { key: "short", label: "Shortage", help: DEFINE.short, of: shortOf },
 ] as const;
 const ROLES_SHOWN = 10;
 /** One row per role: vacancies, the people who want it, and how many people are missing. */
@@ -154,11 +151,11 @@ function TopJobsCard({ data, gap, zoneTop, zone, setZone, loading, error, retry,
         </tr></thead>
         <tbody>{rows.slice(0, all ? undefined : ROLES_SHOWN).map(r => <tr key={r.role} className="border-t align-top">
           <td className="px-4 py-2.5">{r.names.length > 1 ? <details><summary className="ml-4 cursor-pointer list-outside font-medium">{r.role}</summary><p className="mt-1 text-[11px] text-muted-foreground">Includes: {r.names.slice(0, 12).join(", ")}{r.names.length > 12 ? ` and ${r.names.length - 12} more` : ""}</p></details> : <span className="ml-4 block font-medium">{r.role}</span>}</td>
-          {ROLE_COLS.map(c => <td key={c.key} className={cn("px-2 py-2.5 text-right tabular-nums last:pr-4 sm:px-3", c.key === "msmes" && "hidden sm:table-cell", sort === c.key && "font-semibold")}>{c.key === "short" && !c.of(r) ? <span className="font-normal text-muted-foreground">Enough</span> : fmt(c.of(r))}</td>)}
+          {ROLE_COLS.map(c => <td key={c.key} className={cn("px-2 py-2.5 text-right tabular-nums last:pr-4 sm:px-3", c.key === "msmes" && "hidden sm:table-cell", sort === c.key && "font-semibold")}>{fmt(c.of(r))}</td>)}
         </tr>)}</tbody>
       </table></div>}
     {rows.length > ROLES_SHOWN && <button type="button" onClick={() => setAll(!all)} className="min-h-11 w-full border-t px-4 text-left text-xs font-medium hover:underline md:min-h-9">{all ? `Show ${ROLES_SHOWN}` : `Show all ${rows.length}`}</button>}
-    <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">Jobs posted in the period that are still open, and live job seekers who joined in it. Shortage is vacancies minus the job seekers who want that job. Similar role names are merged; open a role to see the names it covers. A post naming several roles shares its vacancies between them.{picked ? ` Showing ${picked} only, placed by each profile's or post's own map point.` : topGapText(gap) ? ` ${topGapText(gap)}` : ""}{note ? ` ${note}` : ""}</p>
+    <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">Jobs posted in the period that are still open, and live job seekers who joined in it. Similar role names are merged; open a role to see the names it covers. A post naming several roles shares its vacancies between them.{picked ? ` Showing ${picked} only, placed by each profile's or post's own map point.` : topGapText(gap) ? ` ${topGapText(gap)}` : ""}{note ? ` ${note}` : ""}</p>
   </SectionCard>;
 }
 

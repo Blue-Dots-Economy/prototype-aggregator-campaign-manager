@@ -14,7 +14,7 @@ const text = renderToString(<TooltipProvider><QrNumbers stats={{ all, last7: 1, 
 
 describe("QR dialog", () => {
   it("shows every table number of the row under the same name with the same value", () => {
-    const own = ["Not published", "With a live job", "Usable profile", "Complete job post"]; // table only
+    const own = ["Not published", "With a live job", "Usable profile", "Jobs with minimum schema"]; // table only
     for (const v of [...providerVals(all, true), ...seekerVals(all, true)].filter(v => !own.includes(v.label))) {
       const at = text.split(`|${v.label} |`).slice(1).map(t => t.slice(0, 40));
       expect([v.label, at.length > 0]).toEqual([v.label, true]);

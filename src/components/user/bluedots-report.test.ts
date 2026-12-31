@@ -57,7 +57,7 @@ describe("People & Jobs report", () => {
   it("lists the job with the most vacancies first", () => {
     const names = sheet("Top jobs").rows.map((r) => r.cells[0]?.v);
     expect(names.indexOf("Tailor")).toBeLessThan(names.indexOf("Helper"));
-    expect(row(sheet("Top jobs"), "Tailor").map((c) => c.v)).toEqual(["Tailor", 9, 3, 1, 8]);
+    expect(row(sheet("Top jobs"), "Tailor").map((c) => c.v)).toEqual(["Tailor", 9, 3, 1]);
   });
 });
 

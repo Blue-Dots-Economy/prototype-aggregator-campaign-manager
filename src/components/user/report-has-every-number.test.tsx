@@ -53,7 +53,7 @@ describe("the report has every number on the page", () => {
   });
   it("each zone's top jobs", () => {
     const s = sheets.find((x) => x.name === "Top jobs by zone")!;
-    expect(s.rows.slice(4).map((r) => r.cells.map((c) => c.v))).toEqual([["Loni", "Packer", 71, 69, 31, 40], ["Vaishali", "Driver", 43, 41, 19, 24]]);
+    expect(s.rows.slice(4).map((r) => r.cells.map((c) => c.v))).toEqual([["Loni", "Packer", 71, 69, 31], ["Vaishali", "Driver", 43, 41, 19]]);
   });
   it("leaves the zone sheets out for other areas", () => {
     expect(buildReport({ title: "t", scope: "Lucknow", period: "p", level: "Organisation", covers: [], days: null, notes: [], sides: [], top }).map((s) => s.name)).toEqual(["Report", "Top jobs"]);
