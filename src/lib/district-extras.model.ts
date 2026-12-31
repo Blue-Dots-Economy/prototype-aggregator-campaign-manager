@@ -187,6 +187,19 @@ export function noQrRow(key: string): { name: string; why: string } | null {
   return { name, why };
 }
 
+/** How someone joined, in the words of the Joined through filter. A QR code that is no longer listed is still a QR scan. */
+const WAYS = [["qr", "QR scan"], ["voice", "Bot call"], ["self", "Signed up themselves"], ["bulk", "Bulk upload"], ["other", "Not recorded"]] as const;
+export type WayRow = { way: (typeof WAYS)[number][0]; name: string; /** The QR-level rows it adds up. */ keys: string[]; c: ArmCounts };
+/** QR-level rows (`qrTotals`) added up by how people and MSMEs joined. Every way is there, also with nothing in it. */
+export function byWay(rows: Record<string, ArmCounts>): WayRow[] {
+  const wayOf = (key: string) => {
+    if (!key.startsWith(`${NO_QR}:`)) return "qr";
+    const via = sourceOf(key.slice(NO_QR.length + 1));
+    return WAYS.some(([w]) => w === via) ? via : "other";
+  };
+  return WAYS.map(([way, name]) => { const keys = Object.keys(rows).filter(k => wayOf(k) === way); return { way, name, keys, c: sumArms(keys.map(k => rows[k])) }; });
+}
+
 export const emptyArm = (): ArmCounts => ({
   seekers: { signedUp: 0, started: 0, live: 0, applied: 0, usable: 0, new7d: 0, active: 0, atRisk: 0, inactive: 0, fields: emptyV2Fields() },
   employers: { joined: 0, new7d: 0, withLiveJob: 0, livePosts: 0, openings: 0 },

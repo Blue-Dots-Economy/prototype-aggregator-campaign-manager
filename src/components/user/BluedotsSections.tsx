@@ -4,7 +4,7 @@ import { ArrowDown, Info } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import type { ArmCounts } from "@/lib/district-extras.model";
+import type { ArmCounts, WayRow } from "@/lib/district-extras.model";
 import type { Metric, RoleRow, TopGap, ZoneRow } from "@/lib/district-extras.functions";
 import { deltaText } from "./bluedots-metrics";
 
@@ -33,6 +33,9 @@ export const DEFINE = {
   delta: "Compared with the same number of days just before, up to the same time of day.",
   needs: "People needed on open jobs, grouped by job role.",
   hiring: "MSMEs with at least one of these open jobs. One MSME can need several roles.",
+  ways: "QR scan: scanned a QR code. Bot call: signed up on a call with the voice bot. Signed up themselves: no QR code and no call. Job posts and vacancies follow how the MSME joined.",
+  throughQr: "The part of the number before it that came through a QR code.",
+  withoutQr: "The rest: bot call, signed up themselves, bulk upload or not recorded. The two add up to the number before them.",
   wants: "Job seekers with a live profile who want each job role. One person can want several roles.",
 } as const;
 
@@ -112,6 +115,21 @@ export function zoneGapText(total: ArmCounts | undefined, zones: ZoneRow[]): str
   const p = total.seekers.fields.total - zones.reduce((t, z) => t + z.liveProfiles, 0), j = total.posts.periodLive - zones.reduce((t, z) => t + z.livePosts, 0);
   const text = list([p > 0 && `${fmt(p)} live profile${p === 1 ? "" : "s"}`, j > 0 && `${fmt(j)} live job post${j === 1 ? "" : "s"}`]);
   return text ? `Not in any zone: ${text}. Their map point is missing, is still the default one, or is outside Ghaziabad.` : null;
+}
+
+/** The three cards, split by how people and MSMEs joined, for the place the page is on. Bulk upload and Not recorded show only when they hold something. */
+export function WaysTable({ ways, view, open, note }: { ways: WayRow[]; view: "seeker" | "provider"; open: (w: WayRow) => OpenNumber; note?: string | null }) {
+  const cols: { label: string; metric: Metric; of: (c: ArmCounts) => number }[] = view === "provider"
+    ? [{ label: "MSMEs joined", metric: "msmes", of: c => c.employers.joined }, { label: "Job posts", metric: "posts", of: c => c.posts.periodLive }, { label: "Vacancies", metric: "vacancies", of: c => c.posts.periodOpenings }]
+    : [{ label: "Job seekers joined", metric: "seekers", of: c => c.seekers.signedUp }, { label: "Joined and live now", metric: "live", of: c => c.seekers.live }, { label: "Applied", metric: "applied", of: c => c.seekers.applied }];
+  const rows = ways.filter(w => (w.way !== "bulk" && w.way !== "other") || cols.some(c => c.of(w.c) > 0));
+  return <SectionCard title={<span className="inline-flex items-center gap-1.5">How they joined<Tip text={DEFINE.ways} /></span>}>
+    <div className="overflow-x-auto"><table className="w-full text-sm">
+      <thead className="bg-muted text-xs text-muted-foreground"><tr><th scope="col" className="px-4 py-2 text-left font-medium">Joined through</th>{cols.map(c => <th key={c.label} scope="col" className="px-2 py-2 text-right font-medium last:pr-4 sm:px-3">{c.label}</th>)}</tr></thead>
+      <tbody>{rows.map(w => <tr key={w.way} className="border-t"><td className="px-4 py-2.5 font-medium">{w.name}</td>{cols.map(c => { const n = c.of(w.c); return <td key={c.label} className={cn("px-2 py-2.5 text-right tabular-nums last:pr-4 sm:px-3", !n && "text-muted-foreground")}>{n ? <NumButton n={n} metric={c.metric} title={c.label} onOpen={open(w)} /> : 0}</td>; })}</tr>)}</tbody>
+    </table></div>
+    {note && <p className="border-t px-4 py-2 text-xs text-muted-foreground">{note}</p>}
+  </SectionCard>;
 }
 
 /** Top jobs and, on UP, Ghaziabad by zone, for the page's period; one zone pick drives both cards. */

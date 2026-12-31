@@ -1,6 +1,6 @@
 // People & Jobs: every number equals its records list, and rows add up to the Total, on random data.
 import { describe, expect, it } from "vitest";
-import { districtExtras, qrArmsByCoord, qrTotals, sumArms, sourceOf, routeOf, noQrRow, UNATTRIBUTED, type ArmCounts, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "@/lib/district-extras.model";
+import { byWay, districtExtras, qrArmsByCoord, qrTotals, sumArms, sourceOf, routeOf, noQrRow, UNATTRIBUTED, type ArmCounts, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "@/lib/district-extras.model";
 import { recordsFor, SUMS_OPENINGS, type Metric } from "@/lib/bluedots-records.model";
 
 let seed = 7;
@@ -22,6 +22,7 @@ const NUMBER: Record<Metric, (c: ArmCounts) => number> = {
 };
 const scopes = [null, "2026-12-01T00:00:00Z"].flatMap(from => [null, "2026-12-20T00:00:00Z"].flatMap(to => [null, "voice", "qr", "bulk", "self"].map(source => ({ from, to, source }))));
 
+const arms0 = sumArms([]);
 describe("People & Jobs numbers", () => {
   it("each coordinator number equals the records behind it", () => {
     for (const scope of scopes) {
@@ -51,5 +52,17 @@ describe("People & Jobs numbers", () => {
         }
       }
     }
+  });
+  it("QR scan, bot call, self and bulk rows add up to the Total for any pick of coordinators", () => {
+    for (const scope of scopes) {
+      const byCoord = qrArmsByCoord(users, profiles, applies, postings, providers, coords, links, scope);
+      const arms = districtExtras(users, profiles, applies, postings, providers, coords, scope).arms;
+      for (const ids of [null, ["c1"], ["c1", "c3"], [UNATTRIBUTED], []]) {
+        const rows = qrTotals(byCoord, ids), ways = byWay(rows);
+        expect(sumArms(ways.map(w => w.c))).toEqual(sumArms(ids ? ids.map(id => arms[id]) : Object.values(arms)));
+        expect(ways.flatMap(w => w.keys).sort()).toEqual(Object.keys(rows).sort());
+      }
+    }
+    expect(byWay(Object.fromEntries(["q1", "no-qr:link", "no-qr:voice", "no-qr:self", "no-qr:jobstack_migration", "no-qr:", "no-qr:fax"].map(k => [k, arms0]))).map(w => [w.way, w.keys.length])).toEqual([["qr", 2], ["voice", 1], ["self", 1], ["bulk", 1], ["other", 2]]);
   });
 });

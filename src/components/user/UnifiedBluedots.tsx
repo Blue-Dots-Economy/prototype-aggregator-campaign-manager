@@ -13,9 +13,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useLiveRollup } from "./live-rollup";
 import { fetchDistrictExtras, fetchTopJobs, type Metric } from "@/lib/district-extras.functions";
-import { upDistrictOf, programmeDistrict, PROGRAMME_DISTRICTS, noQrRow, UNATTRIBUTED, emptyArm, sumArms, qrTotals, type ArmCounts, type Coverage } from "@/lib/district-extras.model";
+import { upDistrictOf, programmeDistrict, PROGRAMME_DISTRICTS, noQrRow, UNATTRIBUTED, emptyArm, sumArms, qrTotals, byWay, type ArmCounts, type Coverage, type WayRow } from "@/lib/district-extras.model";
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
-import { DEFINE, Headline, NumButton, SectionError, Tip, topGapText, TopJobsSection, zoneGapText, type OpenNumber } from "./BluedotsSections";
+import { DEFINE, Headline, NumButton, SectionError, Tip, topGapText, TopJobsSection, WaysTable, zoneGapText, type OpenNumber } from "./BluedotsSections";
 import { NumberDrawer, type DrawerSpec } from "./BluedotsDrawer";
 import { looksLikeId, hasCounts, previousWindow, rowShows } from "./bluedots-metrics";
 import { buildReport, type ReportSide } from "./bluedots-report";
@@ -59,14 +59,20 @@ function Formula({ v }: { v: Val }) {
       <p className="mt-1 text-muted-foreground">Rounded to the nearest whole %. Red when under 50%.</p>
     </PopoverContent></Popover>;
 }
-type Val = { label: string; n?: number; tone?: string; help: string; pct?: boolean; metric?: Metric; dash?: boolean; /** The key column, highlighted like the first card. */ key?: boolean;
+type Val = { label: string; n?: number; tone?: string; help: string; pct?: boolean; metric?: Metric; dash?: boolean; /** Part of the key count, by how people joined. */ part?: "qr" | "rest"; /** The key column, highlighted like the first card. */ key?: boolean;
   /** For a %: the two counts it is worked out from, and what each one counts. */ formula?: { num: number; base: number; numText: string; baseText: string } };
 const valText = (v: Val, failed: boolean) => v.dash ? "–" : v.n === undefined ? (failed ? "—" : "…") : v.pct ? `${v.n}%` : fmt(v.n);
 /** A quality share: red under 50%, "–" when there is nothing to divide by. Keeps its two counts so the cell can show the sum. */
 const share = (label: string, help: string, n: number | undefined, base: number | undefined, numText: string, baseText: string): Val => base === undefined || n === undefined ? { label, help, pct: true } : !base ? { label, help, dash: true } : { label, help, pct: true, n: Math.round(n / base * 100), tone: Math.round(n / base * 100) < 50 ? "text-red-600 dark:text-red-400" : undefined, formula: { num: n, base, numText, baseText } };
 // Parth's table: the key number (the same figure as the highlighted card), then the quality share that matters most.
 // "Show more details" adds the other counts in flow order (joined, then posts or profiles) and the rest of the shares.
-export function providerVals(c?: ArmCounts, more = false): Val[] {
+/** The key number split by QR code or not; no columns without `split` (the QR code table already is that split). */
+export type Split = { qr?: ArmCounts; rest?: ArmCounts };
+const splitVals = (split: Split | undefined, metric: Metric, of: (c: ArmCounts) => number): Val[] => split ? [
+  { label: "Through QR", n: split.qr && of(split.qr), help: DEFINE.throughQr, metric, part: "qr" },
+  { label: "Without QR", n: split.rest && of(split.rest), help: DEFINE.withoutQr, metric, part: "rest" },
+] : [];
+export function providerVals(c?: ArmCounts, more = false, split?: Split): Val[] {
   const e = c?.employers, p = c?.posts;
   const of = "of live jobs posted in the period";
   return [
@@ -76,6 +82,7 @@ export function providerVals(c?: ArmCounts, more = false): Val[] {
       { label: "Job posts", n: p?.periodLive, help: DEFINE.periodLive, metric: "posts" },
     ] satisfies Val[] : []),
     { label: "Vacancies", n: p?.periodOpenings, help: DEFINE.periodOpenings, metric: "vacancies", key: true },
+    ...splitVals(split, "vacancies", c => c.posts.periodOpenings),
     ...(more ? [
       share("Has full location", `Share ${of} with a full location: their own map point, not just a city such as "Lucknow".`, p?.periodLocated, p?.periodLive, "of them have a full location (their own map point, not just a city's centre or the default one)", "live job posts created in the period"),
       share("Has job role", `Share ${of} with a job role.`, p?.periodRole, p?.periodLive, "of them name a job role", "live job posts created in the period"),
@@ -85,7 +92,7 @@ export function providerVals(c?: ArmCounts, more = false): Val[] {
     share("Jobs with minimum schema", `Share ${of}: ${DEFINE.minSchema}`, p?.periodMin, p?.periodLive, "of them have all five: job role, company name, full location, number of people needed and pay", "live job posts created in the period"),
   ];
 }
-export function seekerVals(c?: ArmCounts, more = false): Val[] {
+export function seekerVals(c?: ArmCounts, more = false, split?: Split): Val[] {
   const s = c?.seekers, f = s?.fields;
   const of = "of live profiles of the people who signed up";
   return [
@@ -94,6 +101,7 @@ export function seekerVals(c?: ArmCounts, more = false): Val[] {
       { label: "Not published", n: s && s.started - s.live, help: DEFINE.drafts, metric: "drafts" },
     ] satisfies Val[] : []),
     { label: "Joined and live now", n: s?.live, help: DEFINE.live, metric: "live", key: true },
+    ...splitVals(split, "live", c => c.seekers.live),
     ...(more ? [
       { label: "Applied", n: s?.applied, help: DEFINE.applied, metric: "applied" },
       share("Has location", `Share ${of} with a real location.`, f?.location, f?.total, "of them have a real location", "live profiles of the people who joined in the period (one person can have two)"),
@@ -105,27 +113,31 @@ export function seekerVals(c?: ArmCounts, more = false): Val[] {
   ];
 }
 /** One side of the Excel report: every number the page can show for it, in the table, the cards and under the cards. */
-export function reportSide(v: View, total: ArmCounts | undefined, prev: ArmCounts | undefined, unlinked: ArmCounts | undefined, rows: { name: string; c?: ArmCounts }[]): ReportSide {
+export function reportSide(v: View, total: ArmCounts | undefined, prev: ArmCounts | undefined, unlinked: ArmCounts | undefined, rows: { name: string; c?: ArmCounts; split?: Split }[], split?: Split, ways: WayRow[] = []): ReportSide {
   const f = v === "provider" ? providerVals : seekerVals, s = total?.seekers, e = total?.employers;
-  const values = (c?: ArmCounts) => f(c, true).map(x => x.pct || x.dash ? { n: x.formula?.num, base: x.formula?.base } : { n: x.n });
+  const values = (c?: ArmCounts, s?: Split) => f(c, true, split && (s ?? {})).map(x => x.pct || x.dash ? { n: x.formula?.num, base: x.formula?.base } : { n: x.n });
   const before: Record<string, number | undefined> = v === "provider"
     ? { "MSMEs joined": prev?.employers.joined }
     : { "Job seekers joined": prev?.seekers.signedUp, "Joined and live now": prev?.seekers.live };
-  const measures = f(undefined, true).map(x => ({ label: x.label, help: x.help, pct: x.pct }));
+  const measures = f(undefined, true, split).map(x => ({ label: x.label, help: x.help, pct: x.pct, part: !!x.part }));
+  const joined = ways.flatMap(w => (v === "provider" ? [["MSMEs joined", w.c.employers.joined], ["Job posts", w.c.posts.periodLive], ["Vacancies", w.c.posts.periodOpenings]] as const : [["Job seekers joined", w.c.seekers.signedUp], ["Joined and live now", w.c.seekers.live], ["Applied", w.c.seekers.applied]] as const)
+    .filter(([, n]) => n > 0).map(([label, n]) => ({ label: `${label}: ${w.name}`, help: v === "provider" ? "Part of the number above, by how the MSME joined." : "Part of the number above, by how people joined.", n })));
   const noCoordinator = (n: number | undefined, who: string) => n ? [{ label: "No coordinator on record", help: `${who} who joined in this period with no coordinator on record. They are part of the joined number above.`, n }] : [];
   return {
-    name: VIEW_LABEL[v], measures, total: values(total), before: measures.map(m => before[m.label]),
+    name: VIEW_LABEL[v], measures, total: values(total, split), before: measures.map(m => before[m.label]),
     also: v === "provider" ? [
       { label: "Have no live job", help: DEFINE.noLiveJob, n: e && e.joined - e.withLiveJob },
       ...noCoordinator(unlinked?.employers.joined, "MSMEs"),
       { label: "Vacancies open today", help: DEFINE.openPostsToday, n: total?.posts.openings },
+      ...joined,
     ] : [
       { label: "With a usable profile", help: DEFINE.usable, n: s?.usable },
       { label: "Have no usable profile", help: DEFINE.noUsable, n: s && s.signedUp - s.usable },
       ...noCoordinator(unlinked?.seekers.signedUp, "People"),
       { label: "All live job seekers today", help: DEFINE.openProfilesToday, n: total?.open.livePeople },
+      ...joined,
     ],
-    rows: rows.map(r => ({ name: r.name, values: values(r.c) })),
+    rows: rows.map(r => ({ name: r.name, values: values(r.c, r.split) })),
   };
 }
 type Filters = { time: "all" | "custom" | "this_year" | "last_15_days" | "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month" };
@@ -422,10 +434,11 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   // Counts kept over from the previous filters are not this period's top jobs.
   const top = topIds ? topQ.data : extrasQ.isPlaceholderData ? undefined : extras;
   // Job numbers of a district row or a picked district list the jobs placed there; MSME numbers stay by coordinator.
-  const openFor = (rowLabel: string, ids: string[] | null, byQr = false, rowPlace: string | null = place): OpenNumber => (metric, mTitle, expected) => {
+  const openFor = (rowLabel: string, ids: string[] | null, byQr = false, rowPlace: string | null = place, within = byQr ? pageIds : null): OpenNumber => (metric, mTitle, expected) => {
     const job = JOB_METRICS.has(metric), byPlace = job ? rowPlace : null;
-    const rowIds = job ? (byPlace && byPlace !== place ? null : ids) : ids && placedArea ? ids.filter(id => keep.has(id)) : ids;
-    setDrawer({ metric, title: mTitle, rowLabel, ids: rowIds, byQr, within: byQr ? pageIds : null, expected, place: byPlace });
+    // Coordinator ids: every coordinator for the jobs of a district row, and only the district's own ones for MSMEs and job seekers.
+    const coords = (list: string[] | null) => job ? (byPlace && byPlace !== place ? null : list) : list && placedArea ? list.filter(id => keep.has(id)) : list;
+    setDrawer({ metric, title: mTitle, rowLabel, ids: byQr ? ids : coords(ids), byQr, within: byQr ? coords(within) : null, expected, place: byPlace });
   };
   // Inside one coordinator the records split by QR code; anywhere else by coordinator.
   const openPage = coord || scopeKind === "coordinator" ? openFor("Total", null, true) : openFor("Total", pageIds);
@@ -445,6 +458,16 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
       .map(([k, label]) => ({ id: `d:${k}`, key: k, name: label, ids: [] as string[], orgs: [], open: false, place: k, c: { ...emptyArm(), posts: areaTotal(ap[k]) }, why: k === "unknown" ? "Job posts with no map point of their own, so no district." : undefined }));
     return [...tree, ...jobsOnly];
   })() : [];
+  // Everything on the page, by how people and MSMEs joined.
+  const ways = shownTotal && extras ? byWay(qrTotals(extras.qrArms, pageIds)) : undefined;
+  // One row the same way. A district row counts the jobs placed there, whoever brought the MSME in.
+  const waysOf = (a: Agg): WayRow[] => !rawExtras || !extras ? [] : byWay(level === "district"
+    ? qrTotals(placedQrArms(rawExtras.qrArms, a.place ? rawExtras.areaPosts?.[a.place] ?? {} : {}, new Set(a.ids)), null)
+    : qrTotals(extras.qrArms, a.ids));
+  const splitOf = (w?: WayRow[]): Split => w?.length ? { qr: w.find(x => x.way === "qr")!.c, rest: sumArms(w.filter(x => x.way !== "qr").map(x => x.c)) } : {};
+  // The QR code table already lists each code and way of joining on its own row.
+  const splitCols = level !== "qr";
+  const openPart = (part: Val["part"], name: string, w: WayRow[] | undefined, within: string[] | null, rowPlace: string | null = place) => openFor(`${name}, ${part === "qr" ? "through QR" : "without QR"}`, (w ?? []).filter(x => (x.way === "qr") === (part === "qr")).flatMap(x => x.keys), true, rowPlace, within);
   type Entry = { key: string; a: Agg; onDrill?: () => void; qrCoord?: string };
   const reset = () => { setGroup(null); setFind(""); };
   const goArea = (a: Area) => { setArea(a); reset(); };
@@ -470,16 +493,21 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   // Why a number can look too small, or a QR code is missing: under the table and in the report.
   const gapsFor = (v: View): string[] => {
     if (!extras) return [];
-    const who = (n: number) => v === "provider" ? `MSME${n === 1 ? "" : "s"}` : n === 1 ? "person" : "people", out: string[] = [];
+    const out: string[] = [];
     if (level === "qr" && !needle) {
       const codes = extras.qrs.filter(q => !pageIds || (q.coordinatorId && pageIds.includes(q.coordinatorId))), shown = new Set(entriesFor(v).map(e => e.key));
       const idle = codes.filter(q => !shown.has(q.id)).length;
       if (!codes.length) out.push(`${coord?.name ?? org?.name ?? baseLabel} has no QR codes, so nobody here could join through one.`);
       else if (idle) out.push(`${fmt(idle)} of ${fmt(codes.length)} QR code${codes.length === 1 ? "" : "s"} brought no ${v === "provider" ? "MSMEs or job posts" : "job seekers"} for these filters, so ${idle === 1 ? "it is" : "they are"} not listed.`);
     }
-    const u = scopeKind === "district" && area !== "all" && !scopeIds ? rawExtras?.arms[UNATTRIBUTED] : undefined, left = u && (v === "provider" ? u.employers.joined : u.seekers.signedUp);
-    if (left) out.push(`${fmt(left)} ${who(left)} who joined in this period ${left === 1 ? "has" : "have"} no coordinator on record, so no district. They count only under All UP, not here.`);
     return out;
+  };
+  // Most bot call and self sign-ups name no coordinator, so a picked district cannot show them: say how many, and how they joined.
+  const leftOut = (v: View): string | null => {
+    const u = scopeKind === "district" && area !== "all" && !scopeIds ? rawExtras?.arms[UNATTRIBUTED] : undefined, of = (c: ArmCounts) => v === "provider" ? c.employers.joined : c.seekers.signedUp, left = u ? of(u) : 0;
+    if (!left || !rawExtras) return null;
+    const how = byWay(rawExtras.qrArms[UNATTRIBUTED] ?? {}).filter(w => of(w.c)).map(w => `${w.name.toLowerCase().replace("qr", "QR")} ${fmt(of(w.c))}`).join(", ");
+    return `${fmt(left)} ${v === "provider" ? `MSME${left === 1 ? "" : "s"}` : left === 1 ? "person" : "people"} who joined in this period ${left === 1 ? "has" : "have"} no coordinator on record, so no district${how ? ` (${how})` : ""}. They count only under All UP, not here.`;
   };
   // Where you are, once: area (a picker on UP) › organisation › coordinator. The last one is the current level.
   const picker = instance === "UP" && scopeKind !== "coordinator";
@@ -504,7 +532,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const unlinkedShown = scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined;
   const exportReport = async () => {
     if (exporting || !extras) return;
-    const side = (v: View) => reportSide(v, shownTotal, shownPrev, unlinkedShown, entriesFor(v).map(e => ({ name: e.a.name, c: e.a.c })));
+    const side = (v: View) => reportSide(v, shownTotal, shownPrev, unlinkedShown, entriesFor(v).map(e => ({ name: e.a.name, c: e.a.c, split: splitCols ? splitOf(waysOf(e.a)) : undefined })), splitCols ? splitOf(ways) : undefined, ways);
     const readAt = extras.readAt || Date.now();
     // The real dates behind "Last 15 days"; an open period ends when the numbers were read.
     const dates = scope.from ? fmtWindow({ from: istDateKey(Date.parse(scope.from)), to: istDateKey(scope.to ? Date.parse(scope.to) - 1 : readAt) }) : periodLabel;
@@ -514,7 +542,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
       await saveXlsx(buildReport({
         title, scope: scopeLabel, period, level: LEVEL_LABEL[level], days, find: needle ? find.trim() : undefined,
         covers: [["Area", scopeLabel], ["Period", period], ["Job seekers joined through", SOURCE_LABEL[source]], ["Tables split by", LEVEL_LABEL[level]], ...(needle ? [["Tables show only names with", find.trim()] as [string, string]] : []), ["Numbers read", `${fmtDay(istDateKey(readAt))}, ${readTime(readAt)} IST, from Blue Dots`]],
-        notes: [...(days ? [DEFINE.delta] : []), ...(level === "qr" ? [DEFINE.noQr] : []), ...new Set([...gapsFor("provider"), ...gapsFor("seeker")]), ...[topGapText(top?.topGap), zoneGap].filter((t): t is string => !!t), ...(extras.coverage ? [coverageText(extras.coverage)] : [])],
+        notes: [...(days ? [DEFINE.delta] : []), ...(level === "qr" ? [DEFINE.noQr] : []), ...new Set([...gapsFor("provider"), ...gapsFor("seeker")]), ...[leftOut("provider"), leftOut("seeker")].filter((t): t is string => !!t), ...[topGapText(top?.topGap), zoneGap].filter((t): t is string => !!t), ...(extras.coverage ? [coverageText(extras.coverage)] : [])],
         sides: [side("provider"), side("seeker")],
         top: top?.topJobs ?? [], zones: showZones && top?.zones ? { rows: top.zones, top: top.zoneTop ?? {} } : undefined,
       }), `${title.replace("&", "and")} report, ${scopeLabel}, ${dates}.xlsx`.replace(/[\\/:*?"<>|·]+/g, " ").replace(/\s+/g, " "));
@@ -581,6 +609,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
     <div className={cn(extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
       {headline(view)}
     </div>
+    {ways && <div className={cn(extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}><WaysTable ways={ways} view={view} open={w => openFor(w.name, w.keys, true)} note={leftOut(view)} /></div>}
 
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -598,17 +627,17 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-20 bg-muted text-xs text-muted-foreground"><tr>
               <th scope="col" className="sticky left-0 z-10 bg-muted px-3 py-2 text-left font-medium">{LEVEL_LABEL[level]}</th>
-              {vals(undefined, more).map(v => <Head key={v.label} label={v.label} help={v.help} hl={v.key} />)}
+              {vals(undefined, more, splitCols ? {} : undefined).map(v => <Head key={v.label} label={v.label} help={v.help} hl={v.key} />)}
               {level === "qr" && <th scope="col" className="px-3 py-2"><span className="sr-only">QR code</span></th>}
             </tr></thead>
             <tbody>
-              <tr className="border-t bg-muted font-semibold"><td className="sticky left-0 z-10 bg-muted px-3 py-2.5">Total</td>{vals(shownTotal, more).map(v => <Num key={v.label} v={v} onOpen={openPage} />)}{level === "qr" && <td />}</tr>
-              {entries.map(e => <tr key={e.key} className="border-t hover:bg-muted/30">
+              <tr className="border-t bg-muted font-semibold"><td className="sticky left-0 z-10 bg-muted px-3 py-2.5">Total</td>{vals(shownTotal, more, splitCols ? splitOf(ways) : undefined).map(v => <Num key={v.label} v={v} onOpen={v.part ? openPart(v.part, "Total", ways, pageIds) : openPage} />)}{level === "qr" && <td />}</tr>
+              {entries.map(e => { const w = splitCols ? waysOf(e.a) : undefined; return <tr key={e.key} className="border-t hover:bg-muted/30">
                 <td className="sticky left-0 z-10 min-w-[7.5rem] bg-card px-3 py-2.5 md:min-w-[12rem]">{e.onDrill ? <button type="button" onClick={e.onDrill} className={cn("min-h-11 text-left font-semibold underline decoration-muted-foreground/60 underline-offset-4 hover:decoration-current md:min-h-0", keyN(view, e.a.c) ? "text-primary" : "text-muted-foreground")}>{e.a.name}</button> : <span className={cn("font-medium", !keyN(view, e.a.c) && "text-muted-foreground")}>{e.a.name}</span>}{e.a.why && <p className="mt-0.5 max-w-xs text-xs font-normal text-muted-foreground">{e.a.why}</p>}</td>
-                {vals(e.a.c, more).map(v => <Num key={v.label} v={v} onOpen={openFor(e.a.name, e.a.ids, level === "qr", e.a.place ?? place)} />)}
+                {vals(e.a.c, more, w && splitOf(w)).map(v => <Num key={v.label} v={v} onOpen={v.part ? openPart(v.part, e.a.name, w, e.a.ids, e.a.place ?? place) : openFor(e.a.name, e.a.ids, level === "qr", e.a.place ?? place)} />)}
                 {level === "qr" && <td className="px-3 py-1.5 text-right">{e.qrCoord && <QrButton instance={instance} coordId={e.qrCoord} linkId={e.key} title={e.a.name} />}</td>}
-              </tr>)}
-              {noEntries && <tr><td colSpan={vals(undefined, more).length + 1 + Number(level === "qr")} className="px-3 py-6 text-center text-muted-foreground">{emptyText}</td></tr>}
+              </tr>; })}
+              {noEntries && <tr><td colSpan={vals(undefined, more, splitCols ? {} : undefined).length + 1 + Number(level === "qr")} className="px-3 py-6 text-center text-muted-foreground">{emptyText}</td></tr>}
             </tbody>
           </table>
         </div>}

@@ -4,7 +4,7 @@ import { colName, type XCell, type XSheet } from "@/lib/xlsx";
 
 /** A count, or a share kept as its two counts so the file holds the exact %. */
 export type ReportValue = { n?: number; base?: number };
-export type Measure = { label: string; help: string; pct?: boolean };
+export type Measure = { label: string; help: string; pct?: boolean; /** Part of the count before it, so not a headline of its own. */ part?: boolean };
 export type ReportSide = {
   /** Also the sheet name: "Jobs", "Job seekers". */ name: string;
   measures: Measure[]; total: ReportValue[]; /** Same order as measures; only the figures the page compares. */ before?: (number | undefined)[];
@@ -37,7 +37,7 @@ const percent = (v: ReportValue) => `${((v.n! / v.base!) * 100).toFixed(1)}%`;
 /** One side in a few words: who joined, the last count, the complete share and its weakest part. */
 function inShort(side: ReportSide, days: number | null): string {
   const all = side.measures.map((m, i) => ({ ...m, v: side.total[i], before: side.before?.[i] }));
-  const counts = all.filter((m) => !m.pct && m.v?.n !== undefined), shares = all.filter((m) => m.pct && m.v?.n !== undefined && (m.v.base ?? 0) >= THIN);
+  const counts = all.filter((m) => !m.pct && !m.part && m.v?.n !== undefined), shares = all.filter((m) => m.pct && m.v?.n !== undefined && (m.v.base ?? 0) >= THIN);
   const out: string[] = [], first = counts[0], last = counts.at(-1), whole = shares.at(-1);
   if (first) {
     // Only the joined count gets a change here: posts that closed since are missing from the earlier period.
