@@ -4,13 +4,14 @@ import { useServerFn } from "@tanstack/react-start";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, X, Search, FileDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PeriodPicker } from "./PeriodPicker";
+import { PickMenu } from "./PickMenu";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useLiveRollup } from "./live-rollup";
-import type { ScopedSeekerRow } from "@/lib/scoped-seekers.functions";
 import { fetchDistrictExtras, fetchTopJobs, type Metric } from "@/lib/district-extras.functions";
 import { upDistrictOf, programmeDistrict, PROGRAMME_DISTRICTS, NO_QR, UNATTRIBUTED, sumArms, type ArmCounts, type Coverage } from "@/lib/district-extras.model";
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
@@ -33,7 +34,6 @@ function coverageText(c: Coverage) {
   return (lost.length ? `Not counted anywhere: ${lost.join("; ")}.` : "Every job seeker, MSME and job post in the tables is counted.") + moved + undated + " Test accounts are left out.";
 }
 
-type Status = ScopedSeekerRow["status"];
 const fmt = (n: number) => n.toLocaleString("en-IN");
 type Level = "district" | "org" | "coord" | "qr";
 type Agg = { id: string; name: string; ids: string[]; c?: ArmCounts };
@@ -103,14 +103,14 @@ function seekerVals(c?: ArmCounts, more = false): Val[] {
     share("Usable profile", `Share of live job seekers with a usable profile. ${DEFINE.usable}`, s?.usable, s?.live, "of them have a usable profile (real location plus job role, education or experience)", "live job seekers who joined in the period"),
   ];
 }
-type Filters = { time: "all" | "custom" | "this_year" | "last_15_days" | "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month"; signal: "all" | ScopedSeekerRow["profileSignal"]; status: "all" | Status };
+type Filters = { time: "all" | "custom" | "this_year" | "last_15_days" | "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month" };
 
-function FilterMenu<T extends string>({ label, value, options, onValueChange, active = value !== "all", size = "sm", disabled }: { label: string; value: T; options: [T, string][]; onValueChange: (v: T) => void; active?: boolean; size?: "sm" | "lg"; disabled?: boolean }) {
+function FilterMenu<T extends string>({ label, value, options, onValueChange, active = value !== "all", size = "sm", disabled, note }: { label: string; value: T; options: [T, string][]; onValueChange: (v: T) => void; active?: boolean; size?: "sm" | "lg"; /** Greyed out where the filter changes nothing; `note` says why. */ disabled?: boolean; note?: string }) {
   const selected = options.find(([v]) => v === value)?.[1] ?? value;
   const lg = size === "lg";
   return <DropdownMenu>
     <DropdownMenuTrigger asChild disabled={disabled}>
-      <Button variant="outline" aria-label={`${label}: ${selected}`} className={cn("inline-flex h-auto min-h-11 items-center gap-1.5 rounded-lg border bg-muted/40 shadow-none md:min-h-9", lg ? "gap-2 border-primary/40 bg-primary/10 px-3.5 py-2 text-base font-extrabold text-foreground" : "px-2.5 py-1.5 text-[13px]", !lg && active && "border-primary/30 bg-primary/10 text-foreground")}>
+      <Button variant="outline" aria-label={`${label}: ${selected}${disabled && note ? `. ${note}` : ""}`} title={disabled ? note : undefined} disabled={disabled} className={cn("inline-flex h-auto min-h-11 items-center gap-1.5 rounded-lg border bg-muted/40 shadow-none md:min-h-9", lg ? "gap-2 border-primary/40 bg-primary/10 px-3.5 py-2 text-base font-extrabold text-foreground" : "px-2.5 py-1.5 text-[13px]", !lg && active && "border-primary/30 bg-primary/10 text-foreground")}>
         {lg ? <CalendarDays className="h-4 w-4 text-primary" /> : <span className={cn("text-xs text-muted-foreground", active && "text-primary/80")}>{label}</span>}
         <span>{selected}</span><ChevronDown className={cn("opacity-60", lg ? "h-4 w-4" : "h-3 w-3")} />
       </Button>
@@ -169,18 +169,39 @@ const SOURCES = ["all", "voice", "qr", "bulk", "self"] as const;
 type Saved = { time: Filters["time"]; custom: { from: string; to: string }; view: View; source: (typeof SOURCES)[number]; area: Area; group: Level | null };
 const LEVELS: Level[] = ["district", "org", "coord", "qr"];
 // Period, view, source, district and Group by survive a refresh or Back in this tab (sessionStorage), per page and district.
+function cleanSaved(v: Partial<Saved>): Partial<Saved> {
+  const day = (d: unknown) => typeof d === "string" && (d === "" || /^\d{4}-\d{2}-\d{2}$/.test(d));
+  const out: Partial<Saved> = {
+    time: PERIODS.some(([k]) => k === v.time) ? v.time : undefined,
+    custom: day(v.custom?.from) && day(v.custom?.to) ? { from: v.custom!.from, to: v.custom!.to } : undefined,
+    view: v.view === "seeker" || v.view === "provider" ? v.view : undefined,
+    source: SOURCES.includes(v.source as Saved["source"]) ? v.source : undefined,
+    area: v.area === "all" || v.area === OTHER_UP || PROGRAMME_DISTRICTS.includes(v.area as string) ? v.area : undefined,
+    group: LEVELS.includes(v.group as Level) ? v.group : undefined,
+  };
+  return Object.fromEntries(Object.entries(out).filter(([, x]) => x !== undefined)) as Partial<Saved>;
+}
 function readSaved(key: string): Partial<Saved> {
-  try {
-    const v = JSON.parse(window.sessionStorage.getItem(key) ?? "{}") as Partial<Saved>;
-    return {
-      time: PERIODS.some(([k]) => k === v.time) ? v.time : undefined,
-      custom: typeof v.custom?.from === "string" && typeof v.custom?.to === "string" ? { from: v.custom.from, to: v.custom.to } : undefined,
-      view: v.view === "seeker" || v.view === "provider" ? v.view : undefined,
-      source: SOURCES.includes(v.source as Saved["source"]) ? v.source : undefined,
-      area: v.area === "all" || v.area === OTHER_UP || PROGRAMME_DISTRICTS.includes(v.area as string) ? v.area : undefined,
-      group: LEVELS.includes(v.group as Level) ? v.group : undefined,
-    };
-  } catch { return {}; }
+  try { return cleanSaved(JSON.parse(window.sessionStorage.getItem(key) ?? "{}") as Partial<Saved>); } catch { return {}; }
+}
+// The page link carries the filters, so a copied link opens the same view. It wins over the tab's saved filters.
+type LinkFilters = Pick<Saved, "time" | "custom" | "source" | "area">;
+export function filtersFromSearch(search: string): Partial<LinkFilters> {
+  const q = new URLSearchParams(search);
+  const time = q.get("period") as Saved["time"] | null;
+  const custom = time === "custom" ? { from: q.get("from") ?? "", to: q.get("to") ?? "" } : undefined;
+  const { view: _v, group: _g, ...rest } = cleanSaved({ time: time ?? undefined, custom, source: (q.get("joined") ?? undefined) as Saved["source"] | undefined, area: q.get("area") ?? undefined });
+  return rest;
+}
+export function searchWithFilters(search: string, f: LinkFilters): string {
+  const q = new URLSearchParams(search);
+  for (const k of ["period", "from", "to", "joined", "area"]) q.delete(k);
+  if (f.time !== "last_15_days") q.set("period", f.time);
+  if (f.time === "custom") { if (f.custom.from) q.set("from", f.custom.from); if (f.custom.to) q.set("to", f.custom.to); }
+  if (f.source !== "all") q.set("joined", f.source);
+  if (f.area !== "all") q.set("area", f.area);
+  const out = q.toString();
+  return out ? `?${out}` : "";
 }
 const readTime = (t?: number) => t ? new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : null;
 
@@ -199,13 +220,13 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const instance = instanceOf(district) ?? "UP";
   const jfcUp = jfcArea && instance === "UP";
   const storeKey = `bluedots_filters_${title}_${scopeKind}_${district}`;
-  const [saved] = useState(() => readSaved(storeKey));
+  const [saved] = useState(() => ({ ...readSaved(storeKey), ...(typeof window === "undefined" ? {} : filtersFromSearch(window.location.search)) }));
   // The user's own Group by pick; null = the default for the district filter.
   const [group, setGroup] = useState<Level | null>(saved.group ?? null);
   // Parth's drill-down: click a district, organisation or coordinator to see what is under it; the breadcrumbs go back up.
   const [org, setOrg] = useState<{ id: string; name: string } | null>(null);
   const [coord, setCoord] = useState<{ id: string; name: string } | null>(null);
-  const [filters, setFilters] = useState<Filters>({ time: saved.time ?? "last_15_days", signal: "all", status: "all" });
+  const [filters, setFilters] = useState<Filters>({ time: saved.time ?? "last_15_days" });
   const [custom, setCustom] = useState(saved.custom ?? { from: "", to: "" });
   // A coordinator has one arm, so it has no district choice.
   const [area, setAreaState] = useState<Area>(scopeKind === "coordinator" ? "all" : saved.area ?? "all");
@@ -226,6 +247,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   // Off by default so the figures match what the page always showed; on, they drop big employers or the Feb 2026 JobStack load.
   useEffect(() => {
     try { window.sessionStorage.setItem(storeKey, JSON.stringify({ time: filters.time, custom, view, source, area, group } satisfies Saved)); } catch { /* ignore */ }
+    try { const { pathname, search, hash } = window.location; const next = searchWithFilters(search, { time: filters.time, custom, source, area }); if (next !== search) window.history.replaceState(window.history.state, "", pathname + next + hash); } catch { /* ignore */ }
   }, [storeKey, filters.time, custom, view, source, area, group]);
   const [more, setMore] = useState(false);
   useEffect(() => { try { setMore(window.localStorage.getItem("bluedots_more_details") === "1"); } catch { /* ignore */ } }, []);
@@ -369,7 +391,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const noEntries = entries.length === 0 && !extrasQ.isPending && !live.loading;
   const findLabel = level === "qr" ? "Find a QR code" : level === "district" ? "Find a district" : level === "coord" ? "Find a coordinator" : "Find an organisation";
   const emptyText = needle ? `Nothing matches “${find.trim()}”.` : `Nothing to show for ${scopeLabel} · ${periodLabel}.`;
-  const activeCount = Number(!!needle) + Number(filters.time !== "last_15_days" && (filters.time !== "custom" || !!custom.from || !!custom.to)) + Number(source !== "all") + Number(area !== "all");
+  const activeCount = Number(!!needle) + Number(filters.time !== "last_15_days" && (filters.time !== "custom" || !!custom.from || !!custom.to)) + Number(source !== "all") + Number(area !== "all") + Number(!!org) + Number(!!coord);
   const vals = view === "provider" ? providerVals : seekerVals;
   // One report for the whole page: both tables at the current level and Top jobs, with every filter on the page applied.
   const SOURCE_LABEL: Record<typeof source, string> = { all: "All", voice: "Bot call", qr: "QR scan", bulk: "Bulk upload", self: "Signed up themselves" };
@@ -419,6 +441,10 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   // Jobs never depend on how job seekers joined, so that filter is off on the Jobs tab.
   const jobsTab = !roles && view === "provider";
   const sizeBtn = "h-11 md:h-9";
+  // Organisation and coordinator from the bar, the same pick as clicking a table row.
+  const coordOptions: [string, string][] = org ? (live.orgs.find(o => o.id === org.id)?.coordinators ?? []).filter(c => inArea(c, org.name)).map(c => [c.id, c.name]) : areaCoords.map(c => [c.id, c.name]);
+  const orgPick = scopeKind === "district" && (orgs.length > 1 || org) ? <PickMenu label="Organisation" value={org?.id ?? "all"} allLabel="All" options={orgs.map(o => [o.id, o.name])} onPick={(id, name) => { if (id === "all") { setOrg(null); setCoord(null); reset(); } else goOrg({ id, name }); }} /> : null;
+  const coordPick = scopeKind !== "coordinator" && (coordOptions.length > 1 || coord) ? <PickMenu label="Coordinator" value={coord?.id ?? "all"} allLabel="All" options={coordOptions} onPick={id => { if (id === "all") { setCoord(null); reset(); } else goCoord({ id, name: areaCoords.find(c => c.id === id)?.short ?? id }); }} /> : null;
   const topJobs = <TopJobsSection data={top?.topJobs} zones={top?.zones} zoneTop={top?.zoneTop} showZones={instance === "UP" && area === "Ghaziabad"} loading={topIds ? topQ.isPending : extrasQ.isPending || extrasQ.isPlaceholderData} error={topIds ? topQ.isError || namesFailed : extrasQ.isError} retry={namesFailed ? live.retry : topIds ? () => void topQ.refetch() : refreshAll} periodLabel={periodLabel} note={[scopeLabel !== baseLabel || area !== "all" ? `Covers ${scopeLabel} only.` : "", source !== "all" ? "Joined through changes the job seekers, not the vacancies." : ""].filter(Boolean).join(" ")} />;
   const headline = (v: View) => <Headline view={v} today={P && (v === "provider"
         ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Vacancies open today" onOpen={openPage} className="font-medium text-foreground" compact /> vacancies open <span className="whitespace-nowrap">today <Tip text={DEFINE.openPostsToday} /></span></p>
@@ -440,11 +466,11 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
       <div className="flex flex-wrap items-center gap-2">
         {stateMenu}
         {picker && <>{scopeKind !== "district" && scopeName && <span className="text-sm font-medium">{scopeName}</span>}<FilterMenu label="Area" value={area} options={areaOptions} onValueChange={goArea} /><Tip text={DEFINE.area} /></>}
-        <span className="inline-flex items-center gap-2"><FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} active={filters.time !== "last_15_days"} /><Tip text={DEFINE.period} /></span>
-        {filters.time === "custom" && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Input type="date" aria-label="From date" value={custom.from} max={custom.to || undefined} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} className="h-9 w-36 text-xs" />to<Input type="date" aria-label="To date" value={custom.to} min={custom.from || undefined} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} className="h-9 w-36 text-xs" /></span>}
-        <span className="inline-flex items-center gap-2"><FilterMenu label="Joined through" value={source} options={Object.entries(SOURCE_LABEL) as [typeof source, string][]} onValueChange={setSource} active={source !== "all" && !jobsTab} disabled={jobsTab} /><Tip text={DEFINE.source} /></span>
+        <span className="inline-flex items-center gap-2"><PeriodPicker value={filters.time} periods={PERIODS.filter((p): p is [Exclude<Filters["time"], "custom">, string] => p[0] !== "custom")} custom={custom} label={periodLabel} today={currentIstDate} active={filters.time !== "last_15_days"} onPeriod={t => setFilters({ time: t })} onCustom={r => { setCustom(r); setFilters({ time: "custom" }); }} /><Tip text={DEFINE.period} /></span>
+        {orgPick}{coordPick}
+        <span className="inline-flex items-center gap-2"><FilterMenu label="Joined through" value={source} options={Object.entries(SOURCE_LABEL) as [typeof source, string][]} onValueChange={setSource} active={source !== "all" && !jobsTab} disabled={jobsTab} note="Changes job seeker numbers only; open Job seekers or Top jobs to use it" /><Tip text={DEFINE.source} /></span>
         <span className="flex-1" />
-        {activeCount > 0 && <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); }}><X className="mr-1 h-3 w-3" />Clear ({activeCount})</Button>}
+        {activeCount > 0 && <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={() => { setFilters({ time: "last_15_days" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); }}><X className="mr-1 h-3 w-3" />Clear ({activeCount})</Button>}
       </div>
     </div>
 
