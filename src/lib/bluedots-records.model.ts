@@ -54,8 +54,8 @@ export const METRICS: Metric[] = ["seekers", "live", "drafts", "applied", "noUsa
 export const KIND: Record<Metric, "seeker" | "msme" | "post" | "profile"> = { seekers: "seeker", live: "seeker", drafts: "seeker", applied: "seeker", noUsable: "seeker", msmes: "msme", withLive: "msme", noLiveJob: "msme", posts: "post", vacancies: "post", openPosts: "post", openProfiles: "profile" };
 /** Numbers that add up the Vacancies of their rows instead of counting rows. */
 export const SUMS_OPENINGS = new Set<Metric>(["vacancies", "openPosts"]);
-/** One record: `arm` is the coordinator (or unattributed) it counts under, `qr` its QR link; `day` the IST date for sorting. */
-export type Rec = { id: string; arm: string; qr: string | null; day: string; cells: Record<string, string | number> };
+/** One record: `arm` is the coordinator (or unattributed) it counts under, `qr` its QR link, `via` how they joined; `day` the IST date for sorting. */
+export type Rec = { id: string; arm: string; qr: string | null; via: string | null; day: string; cells: Record<string, string | number> };
 const ist = (iso: string | null | undefined) => { const t = Date.parse(iso ?? ""); return Number.isFinite(t) ? new Date(t + 5.5 * 3_600_000).toISOString().slice(0, 10) : ""; };
 const SOURCE: Record<string, string> = { link: "QR scan", voice: "Bot call", bulk: "Bulk upload", jobstack_migration: "Bulk upload (JobStack, Feb 2026)", self: "Signed up themselves" };
 export const listingUrl = (itemId: string) => `https://seekers.rojgarmitra.org.in/public/blue_dot/provider/job_posting_1.0/${encodeURIComponent(itemId)}?network=blue_dot`;
@@ -81,7 +81,7 @@ export function recordsFor(metric: Metric, d: { users: ExtrasUser[]; profiles: P
       const live = ps.some(p => p.lifecycle_status === "live"), started = live || ps.some(p => p.lifecycle_status === "draft"), usable = ps.some(usableProfile);
       const keep = metric === "seekers" || (metric === "live" && live) || (metric === "drafts" && started && !live) || (metric === "applied" && applied.has(u.id)) || (metric === "noUsable" && !usable);
       if (!keep) continue;
-      out.push({ id: u.id, arm, qr: u.onboarded_source_id ?? null, day: ist(u.created_at), cells: { "Job seeker": shortRef(u.id), Joined: ist(u.created_at), "Joined through": SOURCE[u.onboarded_via ?? ""] ?? (u.onboarded_via || "—"), Profile: live ? (usable ? "Live, usable" : "Live") : started ? "Draft" : "None", Applied: applied.has(u.id) ? "Yes" : "No" } });
+      out.push({ id: u.id, arm, qr: u.onboarded_source_id ?? null, via: u.onboarded_via ?? null, day: ist(u.created_at), cells: { "Job seeker": shortRef(u.id), Joined: ist(u.created_at), "Joined through": SOURCE[u.onboarded_via ?? ""] ?? (u.onboarded_via || "—"), Profile: live ? (usable ? "Live, usable" : "Live") : started ? "Draft" : "None", Applied: applied.has(u.id) ? "Yes" : "No" } });
     }
   } else if (kind === "profile") {
     // People live today, whatever the period: one row per person with at least one live profile.
@@ -92,7 +92,7 @@ export function recordsFor(metric: Metric, d: { users: ExtrasUser[]; profiles: P
       const live = (byUser.get(u.id) ?? []).filter(p => p.lifecycle_status === "live");
       if (!live.length) continue;
       const best = live.find(usableProfile) ?? live[0], c = profileChecks(best);
-      out.push({ id: u.id, arm, qr: u.onboarded_source_id ?? null, day: ist(u.created_at), cells: { "Job seeker": shortRef(u.id), Joined: ist(u.created_at) || "—", "Live profiles": live.length, "Job role wanted": best.role_wanted_raw?.trim() || "—", Usable: usableProfile(best) ? "Yes" : "No", Missing: [!c.location && "location", !c.role && "job role", !c.education && "education", !c.experience && "experience"].filter(Boolean).join(", ") || "—" } });
+      out.push({ id: u.id, arm, qr: u.onboarded_source_id ?? null, via: u.onboarded_via ?? null, day: ist(u.created_at), cells: { "Job seeker": shortRef(u.id), Joined: ist(u.created_at) || "—", "Live profiles": live.length, "Job role wanted": best.role_wanted_raw?.trim() || "—", Usable: usableProfile(best) ? "Yes" : "No", Missing: [!c.location && "location", !c.role && "job role", !c.education && "education", !c.experience && "experience"].filter(Boolean).join(", ") || "—" } });
     }
   } else {
     const prov = new Map(d.providers.map(p => [p.id, p] as const));
@@ -106,7 +106,7 @@ export function recordsFor(metric: Metric, d: { users: ExtrasUser[]; profiles: P
         const live = posts.some(j => j.lifecycle_status === "live");
         if ((metric === "withLive" && !live) || (metric === "noLiveJob" && live)) continue;
         const name = posts.find(j => j.employer?.trim())?.employer?.trim();
-        out.push({ id: p.id, arm, qr: p.onboarded_source_id ?? null, day: ist(p.created_at), cells: { MSME: name || "Name not given", Joined: ist(p.created_at) || "—", "Job post": live ? "Open" : posts.length ? "Not live yet or closed" : "None", "Live posts": posts.filter(j => j.lifecycle_status === "live").length } });
+        out.push({ id: p.id, arm, qr: p.onboarded_source_id ?? null, via: p.onboarded_via ?? null, day: ist(p.created_at), cells: { MSME: name || "Name not given", Joined: ist(p.created_at) || "—", "Joined through": SOURCE[p.onboarded_via ?? ""] ?? (p.onboarded_via || "—"), "Job post": live ? "Open" : posts.length ? "Not live yet or closed" : "None", "Live posts": posts.filter(j => j.lifecycle_status === "live").length } });
       }
     } else {
       for (const j of d.postings) {
@@ -117,7 +117,7 @@ export function recordsFor(metric: Metric, d: { users: ExtrasUser[]; profiles: P
         if (arm === null || !p) continue;
         const pay = j.salary_min != null || j.salary_max != null ? [j.salary_min, j.salary_max].filter(v => v != null).map(v => Number(v).toLocaleString("en-IN")).join("–") : "";
         const missing = [!hasJobRole(j.role) && "job role", j.is_default_geo !== false && "location", !(Number(j.positions ?? 0) > 0) && "how many needed", !pay && "pay", !j.employer?.trim() && "company name"].filter(Boolean).join(", ");
-        out.push({ id: j.item_id, arm, qr: p.onboarded_source_id ?? null, day: ist(j.created_at), cells: { MSME: j.employer?.trim() || "Name not given", "Job role": j.role?.trim() || "—", Vacancies: Math.max(0, Number(j.positions ?? 0)), Pay: pay || "—", Posted: ist(j.created_at) || "—", Missing: missing || "—", Listing: listingUrl(j.item_id) } });
+        out.push({ id: j.item_id, arm, qr: p.onboarded_source_id ?? null, via: p.onboarded_via ?? null, day: ist(j.created_at), cells: { MSME: j.employer?.trim() || "Name not given", "Job role": j.role?.trim() || "—", Vacancies: Math.max(0, Number(j.positions ?? 0)), Pay: pay || "—", Posted: ist(j.created_at) || "—", Missing: missing || "—", Listing: listingUrl(j.item_id) } });
       }
     }
   }
@@ -135,6 +135,8 @@ export function zoneTopJobs<J extends ExtrasPosting & { lat?: number | null; lng
 }
 
 const TOP = 12;
+/** What the Top jobs table leaves out, so it can be matched to the Vacancies card: posts and live job seekers naming no job role, and the roles past the top ones. */
+export type TopGap = { noRole: number; smaller: number; smallerRoles: number; seekersNoRole: number };
 /** Vacancies beyond the job seekers who want the role; 0 when there are enough. */
 export const shortOf = (r: Pick<RoleRow, "vacancies" | "seekers">) => Math.max(0, Math.round(r.vacancies) - r.seekers);
 /** The top roles by vacancies, by job seekers and by shortage, without repeats. */
@@ -150,8 +152,12 @@ export function topJobsBlock<J extends ExtrasPosting & { lat?: number | null; ln
   const cohort = new Set(users.filter(u => mineUsers.has(u.id) && v2DateInScope(u.created_at, scope)).map(u => u.id));
   const livePosts = areaPostings.filter(j => j.lifecycle_status === "live");
   const periodPosts = livePosts.filter(j => v2DateInScope(j.created_at, scope)), cohortProfiles = areaProfiles.filter(p => cohort.has(p.created_by));
+  const all = topJobs(periodPosts, cohortProfiles), shown = topOf(all);
+  const vacancies = (rows: { vacancies: number }[]) => rows.reduce((t, r) => t + r.vacancies, 0);
+  const people = new Set(cohortProfiles.map(p => p.created_by)), withRole = new Set(cohortProfiles.filter(p => splitRoles(p.role_wanted_raw).some(r => roleGroup(r))).map(p => p.created_by));
   return {
-    topJobs: topOf(topJobs(periodPosts, cohortProfiles)),
+    topJobs: shown,
+    topGap: { noRole: Math.round(periodPosts.reduce((t, j) => t + Math.max(0, Number(j.positions ?? 0)), 0) - vacancies(all)), smaller: Math.round(vacancies(all) - vacancies(shown)), smallerRoles: all.length - shown.length, seekersNoRole: people.size - withRole.size } satisfies TopGap,
     zones: up ? ghaziabadZones(cohortProfiles, periodPosts) : null,
     zoneTop: up ? Object.fromEntries(Object.entries(zoneTopJobs(cohortProfiles, periodPosts)).map(([z, r]) => [z, topOf(r)])) : null,
   };

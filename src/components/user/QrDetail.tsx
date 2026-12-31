@@ -3,7 +3,6 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Copy, Download, LoaderCircle } from "lucide-react";
-import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -13,9 +12,11 @@ import { DEFINE, Tip } from "./BluedotsSections";
 
 const fmt = (n: number) => n.toLocaleString("en-IN");
 
+// Loaded with the first QR dialog, so it does not slow the page down.
+const toPng = async (url: string, width: number) => (await import("qrcode")).default.toDataURL(url, { width, margin: 2, errorCorrectionLevel: "M" });
 async function downloadQr(url: string, title: string) {
   try {
-    const dataUrl = await QRCode.toDataURL(url, { width: 640, margin: 2, errorCorrectionLevel: "M" });
+    const dataUrl = await toPng(url, 640);
     const a = document.createElement("a");
     a.href = dataUrl;
     a.download = `${title.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "qr"}.png`;
@@ -73,7 +74,7 @@ function QrDetailDialog({ qr, onClose }: { qr: QrRow | null; onClose: () => void
   useEffect(() => {
     let alive = true;
     setImg(null); // never show the previous QR while the new one renders
-    if (qr?.url) QRCode.toDataURL(qr.url, { width: 320, margin: 2, errorCorrectionLevel: "M" }).then(d => { if (alive) setImg(d); }).catch(() => {});
+    if (qr?.url) toPng(qr.url, 320).then(d => { if (alive) setImg(d); }).catch(() => {});
     return () => { alive = false; };
   }, [qr?.url]);
   return <Dialog open={!!qr} onOpenChange={o => { if (!o) onClose(); }}>

@@ -6,7 +6,7 @@ import { renderToString } from "react-dom/server";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { emptyArm } from "@/lib/district-extras.model";
 import { xlsxFiles } from "@/lib/xlsx";
-import { Headline, TopJobsSection } from "./BluedotsSections";
+import { Headline, topGapText, TopJobsSection, zoneGapText } from "./BluedotsSections";
 import { buildReport } from "./bluedots-report";
 import { reportSide } from "./UnifiedBluedots";
 
@@ -24,12 +24,15 @@ for (const a of [prev, unlinked]) { a.seekers.signedUp = Math.round(a.seekers.si
 const role = (name: string, vacancies: number, seekers: number) => ({ role: name, vacancies, msmes: vacancies - 2, seekers, names: [name] });
 const top = [role("Tailor", 641, 97), role("Helper", 23, 733)], zoneTop = { Loni: [role("Packer", 71, 31)], Vaishali: [role("Driver", 43, 19)] };
 const zones = [{ zone: "Loni", liveProfiles: 311, livePosts: 53, openings: 211 }, { zone: "Vaishali", liveProfiles: 127, livePosts: 29, openings: 83 }];
+const gap = { noRole: 1997, smaller: 467, smallerRoles: 57, seekersNoRole: 389 };
+total.seekers.fields.total = 6101;
+const zoneGap = zoneGapText(total, zones);
 
 const sheets = buildReport({
-  title: "People & Jobs", scope: "Ghaziabad", period: "Last 15 days", level: "Organisation", covers: [["Area", "Ghaziabad"]], days: 15, notes: [],
+  title: "People & Jobs", scope: "Ghaziabad", period: "Last 15 days", level: "Organisation", covers: [["Area", "Ghaziabad"]], days: 15, notes: [topGapText(gap)!, zoneGap!],
   sides: (["provider", "seeker"] as const).map((v) => reportSide(v, total, prev, unlinked, [{ name: "Org one", c: total }])), top, zones: { rows: zones, top: zoneTop },
 });
-const inReport = new Set(sheets.flatMap((s) => s.rows.flatMap((r) => r.cells.flatMap((c) => (typeof c.v === "number" ? [Math.abs(c.v)] : [])))));
+const inReport = new Set(sheets.flatMap((s) => s.rows.flatMap((r) => r.cells.flatMap((c) => (typeof c.v === "number" ? [Math.abs(c.v)] : c.s === "note" ? (String(c.v).match(/\d[\d,]*/g) ?? []).map((x) => Number(x.replace(/,/g, ""))) : [])))));
 /** The numbers a person reads on the screen: no hover text, no %, no "15 days". */
 const onPage = (node: ReactNode) => (renderToString(<TooltipProvider>{node}</TooltipProvider>).replace(/<!-- -->/g, "").replace(/<[^>]+>|&#x27;/g, " ").replace(/the 15 days before/g, "").match(/\d[\d,]*(?![\d,]*%)/g) ?? []).map((x) => Number(x.replace(/,/g, "")));
 
@@ -42,9 +45,11 @@ describe("the report has every number on the page", () => {
     expect(numbers.filter((n) => !inReport.has(n))).toEqual([]);
   });
   it("Top jobs, and Ghaziabad by zone with its total", () => {
-    const numbers = onPage(<TopJobsSection data={top} zones={zones} zoneTop={zoneTop} showZones loading={false} error={false} retry={() => {}} periodLabel="Last 15 days" />).filter((n) => n !== 15);
+    const numbers = onPage(<TopJobsSection data={top} gap={gap} zoneGap={zoneGap} zones={zones} zoneTop={zoneTop} showZones loading={false} error={false} retry={() => {}} periodLabel="Last 15 days" />).filter((n) => n !== 15);
     expect(numbers.length).toBeGreaterThan(10);
     expect(numbers.filter((n) => !inReport.has(n))).toEqual([]);
+    // What the tables leave out is on the page: 6101 profiles and 1301 posts, less the zones' own.
+    expect(numbers).toEqual(expect.arrayContaining([1997, 467, 57, 389, 6101 - 438, 1301 - 82]));
   });
   it("each zone's top jobs", () => {
     const s = sheets.find((x) => x.name === "Top jobs by zone")!;

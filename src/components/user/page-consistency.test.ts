@@ -1,6 +1,6 @@
 // People & Jobs: every number equals its records list, and rows add up to the Total, on random data.
 import { describe, expect, it } from "vitest";
-import { districtExtras, qrArmsByCoord, qrTotals, sumArms, sourceOf, NO_QR, UNATTRIBUTED, type ArmCounts, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "@/lib/district-extras.model";
+import { districtExtras, qrArmsByCoord, qrTotals, sumArms, sourceOf, routeOf, noQrRow, UNATTRIBUTED, type ArmCounts, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "@/lib/district-extras.model";
 import { recordsFor, SUMS_OPENINGS, type Metric } from "@/lib/bluedots-records.model";
 
 let seed = 7;
@@ -12,7 +12,7 @@ const status = () => pick(["live", "live", "draft", "closed"]);
 const users = Array.from({ length: 400 }, (_, i) => ({ id: `u${i}`, created_at: day() as string, onboarded_by_org_id: pick([null, ...coords]), onboarded_via: pick(["link", "voice", "bulk", "jobstack_migration", "self"]), onboarded_source_id: pick([null, ...links, "deleted"]) })) satisfies ExtrasUser[];
 const profiles = Array.from({ length: 500 }, (_, i) => ({ item_id: `p${i}`, created_by: `u${rnd(420)}`, lifecycle_status: status(), role_wanted_raw: pick([null, "Any", "NA", "Tailor"]), age_masked: null, education_category: pick([null, "10th"]), work_experience: pick([null, "2"]), is_default_geo: pick([true, false, null]) })) satisfies (ExtrasProfile & { item_id: string })[];
 const applies = Array.from({ length: 100 }, () => ({ source_item_owner: `u${rnd(420)}`, created_at: day() ?? "bad" }));
-const providers = Array.from({ length: 120 }, (_, i) => ({ id: `m${i}`, created_at: day(), onboarded_by_org_id: pick([null, ...coords]), onboarded_source_id: pick([null, ...links, "deleted"]) })) satisfies ExtrasProvider[];
+const providers = Array.from({ length: 120 }, (_, i) => ({ id: `m${i}`, created_at: day(), onboarded_by_org_id: pick([null, ...coords]), onboarded_via: pick(["link", "voice", "bulk", "jobstack_migration", "self", null]), onboarded_source_id: pick([null, ...links, "deleted"]) })) satisfies ExtrasProvider[];
 const postings = Array.from({ length: 300 }, (_, i) => ({ item_id: `j${i}`, created_by: `m${rnd(130)}`, created_at: day(), lifecycle_status: status(), positions: pick([null, 0, 1, 5, 20]), is_default_geo: pick([true, false]), role: pick([null, "NA", "Tailor"]), employer: pick([null, "Shop"]), salary_min: pick([null, 9000]) })) satisfies (ExtrasPosting & { item_id: string })[];
 
 const NUMBER: Record<Metric, (c: ArmCounts) => number> = {
@@ -34,7 +34,7 @@ describe("People & Jobs numbers", () => {
     }
     expect(sourceOf("jobstack_migration")).toBe("bulk");
   });
-  it("inside any pick of coordinators the QR rows, with \"Not from a QR code\", add up to its Total and match their records", () => {
+  it("inside any pick of coordinators the QR rows, with one row per other way of joining, add up to its Total and match their records", () => {
     for (const scope of scopes) {
       const arms = districtExtras(users, profiles, applies, postings, providers, coords, scope).arms;
       const byCoord = qrArmsByCoord(users, profiles, applies, postings, providers, coords, links, scope);
@@ -44,7 +44,8 @@ describe("People & Jobs numbers", () => {
         for (const metric of Object.keys(NUMBER) as Metric[]) {
           const recs = recordsFor(metric, { users, profiles, applies, postings, providers }, scope, id => id ?? UNATTRIBUTED).filter(r => !ids || ids.includes(r.arm));
           for (const [qr, c] of Object.entries(rows)) {
-            const n = recs.filter(r => (r.qr && links.includes(r.qr) ? r.qr : NO_QR) === qr).reduce((t, r) => t + (SUMS_OPENINGS.has(metric) ? Number(r.cells.Vacancies) : 1), 0);
+            expect(links.includes(qr) || !!noQrRow(qr)?.why).toBe(true);
+            const n = recs.filter(r => routeOf({ onboarded_source_id: r.qr, onboarded_via: r.via }, new Set(links)) === qr).reduce((t, r) => t + (SUMS_OPENINGS.has(metric) ? Number(r.cells.Vacancies) : 1), 0);
             expect([metric, ids, qr, n]).toEqual([metric, ids, qr, NUMBER[metric](c)]);
           }
         }

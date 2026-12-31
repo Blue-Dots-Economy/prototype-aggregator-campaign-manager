@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ export const Route = createFileRoute("/login")({
 function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const router = useRouter();
   const { redirect } = Route.useSearch();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,6 +36,8 @@ function LoginPage() {
 
   // The sign-in page is always dark; AppShell sets the theme again after sign-in.
   useEffect(() => { setForcedDark(true); }, []);
+  // Fetch the People & Jobs code while the person types, so the page opens straight after sign-in.
+  useEffect(() => { void router.preloadRoute({ to: "/user-level-analysis" }).catch(() => { /* it loads on open instead */ }); }, [router]);
 
   useEffect(() => {
     try {

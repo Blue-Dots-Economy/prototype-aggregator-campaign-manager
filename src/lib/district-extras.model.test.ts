@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { districtExtras, qrArmsByCoord, qrTotals, isGzbPlace, NO_QR, qrStats, sumArms, UNATTRIBUTED, upDistrictOf, UP_DISTRICT_NAMES, coverageOf, isJfcAreaPlace, withoutTestAccounts, programmeDistrict, PROGRAMME_DISTRICTS } from "./district-extras.model";
+import { districtExtras, qrArmsByCoord, qrTotals, isGzbPlace, qrStats, sumArms, UNATTRIBUTED, upDistrictOf, UP_DISTRICT_NAMES, coverageOf, isJfcAreaPlace, withoutTestAccounts, programmeDistrict, PROGRAMME_DISTRICTS } from "./district-extras.model";
 
 const NOW = Date.parse("2026-12-16T00:00:00Z");
 const u = (id: string, arm = "c1", created_at = "2026-12-01T00:00:00Z", via: string | null = "link") => ({ id, created_at, onboarded_by_org_id: arm, onboarded_via: via });
@@ -129,27 +129,27 @@ describe("isGzbPlace", () => {
 });
 
 describe("qrArmsByCoord", () => {
-  it("keys seekers and MSMEs by their QR link, with everyone else under NO_QR", () => {
+  it("keys seekers and MSMEs by their QR link, with everyone else under how they joined", () => {
     const users = [{ ...u("a"), onboarded_source_id: "q1" }, { ...u("b", "c2"), onboarded_source_id: "q1" }, { ...u("c"), onboarded_source_id: null }];
     const providers = [{ id: "p1", onboarded_by_org_id: "c1", created_at: "2026-12-12T00:00:00Z", onboarded_source_id: "q2" }];
     const postings = [{ created_by: "p1", created_at: "2026-12-12T00:00:00Z", lifecycle_status: "live", positions: 5 }];
     const byCoord = qrArmsByCoord(users, [], [], postings, providers, ["c1", "c2"], ["q1", "q2"], {}, NOW), all = qrTotals(byCoord, null);
     expect(all.q1.seekers.signedUp).toBe(2);
-    expect(all[NO_QR].seekers.signedUp).toBe(1);
+    expect(all["no-qr:link"].seekers.signedUp).toBe(1);
     expect(all.q2.employers).toMatchObject({ joined: 1, withLiveJob: 1, livePosts: 1, openings: 5 });
-    expect(all[NO_QR].employers.joined).toBe(0);
+    expect(all["no-qr:link"].employers.joined).toBe(0);
     // Inside one coordinator, its own people only: c2's person on c1's QR stays with c2.
     expect(qrTotals(byCoord, ["c1"]).q1.seekers.signedUp).toBe(1);
     expect(qrTotals(byCoord, ["c2"]).q1.seekers.signedUp).toBe(1);
   });
 
-  it("puts seekers and MSMEs whose QR is not a district link under NO_QR", () => {
+  it("puts seekers and MSMEs whose QR is not a district link under how they joined", () => {
     const users = [{ ...u("a"), onboarded_source_id: "gone" }];
     const providers = [{ id: "p1", onboarded_by_org_id: "c1", created_at: "2026-12-12T00:00:00Z", onboarded_source_id: "gone" }];
     const postings = [{ created_by: "p1", created_at: "2026-12-12T00:00:00Z", lifecycle_status: "live", positions: 3 }, { created_by: "stranger", created_at: "2026-12-12T00:00:00Z", lifecycle_status: "live", positions: 9 }];
     const all = qrTotals(qrArmsByCoord(users, [], [], postings, providers, ["c1"], ["q1"], {}, NOW), null);
-    expect(all[NO_QR].seekers.signedUp).toBe(1);
-    expect(all[NO_QR].employers).toMatchObject({ joined: 1, livePosts: 1, openings: 3 });
+    expect(all["no-qr:link"].seekers.signedUp).toBe(1);
+    expect(all["no-qr:"].employers).toMatchObject({ joined: 1, livePosts: 1, openings: 3 });
     expect(all.q1).toBeUndefined();
   });
 });

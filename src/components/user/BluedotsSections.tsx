@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { ArmCounts } from "@/lib/district-extras.model";
-import type { Metric, RoleRow, ZoneRow } from "@/lib/district-extras.functions";
+import type { Metric, RoleRow, TopGap, ZoneRow } from "@/lib/district-extras.functions";
 import { shortOf } from "@/lib/bluedots-records.model";
 import { deltaText } from "./bluedots-metrics";
 
@@ -26,7 +26,7 @@ export const DEFINE = {
   period: "Shows people and MSMEs who joined, and jobs posted, between these dates. The 'today' numbers ignore it.",
   source: "Show only job seekers who joined this way: bot call, QR scan, bulk upload or signing up themselves. It never changes the numbers about jobs.",
   area: "Each coordinator is placed in a district using their QR codes. You see Ghaziabad and the six other programme districts. Hapur and Baghpat count as Ghaziabad; all other districts are grouped as Other districts.",
-  noQr: "Everyone else, including anyone whose QR code is no longer listed, is under 'Not from a QR code', so the counts add up to the Total.",
+  noQr: "Everyone who did not use a QR code has a row for how they joined (bulk upload, bot call, on their own), so the counts add up to the Total.",
   openPostsToday: "People needed on every job open on Blue Dots right now, whatever the period and whenever it was posted.",
   openProfilesToday: "Job seekers in this area with a profile employers can see right now, whenever they joined.",
   noLiveJob: "MSMEs that joined in this period but have no open job now.",
@@ -98,13 +98,31 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view, to
   </div>;
 }
 
+const list = (parts: (string | false)[]) => parts.filter(Boolean).join("; ");
+/** What the Top jobs table leaves out, in numbers: its vacancies plus these are the Vacancies card. */
+export function topGapText(g?: TopGap): string | null {
+  const text = g && list([
+    g.noRole > 0 && `${fmt(g.noRole)} vacanc${g.noRole === 1 ? "y" : "ies"} in posts that name no job role`,
+    g.smallerRoles > 0 && `${fmt(g.smallerRoles)} smaller job role${g.smallerRoles === 1 ? "" : "s"}${g.smaller > 0 ? ` with ${fmt(g.smaller)} vacanc${g.smaller === 1 ? "y" : "ies"}` : ""}`,
+    g.seekersNoRole > 0 && `${fmt(g.seekersNoRole)} live job seeker${g.seekersNoRole === 1 ? "" : "s"} who named no job role`,
+  ]);
+  return text ? `Not in the Top jobs table: ${text}.` : null;
+}
+/** Live profiles and posts of the period that no zone row could take. */
+export function zoneGapText(total: ArmCounts | undefined, zones: ZoneRow[]): string | null {
+  if (!total) return null;
+  const p = total.seekers.fields.total - zones.reduce((t, z) => t + z.liveProfiles, 0), j = total.posts.periodLive - zones.reduce((t, z) => t + z.livePosts, 0);
+  const text = list([p > 0 && `${fmt(p)} live profile${p === 1 ? "" : "s"}`, j > 0 && `${fmt(j)} live job post${j === 1 ? "" : "s"}`]);
+  return text ? `Not in any zone: ${text}. Their map point is missing, is still the default one, or is outside Ghaziabad.` : null;
+}
+
 /** Top jobs and, on UP, Ghaziabad by zone, for the page's period; one zone pick drives both cards. */
-export function TopJobsSection({ data, zones, zoneTop, showZones, loading, error, retry, periodLabel, note }: { data?: RoleRow[]; zones?: ZoneRow[] | null; zoneTop?: Record<string, RoleRow[]> | null; showZones: boolean; loading: boolean; error: boolean; retry: () => void; periodLabel: string; note?: string }) {
+export function TopJobsSection({ data, gap, zoneGap, zones, zoneTop, showZones, loading, error, retry, periodLabel, note }: { data?: RoleRow[]; gap?: TopGap; zoneGap?: string | null; zones?: ZoneRow[] | null; zoneTop?: Record<string, RoleRow[]> | null; showZones: boolean; loading: boolean; error: boolean; retry: () => void; periodLabel: string; note?: string }) {
   const [zone, setZone] = useState<string | null>(null);
   const z = showZones ? zones : undefined;
   return <div className={cn("grid items-start gap-4", z && "lg:grid-cols-2")}>
-    <TopJobsCard data={data} zoneTop={showZones ? zoneTop : undefined} zone={zone} setZone={setZone} loading={loading} error={error} retry={retry} note={note} />
-    {z && <ZonesCard zones={z} label={periodLabel} zone={zone} setZone={setZone} />}
+    <TopJobsCard data={data} gap={gap} zoneTop={showZones ? zoneTop : undefined} zone={zone} setZone={setZone} loading={loading} error={error} retry={retry} note={note} />
+    {z && <ZonesCard zones={z} gap={zoneGap} label={periodLabel} zone={zone} setZone={setZone} />}
   </div>;
 }
 
@@ -116,7 +134,7 @@ const ROLE_COLS = [
 ] as const;
 const ROLES_SHOWN = 10;
 /** One row per role: vacancies, the people who want it, and how many people are missing. */
-function TopJobsCard({ data, zoneTop, zone, setZone, loading, error, retry, note }: { data?: RoleRow[]; zoneTop?: Record<string, RoleRow[]> | null; zone: string | null; setZone: (z: string | null) => void; loading: boolean; error: boolean; retry: () => void; note?: string }) {
+function TopJobsCard({ data, gap, zoneTop, zone, setZone, loading, error, retry, note }: { data?: RoleRow[]; gap?: TopGap; zoneTop?: Record<string, RoleRow[]> | null; zone: string | null; setZone: (z: string | null) => void; loading: boolean; error: boolean; retry: () => void; note?: string }) {
   const [sort, setSort] = useState<(typeof ROLE_COLS)[number]["key"]>("vacancies");
   const [all, setAll] = useState(false);
   const picked = zoneTop && zone ? zone : null;
@@ -140,12 +158,12 @@ function TopJobsCard({ data, zoneTop, zone, setZone, loading, error, retry, note
         </tr>)}</tbody>
       </table></div>}
     {rows.length > ROLES_SHOWN && <button type="button" onClick={() => setAll(!all)} className="min-h-11 w-full border-t px-4 text-left text-xs font-medium hover:underline md:min-h-9">{all ? `Show ${ROLES_SHOWN}` : `Show all ${rows.length}`}</button>}
-    <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">Jobs posted in the period that are still open, and live job seekers who joined in it. Shortage is vacancies minus the job seekers who want that job. Similar role names are merged; open a role to see the names it covers. A post naming several roles shares its vacancies between them.{picked ? ` Showing ${picked} only, placed by each profile's or post's own map point.` : ""}{note ? ` ${note}` : ""}</p>
+    <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">Jobs posted in the period that are still open, and live job seekers who joined in it. Shortage is vacancies minus the job seekers who want that job. Similar role names are merged; open a role to see the names it covers. A post naming several roles shares its vacancies between them.{picked ? ` Showing ${picked} only, placed by each profile's or post's own map point.` : topGapText(gap) ? ` ${topGapText(gap)}` : ""}{note ? ` ${note}` : ""}</p>
   </SectionCard>;
 }
 
 /** Ghaziabad by zone: open posts and live profiles of the period, placed by the dot's own location. */
-function ZonesCard({ zones, label, zone, setZone }: { zones: ZoneRow[]; label: string; zone: string | null; setZone: (z: string | null) => void }) {
+function ZonesCard({ zones, gap, label, zone, setZone }: { zones: ZoneRow[]; gap?: string | null; label: string; zone: string | null; setZone: (z: string | null) => void }) {
   const sum = zones.reduce((t, z) => ({ p: t.p + z.liveProfiles, j: t.j + z.livePosts, o: t.o + z.openings }), { p: 0, j: 0, o: 0 });
   return <SectionCard title="Ghaziabad by zone" aside={<span className="text-[11px] text-muted-foreground">{label}</span>}>
     <div className="overflow-x-auto"><table className="w-full text-sm">
@@ -153,6 +171,6 @@ function ZonesCard({ zones, label, zone, setZone }: { zones: ZoneRow[]; label: s
       <tbody>{zones.map(z => <tr key={z.zone} className={cn("border-t", zone === z.zone && "bg-primary/5")}><td className="px-4 py-1.5"><button type="button" onClick={() => setZone(zone === z.zone ? null : z.zone)} className="min-h-11 text-left underline decoration-muted-foreground/60 underline-offset-4 hover:decoration-current md:min-h-0" title="Show this zone's top jobs">{z.zone}</button></td><td className="px-3 py-1.5 text-right tabular-nums">{fmt(z.liveProfiles)}</td><td className="px-3 py-1.5 text-right tabular-nums">{fmt(z.livePosts)}</td><td className="px-4 py-1.5 text-right tabular-nums">{fmt(z.openings)}</td></tr>)}</tbody>
       <tfoot className="border-t font-semibold"><tr><td className="px-4 py-1.5">Total</td><td className="px-3 py-1.5 text-right tabular-nums">{fmt(sum.p)}</td><td className="px-3 py-1.5 text-right tabular-nums">{fmt(sum.j)}</td><td className="px-4 py-1.5 text-right tabular-nums">{fmt(sum.o)}</td></tr></tfoot>
     </table></div>
-    <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">Placed by the profile's or post's own map point. Points outside Ghaziabad, and profiles and posts still on the default location, are left out, so this can be less than the cards; "Zone not known" holds Ghaziabad points outside every zone; "Nearby districts" are Hapur and Baghpat. Click a zone to see its top jobs.</p>
+    <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">Placed by the profile's or post's own map point. {gap ? `${gap} ` : ""}"Zone not known" holds Ghaziabad points outside every zone; "Nearby districts" are Hapur and Baghpat. Click a zone to see its top jobs.</p>
   </SectionCard>;
 }

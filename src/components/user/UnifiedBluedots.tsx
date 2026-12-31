@@ -13,9 +13,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useLiveRollup } from "./live-rollup";
 import { fetchDistrictExtras, fetchTopJobs, type Metric } from "@/lib/district-extras.functions";
-import { upDistrictOf, programmeDistrict, PROGRAMME_DISTRICTS, NO_QR, UNATTRIBUTED, sumArms, qrTotals, type ArmCounts, type Coverage } from "@/lib/district-extras.model";
+import { upDistrictOf, programmeDistrict, PROGRAMME_DISTRICTS, noQrRow, UNATTRIBUTED, sumArms, qrTotals, type ArmCounts, type Coverage } from "@/lib/district-extras.model";
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
-import { DEFINE, Headline, NumButton, SectionError, Tip, TopJobsSection, type OpenNumber } from "./BluedotsSections";
+import { DEFINE, Headline, NumButton, SectionError, Tip, topGapText, TopJobsSection, zoneGapText, type OpenNumber } from "./BluedotsSections";
 import { NumberDrawer, type DrawerSpec } from "./BluedotsDrawer";
 import { looksLikeId, hasCounts, previousWindow, rowShows } from "./bluedots-metrics";
 import { buildReport, type ReportSide } from "./bluedots-report";
@@ -36,7 +36,7 @@ function coverageText(c: Coverage) {
 
 const fmt = (n: number) => n.toLocaleString("en-IN");
 type Level = "district" | "org" | "coord" | "qr";
-type Agg = { id: string; name: string; ids: string[]; c?: ArmCounts };
+type Agg = { id: string; name: string; ids: string[]; c?: ArmCounts; /** Why the row is there, for people with no QR code or no coordinator. */ why?: string };
 type View = "seeker" | "provider";
 /** True once the counts read has failed: missing numbers then show "—" instead of loading forever. */
 const FailedCtx = createContext(false);
@@ -299,14 +299,15 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const extrasFn = useServerFn(fetchDistrictExtras);
   // Set by Refresh only, so that one read skips the server's 2-minute shared table cache.
   const freshNext = useRef(false);
-  const extrasQ = useQuery({ queryKey: ["district-extras", instance, scope.from ?? "", scope.to ?? "", scope.source ?? ""], queryFn: () => { const fresh = freshNext.current; freshNext.current = false; return extrasFn({ data: { instance, ...scope, fresh } }); }, placeholderData: (prev, prevQuery) => prevQuery?.queryKey[1] === instance ? prev : undefined, staleTime: 5 * 60_000, retry: 1 });
-  // The window of the same length just before: deltas and "Needs attention". The server shares one table read, so this costs no extra read.
-  const [refreshes, setRefreshes] = useState(0);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- refreshes moves "up to the same time of day" along with the new counts
-  const prevWin = useMemo(() => previousWindow(scope.from, scope.to, Date.now()), [scope.from, scope.to, refreshes]);
-  const prevQ = useQuery({ queryKey: ["district-extras", instance, prevWin?.from ?? "", prevWin?.to ?? "", scope.source ?? ""], queryFn: () => extrasFn({ data: { instance, from: prevWin!.from, to: prevWin!.to, source: scope.source } }), enabled: !!prevWin, staleTime: 5 * 60_000, retry: 1 });
+  const extrasQ = useQuery({ queryKey: ["district-extras", instance, scope.from ?? "", scope.to ?? "", scope.source ?? ""], queryFn: async () => {
+    const fresh = freshNext.current; freshNext.current = false;
+    // The window of the same length just before, for the deltas: counted from the same read, so both periods come in one call.
+    const before = previousWindow(scope.from, scope.to, Date.now());
+    return { ...await extrasFn({ data: { instance, ...scope, fresh, before: before && { from: before.from, to: before.to } } }), days: before?.days ?? null };
+  }, placeholderData: (prev, prevQuery) => prevQuery?.queryKey[1] === instance ? prev : undefined, staleTime: 5 * 60_000, retry: 1 });
   const extras = extrasQ.data;
-  const prev = prevWin ? prevQ.data : undefined;
+  const prev = useMemo(() => extras?.prev ? { arms: extras.prev } : undefined, [extras?.prev]);
+  const days = extras?.days ?? null;
   const windowed = !!scope.from || !!scope.to || !!scope.source;
   const coordDistricts = useMemo(() => extras?.coordDistricts ?? {}, [extras?.coordDistricts]);
   const inArea = (c: { id: string; name: string }, orgName: string) => area === "all" || districtOfCoord(c, orgName, coordDistricts) === area;
@@ -335,16 +336,16 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const areaCoords = useMemo(() => live.orgs.flatMap(o => o.coordinators.filter(c => inArea(c, o.name)).map(c => ({ id: c.id, name: scopeKind === "district" ? `${c.name} · ${o.name}` : c.name, short: c.name }))), [live.orgs, area, coordDistricts, scopeKind]);
   // The coordinators the page covers now: the drill-down pick, else the picked district's; null = everyone.
   const pageIds = useMemo(() => scopeIds ?? (area === "all" ? null : areaCoords.map(c => c.id)), [scopeIds, area, areaCoords]);
-  // QR level: one row per QR link these coordinators' people and MSMEs used, plus everyone else, so the rows add up to the Total.
+  // QR level: one row per QR link these coordinators' people and MSMEs used, plus one per other way of joining, so the rows add up to the Total.
   const qrRows = useMemo((): (Agg & { coordId?: string | null })[] => {
     if (!extras) return [];
     const names = new Map(live.orgs.flatMap(o => o.coordinators.map(c => [c.id, c.name] as const)));
     const counts = qrTotals(extras.qrArms, pageIds);
-    const rows = [...extras.qrs.map(q => ({ id: q.id, coordId: q.coordinatorId, name: q.coordinatorId && names.has(q.coordinatorId) ? `${q.title} · ${names.get(q.coordinatorId)}` : q.title })), { id: NO_QR, name: "Not from a QR code" }];
+    const rows = [...extras.qrs.map(q => ({ id: q.id, coordId: q.coordinatorId, name: q.coordinatorId && names.has(q.coordinatorId) ? `${q.title} · ${names.get(q.coordinatorId)}` : q.title })), ...Object.keys(counts).flatMap(id => { const r = noQrRow(id); return r ? [{ id, ...r }] : []; })];
     return rows.map(r => ({ ...r, ids: [r.id], c: counts[r.id] })).filter(r => hasCounts(r.c, "provider", windowed) || hasCounts(r.c, "seeker", windowed));
   }, [extras, live.orgs, pageIds, windowed]);
   // People and MSMEs with no coordinator organisation: in the "all" total, so they get their own row there.
-  const unlinked = extras && area === "all" ? { id: UNATTRIBUTED, name: "No coordinator on record", ids: [UNATTRIBUTED], c: extras.arms[UNATTRIBUTED] } : null;
+  const unlinked = extras && area === "all" ? { id: UNATTRIBUTED, name: "No coordinator on record", why: "Their sign-up names no coordinator. Click a number to see how they joined.", ids: [UNATTRIBUTED], c: extras.arms[UNATTRIBUTED] } : null;
   // Totals add up every arm in the chosen area, shown or not. The server already limits arms to the login's scope.
   // A picked district needs every coordinator name; until then its totals are unknown, not 0.
   // Every page of names is in: a later page that failed leaves some coordinators out.
@@ -374,12 +375,13 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const shownTotal = scopeIds ? scopeSum(extras) : total;
   const shownPrev = scopeIds ? scopeSum(prev) : prevTotal;
   const P = shownTotal?.posts;
-  const refreshAll = () => { live.refresh(); setRefreshes(n => n + 1); freshNext.current = true; void extrasQ.refetch().then(() => { if (prevWin && scope.to) void prevQ.refetch(); if (topIds && namesReady) void topQ.refetch(); }); };
+  const refreshAll = () => { live.refresh(); freshNext.current = true; void extrasQ.refetch().then(() => { if (topIds && namesReady) void topQ.refetch(); }); };
   // The drawer: the whole page (the District filter's coordinators when one is picked), or one table row.
   // Top jobs follows the same District and drill-down picks as the cards: the whole page uses the counts' own list, a pick reads its coordinators.
   const topFn = useServerFn(fetchTopJobs);
   const topIds = pageIds ? [...pageIds].sort() : null;
-  const topQ = useQuery({ queryKey: ["top-jobs", instance, scope.from ?? "", scope.to ?? "", scope.source ?? "", topIds?.join(",") ?? ""], queryFn: () => topFn({ data: { instance, ...scope, ids: topIds! } }), enabled: !!topIds && namesReady, staleTime: 5 * 60_000, retry: 1 });
+  const topQ = useQuery({ queryKey: ["top-jobs", instance, scope.from ?? "", scope.to ?? "", scope.source ?? "", topIds?.join(",") ?? ""], queryFn: () => topFn({ data: { instance, ...scope, ids: topIds! } }), enabled: !!topIds && namesReady && !!extras, staleTime: 5 * 60_000, retry: 1 });
+  // It waits for the counts: they hold each coordinator's district, and the server then answers from the read it just did.
   // Counts kept over from the previous filters are not this period's top jobs.
   const top = topIds ? topQ.data : extrasQ.isPlaceholderData ? undefined : extras;
   const openFor = (rowLabel: string, ids: string[] | null, byQr = false): OpenNumber => (metric, mTitle, expected) => setDrawer({ metric, title: mTitle, rowLabel, ids, byQr, within: byQr ? pageIds : null, expected });
@@ -400,7 +402,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   // The rows of one side. The report takes both sides, whichever tab is open.
   const entriesFor = (v: View): Entry[] => {
     const list: Entry[] = (level === "qr"
-      ? qrRows.filter(r => r.id === NO_QR || !needle || hit(r.name)).map(r => ({ key: r.id, a: r, qrCoord: r.coordId ?? undefined }))
+      ? qrRows.filter(r => !needle || hit(r.name)).map(r => ({ key: r.id, a: r, qrCoord: r.coordId ?? undefined }))
       : level === "district"
       ? byDistrict.map(d => ({ key: d.id, a: d, onDrill: () => goArea(d.key) }))
       : level === "org"
@@ -409,10 +411,23 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
     // Biggest first, like Parth's; rows with nothing stay at the bottom, greyed.
     ).filter(e => rowShows(e.a.c, v, windowed, level === "qr")).sort((x, y) => keyN(v, y.a.c) - keyN(v, x.a.c) || x.a.name.localeCompare(y.a.name));
     if (level !== "qr" && !scopeIds && unlinked && rowShows(unlinked.c, v, windowed, true) && (!needle || hit(unlinked.name))) list.push({ key: UNATTRIBUTED, a: unlinked });
-    if (level === "qr") { const i = list.findIndex(e => e.key === NO_QR); if (i >= 0) list.push(...list.splice(i, 1)); }
     return list;
   };
   const entries = entriesFor(view);
+  // Why a number can look too small, or a QR code is missing: under the table and in the report.
+  const gapsFor = (v: View): string[] => {
+    if (!extras) return [];
+    const who = (n: number) => v === "provider" ? `MSME${n === 1 ? "" : "s"}` : n === 1 ? "person" : "people", out: string[] = [];
+    if (level === "qr" && !needle) {
+      const codes = extras.qrs.filter(q => !pageIds || (q.coordinatorId && pageIds.includes(q.coordinatorId))), shown = new Set(entriesFor(v).map(e => e.key));
+      const idle = codes.filter(q => !shown.has(q.id)).length;
+      if (!codes.length) out.push(`${coord?.name ?? org?.name ?? baseLabel} has no QR codes, so nobody here could join through one.`);
+      else if (idle) out.push(`${fmt(idle)} of ${fmt(codes.length)} QR code${codes.length === 1 ? "" : "s"} brought no ${v === "provider" ? "MSMEs or job posts" : "job seekers"} for these filters, so ${idle === 1 ? "it is" : "they are"} not listed.`);
+    }
+    const u = scopeKind === "district" && area !== "all" && !scopeIds ? extras.arms[UNATTRIBUTED] : undefined, left = u && (v === "provider" ? u.employers.joined : u.seekers.signedUp);
+    if (left) out.push(`${fmt(left)} ${who(left)} who joined in this period ${left === 1 ? "has" : "have"} no coordinator on record, so no district. They count only under All UP, not here.`);
+    return out;
+  };
   // Where you are, once: area (a picker on UP) › organisation › coordinator. The last one is the current level.
   const picker = instance === "UP" && scopeKind !== "coordinator";
   const crumbs: { label: string; go?: () => void }[] = [];
@@ -432,6 +447,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const [exporting, setExporting] = useState(false);
   // Shown on the page and in the report alike.
   const showZones = instance === "UP" && area === "Ghaziabad";
+  const zoneGap = showZones && top?.zones ? zoneGapText(shownTotal, top.zones) : null;
   const unlinkedShown = scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined;
   const exportReport = async () => {
     if (exporting || !extras) return;
@@ -443,9 +459,9 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
     setExporting(true);
     try {
       await saveXlsx(buildReport({
-        title, scope: scopeLabel, period, level: LEVEL_LABEL[level], days: prevWin && prev ? prevWin.days : null, find: needle ? find.trim() : undefined,
+        title, scope: scopeLabel, period, level: LEVEL_LABEL[level], days, find: needle ? find.trim() : undefined,
         covers: [["Area", scopeLabel], ["Period", period], ["Job seekers joined through", SOURCE_LABEL[source]], ["Tables split by", LEVEL_LABEL[level]], ...(needle ? [["Tables show only names with", find.trim()] as [string, string]] : []), ["Numbers read", `${fmtDay(istDateKey(readAt))}, ${readTime(readAt)} IST, from Blue Dots`]],
-        notes: [...(prevWin && prev ? [DEFINE.delta] : []), ...(level === "qr" ? [DEFINE.noQr] : []), ...(extras.coverage ? [coverageText(extras.coverage)] : [])],
+        notes: [...(days ? [DEFINE.delta] : []), ...(level === "qr" ? [DEFINE.noQr] : []), ...new Set([...gapsFor("provider"), ...gapsFor("seeker")]), ...[topGapText(top?.topGap), zoneGap].filter((t): t is string => !!t), ...(extras.coverage ? [coverageText(extras.coverage)] : [])],
         sides: [side("provider"), side("seeker")],
         top: top?.topJobs ?? [], zones: showZones && top?.zones ? { rows: top.zones, top: top.zoneTop ?? {} } : undefined,
       }), `${title.replace("&", "and")} report, ${scopeLabel}, ${dates}.xlsx`.replace(/[\\/:*?"<>|·]+/g, " ").replace(/\s+/g, " "));
@@ -468,10 +484,10 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const coordOptions: [string, string][] = org ? (live.orgs.find(o => o.id === org.id)?.coordinators ?? []).filter(c => inArea(c, org.name)).map(c => [c.id, c.name]) : areaCoords.map(c => [c.id, c.name]);
   const orgPick = scopeKind === "district" && (orgs.length > 1 || org) ? <PickMenu label="Organisation" value={org?.id ?? "all"} allLabel="All" options={orgs.map(o => [o.id, o.name])} onPick={(id, name) => { if (id === "all") { setOrg(null); setCoord(null); reset(); } else goOrg({ id, name }); }} /> : null;
   const coordPick = scopeKind !== "coordinator" && (coordOptions.length > 1 || coord) ? <PickMenu label="Coordinator" value={coord?.id ?? "all"} allLabel="All" options={coordOptions} onPick={id => { if (id === "all") { setCoord(null); reset(); } else goCoord({ id, name: areaCoords.find(c => c.id === id)?.short ?? id }); }} /> : null;
-  const topJobs = <TopJobsSection data={top?.topJobs} zones={top?.zones} zoneTop={top?.zoneTop} showZones={showZones} loading={topIds ? topQ.isPending : extrasQ.isPending || extrasQ.isPlaceholderData} error={topIds ? topQ.isError || namesFailed : extrasQ.isError} retry={namesFailed ? live.retry : topIds ? () => void topQ.refetch() : refreshAll} periodLabel={periodLabel} note={[scopeLabel !== baseLabel || area !== "all" ? `Covers ${scopeLabel} only.` : "", source !== "all" ? "Joined through changes the job seekers, not the vacancies." : ""].filter(Boolean).join(" ")} />;
+  const topJobs = <TopJobsSection data={top?.topJobs} gap={top?.topGap} zoneGap={zoneGap} zones={top?.zones} zoneTop={top?.zoneTop} showZones={showZones} loading={topIds ? topQ.isPending : extrasQ.isPending || extrasQ.isPlaceholderData} error={topIds ? topQ.isError || namesFailed || (extrasQ.isError && !extras) : extrasQ.isError} retry={namesFailed ? live.retry : topIds && extras ? () => void topQ.refetch() : refreshAll} periodLabel={periodLabel} note={[scopeLabel !== baseLabel || area !== "all" ? `Covers ${scopeLabel} only.` : "", source !== "all" ? "Joined through changes the job seekers, not the vacancies." : ""].filter(Boolean).join(" ")} />;
   const headline = (v: View) => <Headline view={v} today={P && (v === "provider"
         ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Vacancies open today" onOpen={openPage} className="font-medium text-foreground" /> vacancies open <span className="whitespace-nowrap">today <Tip text={DEFINE.openPostsToday} /></span></p>
-        : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.livePeople} metric="openProfiles" title="All live job seekers today" onOpen={openPage} className="font-medium text-foreground" /> live job seekers today <span className="whitespace-nowrap">in all <Tip text={DEFINE.openProfilesToday} /></span></p>)} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={unlinkedShown} failed={(extrasQ.isError && !extras) || namesFailed} onOpen={openPage} />;
+        : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.livePeople} metric="openProfiles" title="All live job seekers today" onOpen={openPage} className="font-medium text-foreground" /> live job seekers today <span className="whitespace-nowrap">in all <Tip text={DEFINE.openProfilesToday} /></span></p>)} total={shownTotal} prev={shownPrev} days={days} unlinked={unlinkedShown} failed={(extrasQ.isError && !extras) || namesFailed} onOpen={openPage} />;
   return <TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError && !extras}><QrStatsCtx.Provider value={extras?.qrStats}><section className="space-y-5">
     {/* Header: the page, what it shows, when it was read, and Refresh. */}
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -537,7 +553,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
             <tbody>
               <tr className="border-t bg-muted font-semibold"><td className="sticky left-0 z-10 bg-muted px-3 py-2.5">Total</td>{vals(shownTotal, more).map(v => <Num key={v.label} v={v} onOpen={openPage} />)}{level === "qr" && <td />}</tr>
               {entries.map(e => <tr key={e.key} className="border-t hover:bg-muted/30">
-                <td className="sticky left-0 z-10 min-w-[7.5rem] bg-card px-3 py-2.5 md:min-w-[12rem]">{e.onDrill ? <button type="button" onClick={e.onDrill} className={cn("min-h-11 text-left font-semibold underline decoration-muted-foreground/60 underline-offset-4 hover:decoration-current md:min-h-0", keyN(view, e.a.c) ? "text-primary" : "text-muted-foreground")}>{e.a.name}</button> : <span className={cn("font-medium", !keyN(view, e.a.c) && "text-muted-foreground")}>{e.a.name}</span>}</td>
+                <td className="sticky left-0 z-10 min-w-[7.5rem] bg-card px-3 py-2.5 md:min-w-[12rem]">{e.onDrill ? <button type="button" onClick={e.onDrill} className={cn("min-h-11 text-left font-semibold underline decoration-muted-foreground/60 underline-offset-4 hover:decoration-current md:min-h-0", keyN(view, e.a.c) ? "text-primary" : "text-muted-foreground")}>{e.a.name}</button> : <span className={cn("font-medium", !keyN(view, e.a.c) && "text-muted-foreground")}>{e.a.name}</span>}{e.a.why && <p className="mt-0.5 max-w-xs text-xs font-normal text-muted-foreground">{e.a.why}</p>}</td>
                 {vals(e.a.c, more).map(v => <Num key={v.label} v={v} onOpen={openFor(e.a.name, e.a.ids, level === "qr")} />)}
                 {level === "qr" && <td className="px-3 py-1.5 text-right">{e.qrCoord && <QrButton instance={instance} coordId={e.qrCoord} linkId={e.key} title={e.a.name} />}</td>}
               </tr>)}
@@ -545,6 +561,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
             </tbody>
           </table>
         </div>}
+      {gapsFor(view).map(t => <p key={t} className="text-xs text-muted-foreground">{t}</p>)}
       <p className="text-xs text-muted-foreground">{level === "qr" ? "Press QR to see, copy or download a code." : `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} name to look inside it.`} Click any underlined number to see the people or jobs behind it, or a % to see how it is worked out.</p>
     </div>
     </>}
@@ -552,7 +569,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
     <details className="border-t text-xs leading-relaxed text-muted-foreground">
       <summary className="flex min-h-11 cursor-pointer items-center font-medium text-foreground md:min-h-9">About these numbers</summary>
       <div className="space-y-2 pb-3">
-        {!roles && <p>{level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link. ${DEFINE.noQr} Press QR to see, copy or download the code.` : "The counts in the rows add up to the Total; percentages are worked out per row. " + `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} to see what is under it. Click a number to see the records behind it.`}{instance === "UP" && area !== "all" && scopeKind === "district" && !jfcUp && !scopeIds ? " People and MSMEs with no coordinator on record have no district, so they count only under All UP." : ""}</p>}
+        {!roles && <p>{level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link. ${DEFINE.noQr} Press QR to see, copy or download the code.` : "The counts in the rows add up to the Total; percentages are worked out per row. " + `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} to see what is under it. Click a number to see the records behind it.`}</p>}
         <p>{readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST from Blue Dots. ` : ""}{extras?.coverage ? coverageText(extras.coverage) : ""}</p>
       </div>
     </details>

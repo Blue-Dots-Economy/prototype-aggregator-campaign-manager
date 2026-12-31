@@ -3,23 +3,23 @@ import type { LoadedExtras, NumberRecords } from "./district-extras.server";
 import { METRICS, type Metric } from "./bluedots-records.model";
 export type { DistrictExtras } from "./district-extras.model";
 export type { LoadedExtras, NumberRecords } from "./district-extras.server";
-export type { Metric, RoleRow, ZoneRow } from "./bluedots-records.model";
+export type { Metric, RoleRow, TopGap, ZoneRow } from "./bluedots-records.model";
 
 /** Counts for My Blue Dots. Same signed credential and registry scope as the rollup: district roles read their district
  *  (UP JFC: its area), an owner reads only its organisation's arms, a coordinator only its own arm. */
 export const fetchDistrictExtras = createServerFn({ method: "POST" })
-  .inputValidator((d: { instance: string; from?: string | null; to?: string | null; source?: string | null; qr?: string | null; fresh?: boolean }) => {
+  .inputValidator((d: { instance: string; from?: string | null; to?: string | null; source?: string | null; qr?: string | null; fresh?: boolean; /** The period before, counted from the same read. */ before?: { from: string; to: string } | null }) => {
     if (!["UP", "KA"].includes(d.instance)) throw new Error("Invalid scope");
-    for (const value of [d.from, d.to]) if (value != null && (typeof value !== "string" || value.length > 40 || !Number.isFinite(Date.parse(value)))) throw new Error("Invalid date");
+    for (const value of [d.from, d.to, ...(d.before ? [d.before.from ?? "", d.before.to ?? ""] : [])]) if (value != null && (typeof value !== "string" || value.length > 40 || !Number.isFinite(Date.parse(value)))) throw new Error("Invalid date");
     if (d.source != null && !["voice", "qr", "bulk", "self"].includes(d.source)) throw new Error("Invalid source");
     if (d.qr != null && (typeof d.qr !== "string" || !d.qr || d.qr.length > 150)) throw new Error("Invalid QR");
-    return { instance: d.instance, from: d.from ?? null, to: d.to ?? null, source: d.source ?? null, qr: d.qr ?? null, fresh: d.fresh === true };
+    return { instance: d.instance, from: d.from ?? null, to: d.to ?? null, source: d.source ?? null, qr: d.qr ?? null, fresh: d.fresh === true, before: d.before ? { from: d.before.from, to: d.before.to } : null };
   })
   .handler(async ({ data }): Promise<LoadedExtras> => {
     const { blueDotsScope } = await import("./blue-dots-auth.server");
     const scoped = await blueDotsScope({ instance: data.instance });
     const { loadDistrictExtras } = await import("./district-extras.server");
-    return loadDistrictExtras(scoped.instance, { from: data.from, to: data.to, source: data.source, qr: data.qr }, await areaOf(scoped), data.fresh);
+    return loadDistrictExtras(scoped.instance, { from: data.from, to: data.to, source: data.source, qr: data.qr }, await areaOf(scoped), data.fresh, data.before);
   });
 
 /** Top jobs for a picked district, organisation or coordinator: only the picked coordinators the login may already read. */

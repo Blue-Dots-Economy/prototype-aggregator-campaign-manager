@@ -148,7 +148,7 @@ export type ExtrasProfile = Omit<V2Profile, "item_id" | "created_at">;
 export type ExtrasApply = { source_item_owner: string; created_at: string };
 export type ExtrasPosting = { created_by: string; created_at: string | null; lifecycle_status: string | null; positions: number | null; is_default_geo?: boolean | null; salary_min?: number | null; salary_max?: number | null;
   /** From the posting's item state: job role as entered and the company name. */ role?: string | null; employer?: string | null };
-export type ExtrasProvider = { id: string; onboarded_by_org_id: string | null; created_at?: string | null; onboarded_source_id?: string | null };
+export type ExtrasProvider = { id: string; onboarded_by_org_id: string | null; created_at?: string | null; onboarded_source_id?: string | null; onboarded_via?: string | null };
 /** `qr` keeps only the seekers and employers who signed up through that QR link. */
 type Scope = { from?: string | null; to?: string | null; source?: string | null; qr?: string | null };
 
@@ -159,8 +159,24 @@ export const sourceOf = (s: string | null) => s === "link" ? "qr" : s === "jobst
 /** Arm of seekers and MSMEs whose sign-up names no coordinator organisation. */
 export const UNATTRIBUTED = "unattributed";
 const armKey = (id: string | null) => id || UNATTRIBUTED;
-/** QR-level key for people and MSMEs that did not sign up through a QR link. */
+/** Start of the QR-level keys for people and MSMEs that did not sign up through a listed QR link. */
 export const NO_QR = "no-qr";
+/** The QR row someone counts in: their listed QR link, else how they joined ("no-qr:bulk"). Everyone is in exactly one. */
+export const routeOf = (r: { onboarded_source_id?: string | null; onboarded_via?: string | null }, links: Set<string>) => r.onboarded_source_id && links.has(r.onboarded_source_id) ? r.onboarded_source_id : `${NO_QR}:${r.onboarded_via ?? ""}`;
+const ROUTES: Record<string, [name: string, why: string]> = {
+  bulk: ["Bulk upload", "Added from an uploaded list, so there is no QR code."],
+  jobstack_migration: ["Bulk upload: old JobStack accounts", "Moved over from JobStack in Feb 2026, so there is no QR code."],
+  voice: ["Bot call", "Signed up on a call with the voice bot, so there is no QR code."],
+  self: ["Signed up themselves", "Signed up on their own, without a QR code."],
+  link: ["QR code not in the list", "Signed up by a QR code that is no longer listed here or was not recorded."],
+  "": ["Not recorded", "Blue Dots holds no record of how they joined."],
+};
+/** Name and reason of a no-QR row; null for a QR link. */
+export function noQrRow(key: string): { name: string; why: string } | null {
+  if (!key.startsWith(`${NO_QR}:`)) return null;
+  const via = key.slice(NO_QR.length + 1), [name, why] = ROUTES[via] ?? [via, "Not a QR code. This is the name Blue Dots stores for how they joined."];
+  return { name, why };
+}
 
 export const emptyArm = (): ArmCounts => ({
   seekers: { signedUp: 0, started: 0, live: 0, applied: 0, usable: 0, new7d: 0, active: 0, atRisk: 0, inactive: 0, fields: emptyV2Fields() },
@@ -266,12 +282,12 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
 }
 
 /** Counts by coordinator, then by QR link, so the QR rows of any pick of coordinators add up to its Total.
- *  No link, or a link not in `links`, counts under NO_QR. */
+ *  No link, or a link not in `links`, counts under how they joined (`routeOf`). */
 export function qrArmsByCoord(users: ExtrasUser[], profiles: ExtrasProfile[], applies: ExtrasApply[], postings: ExtrasPosting[], providers: ExtrasProvider[], coordIds: string[], links: string[], scope: Scope, now = Date.now()): Record<string, Record<string, ArmCounts>> {
   const coords = new Set([...coordIds, UNATTRIBUTED]), known = new Set(links);
   const pairs = new Map<string, [string, string]>();
-  const paired = <T extends { onboarded_by_org_id: string | null; onboarded_source_id?: string | null }>(rows: T[]): T[] => rows.filter(r => coords.has(armKey(r.onboarded_by_org_id))).map(r => {
-    const pair: [string, string] = [armKey(r.onboarded_by_org_id), r.onboarded_source_id && known.has(r.onboarded_source_id) ? r.onboarded_source_id : NO_QR];
+  const paired = <T extends { onboarded_by_org_id: string | null; onboarded_source_id?: string | null; onboarded_via?: string | null }>(rows: T[]): T[] => rows.filter(r => coords.has(armKey(r.onboarded_by_org_id))).map(r => {
+    const pair: [string, string] = [armKey(r.onboarded_by_org_id), routeOf(r, known)];
     const key = pair.join("|");
     pairs.set(key, pair);
     return { ...r, onboarded_by_org_id: key };
@@ -299,7 +315,7 @@ export function qrStats(users: ExtrasUser[], profiles: ExtrasProfile[], applies:
   const out: Record<string, QrStats> = {};
   for (const r of [...users, ...providers]) {
     const id = r.onboarded_source_id;
-    if (!id || id === NO_QR || !arms[id]) continue;
+    if (!id || !arms[id]) continue;
     const s = (out[id] ??= { all: arms[id], last7: 0, last30: 0, first: null, last: null });
     const at = Date.parse(r.created_at ?? "");
     if (!Number.isFinite(at)) continue;

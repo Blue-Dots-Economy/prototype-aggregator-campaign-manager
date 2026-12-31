@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { fetchNumberRecords, type Metric } from "@/lib/district-extras.functions";
 import { KIND, SUMS_OPENINGS } from "@/lib/bluedots-records.model";
+import { noQrRow } from "@/lib/district-extras.model";
 import { cn } from "@/lib/utils";
 import { saveXlsx } from "@/lib/xlsx";
 import { toast } from "sonner";
@@ -73,9 +74,9 @@ export function NumberDrawer({ spec, onClose, instance, scope, names, areaLabel,
             {d.capped && <p className="text-xs text-muted-foreground">The download holds the {bySize ? "largest" : "newest"} {fmt(d.rows.length)} of {fmt(d.count)}.</p>}
             {split.length < 2 && spec.expected !== undefined && spec.expected !== d.total && <p className="text-xs text-amber-600 dark:text-amber-400">The page shows {fmt(spec.expected)}: counts read at different times. Refresh to align.</p>}
             {split.length > 1 && <section>
-              <h4 className="mb-1 text-sm font-semibold">By {spec.byQr ? "QR code" : "coordinator"}</h4>
+              <h4 className="mb-1 text-sm font-semibold">By {d.by === "qr" ? "QR code or how they joined" : "coordinator"}</h4>
               <table className="w-full text-sm"><tbody>
-                {splitShown.map(r => <tr key={r.key} className="border-t"><td className="py-1.5 pr-2 break-words">{names.get(r.key) ?? (r.key === "unattributed" ? "No coordinator on record" : r.key === "no-qr" ? "Not from a QR code" : `…${r.key.slice(-6)}`)}</td><td className="py-1.5 text-right tabular-nums">{fmt(r.n)}</td></tr>)}
+                {splitShown.map(r => <tr key={r.key} className="border-t"><td className="py-1.5 pr-2 break-words">{names.get(r.key) ?? (r.key === "unattributed" ? "No coordinator on record" : noQrRow(r.key)?.name ?? `…${r.key.slice(-6)}`)}</td><td className="py-1.5 text-right tabular-nums">{fmt(r.n)}</td></tr>)}
               </tbody></table>
               {!showAll && split.length > 25 && <button type="button" className="mt-1 min-h-11 text-xs text-primary md:min-h-0" onClick={() => setShowAll(true)}>{split.length - 25} more</button>}
               <p className={cn("mt-1 text-xs", spec.expected === undefined || spec.expected === sum ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>
