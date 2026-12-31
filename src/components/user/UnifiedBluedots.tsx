@@ -372,7 +372,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     : live.loading && !orgs.length ? <div className="space-y-2 p-4" aria-label="Loading breakdown"><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-4/5" /></div>
     : null;
   const sizeBtn = "h-11 md:h-9";
-  const topJobs = <TopJobsSection data={top?.topJobs} zones={top?.zones} zoneTop={top?.zoneTop} showZones={instance === "UP" && area === "Ghaziabad"} districts={picker ? { options: areaOptions, value: area, onPick: v => goArea(v as Area) } : undefined} loading={topIds ? topQ.isPending : extrasQ.isPending} error={topIds ? topQ.isError : extrasQ.isError} retry={topIds ? () => void topQ.refetch() : refreshAll} periodLabel={periodLabel} note={scopeLabel !== baseLabel || area !== "all" ? `Covers ${scopeLabel} only.` : undefined} />;
+  const topJobs = <TopJobsSection data={top?.topJobs} zones={top?.zones} zoneTop={top?.zoneTop} showZones={instance === "UP" && area === "Ghaziabad"} loading={topIds ? topQ.isPending : extrasQ.isPending} error={topIds ? topQ.isError : extrasQ.isError} retry={topIds ? () => void topQ.refetch() : refreshAll} periodLabel={periodLabel} note={scopeLabel !== baseLabel || area !== "all" ? `Covers ${scopeLabel} only.` : undefined} />;
   const headline = (v: View) => <Headline view={v} today={P && (v === "provider"
         ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Vacancies open today" onOpen={openPage} className="font-medium text-foreground" compact /> vacancies open today<Tip text={DEFINE.openPostsToday} /></p>
         : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.livePeople} metric="openProfiles" title="Live job seekers today" onOpen={openPage} className="font-medium text-foreground" compact /> live today<Tip text={DEFINE.openProfilesToday} /></p>)} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined} failed={extrasQ.isError && !extras} onOpen={openPage} stack={onePage} />;
@@ -454,8 +454,8 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
         </div>}
       <p className="text-xs text-muted-foreground">{level === "qr" ? "Press QR to see, copy or download a code." : `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} name to look inside it.`} Click any underlined number to see the people or jobs behind it.</p>
     </div>
-    {/* Top jobs has no organisation or coordinator cut, so it steps aside after a drill-down. */}
-    {onePage && !scopeIds && topJobs}
+    {/* Top jobs follows the same District and drill-down picks as the cards and table. */}
+    {onePage && topJobs}
     </>}
     {/* How to read the page and what it counts, out of the way until asked for. */}
     <details className="rounded-lg border bg-muted/30 px-3 text-xs leading-relaxed text-muted-foreground">

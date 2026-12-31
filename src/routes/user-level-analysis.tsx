@@ -135,7 +135,7 @@ function UserLevelAnalysis() {
     return <UnifiedBluedots district={session.district} scopeKind="coordinator" scopeName={session.nodeName ?? "Your QR codes"} />;
   }
   if ((session?.role === "jfc" || session?.role === "jfc_readonly" || session?.role === "hhh" || session?.role === "samadhan" || session?.role === "user") && session.district) {
-    return <UnifiedBluedots district={session.district} jfcArea={session.role === "jfc"} onePage={session.role === "samadhan"} />;
+    return <UnifiedBluedots district={session.district} jfcArea={session.role === "jfc"} onePage={session.role !== "user"} />;
   }
   // Only district-wide roles can read the live list; without a district the server refuses it.
   if (session && session.role !== "ecosystem" && !session.district) {
@@ -158,7 +158,7 @@ function AdminBluedots() {
     <SelectContent><SelectItem value="Ghaziabad">Uttar Pradesh</SelectItem><SelectItem value="Hubli-Dharwad">Karnataka (Hubli-Dharwad)</SelectItem></SelectContent>
   </Select>;
   // key: a fresh view per state, so filters from the other state never empty it.
-  return <UnifiedBluedots key={selected} district={selected} stateMenu={stateMenu} />;
+  return <UnifiedBluedots key={selected} district={selected} stateMenu={stateMenu} onePage />;
 }
 
 function LiveBluedots() {
