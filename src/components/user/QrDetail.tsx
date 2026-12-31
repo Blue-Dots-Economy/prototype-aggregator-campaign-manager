@@ -101,21 +101,21 @@ function QrDetailDialog({ qr, onClose }: { qr: QrRow | null; onClose: () => void
           <div className="space-y-3">
             <p className="text-xs text-muted-foreground">All time, whatever period the page shows.</p>
             {qr.seekers > 0 && <div className="flex items-stretch gap-2">
-              <FunnelStage n={qr.seekers} label="Seekers" sub="via this QR" />
+              <FunnelStage n={qr.seekers} label="Job seekers" sub="via this QR" />
               <span className="self-center text-muted-foreground">→</span>
-              <FunnelStage n={qr.liveProfiles} label="Live profile" sub={`${pct(qr.liveProfiles)}% of seekers`} tone="text-emerald-600 dark:text-emerald-400" />
+              <FunnelStage n={qr.liveProfiles} label="Live profile" sub={`${pct(qr.liveProfiles)}% of job seekers`} tone="text-emerald-600 dark:text-emerald-400" />
               <span className="self-center text-muted-foreground">→</span>
-              <FunnelStage n={qr.applied} label="Applied" sub={`${pct(qr.applied)}% of seekers`} tone="text-blue-600 dark:text-blue-400" />
+              <FunnelStage n={qr.applied} label="Applied" sub={`${pct(qr.applied)}% of job seekers`} tone="text-blue-600 dark:text-blue-400" />
             </div>}
             {qr.providers > 0 && <div className="flex items-stretch gap-2">
               <FunnelStage n={qr.providers} label="MSMEs" sub="via this QR" />
               <span className="self-center text-muted-foreground">→</span>
-              <FunnelStage n={qf?.postings.total ?? 0} label="Postings" sub="any status" />
+              <FunnelStage n={qf?.postings.total ?? 0} label="Job posts" sub="any status" />
               <span className="self-center text-muted-foreground">→</span>
-              <FunnelStage n={qf?.postings.live ?? 0} label="Live postings" sub="visible to seekers" tone="text-violet-600 dark:text-violet-400" />
+              <FunnelStage n={qf?.postings.live ?? 0} label="Live job posts" sub="visible to job seekers" tone="text-violet-600 dark:text-violet-400" />
             </div>}
-            {qr.seekers > 0 && !!qf?.seekers.total && <div className="rounded-xl border bg-muted/20"><FieldBars caption={`live seeker profiles · ${fmt(qf.seekers.total)}`} items={FIELDS.map(f => ({ label: f.label, pct: Math.round(qf.seekers[f.key] / qf.seekers.total * 100) }))} /></div>}
-            {qr.providers > 0 && !!qf?.postings.total && <div className="rounded-xl border bg-muted/20"><FieldBars caption={`MSME postings · ${fmt(qf.postings.total)}`} items={[{ label: "Pay", pct: Math.round(qf.postings.salary / qf.postings.total * 100) }, { label: "Location", pct: Math.round(qf.postings.location / qf.postings.total * 100) }, { label: "Positions", pct: Math.round(qf.postings.positions / qf.postings.total * 100) }]} /></div>}
+            {qr.seekers > 0 && !!qf?.seekers.total && <div className="rounded-xl border bg-muted/20"><FieldBars caption={`live job seeker profiles · ${fmt(qf.seekers.total)}`} items={FIELDS.map(f => ({ label: f.label, pct: Math.round(qf.seekers[f.key] / qf.seekers.total * 100) }))} /></div>}
+            {qr.providers > 0 && !!qf?.postings.total && <div className="rounded-xl border bg-muted/20"><FieldBars caption={`MSME job posts · ${fmt(qf.postings.total)}`} items={[{ label: "Pay", pct: Math.round(qf.postings.salary / qf.postings.total * 100) }, { label: "Location", pct: Math.round(qf.postings.location / qf.postings.total * 100) }, { label: "Vacancies", pct: Math.round(qf.postings.positions / qf.postings.total * 100) }]} /></div>}
             <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl border bg-muted/20 px-3 py-2.5 text-[11px] sm:grid-cols-4">
               <div><dt className="text-muted-foreground">Last 7 days</dt><dd className="font-semibold tabular-nums">{fmt(qr.brought7d)}</dd></div>
               <div><dt className="text-muted-foreground">Last 30 days</dt><dd className="font-semibold tabular-nums">{fmt(qr.brought30d)}</dd></div>

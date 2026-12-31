@@ -75,9 +75,9 @@ type AdminDistrict = (typeof ADMIN_DISTRICTS)[number];
 export const Route = createFileRoute("/user-level-analysis")({
   head: () => ({ meta: [
     { title: "People & Jobs | Blue Dots Dashboard" },
-    { name: "description", content: "Live Blue Dots organisation, coordinator unit, and participant lifecycle analysis." },
+    { name: "description", content: "Who joined Blue Dots and the jobs open for them, by district, organisation and coordinator." },
     { property: "og:title", content: "People & Jobs | Blue Dots Dashboard" },
-    { property: "og:description", content: "Live organisation and coordinator unit rollups with participant lifecycle analysis." },
+    { property: "og:description", content: "Who joined Blue Dots and the jobs open for them, by district, organisation and coordinator." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),

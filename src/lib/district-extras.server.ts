@@ -164,7 +164,7 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
   return { ...districtExtras(users, profiles, applies, postings, providers, coordIds, scope), qrs, qrArms, qrFields: qrFieldStats(users, profiles, postings, providers), coordDistricts, readAt, topJobs: topJobsOut, zones, zoneTop, coverage: rows.coverage };
 }
 
-/** `total` and `split` add up Openings for vacancy numbers (SUMS_OPENINGS); `count` is always the number of rows. */
+/** `total` and `split` add up Vacancies for vacancy numbers (SUMS_OPENINGS); `count` is always the number of rows. */
 export type NumberRecords = { total: number; count: number; rows: Rec[]; capped: boolean; split: { key: string; label: string; n: number }[] };
 const RECORDS_CAP = 5000;
 /** The records behind one number, limited to `ids` (coordinator arms, or QR links when `byQr`), split by coordinator or QR. */
@@ -179,7 +179,7 @@ export async function loadNumberRecords(instance: string, metric: Metric, scope:
   const keyOf = (r: Rec) => byQr ? (r.qr && links.has(r.qr) ? r.qr : NO_QR) : r.arm;
   const all = recordsFor(metric, { users: rows.users, profiles: rows.raw.profiles, applies: rows.raw.applies, postings: rows.areaPostings, providers: rows.providers }, scope, armOf)
     .filter(r => !want || want.has(keyOf(r)));
-  const weight = (r: Rec) => SUMS_OPENINGS.has(metric) ? Number(r.cells.Openings) || 0 : 1;
+  const weight = (r: Rec) => SUMS_OPENINGS.has(metric) ? Number(r.cells.Vacancies) || 0 : 1;
   const split = new Map<string, number>();
   for (const r of all) split.set(keyOf(r), (split.get(keyOf(r)) ?? 0) + weight(r));
   return {

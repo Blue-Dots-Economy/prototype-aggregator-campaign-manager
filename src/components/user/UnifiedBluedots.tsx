@@ -27,7 +27,7 @@ function coverageText(c: Coverage) {
   const lost = [c.orphanPosts && `${fmt(c.orphanPosts)} job post${c.orphanPosts === 1 ? "" : "s"} whose creator isn't registered as an MSME`, c.orphanProfiles && `${fmt(c.orphanProfiles)} ${c.orphanProfiles === 1 ? "person" : "people"} with a profile who aren't registered as a job seeker`].filter(Boolean);
   const moved = c.unlistedSeekers + c.unlistedMsmes ? ` ${fmt(c.unlistedSeekers)} job seekers and ${fmt(c.unlistedMsmes)} MSMEs name a coordinator that isn't in the list; they count under "No coordinator on record".` : "";
   const undated = c.undated ? ` ${fmt(c.undated)} sign-ups have no date, so they count only in All time.` : "";
-  return (lost.length ? `Not counted anywhere: ${lost.join("; ")}.` : "Every job seeker, MSME and job post in the tables is counted.") + moved + undated;
+  return (lost.length ? `Not counted anywhere: ${lost.join("; ")}.` : "Every job seeker, MSME and job post in the tables is counted.") + moved + undated + " Test accounts are left out.";
 }
 
 type Status = ScopedSeekerRow["status"];
@@ -58,7 +58,7 @@ type Val = { label: string; n?: number; tone?: string; help: string; pct?: boole
   /** For a %: the two counts it is worked out from, and what each one counts. */ formula?: { num: number; base: number; numText: string; baseText: string } };
 const valText = (v: Val, failed: boolean) => v.dash ? "–" : v.n === undefined ? (failed ? "—" : "…") : v.pct ? `${v.n}%` : fmt(v.n);
 /** A quality share: red under 50%, "–" when there is nothing to divide by. Keeps its two counts so the cell can show the sum. */
-const share = (label: string, help: string, n: number | undefined, base: number | undefined, numText: string, baseText: string): Val => base === undefined || n === undefined ? { label, help, pct: true } : !base ? { label, help, dash: true } : { label, help, pct: true, n: Math.round(n / base * 100), tone: n / base < 0.5 ? "text-red-600 dark:text-red-400" : undefined, formula: { num: n, base, numText, baseText } };
+const share = (label: string, help: string, n: number | undefined, base: number | undefined, numText: string, baseText: string): Val => base === undefined || n === undefined ? { label, help, pct: true } : !base ? { label, help, dash: true } : { label, help, pct: true, n: Math.round(n / base * 100), tone: Math.round(n / base * 100) < 50 ? "text-red-600 dark:text-red-400" : undefined, formula: { num: n, base, numText, baseText } };
 /** Whether a flat row (QR or unlinked) has anything to show in this view and period. */
 // Parth's table: the key number (the same figure as the highlighted card), then the quality share that matters most.
 // "Show more details" adds the other counts in flow order (joined, then posts or profiles) and the rest of the shares.
@@ -73,12 +73,12 @@ function providerVals(c?: ArmCounts, more = false): Val[] {
     ] satisfies Val[] : []),
     { label: "Vacancies", n: p?.periodOpenings, help: DEFINE.periodOpenings, metric: "vacancies", key: true },
     ...(more ? [
-      share("Has real location", `Share ${of} with a real location.`, p?.periodLocated, p?.periodLive, "of them have a real location (not the default one)", "live job posts created in the period"),
+      share("Has location", `Share ${of} with a real location.`, p?.periodLocated, p?.periodLive, "of them have a real location (not the default one)", "live job posts created in the period"),
       share("Has job role", `Share ${of} with a job role.`, p?.periodRole, p?.periodLive, "of them name a job role", "live job posts created in the period"),
       share("Says how many needed", `Share ${of} saying how many people they need.`, p?.periodPositions, p?.periodLive, "of them say how many people they need", "live job posts created in the period"),
       share("Has pay", `Share ${of} with pay.`, p?.periodPay, p?.periodLive, "of them give pay", "live job posts created in the period"),
     ] satisfies Val[] : []),
-    share("Complete job post", `Share ${of}: ${DEFINE.minSchema}`, p?.periodMin, p?.periodLive, "of them have all five: job role, company name, real location, number of openings and pay", "live job posts created in the period"),
+    share("Complete job post", `Share ${of}: ${DEFINE.minSchema}`, p?.periodMin, p?.periodLive, "of them have all five: job role, company name, real location, number of people needed and pay", "live job posts created in the period"),
   ];
 }
 function seekerVals(c?: ArmCounts, more = false): Val[] {
@@ -386,7 +386,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
       return { heading: `${VIEW_LABEL[v]} by ${levelWord(level)}`, rows: [[LEVEL_LABEL[level], ...f(undefined, true).map(x => x.pct ? `${x.label} (%)` : x.label)], ["Total", ...cells(shownTotal)], ...entriesFor(v).map(e => [e.a.name, ...cells(e.a.c)])] };
     };
     const filtersUsed: [string, string][] = [["Area", scopeLabel], ["Period", periodLabel], ["Job seekers joined through", SOURCE_LABEL[source]], ...(needle ? [["Find", find.trim()] as [string, string]] : [])];
-    downloadCsv(`people-and-jobs-report-${scopeLabel}-${periodLabel}.csv`.replace(/[^a-z0-9.+-]+/gi, "-").toLowerCase(), toCsv(reportRows({ title, filters: filtersUsed, tables: [table("provider"), table("seeker")], top: [{ heading: `Top jobs: new in ${topPeriodLabel}`, rows: top?.topJobs?.period ?? [] }, { heading: "Top jobs: all open now", rows: top?.topJobs?.open ?? [] }] })));
+    downloadCsv(`${title.replace("&", "and")}-report-${scopeLabel}-${periodLabel}.csv`.replace(/[^a-z0-9.+-]+/gi, "-").toLowerCase(), toCsv(reportRows({ title, filters: filtersUsed, tables: [table("provider"), table("seeker")], top: [{ heading: `Top jobs: new in ${topPeriodLabel}`, rows: top?.topJobs?.period ?? [] }, { heading: "Top jobs: all open now", rows: top?.topJobs?.open ?? [] }] })));
   };
 
   const tableNote = live.isError || (!live.loading && !live.available)
@@ -471,7 +471,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
             </tbody>
           </table>
         </div>}
-      <p className="text-xs text-muted-foreground">{level === "qr" ? "Press QR to see, copy or download a code." : `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} name to look inside it.`} Click any underlined number to see the people or jobs behind it.</p>
+      <p className="text-xs text-muted-foreground">{level === "qr" ? "Press QR to see, copy or download a code." : `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} name to look inside it.`} Click any underlined number to see the people or jobs behind it, or a % to see how it is worked out.</p>
     </div>
     </>}
     {/* How to read the page and what it counts, out of the way until asked for. */}
@@ -482,6 +482,6 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
         <p>{readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST from the Blue Dots tables. ` : ""}{extras?.coverage ? coverageText(extras.coverage) : ""}</p>
       </div>
     </details>
-    <NumberDrawer spec={drawer} onClose={() => setDrawer(null)} instance={instance} scope={scope} names={drawerNames} areaLabel={scopeLabel} periodLabel={periodLabel} readAt={extras?.readAt} />
+    <NumberDrawer spec={drawer} onClose={() => setDrawer(null)} instance={instance} scope={scope} names={drawerNames} areaLabel={scopeLabel} periodLabel={periodLabel} sourceLabel={source === "all" ? undefined : SOURCE_LABEL[source]} readAt={extras?.readAt} />
   </section></QrFieldsCtx.Provider></FailedCtx.Provider></TooltipProvider>;
 }

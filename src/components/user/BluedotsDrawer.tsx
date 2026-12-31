@@ -6,6 +6,7 @@ import { Download, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { fetchNumberRecords, type Metric } from "@/lib/district-extras.functions";
+import { KIND } from "@/lib/bluedots-records.model";
 import { cn } from "@/lib/utils";
 import { toCsv } from "./bluedots-metrics";
 
@@ -17,19 +18,20 @@ export type DrawerSpec = {
   /** The number shown on the page, to check the records add up to it. */ expected?: number;
 };
 const NOTE: Partial<Record<Metric, string>> = {
-  posts: "Live job posts created in the period. Openings on them are what the page counts as open positions.",
-  vacancies: "The live job posts created in the period. Their Openings column adds up to the Vacancies number.",
-  openPosts: "Every job post that is open on Blue Dots today, whatever the period. Their Openings column adds up to the number.",
+  posts: "Live job posts created in the period. Their Vacancies column adds up to the Vacancies number.",
+  vacancies: "The live job posts created in the period. Their Vacancies column adds up to the Vacancies number.",
+  openPosts: "Every job post that is open on Blue Dots today, whatever the period. Their Vacancies column adds up to the number.",
   openProfiles: "Every job seeker of this area with a live profile today, whenever they joined. One row per person; Live profiles says how many they have.",
-  noUsable: "People who joined in the period with no usable profile: none live with a real location plus a job role, education or experience. Call them to finish it.",
-  noLiveJob: "MSMEs that joined in the period with no job post live today. Call them to post or publish one.",
+  noUsable: "People who joined in the period with no usable profile: none live with a real location plus a job role, education or experience. They need help to finish it.",
+  noLiveJob: "MSMEs that joined in the period with no job post live today. They need help to post or publish one.",
 };
 const SHOWN = 10;
 
-export function NumberDrawer({ spec, onClose, instance, scope, names, areaLabel, periodLabel, readAt }: {
+export function NumberDrawer({ spec, onClose, instance, scope, names, areaLabel, periodLabel, sourceLabel, readAt }: {
   spec: DrawerSpec | null; onClose: () => void; instance: string;
   scope: { from: string | null; to: string | null; source: string | null };
   /** Coordinator and QR names by id, for the split. */ names: Map<string, string>; areaLabel: string; periodLabel: string;
+  /** The Joined through pick, when one is on. It narrows job seekers only. */ sourceLabel?: string;
   /** When the page's numbers were read; a new read opens new records. */ readAt?: number;
 }) {
   const fn = useServerFn(fetchNumberRecords);
@@ -41,13 +43,15 @@ export function NumberDrawer({ spec, onClose, instance, scope, names, areaLabel,
   });
   const d = q.data;
   const open = spec?.metric === "openPosts" || spec?.metric === "openProfiles";
+  const kind = spec && KIND[spec.metric];
+  const scopeText = spec ? [spec.rowLabel, areaLabel, open ? "open today" : periodLabel, sourceLabel && (kind === "seeker" || kind === "profile") ? `joined through: ${sourceLabel}` : null].filter(Boolean).join(" · ") : "";
   const cols = d?.rows[0] ? Object.keys(d.rows[0].cells) : [];
   const split = d?.split ?? [];
   const splitShown = showAll ? split : split.slice(0, 25);
   const sum = split.reduce((s, r) => s + r.n, 0);
   const download = () => {
     if (!d || !spec) return;
-    const csv = toCsv([[`${spec.title} · ${spec.rowLabel} · ${areaLabel} · ${open ? "open today" : periodLabel}`], cols, ...d.rows.map(r => cols.map(c => r.cells[c] ?? ""))]);
+    const csv = toCsv([[`${spec.title} · ${scopeText}`], cols, ...d.rows.map(r => cols.map(c => r.cells[c] ?? ""))]);
     const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url; a.download = `blue-dots-${spec.title}-${spec.rowLabel}-${open ? "open-today" : periodLabel}.csv`.replace(/[^a-z0-9.+-]+/gi, "-").toLowerCase();
@@ -57,7 +61,7 @@ export function NumberDrawer({ spec, onClose, instance, scope, names, areaLabel,
     <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
       {spec && <>
         <SheetHeader className="text-left">
-          <SheetDescription>{spec.rowLabel} · {areaLabel} · {open ? "open today" : periodLabel}</SheetDescription>
+          <SheetDescription>{scopeText}</SheetDescription>
           <SheetTitle className="text-xl">{spec.title}: {d ? fmt(d.total) : spec.expected !== undefined ? fmt(spec.expected) : "…"}</SheetTitle>
         </SheetHeader>
         {NOTE[spec.metric] && <p className="mt-2 text-sm text-muted-foreground">{NOTE[spec.metric]}</p>}
@@ -66,6 +70,7 @@ export function NumberDrawer({ spec, onClose, instance, scope, names, areaLabel,
           : d && <div className="mt-4 space-y-5">
             <Button variant="outline" className="h-11 md:h-9" onClick={download} disabled={!d.rows.length}><Download className="mr-2 h-4 w-4" />Download these {fmt(d.rows.length)}</Button>
             {d.capped && <p className="text-xs text-muted-foreground">The download holds the newest {fmt(d.rows.length)} of {fmt(d.count)}.</p>}
+            {split.length < 2 && spec.expected !== undefined && spec.expected !== d.total && <p className="text-xs text-amber-600 dark:text-amber-400">The page shows {fmt(spec.expected)}: counts read at different times. Refresh to align.</p>}
             {split.length > 1 && <section>
               <h4 className="mb-1 text-sm font-semibold">By {spec.byQr ? "QR code" : "coordinator"}</h4>
               <table className="w-full text-sm"><tbody>

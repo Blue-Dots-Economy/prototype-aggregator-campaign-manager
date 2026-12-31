@@ -102,7 +102,7 @@ describe("recordsFor matches the counts", () => {
   it("vacancies list the same posts as job posts, and their openings add up to the card", () => {
     const recs = recordsFor("vacancies", { users, profiles, applies: [], postings, providers }, scope, armOf);
     expect(recs.length).toBe(r.arms.c1.posts.periodLive);
-    expect(recs.reduce((t, x) => t + Number(x.cells.Openings), 0)).toBe(r.arms.c1.posts.periodOpenings);
+    expect(recs.reduce((t, x) => t + Number(x.cells.Vacancies), 0)).toBe(r.arms.c1.posts.periodOpenings);
   });
   it("never carries a job seeker's name or full id", () => {
     const long = [{ ...users[0], id: "8f2c1d9e-4b7a-4c11-9d3e-0a1b2c3d4e5f" }];

@@ -53,12 +53,12 @@ export function ghaziabadZones(profiles: (ExtrasProfile & { lat?: number | null;
 export type Metric = "seekers" | "live" | "drafts" | "applied" | "noUsable" | "msmes" | "withLive" | "noLiveJob" | "posts" | "vacancies" | "openPosts" | "openProfiles";
 export const METRICS: Metric[] = ["seekers", "live", "drafts", "applied", "noUsable", "msmes", "withLive", "noLiveJob", "posts", "vacancies", "openPosts", "openProfiles"];
 export const KIND: Record<Metric, "seeker" | "msme" | "post" | "profile"> = { seekers: "seeker", live: "seeker", drafts: "seeker", applied: "seeker", noUsable: "seeker", msmes: "msme", withLive: "msme", noLiveJob: "msme", posts: "post", vacancies: "post", openPosts: "post", openProfiles: "profile" };
-/** Numbers that add up the Openings of their rows instead of counting rows. */
+/** Numbers that add up the Vacancies of their rows instead of counting rows. */
 export const SUMS_OPENINGS = new Set<Metric>(["vacancies", "openPosts"]);
 /** One record: `arm` is the coordinator (or unattributed) it counts under, `qr` its QR link; `day` the IST date for sorting. */
 export type Rec = { id: string; arm: string; qr: string | null; day: string; cells: Record<string, string | number> };
 const ist = (iso: string | null | undefined) => { const t = Date.parse(iso ?? ""); return Number.isFinite(t) ? new Date(t + 5.5 * 3_600_000).toISOString().slice(0, 10) : ""; };
-const SOURCE: Record<string, string> = { link: "QR scan", voice: "Bot call", bulk: "Bulk upload", jobstack_migration: "JobStack (Feb 2026)", self: "Self sign-up" };
+const SOURCE: Record<string, string> = { link: "QR scan", voice: "Bot call", bulk: "Bulk upload", jobstack_migration: "Bulk upload (JobStack, Feb 2026)", self: "Signed up themselves" };
 export const listingUrl = (itemId: string) => `https://seekers.rojgarmitra.org.in/public/blue_dot/provider/job_posting_1.0/${encodeURIComponent(itemId)}?network=blue_dot`;
 /** Short reference for a person: never their name or mobile. */
 export const shortRef = (id: string) => `…${id.slice(-6)}`;
@@ -82,7 +82,7 @@ export function recordsFor(metric: Metric, d: { users: ExtrasUser[]; profiles: P
       const live = ps.some(p => p.lifecycle_status === "live"), started = live || ps.some(p => p.lifecycle_status === "draft"), usable = ps.some(usableProfile);
       const keep = metric === "seekers" || (metric === "live" && live) || (metric === "drafts" && started && !live) || (metric === "applied" && applied.has(u.id)) || (metric === "noUsable" && !usable);
       if (!keep) continue;
-      out.push({ id: u.id, arm, qr: u.onboarded_source_id ?? null, day: ist(u.created_at), cells: { "Job seeker": shortRef(u.id), Joined: ist(u.created_at), Source: SOURCE[u.onboarded_via ?? ""] ?? (u.onboarded_via || "—"), Profile: live ? (usable ? "Live, usable" : "Live") : started ? "Draft" : "None", Applied: applied.has(u.id) ? "Yes" : "No" } });
+      out.push({ id: u.id, arm, qr: u.onboarded_source_id ?? null, day: ist(u.created_at), cells: { "Job seeker": shortRef(u.id), Joined: ist(u.created_at), "Joined through": SOURCE[u.onboarded_via ?? ""] ?? (u.onboarded_via || "—"), Profile: live ? (usable ? "Live, usable" : "Live") : started ? "Draft" : "None", Applied: applied.has(u.id) ? "Yes" : "No" } });
     }
   } else if (kind === "profile") {
     // People live today, whatever the period: one row per person with at least one live profile.
@@ -117,8 +117,8 @@ export function recordsFor(metric: Metric, d: { users: ExtrasUser[]; profiles: P
         const arm = p ? armOf(p.onboarded_by_org_id) : null;
         if (arm === null || !p) continue;
         const pay = j.salary_min != null || j.salary_max != null ? [j.salary_min, j.salary_max].filter(v => v != null).map(v => Number(v).toLocaleString("en-IN")).join("–") : "";
-        const missing = [!hasJobRole(j.role) && "job role", j.is_default_geo !== false && "location", !(Number(j.positions ?? 0) > 0) && "no. of openings", !pay && "pay", !j.employer?.trim() && "company name"].filter(Boolean).join(", ");
-        out.push({ id: j.item_id, arm, qr: p.onboarded_source_id ?? null, day: ist(j.created_at), cells: { MSME: j.employer?.trim() || "Name not given", "Job role": j.role?.trim() || "—", Openings: Math.max(0, Number(j.positions ?? 0)), Pay: pay || "—", Posted: ist(j.created_at) || "—", Missing: missing || "—", Listing: listingUrl(j.item_id) } });
+        const missing = [!hasJobRole(j.role) && "job role", j.is_default_geo !== false && "location", !(Number(j.positions ?? 0) > 0) && "number of vacancies", !pay && "pay", !j.employer?.trim() && "company name"].filter(Boolean).join(", ");
+        out.push({ id: j.item_id, arm, qr: p.onboarded_source_id ?? null, day: ist(j.created_at), cells: { MSME: j.employer?.trim() || "Name not given", "Job role": j.role?.trim() || "—", Vacancies: Math.max(0, Number(j.positions ?? 0)), Pay: pay || "—", Posted: ist(j.created_at) || "—", Missing: missing || "—", Listing: listingUrl(j.item_id) } });
       }
     }
   }
