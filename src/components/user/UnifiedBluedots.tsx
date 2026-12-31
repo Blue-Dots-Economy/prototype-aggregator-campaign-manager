@@ -321,7 +321,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   // Top jobs follows the same District and drill-down picks as the cards: the whole page uses the counts' own list, a pick reads its coordinators.
   const topFn = useServerFn(fetchTopJobs);
   const topIds = pageIds ? [...pageIds].sort() : null;
-  const topQ = useQuery({ queryKey: ["top-jobs", instance, scope.from ?? "", scope.to ?? "", scope.source ?? "", topIds?.join(",") ?? ""], queryFn: () => topFn({ data: { instance, ...scope, ids: topIds! } }), enabled: !!topIds && roles, staleTime: 5 * 60_000, retry: 1 });
+  const topQ = useQuery({ queryKey: ["top-jobs", instance, scope.from ?? "", scope.to ?? "", scope.source ?? "", topIds?.join(",") ?? ""], queryFn: () => topFn({ data: { instance, ...scope, ids: topIds! } }), enabled: !!topIds && (roles || onePage), staleTime: 5 * 60_000, retry: 1 });
   const top = topIds ? topQ.data : extras;
   const openFor = (rowLabel: string, ids: string[] | null, byQr = false): OpenNumber => (metric, mTitle, expected) => setDrawer({ metric, title: mTitle, rowLabel, ids, byQr, expected });
   const openPage = openFor("Total", pageIds);
