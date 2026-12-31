@@ -103,6 +103,30 @@ function seekerVals(c?: ArmCounts, more = false): Val[] {
     share("Usable profile", `Share of live job seekers with a usable profile. ${DEFINE.usable}`, s?.usable, s?.live, "of them have a usable profile (real location plus job role, education or experience)", "live job seekers who joined in the period"),
   ];
 }
+/** One side of the Excel report: every number the page can show for it, in the table, the cards and under the cards. */
+export function reportSide(v: View, total: ArmCounts | undefined, prev: ArmCounts | undefined, unlinked: ArmCounts | undefined, rows: { name: string; c?: ArmCounts }[]): ReportSide {
+  const f = v === "provider" ? providerVals : seekerVals, s = total?.seekers, e = total?.employers;
+  const values = (c?: ArmCounts) => f(c, true).map(x => x.pct || x.dash ? { n: x.formula?.num, base: x.formula?.base } : { n: x.n });
+  const before: Record<string, number | undefined> = v === "provider"
+    ? { "MSMEs joined": prev?.employers.joined }
+    : { "Job seekers joined": prev?.seekers.signedUp, "Joined and live now": prev?.seekers.live };
+  const measures = f(undefined, true).map(x => ({ label: x.label, help: x.help, pct: x.pct }));
+  const noCoordinator = (n: number | undefined, who: string) => n ? [{ label: "No coordinator on record", help: `${who} who joined in this period with no coordinator on record. They are part of the joined number above.`, n }] : [];
+  return {
+    name: VIEW_LABEL[v], measures, total: values(total), before: measures.map(m => before[m.label]),
+    also: v === "provider" ? [
+      { label: "Have no live job", help: DEFINE.noLiveJob, n: e && e.joined - e.withLiveJob },
+      ...noCoordinator(unlinked?.employers.joined, "MSMEs"),
+      { label: "Vacancies open today", help: DEFINE.openPostsToday, n: total?.posts.openings },
+    ] : [
+      { label: "With a usable profile", help: DEFINE.usable, n: s?.usable },
+      { label: "Have no usable profile", help: DEFINE.noUsable, n: s && s.signedUp - s.usable },
+      ...noCoordinator(unlinked?.seekers.signedUp, "People"),
+      { label: "All live job seekers today", help: DEFINE.openProfilesToday, n: total?.open.livePeople },
+    ],
+    rows: rows.map(r => ({ name: r.name, values: values(r.c) })),
+  };
+}
 type Filters = { time: "all" | "custom" | "this_year" | "last_15_days" | "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month" };
 
 function FilterMenu<T extends string>({ label, value, options, onValueChange, active = value !== "all", size = "sm", disabled, note }: { label: string; value: T; options: [T, string][]; onValueChange: (v: T) => void; active?: boolean; size?: "sm" | "lg"; /** Greyed out where the filter changes nothing; `note` says why. */ disabled?: boolean; note?: string }) {
@@ -397,22 +421,12 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const SOURCE_LABEL: Record<typeof source, string> = { all: "All", voice: "Bot call", qr: "QR scan", bulk: "Bulk upload", self: "Signed up themselves" };
   const reportReady = !!extras && !extrasQ.isPlaceholderData && !!top && allNames;
   const [exporting, setExporting] = useState(false);
+  // Shown on the page and in the report alike.
+  const showZones = instance === "UP" && area === "Ghaziabad";
+  const unlinkedShown = scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined;
   const exportReport = async () => {
     if (exporting || !extras) return;
-    const side = (v: View): ReportSide => {
-      const f = v === "provider" ? providerVals : seekerVals;
-      const values = (c?: ArmCounts) => f(c, true).map(x => x.pct || x.dash ? { n: x.formula?.num, base: x.formula?.base } : { n: x.n });
-      const b = shownPrev;
-      const before: Record<string, number | undefined> = v === "provider"
-        ? { "MSMEs joined": b?.employers.joined }
-        : { "Job seekers joined": b?.seekers.signedUp, "Joined and live now": b?.seekers.live };
-      const measures = f(undefined, true).map(x => ({ label: x.label, help: x.help, pct: x.pct }));
-      return {
-        name: VIEW_LABEL[v], measures, total: values(shownTotal), before: measures.map(m => before[m.label]),
-        today: v === "provider" ? { label: "Vacancies open today", help: DEFINE.openPostsToday, n: P?.openings } : { label: "All live job seekers today", help: DEFINE.openProfilesToday, n: shownTotal?.open.livePeople },
-        rows: entriesFor(v).map(e => ({ name: e.a.name, values: values(e.a.c) })),
-      };
-    };
+    const side = (v: View) => reportSide(v, shownTotal, shownPrev, unlinkedShown, entriesFor(v).map(e => ({ name: e.a.name, c: e.a.c })));
     const readAt = extras.readAt || Date.now();
     // The real dates behind "Last 15 days"; an open period ends when the numbers were read.
     const dates = scope.from ? fmtWindow({ from: istDateKey(Date.parse(scope.from)), to: istDateKey(scope.to ? Date.parse(scope.to) - 1 : readAt) }) : periodLabel;
@@ -424,7 +438,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
         covers: [["Area", scopeLabel], ["Period", period], ["Job seekers joined through", SOURCE_LABEL[source]], ["Tables split by", LEVEL_LABEL[level]], ...(needle ? [["Tables show only names with", find.trim()] as [string, string]] : []), ["Numbers read", `${fmtDay(istDateKey(readAt))}, ${readTime(readAt)} IST, from Blue Dots`]],
         notes: [...(prevWin && prev ? [DEFINE.delta] : []), ...(level === "qr" && (area !== "all" || scopeIds) ? ["QR rows can add up to less than the Total: the rest joined another way."] : []), ...(extras.coverage ? [coverageText(extras.coverage)] : [])],
         sides: [side("provider"), side("seeker")],
-        top: top?.topJobs ?? [],
+        top: top?.topJobs ?? [], zones: showZones && top?.zones ? { rows: top.zones, top: top.zoneTop ?? {} } : undefined,
       }), `${title.replace("&", "and")} report, ${scopeLabel}, ${dates}.xlsx`.replace(/[\\/:*?"<>|·]+/g, " ").replace(/\s+/g, " "));
     } catch (e) {
       console.error("report download failed", e);
@@ -445,10 +459,10 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const coordOptions: [string, string][] = org ? (live.orgs.find(o => o.id === org.id)?.coordinators ?? []).filter(c => inArea(c, org.name)).map(c => [c.id, c.name]) : areaCoords.map(c => [c.id, c.name]);
   const orgPick = scopeKind === "district" && (orgs.length > 1 || org) ? <PickMenu label="Organisation" value={org?.id ?? "all"} allLabel="All" options={orgs.map(o => [o.id, o.name])} onPick={(id, name) => { if (id === "all") { setOrg(null); setCoord(null); reset(); } else goOrg({ id, name }); }} /> : null;
   const coordPick = scopeKind !== "coordinator" && (coordOptions.length > 1 || coord) ? <PickMenu label="Coordinator" value={coord?.id ?? "all"} allLabel="All" options={coordOptions} onPick={id => { if (id === "all") { setCoord(null); reset(); } else goCoord({ id, name: areaCoords.find(c => c.id === id)?.short ?? id }); }} /> : null;
-  const topJobs = <TopJobsSection data={top?.topJobs} zones={top?.zones} zoneTop={top?.zoneTop} showZones={instance === "UP" && area === "Ghaziabad"} loading={topIds ? topQ.isPending : extrasQ.isPending || extrasQ.isPlaceholderData} error={topIds ? topQ.isError || namesFailed : extrasQ.isError} retry={namesFailed ? live.retry : topIds ? () => void topQ.refetch() : refreshAll} periodLabel={periodLabel} note={[scopeLabel !== baseLabel || area !== "all" ? `Covers ${scopeLabel} only.` : "", source !== "all" ? "Joined through changes the job seekers, not the vacancies." : ""].filter(Boolean).join(" ")} />;
+  const topJobs = <TopJobsSection data={top?.topJobs} zones={top?.zones} zoneTop={top?.zoneTop} showZones={showZones} loading={topIds ? topQ.isPending : extrasQ.isPending || extrasQ.isPlaceholderData} error={topIds ? topQ.isError || namesFailed : extrasQ.isError} retry={namesFailed ? live.retry : topIds ? () => void topQ.refetch() : refreshAll} periodLabel={periodLabel} note={[scopeLabel !== baseLabel || area !== "all" ? `Covers ${scopeLabel} only.` : "", source !== "all" ? "Joined through changes the job seekers, not the vacancies." : ""].filter(Boolean).join(" ")} />;
   const headline = (v: View) => <Headline view={v} today={P && (v === "provider"
         ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Vacancies open today" onOpen={openPage} className="font-medium text-foreground" compact /> vacancies open <span className="whitespace-nowrap">today <Tip text={DEFINE.openPostsToday} /></span></p>
-        : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.livePeople} metric="openProfiles" title="All live job seekers today" onOpen={openPage} className="font-medium text-foreground" compact /> live job seekers today <span className="whitespace-nowrap">in all <Tip text={DEFINE.openProfilesToday} /></span></p>)} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined} failed={(extrasQ.isError && !extras) || namesFailed} onOpen={openPage} />;
+        : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.livePeople} metric="openProfiles" title="All live job seekers today" onOpen={openPage} className="font-medium text-foreground" compact /> live job seekers today <span className="whitespace-nowrap">in all <Tip text={DEFINE.openProfilesToday} /></span></p>)} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={unlinkedShown} failed={(extrasQ.isError && !extras) || namesFailed} onOpen={openPage} />;
   return <TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError && !extras}><QrFieldsCtx.Provider value={extras?.qrFields}><section className="space-y-5">
     {/* Header: the page, what it shows, when it was read, and Refresh. */}
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

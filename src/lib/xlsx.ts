@@ -4,9 +4,9 @@
 const STYLES = {
   text: "", title: 'font="1"', subtitle: 'font="2"', section: 'font="3" border="1"',
   head: 'font="4" fill="2" border="1" wrap', headHelp: 'font="4" fill="2" border="1" wrap indent', headNum: 'font="4" fill="2" border="1" wrap right',
-  cell: 'border="2" wrap', help: 'border="2" wrap indent', bold: 'font="4" border="2" wrap', int: 'border="2" num="3"', change: 'border="2" num="164"', pct: 'border="2" num="165"',
+  cell: 'border="2" wrap', help: 'border="2" wrap indent', bold: 'font="4" border="2" wrap', int: 'border="2" num="166"', change: 'border="2" num="164"', pct: 'border="2" num="165"',
   low: 'font="5" border="2" num="165"', thin: 'font="6" border="2" num="165"', dash: 'font="2" border="2" right',
-  total: 'font="4" fill="3" border="3"', totalInt: 'font="4" fill="3" border="3" num="3"', totalPct: 'font="4" fill="3" border="3" num="165"', totalLow: 'font="7" fill="3" border="3" num="165"', totalThin: 'font="6" fill="3" border="3" num="165"', totalDash: 'font="4" fill="3" border="3" right',
+  total: 'font="4" fill="3" border="3"', totalInt: 'font="4" fill="3" border="3" num="166"', totalPct: 'font="4" fill="3" border="3" num="165"', totalLow: 'font="7" fill="3" border="3" num="165"', totalThin: 'font="6" fill="3" border="3" num="165"', totalDash: 'font="4" fill="3" border="3" right',
   note: 'font="2" wrap',
 } as const;
 export type CellStyle = keyof typeof STYLES;
@@ -22,6 +22,8 @@ export type XSheet = {
 const xml = (v: string) => v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /** 0 -> A, 26 -> AA */
 export const colName = (i: number): string => (i >= 26 ? colName(Math.floor(i / 26) - 1) : "") + String.fromCharCode(65 + (i % 26));
+// Indian grouping (1,00,000), like the page. Excel allows two conditions, so 100 crore and up groups only its last digits.
+const INDIAN = "[>=10000000]##\\,##\\,##\\,##0;[>=100000]##\\,##\\,##0;#,##0";
 const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
 const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -33,7 +35,7 @@ function stylesXml() {
   const border = (top: string, bottom: string) => `<border><left/><right/>${top || "<top/>"}${bottom || "<bottom/>"}<diagonal/></border>`;
   const get = (s: string, k: string) => s.match(new RegExp(`${k}="(\\d+)"`))?.[1] ?? "0";
   const xfs = Object.values(STYLES).map((s) => `<xf numFmtId="${get(s, "num")}" fontId="${get(s, "font")}" fillId="${get(s, "fill")}" borderId="${get(s, "border")}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"${s.includes("right") ? ' horizontal="right"' : ""}${s.includes("indent") ? ' horizontal="left" indent="2"' : ""}${s.includes("wrap") ? ' wrapText="1"' : ""}/></xf>`);
-  return `${HEAD}<styleSheet ${NS}><numFmts count="2"><numFmt numFmtId="164" formatCode="+#,##0;-#,##0;0"/><numFmt numFmtId="165" formatCode="0.0%"/></numFmts>`
+  return `${HEAD}<styleSheet ${NS}><numFmts count="3"><numFmt numFmtId="164" formatCode="+#,##0;-#,##0;0"/><numFmt numFmtId="165" formatCode="0.0%"/><numFmt numFmtId="166" formatCode="${xml(INDIAN)}"/></numFmts>`
     + `<fonts count="8">${font(11, "1F2933")}${font(18, "1F2933", "<b/>")}${font(10, "5F6B76")}${font(13, "2E7D32", "<b/>")}${font(11, "1F2933", "<b/>")}${font(11, "C62828")}${font(11, "7B8794", "<i/>")}${font(11, "C62828", "<b/>")}</fonts>`
     + `<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill("E8F5E9")}${fill("F1F3F5")}</fills>`
     + `<borders count="4">${border("", "")}${border("", line("bottom", "medium", "2E7D32"))}${border("", line("bottom", "thin", "E1E5E9"))}${border(line("top", "thin", "5F6B76"), line("bottom", "thin", "5F6B76"))}</borders>`

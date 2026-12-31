@@ -6,7 +6,7 @@ const input: ReportInput = {
   title: "People & Jobs", scope: "All UP", period: "17 Dec 2026 to 31 Dec 2026", level: "Organisation", covers: [["Area", "All UP"]], days: 15, notes: [],
   sides: [{
     name: "Jobs", measures: [{ label: "Job posts", help: "Posts made" }, { label: "Got interest", help: "Share with interest", pct: true }],
-    total: [{ n: 1200 }, { n: 1, base: 3 }], before: [1000, undefined], today: { label: "Vacancies open today", help: "Open now", n: 50 },
+    total: [{ n: 1200 }, { n: 1, base: 3 }], before: [1000, undefined], also: [{ label: "Vacancies open today", help: "Open now", n: 50 }],
     rows: [{ name: "=A&B <Trust>", values: [{ n: 100 }, { n: 40, base: 100 }] }, { name: "Small", values: [{ n: 4 }, { n: 1, base: 4 }] }, { name: "None", values: [{}, { n: 0, base: 0 }] }],
   }],
   top: [{ role: "Helper", vacancies: 2, seekers: 1 }, { role: "Tailor", vacancies: 9, seekers: 1 }] as ReportInput["top"],
@@ -28,11 +28,16 @@ describe("People & Jobs report", () => {
   it("compares with the days before by formula, and only where both numbers exist", () => {
     const s = sheet("Report"), at = s.rows.findIndex((r) => r.cells[0]?.v === "Job posts") + 1;
     expect(row(s, "Job posts").slice(1, 4)).toEqual([{ v: 1200, s: "int" }, { v: 1000, s: "int" }, { v: 200, f: `B${at}-C${at}`, s: "change" }]);
-    expect(row(s, "Got interest")[3].s).toBe("dash");
+    expect(row(s, "Got interest")[3].v).toBeUndefined();
     const open = sheet("Report", { days: null });
     expect(row(open, "Job posts").map((c) => c.v)).toEqual(["Job posts", 1200, "Posts made"]);
     expect(open.cols).toHaveLength(3);
     expect(open.merges!.every((m) => /:C\d+$/.test(m))).toBe(true);
+  });
+  it("says which two counts a share comes from, and groups big numbers like the page", () => {
+    expect(row(sheet("Report"), "Got interest")[4].v).toBe("Share with interest 1 of 3.");
+    const side = { ...input.sides[0], total: [{ n: 1234567 }, {}], before: undefined };
+    expect(row(sheet("Report", { sides: [side] }), "Jobs")[1].v).toBe("Job posts: 12,34,567.");
   });
   it("keeps shares exact, marks low and thin ones, and never shows 0% of nothing", () => {
     const s = sheet("Jobs");
