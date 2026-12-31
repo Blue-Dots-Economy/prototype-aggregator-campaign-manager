@@ -293,11 +293,6 @@
 .bd-ring-2 { animation-delay: 1.6s } .bd-ring-3 { animation-delay: 3.2s }
 .bd-rise { animation: bd-rise .6s cubic-bezier(.2,.7,.3,1) both; }
 .bd-rise-2 { animation-delay: .08s } .bd-rise-3 { animation-delay: .16s }
-/* My Blue Dots: jobs are blue, job seekers green. Setting the accent here recolours buttons, bars and highlights inside. */
-.bd-tone-provider { --primary: #0062db; --primary-foreground: #fff; --ring: #0062db; }
-.bd-tone-seeker { --primary: #0b7d55; --primary-foreground: #fff; --ring: #0b7d55; }
-.dark .bd-tone-provider { --primary: #3b8cff; --primary-foreground: #06101f; --ring: #3b8cff; }
-.dark .bd-tone-seeker { --primary: #199e70; --primary-foreground: #04120c; --ring: #199e70; }
 .bd-dot-grid { background-image: radial-gradient(color-mix(in oklab, var(--primary) 22%, transparent) 1.2px, transparent 1.3px); background-size: 22px 22px; }
 @media (prefers-reduced-motion: reduce) { .bd-ring { animation: none; opacity: .18 } .bd-rise { animation: none } }
 

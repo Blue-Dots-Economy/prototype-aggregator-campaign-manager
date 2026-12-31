@@ -1,4 +1,4 @@
-// Every login: three tabs (Jobs, Job seekers, Top jobs) under one filter band, and one Download report on top.
+// Every login: one filter row, then three tabs (Jobs, Job seekers, Top jobs), and one Download report on top.
 import { writeFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
@@ -20,16 +20,16 @@ vi.mock("@tanstack/react-query", async (orig) => ({ ...(await orig<object>()), u
 import { UnifiedBluedots } from "./UnifiedBluedots";
 
 describe("My Blue Dots layout", () => {
-  it("every login: Jobs, Job seekers and Top jobs tabs under one filter band, Download report on top", () => {
+  it("every login: filters above the Jobs, Job seekers and Top jobs tabs, Download report on top", () => {
     const html = renderToString(<UnifiedBluedots district="Ghaziabad" />);
     if (process.env.SHOT) writeFileSync(process.env.SHOT, html);
     expect(html).toContain('role="tablist"');
     for (const t of [">Jobs<", ">Job seekers<", ">Top jobs<"]) expect(html).toContain(t);
     expect(html.indexOf("Download report")).toBeGreaterThan(-1);
     expect(html.indexOf("Download report")).toBeLessThan(html.indexOf('role="tablist"'));
-    expect(html).toContain("Joined through");
+    expect(html.indexOf("Joined through")).toBeGreaterThan(-1);
+    expect(html.indexOf("Joined through")).toBeLessThan(html.indexOf('role="tablist"'));
     expect(html).toContain("MSMEs joined");
     expect(html).not.toContain("Job seekers joined");
-    for (const c of ["bd-tone-provider", "width:33.3"]) expect(html).toContain(c);
   });
 });
