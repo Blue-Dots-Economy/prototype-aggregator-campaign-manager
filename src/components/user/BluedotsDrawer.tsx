@@ -15,6 +15,7 @@ export type DrawerSpec = {
   metric: Metric; title: string;
   /** Row the number belongs to ("Total", an organisation, a QR code); `ids` its coordinator arms or QR links, null = the whole page. */
   rowLabel: string; ids: string[] | null; byQr: boolean;
+  /** A QR row counts only these coordinators' people and MSMEs; null = every coordinator. */ within: string[] | null;
   /** The number shown on the page, to check the records add up to it. */ expected?: number;
 };
 const NOTE: Partial<Record<Metric, string>> = {
@@ -37,8 +38,8 @@ export function NumberDrawer({ spec, onClose, instance, scope, names, areaLabel,
   const fn = useServerFn(fetchNumberRecords);
   const [showAll, setShowAll] = useState(false);
   const q = useQuery({
-    queryKey: ["number-records", instance, spec?.metric, spec?.ids?.join(",") ?? "", spec?.byQr, scope.from ?? "", scope.to ?? "", scope.source ?? "", readAt ?? 0],
-    queryFn: () => fn({ data: { instance, metric: spec!.metric, ids: spec!.ids, byQr: spec!.byQr, ...scope } }),
+    queryKey: ["number-records", instance, spec?.metric, spec?.ids?.join(",") ?? "", spec?.byQr, spec?.within?.join(",") ?? "", scope.from ?? "", scope.to ?? "", scope.source ?? "", readAt ?? 0],
+    queryFn: () => fn({ data: { instance, metric: spec!.metric, ids: spec!.ids, byQr: spec!.byQr, within: spec!.within, ...scope } }),
     enabled: !!spec, staleTime: 2 * 60_000,
   });
   const d = q.data;

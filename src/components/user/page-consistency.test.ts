@@ -1,6 +1,6 @@
 // People & Jobs: every number equals its records list, and rows add up to the Total, on random data.
 import { describe, expect, it } from "vitest";
-import { districtExtras, sumArms, sourceOf, NO_QR, UNATTRIBUTED, type ArmCounts, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "@/lib/district-extras.model";
+import { districtExtras, qrArmsByCoord, qrTotals, sumArms, sourceOf, NO_QR, UNATTRIBUTED, type ArmCounts, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "@/lib/district-extras.model";
 import { recordsFor, SUMS_OPENINGS, type Metric } from "@/lib/bluedots-records.model";
 
 let seed = 7;
@@ -23,18 +23,32 @@ const NUMBER: Record<Metric, (c: ArmCounts) => number> = {
 const scopes = [null, "2026-12-01T00:00:00Z"].flatMap(from => [null, "2026-12-20T00:00:00Z"].flatMap(to => [null, "voice", "qr", "bulk", "self"].map(source => ({ from, to, source }))));
 
 describe("People & Jobs numbers", () => {
-  it("each number equals the records behind it, by coordinator and by QR, and both splits add up to the same Total", () => {
+  it("each coordinator number equals the records behind it", () => {
     for (const scope of scopes) {
       const arms = districtExtras(users, profiles, applies, postings, providers, coords, scope).arms;
-      const qrs = districtExtras(users, profiles, applies, postings, providers, [...links, NO_QR], scope, undefined, "qr").arms;
-      expect(sumArms(Object.values(qrs))).toEqual(sumArms(Object.values(arms)));
       for (const metric of Object.keys(NUMBER) as Metric[]) {
         const recs = recordsFor(metric, { users, profiles: profiles, applies, postings, providers }, scope, id => id ?? UNATTRIBUTED);
         const n = (rs: typeof recs) => rs.reduce((t, r) => t + (SUMS_OPENINGS.has(metric) ? Number(r.cells.Vacancies) : 1), 0);
         for (const [id, c] of Object.entries(arms)) expect([metric, id, n(recs.filter(r => r.arm === id))]).toEqual([metric, id, NUMBER[metric](c)]);
-        for (const [id, c] of Object.entries(qrs)) expect([metric, id, n(recs.filter(r => (r.qr && links.includes(r.qr) ? r.qr : NO_QR) === id))]).toEqual([metric, id, NUMBER[metric](c)]);
       }
     }
     expect(sourceOf("jobstack_migration")).toBe("bulk");
+  });
+  it("inside any pick of coordinators the QR rows, with \"Not from a QR code\", add up to its Total and match their records", () => {
+    for (const scope of scopes) {
+      const arms = districtExtras(users, profiles, applies, postings, providers, coords, scope).arms;
+      const byCoord = qrArmsByCoord(users, profiles, applies, postings, providers, coords, links, scope);
+      for (const ids of [null, ...coords.map(c => [c]), ["c1", "c3"], [UNATTRIBUTED], []]) {
+        const rows = qrTotals(byCoord, ids);
+        expect(sumArms(Object.values(rows))).toEqual(sumArms(ids ? ids.map(id => arms[id]) : Object.values(arms)));
+        for (const metric of Object.keys(NUMBER) as Metric[]) {
+          const recs = recordsFor(metric, { users, profiles, applies, postings, providers }, scope, id => id ?? UNATTRIBUTED).filter(r => !ids || ids.includes(r.arm));
+          for (const [qr, c] of Object.entries(rows)) {
+            const n = recs.filter(r => (r.qr && links.includes(r.qr) ? r.qr : NO_QR) === qr).reduce((t, r) => t + (SUMS_OPENINGS.has(metric) ? Number(r.cells.Vacancies) : 1), 0);
+            expect([metric, ids, qr, n]).toEqual([metric, ids, qr, NUMBER[metric](c)]);
+          }
+        }
+      }
+    }
   });
 });

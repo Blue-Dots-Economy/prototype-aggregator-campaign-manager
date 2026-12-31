@@ -49,17 +49,17 @@ async function areaOf(scoped: { instance: string; aggregatorId?: string | null; 
 /** The records behind one number on My Blue Dots ("What this number is made of"). Same scope and filters as the counts;
  *  `ids` narrows to rows the login can already see. Job seekers are a short reference only: no names or mobiles. */
 export const fetchNumberRecords = createServerFn({ method: "POST" })
-  .inputValidator((d: { instance: string; metric: string; from?: string | null; to?: string | null; source?: string | null; ids?: string[] | null; byQr?: boolean }) => {
+  .inputValidator((d: { instance: string; metric: string; from?: string | null; to?: string | null; source?: string | null; ids?: string[] | null; byQr?: boolean; within?: string[] | null }) => {
     if (!["UP", "KA"].includes(d.instance)) throw new Error("Invalid scope");
     if (!METRICS.includes(d.metric as Metric)) throw new Error("Invalid number");
     for (const value of [d.from, d.to]) if (value != null && (typeof value !== "string" || value.length > 40 || !Number.isFinite(Date.parse(value)))) throw new Error("Invalid date");
     if (d.source != null && !["voice", "qr", "bulk", "self"].includes(d.source)) throw new Error("Invalid source");
-    if (d.ids != null && (!Array.isArray(d.ids) || d.ids.length > 2000 || d.ids.some(i => typeof i !== "string" || !i || i.length > 150))) throw new Error("Invalid rows");
-    return { instance: d.instance, metric: d.metric as Metric, from: d.from ?? null, to: d.to ?? null, source: d.source ?? null, ids: d.ids ?? null, byQr: d.byQr === true };
+    for (const list of [d.ids, d.within]) if (list != null && (!Array.isArray(list) || list.length > 2000 || list.some(i => typeof i !== "string" || !i || i.length > 150))) throw new Error("Invalid rows");
+    return { instance: d.instance, metric: d.metric as Metric, from: d.from ?? null, to: d.to ?? null, source: d.source ?? null, ids: d.ids ?? null, byQr: d.byQr === true, within: d.within ?? null };
   })
   .handler(async ({ data }): Promise<NumberRecords> => {
     const { blueDotsScope } = await import("./blue-dots-auth.server");
     const scoped = await blueDotsScope({ instance: data.instance });
     const { loadNumberRecords } = await import("./district-extras.server");
-    return loadNumberRecords(scoped.instance, data.metric, { from: data.from, to: data.to, source: data.source }, await areaOf(scoped), data.ids, data.byQr);
+    return loadNumberRecords(scoped.instance, data.metric, { from: data.from, to: data.to, source: data.source }, await areaOf(scoped), data.ids, data.byQr, data.within);
   });

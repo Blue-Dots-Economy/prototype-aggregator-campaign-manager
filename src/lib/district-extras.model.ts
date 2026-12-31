@@ -184,20 +184,17 @@ export function sumArms(list: (ArmCounts | undefined)[]): ArmCounts {
   return t;
 }
 
-export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], applies: ExtrasApply[], postings: ExtrasPosting[], providers: ExtrasProvider[], coordIds: string[], scope: Scope, now = Date.now(), by: "coord" | "qr" = "coord"): DistrictExtras {
-  // `by: "qr"` keys the arms by QR link (ids passed in `coordIds`) instead of by coordinator.
-  const keyOf = (orgId: string | null, sourceId?: string | null) => by === "qr" ? sourceId || NO_QR : armKey(orgId);
+export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], applies: ExtrasApply[], postings: ExtrasPosting[], providers: ExtrasProvider[], coordIds: string[], scope: Scope, now = Date.now()): DistrictExtras {
   // Coordinator arms also get the unattributed arm, so people with no coordinator still count in totals.
-  const arms: Record<string, ArmCounts> = Object.fromEntries([...coordIds, ...(by === "coord" ? [UNATTRIBUTED] : [])].map(id => [id, emptyArm()]));
-  // By QR, a source id that is not one of the district's links (deleted or out-of-area) counts under NO_QR, not nowhere.
-  const armAt = (key: string | undefined) => key === undefined ? undefined : arms[key] ?? (by === "qr" ? arms[NO_QR] : undefined);
+  const arms: Record<string, ArmCounts> = Object.fromEntries([...coordIds, UNATTRIBUTED].map(id => [id, emptyArm()]));
+  const armAt = (key: string | undefined): ArmCounts | undefined => key === undefined ? undefined : arms[key];
   const byUser = new Map<string, ExtrasProfile[]>();
   for (const p of profiles) { const l = byUser.get(p.created_by) ?? []; l.push(p); byUser.set(p.created_by, l); }
   const latest = new Map<string, number>();
   for (const a of applies) latest.set(a.source_item_owner, Math.max(latest.get(a.source_item_owner) ?? 0, Date.parse(a.created_at) || 0));
 
   for (const u of users) {
-    const arm = armAt(keyOf(u.onboarded_by_org_id, u.onboarded_source_id));
+    const arm = armAt(armKey(u.onboarded_by_org_id));
     if (!arm) continue;
     // Open today counts every person of the arm, whenever they joined (source and QR filters still apply).
     const all = byUser.get(u.id) ?? [];
@@ -225,10 +222,10 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
   }
 
   const provs = scope.qr ? providers.filter(p => p.onboarded_source_id === scope.qr) : providers;
-  const armOf = new Map(provs.map(p => [p.id, keyOf(p.onboarded_by_org_id, p.onboarded_source_id)]));
+  const armOf = new Map(provs.map(p => [p.id, armKey(p.onboarded_by_org_id)]));
   const joined = new Set<string>();
   for (const p of provs) {
-    const arm = armAt(keyOf(p.onboarded_by_org_id, p.onboarded_source_id));
+    const arm = armAt(armKey(p.onboarded_by_org_id));
     if (!arm || !v2DateInScope(p.created_at ?? null, scope)) continue;
     joined.add(p.id);
     arm.employers.joined++;
@@ -266,6 +263,31 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
     vacancies += openings;
   }
   return { arms, listings, vacancies };
+}
+
+/** Counts by coordinator, then by QR link, so the QR rows of any pick of coordinators add up to its Total.
+ *  No link, or a link not in `links`, counts under NO_QR. */
+export function qrArmsByCoord(users: ExtrasUser[], profiles: ExtrasProfile[], applies: ExtrasApply[], postings: ExtrasPosting[], providers: ExtrasProvider[], coordIds: string[], links: string[], scope: Scope, now = Date.now()): Record<string, Record<string, ArmCounts>> {
+  const coords = new Set([...coordIds, UNATTRIBUTED]), known = new Set(links);
+  const pairs = new Map<string, [string, string]>();
+  const paired = <T extends { onboarded_by_org_id: string | null; onboarded_source_id?: string | null }>(rows: T[]): T[] => rows.filter(r => coords.has(armKey(r.onboarded_by_org_id))).map(r => {
+    const pair: [string, string] = [armKey(r.onboarded_by_org_id), r.onboarded_source_id && known.has(r.onboarded_source_id) ? r.onboarded_source_id : NO_QR];
+    const key = pair.join("|");
+    pairs.set(key, pair);
+    return { ...r, onboarded_by_org_id: key };
+  });
+  const people = paired(users), msmes = paired(providers);
+  const { arms } = districtExtras(people, profiles, applies, postings, msmes, [...pairs.keys()], scope, now);
+  const out: Record<string, Record<string, ArmCounts>> = {};
+  for (const [key, [coord, qr]] of pairs) (out[coord] ??= {})[qr] = arms[key];
+  return out;
+}
+
+/** The QR rows of some coordinators (null = all of them), from `qrArmsByCoord`. */
+export function qrTotals(byCoord: Record<string, Record<string, ArmCounts>>, ids: string[] | null): Record<string, ArmCounts> {
+  const found = new Map<string, ArmCounts[]>();
+  for (const qrs of ids ? ids.map(id => byCoord[id] ?? {}) : Object.values(byCoord)) for (const [qr, c] of Object.entries(qrs)) found.set(qr, [...(found.get(qr) ?? []), c]);
+  return Object.fromEntries([...found].map(([qr, list]) => [qr, sumArms(list)]));
 }
 
 /** A post names a job role; "NA" and "Any" are not one. */

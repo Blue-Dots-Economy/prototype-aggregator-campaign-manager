@@ -30,6 +30,7 @@ export const DEFINE = {
   period: "Shows people and MSMEs who joined, and jobs posted, between these dates. The 'today' numbers ignore it.",
   source: "Show only job seekers who joined this way: bot call, QR scan, bulk upload or signing up themselves. It never changes the numbers about jobs.",
   area: "Each coordinator is placed in a district using their QR codes. You see Ghaziabad and the six other programme districts. Hapur and Baghpat count as Ghaziabad; all other districts are grouped as Other districts.",
+  noQr: "Everyone else, including anyone whose QR code is no longer listed, is under 'Not from a QR code', so the counts add up to the Total.",
   openPostsToday: "People needed on every job open on Blue Dots right now, whatever the period and whenever it was posted.",
   openProfilesToday: "Job seekers in this area with a profile employers can see right now, whenever they joined.",
   noLiveJob: "MSMEs that joined in this period but have no open job now.",
