@@ -11,6 +11,7 @@ import {
   Briefcase,
   Headphones,
   Users,
+  UserCog,
   ChevronDown,
   ChevronRight,
   Radar,
@@ -47,6 +48,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
       },
       { to: "/launch", label: "Launch A Campaign", icon: Rocket },
       { to: "/ecosystem-view", label: "Ecosystem View", icon: Briefcase, sub: "Coming soon" },
+      { to: "/users", label: "Users", icon: UserCog },
     ],
   },
 ];
@@ -157,6 +159,8 @@ export function LegacySidebar() {
       : g.items
     )
       .flatMap((item) => {
+        // Admins manage users in Settings.
+        if (item.to === "/users") return role === "samadhan" ? [item] : [];
         if (item.to !== "/launch") return [item];
         if (role === "admin") return [item];
         return [];

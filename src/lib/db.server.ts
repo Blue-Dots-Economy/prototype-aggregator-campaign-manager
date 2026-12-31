@@ -3,7 +3,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { getRequest } from "@tanstack/react-start/server";
 
-const SWITCH_EMAILS = new Set(["vineela@bluedots.com"]);
+export const SWITCH_EMAILS = new Set(["vineela@bluedots.com"]);
 const OPTS = { auth: { persistSession: false, autoRefreshToken: false } } as const;
 
 // Global cutover flag. When ROZGAR_CUTOVER is truthy AND the new project's env is present,

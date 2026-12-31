@@ -110,3 +110,14 @@ export async function requireLaunch(): Promise<string> {
   if (error || !actor || actor.active !== true || !["admin", "jfc"].includes(actor.role)) throw new Error("Unauthorized");
   return email;
 }
+
+/** Samadhan logins manage Samadhan logins. A login without a password opens for anyone who knows its email, so it cannot. */
+export async function requireSamadhanManager(): Promise<{ email: string; district: string | null }> {
+  let email: string;
+  try { email = await verifySessionEmail(); } catch { throw new Error("Unauthorized"); }
+  const { sbForAuth } = await import("./db.server");
+  const { data: actor, error } = await sbForAuth().from("app_users").select("role,active,district,password_hash").eq("email", email).maybeSingle();
+  if (error || !actor || actor.active !== true || actor.role !== "samadhan") throw new Error("Unauthorized");
+  if (!actor.password_hash) throw new Error("Your login has no password yet, so it cannot manage users. Ask a Blue Dots admin to set one, then sign in again.");
+  return { email, district: actor.district };
+}

@@ -22,6 +22,7 @@ import { Route as ResultsRouteImport } from './routes/results'
 import { Route as ReviewRouteImport } from './routes/review'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as UserLevelAnalysisRouteImport } from './routes/user-level-analysis'
+import { Route as UsersRouteImport } from './routes/users'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as CampaignsCampaignRouteImport } from './routes/campaigns_.$campaign'
 import { Route as ResultsBotDoctorRouteImport } from './routes/results_.bot-doctor'
@@ -100,6 +101,11 @@ const SettingsRoute = SettingsRouteImport.update({
 const UserLevelAnalysisRoute = UserLevelAnalysisRouteImport.update({
   id: '/user-level-analysis',
   path: '/user-level-analysis',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UsersRoute = UsersRouteImport.update({
+  id: '/users',
+  path: '/users',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
@@ -191,6 +197,7 @@ export interface FileRoutesByFullPath {
   '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/user-level-analysis': typeof UserLevelAnalysisRoute
+  '/users': typeof UsersRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/campaigns/$campaign': typeof CampaignsCampaignRoute
   '/results/bot-doctor': typeof ResultsBotDoctorRoute
@@ -220,6 +227,7 @@ export interface FileRoutesByTo {
   '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/user-level-analysis': typeof UserLevelAnalysisRoute
+  '/users': typeof UsersRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/campaigns/$campaign': typeof CampaignsCampaignRoute
   '/results/bot-doctor': typeof ResultsBotDoctorRoute
@@ -250,6 +258,7 @@ export interface FileRoutesById {
   '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/user-level-analysis': typeof UserLevelAnalysisRoute
+  '/users': typeof UsersRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/campaigns_/$campaign': typeof CampaignsCampaignRoute
   '/results_/bot-doctor': typeof ResultsBotDoctorRoute
@@ -281,6 +290,7 @@ export interface FileRouteTypes {
     | '/review'
     | '/settings'
     | '/user-level-analysis'
+    | '/users'
     | '/auth/callback'
     | '/campaigns/$campaign'
     | '/results/bot-doctor'
@@ -310,6 +320,7 @@ export interface FileRouteTypes {
     | '/review'
     | '/settings'
     | '/user-level-analysis'
+    | '/users'
     | '/auth/callback'
     | '/campaigns/$campaign'
     | '/results/bot-doctor'
@@ -339,6 +350,7 @@ export interface FileRouteTypes {
     | '/review'
     | '/settings'
     | '/user-level-analysis'
+    | '/users'
     | '/auth/callback'
     | '/campaigns_/$campaign'
     | '/results_/bot-doctor'
@@ -369,6 +381,7 @@ export interface RootRouteChildren {
   ReviewRoute: typeof ReviewRoute
   SettingsRoute: typeof SettingsRoute
   UserLevelAnalysisRoute: typeof UserLevelAnalysisRoute
+  UsersRoute: typeof UsersRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   CampaignsCampaignRoute: typeof CampaignsCampaignRoute
   ResultsBotDoctorRoute: typeof ResultsBotDoctorRoute
@@ -476,6 +489,13 @@ declare module '@tanstack/react-router' {
       path: '/user-level-analysis'
       fullPath: '/user-level-analysis'
       preLoaderRoute: typeof UserLevelAnalysisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/users': {
+      id: '/users'
+      path: '/users'
+      fullPath: '/users'
+      preLoaderRoute: typeof UsersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/callback': {
@@ -593,6 +613,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReviewRoute: ReviewRoute,
   SettingsRoute: SettingsRoute,
   UserLevelAnalysisRoute: UserLevelAnalysisRoute,
+  UsersRoute: UsersRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   CampaignsCampaignRoute: CampaignsCampaignRoute,
   ResultsBotDoctorRoute: ResultsBotDoctorRoute,

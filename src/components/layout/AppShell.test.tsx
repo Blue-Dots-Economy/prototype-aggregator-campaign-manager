@@ -41,6 +41,9 @@ describe("shell", () => {
     expect(html).not.toContain("Campaign Overview");
     for (const l of ['href="/campaigns"', 'href="/review"']) expect(html, l).not.toContain(l);
     expect(html).toContain('href="/user-level-analysis"');
+    // Samadhan manages its own logins; nobody else gets the link.
+    expect(html).toContain('href="/users"');
+    for (const r of ["admin", "hhh", "jfc", "user"]) expect(render(r, "x@example.org", "/user-level-analysis"), r).not.toContain('href="/users"');
     // One page that is not split by program, so no KKB / DKB buttons.
     expect(html).not.toContain("Select program");
     expect(render("hhh", "hhh@example.org", "/user-level-analysis")).toContain("Select program");
