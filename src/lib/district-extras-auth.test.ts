@@ -55,9 +55,9 @@ describe("fetchNumberRecords scope", () => {
     const rec = (data: object) => (fetchNumberRecords as unknown as (a: { data: object }) => Promise<unknown>)({ data });
     mocks.scope.mockResolvedValue({ instance: "UP", coordinatorId: "arm-9", aggregatorId: null });
     await rec({ instance: "UP", metric: "seekers", ids: ["arm-1"] });
-    expect(mocks.records).toHaveBeenCalledWith("UP", "seekers", expect.anything(), ["arm-9"], ["arm-1"], false, null);
+    expect(mocks.records).toHaveBeenCalledWith("UP", "seekers", expect.anything(), ["arm-9"], ["arm-1"], false, null, null);
     await rec({ instance: "UP", metric: "seekers", ids: ["q1"], byQr: true, within: ["arm-1"] });
-    expect(mocks.records).toHaveBeenLastCalledWith("UP", "seekers", expect.anything(), ["arm-9"], ["q1"], true, ["arm-1"]);
+    expect(mocks.records).toHaveBeenLastCalledWith("UP", "seekers", expect.anything(), ["arm-9"], ["q1"], true, ["arm-1"], null);
     await expect(rec({ instance: "UP", metric: "seekers", within: [""] })).rejects.toThrow("Invalid rows");
     await expect(rec({ instance: "UP", metric: "phones" })).rejects.toThrow("Invalid number");
   });

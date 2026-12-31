@@ -15,7 +15,14 @@ export const PROGRAMME = ["Gautam Buddh Nagar", "Ghaziabad", "Gorakhpur", "Jhans
 export const SAMADHAN = ["Gautam Buddh Nagar", "Gorakhpur", "Jhansi", "Kanpur", "Lucknow", "Varanasi"];
 export const ZONES = ["Ghaziabad City", "Loni & Tronica City", "Masuri & Dasna", "Modinagar", "Muradnagar", "Sahibabad & Mohan Nagar", "Vijaynagar"];
 /** Small districts that count in a programme district (their anchor). */
-export const ANCHORS: Record<string, string> = { Hapur: GZB, Baghpat: GZB };
+export const ANCHORS: Record<string, string> = {
+  Hapur: GZB, Baghpat: GZB, Bulandshahr: "Gautam Buddh Nagar",
+  Barabanki: "Lucknow", Sitapur: "Lucknow", "Rae Bareli": "Lucknow", Hardoi: "Lucknow",
+  Unnao: "Kanpur", "Kanpur Dehat": "Kanpur", Fatehpur: "Kanpur",
+  Chandauli: "Varanasi", Jaunpur: "Varanasi", Ghazipur: "Varanasi", Mirzapur: "Varanasi", Bhadohi: "Varanasi",
+  Deoria: "Gorakhpur", Kushinagar: "Gorakhpur", Maharajganj: "Gorakhpur", "Sant Kabir Nagar": "Gorakhpur", Basti: "Gorakhpur",
+  Lalitpur: "Jhansi", Jalaun: "Jhansi",
+};
 export const CATCH_LABEL: Record<Channel, string> = { web: "Website sign-up (default aggregator)", voice: "Direct bot call, no QR", bulk: "Bulk upload" };
 /** Catch-all rows always come last, in this fixed order (spec section 4). */
 export const CATCH_ORDER = [CATCH_LABEL.web, CATCH_LABEL.voice, CATCH_LABEL.bulk, NEARBY, ZONE_UNKNOWN, OTHER, UNKNOWN];
@@ -48,6 +55,7 @@ const POINTS: Pt[] = [
   ["Chandauli", 25.27, 83.27], ["Mirzapur", 25.15, 82.57], ["Jaunpur", 25.75, 82.68], ["Bhadohi", 25.4, 82.57], ["Ghazipur", 25.58, 83.58],
   ["Deoria", 26.5, 83.78], ["Kushinagar", 26.74, 83.89], ["Maharajganj", 27.13, 83.56], ["Sant Kabir Nagar", 26.77, 83.03], ["Basti", 26.8, 82.73],
   ["Datia", 25.67, 78.46], ["Lalitpur", 24.69, 78.41], ["Jalaun", 25.99, 79.45],
+  ["Hardoi", 27.4, 80.13], ["Fatehpur", 25.93, 80.81],
 ];
 const km = (a: number, b: number, c: number, d: number) => {
   const r = Math.PI / 180, x = (d - b) * r * Math.cos(((a + c) / 2) * r), y = (c - a) * r;
@@ -72,6 +80,12 @@ const TEXT_PLACES: [RegExp, string][] = [
   [/varanasi|banaras|benares|kashi|वाराणसी|बनारस/i, "Varanasi"], [/gorakhpur|गोरखपुर/i, "Gorakhpur"], [/jhansi|झांसी|झाँसी/i, "Jhansi"],
   [/hapur|हापुड़/i, "Hapur"], [/baghpat|बागपत/i, "Baghpat"], [/delhi|दिल्ली/i, "Delhi"], [/meerut|मेरठ/i, "Meerut"],
 ];
+/** The People & Jobs area a job post is in, from its own map point: a programme district, "other", or "unknown" (no point). */
+export function jobArea(j: { lat?: number | null; lng?: number | null; is_default_geo?: boolean | null }): string {
+  const p = placeFromPoint(j.lat, j.lng, j.is_default_geo);
+  if (!p) return "unknown";
+  return p.district === "Gautam Buddh Nagar" ? "Noida" : PROGRAMME.includes(p.district) ? p.district : "other";
+}
 /** Fallback place from a QR code's district text (the dot's own sign-up place, never the aggregator's district). */
 export function placeFromText(text: string | null | undefined): Place | null {
   if (!text?.trim()) return null;

@@ -3,10 +3,11 @@ import { rpcRollupRows } from "./rollup.server";
 import { rollupFromCounts, resolveAggregator, type ArmCounts } from "./rollup.model";
 import { readAll, readAllParts } from "./read-all.server";
 import { JOB } from "./market-map.model";
-import { recordsFor, topJobsBlock, SUMS_OPENINGS, type Metric, type Rec, type RoleRow, type TopGap, type ZoneRow } from "./bluedots-records.model";
+import { jobArea } from "./district-dashboard.model";
+import { recordsFor, topJobsBlock, JOB_METRICS, SUMS_OPENINGS, type Metric, type Rec, type RoleRow, type TopGap, type ZoneRow } from "./bluedots-records.model";
 import { loadCoordinatorQrs } from "./scoped-seekers.server";
 import { v2DateInScope } from "./bluedots-v2.model";
-import { coordinatorDistricts, coverageOf, districtExtras, qrArmsByCoord, routeOf, sumArms, isJfcAreaPlace, upDistrictOf, withoutTestAccounts, UNATTRIBUTED, qrStats, type Coverage, type DistrictExtras, type DistrictQr, type QrStats, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
+import { coordinatorDistricts, coverageOf, districtExtras, qrArmsByCoord, postsByArea, routeOf, sumArms, isJfcAreaPlace, upDistrictOf, withoutTestAccounts, UNATTRIBUTED, qrStats, type AreaPosts, type Coverage, type DistrictExtras, type DistrictQr, type QrStats, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
 
 // shortcut: QR names are cached per district for 10 minutes, so a QR created meanwhile shows its raw title until then.
 const QR_TTL = 10 * 60_000;
@@ -127,7 +128,8 @@ export type LoadedExtras = Pick<DistrictExtras, "arms"> & { /** The same counts 
   /** Top roles: posts and profiles of the period. */ topJobs: RoleRow[]; /** What Top jobs leaves out. */ topGap: TopGap;
   /** Ghaziabad by zone (UP only), for the period. */ zones: ZoneRow[] | null;
   /** Top roles per Ghaziabad zone (UP only), for the zone chips in Top jobs. */ zoneTop: Record<string, RoleRow[]> | null;
-  /** Full-district logins only: what no number could place (null for area-limited logins). */ coverage: Coverage | null };
+  /** Full-district logins only: what no number could place (null for area-limited logins). */ coverage: Coverage | null;
+  /** Job counts by the post's own area, coordinator and QR row (`postsByArea`), for the Jobs side of a picked district. */ areaPosts: AreaPosts };
 const statsCache = new WeakMap<object, Map<string, Record<string, QrStats>>>();
 /** The raw rows of one login's area: the single input of every number on the page. */
 async function scopedRows(instance: string, area: string[] | null | undefined, fresh = false) {
@@ -147,10 +149,20 @@ async function scopedRows(instance: string, area: string[] | null | undefined, f
   return { raw, users, providers, postings: raw.postings, areaPostings: raw.postings.filter(j => mine.has(j.created_by)), coordIds, inArea, coverage };
 }
 /** Top jobs for a narrower area than the login's (a picked district, organisation or coordinator); `area` is already narrowed. */
-export async function loadTopJobs(instance: string, scope: { from?: string | null; to?: string | null; source?: string | null }, area: string[] | null | undefined, fresh = false) {
+/** Top jobs for a narrower area than the login's (a picked district, organisation or coordinator); `area` is already narrowed.
+ *  `jobs`: in a picked district the vacancies are the jobs placed there (`jobArea`) from the login's whole area, kept to
+ *  `jobs.ids` (coordinator arms) when an organisation or coordinator is picked; job seekers stay those of `area`. */
+export async function loadTopJobs(instance: string, scope: { from?: string | null; to?: string | null; source?: string | null }, area: string[] | null | undefined, fresh = false, jobs: { place: string; ids: string[] | null; area: string[] | null | undefined } | null = null) {
   const rows = await scopedRows(instance, area, fresh);
   if (rows.raw.arms.error) throw new Error("Couldn't load district hierarchy");
-  return topJobsBlock(rows.users, rows.raw.profiles, rows.areaPostings, scope, instance === "UP");
+  return topJobsBlock(rows.users, rows.raw.profiles, jobs ? await placedPostings(instance, jobs.place, jobs.area, jobs.ids) : rows.areaPostings, scope, instance === "UP");
+}
+/** Posts of the login's area placed in `place` by their own point, optionally only those of MSMEs brought in by `ids`. */
+async function placedPostings(instance: string, place: string, area: string[] | null | undefined, ids: string[] | null) {
+  const rows = await scopedRows(instance, area);
+  const want = ids ? new Set(ids) : null;
+  const armOfMsme = new Map(rows.providers.map(p => [p.id, p.onboarded_by_org_id || UNATTRIBUTED]));
+  return rows.areaPostings.filter(j => jobArea(j) === place && (!want || want.has(armOfMsme.get(j.created_by) ?? "")));
 }
 export async function loadDistrictExtras(instance: string, scope: { from?: string | null; to?: string | null; source?: string | null; qr?: string | null }, area?: string[] | null, fresh = false, before: { from: string; to: string } | null = null): Promise<LoadedExtras> {
   const rows = await scopedRows(instance, area, fresh);
@@ -179,7 +191,8 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
   const areaKey = area ? [...area].sort().join() : "all";
   const stats = memo.get(areaKey) ?? qrStats(users, profiles, applies, postings, providers, coordIds, qrs.map(q => q.id));
   memo.set(areaKey, stats);
-  return { arms, prev, qrs, qrArms, qrStats: stats, coordDistricts, readAt, ...top, coverage: rows.coverage };
+  const areaPosts = instance === "UP" ? postsByArea(postings, providers, coordIds, qrs.map(q => q.id), scope, jobArea) : {};
+  return { arms, prev, qrs, qrArms, qrStats: stats, coordDistricts, readAt, ...top, coverage: rows.coverage, areaPosts };
 }
 
 /** `total` and `split` add up Vacancies for vacancy numbers (SUMS_OPENINGS); `count` is always the number of rows. */
@@ -188,7 +201,7 @@ const RECORDS_CAP = 5000;
 /** The records behind one number, limited to `ids` (coordinator arms, or QR links when `byQr`), split by coordinator or QR.
  *  One coordinator has nothing to split by, so its records split by QR code and how they joined.
  *  `within` keeps only these coordinators' records: a QR row inside a picked coordinator or district. */
-export async function loadNumberRecords(instance: string, metric: Metric, scope: { from?: string | null; to?: string | null; source?: string | null }, area: string[] | null | undefined, ids: string[] | null, byQr: boolean, within: string[] | null = null): Promise<NumberRecords> {
+export async function loadNumberRecords(instance: string, metric: Metric, scope: { from?: string | null; to?: string | null; source?: string | null }, area: string[] | null | undefined, ids: string[] | null, byQr: boolean, within: string[] | null = null, place: string | null = null): Promise<NumberRecords> {
   const rows = await scopedRows(instance, area);
   const known = new Set(rows.coordIds);
   const want = ids ? new Set(ids) : null;
@@ -198,7 +211,7 @@ export async function loadNumberRecords(instance: string, metric: Metric, scope:
   // The same rule as the QR rows: a link of this area, else how they joined.
   const links = new Set(rows.raw.links.filter(l => rows.inArea(l.coordinator_org_id)).map(l => l.link_id));
   const routeKey = (r: Rec) => routeOf({ onboarded_source_id: r.qr, onboarded_via: r.via }, links), keyOf = byQr ? routeKey : (r: Rec) => r.arm;
-  const all = recordsFor(metric, { users: rows.users, profiles: rows.raw.profiles, applies: rows.raw.applies, postings: rows.areaPostings, providers: rows.providers }, scope, armOf)
+  const all = recordsFor(metric, { users: rows.users, profiles: rows.raw.profiles, applies: rows.raw.applies, postings: place && JOB_METRICS.has(metric) ? rows.areaPostings.filter(j => jobArea(j) === place) : rows.areaPostings, providers: rows.providers }, scope, armOf)
     .filter(r => (!want || want.has(keyOf(r))) && (!inside || inside.has(r.arm)));
   const weight = (r: Rec) => SUMS_OPENINGS.has(metric) ? Number(r.cells.Vacancies) || 0 : 1;
   const byRoute = byQr || new Set(all.map(r => r.arm)).size === 1, splitKey = byRoute ? routeKey : keyOf;

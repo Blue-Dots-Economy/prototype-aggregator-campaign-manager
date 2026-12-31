@@ -1,5 +1,6 @@
 // My Blue Dots, second layer: the records behind each number, Top jobs and Ghaziabad zones.
 // Pure functions over the rows the extras read already holds; no names or mobiles of job seekers ever leave here.
+import { hasFullLocation } from "./job-location";
 import { placeFromPoint, roleGroup, splitOpenings, splitRoles, GZB, ZONES, ZONE_UNKNOWN, NEARBY } from "./district-dashboard.model";
 import { hasJobRole, profileChecks, v2DateInScope } from "./bluedots-v2.model";
 import { sourceOf, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
@@ -54,6 +55,8 @@ export const METRICS: Metric[] = ["seekers", "live", "drafts", "applied", "noUsa
 export const KIND: Record<Metric, "seeker" | "msme" | "post" | "profile"> = { seekers: "seeker", live: "seeker", drafts: "seeker", applied: "seeker", noUsable: "seeker", msmes: "msme", withLive: "msme", noLiveJob: "msme", posts: "post", vacancies: "post", openPosts: "post", openProfiles: "profile" };
 /** Numbers that add up the Vacancies of their rows instead of counting rows. */
 export const SUMS_OPENINGS = new Set<Metric>(["vacancies", "openPosts"]);
+/** Numbers about job posts: in a picked district these are the jobs placed there (`jobArea`). MSME numbers stay by coordinator. */
+export const JOB_METRICS = new Set<Metric>(["posts", "vacancies", "openPosts"]);
 /** One record: `arm` is the coordinator (or unattributed) it counts under, `qr` its QR link, `via` how they joined; `day` the IST date for sorting. */
 export type Rec = { id: string; arm: string; qr: string | null; via: string | null; day: string; cells: Record<string, string | number> };
 const ist = (iso: string | null | undefined) => { const t = Date.parse(iso ?? ""); return Number.isFinite(t) ? new Date(t + 5.5 * 3_600_000).toISOString().slice(0, 10) : ""; };
@@ -116,7 +119,7 @@ export function recordsFor(metric: Metric, d: { users: ExtrasUser[]; profiles: P
         const arm = p ? armOf(p.onboarded_by_org_id) : null;
         if (arm === null || !p) continue;
         const pay = j.salary_min != null || j.salary_max != null ? [j.salary_min, j.salary_max].filter(v => v != null).map(v => Number(v).toLocaleString("en-IN")).join("–") : "";
-        const missing = [!hasJobRole(j.role) && "job role", j.is_default_geo !== false && "location", !(Number(j.positions ?? 0) > 0) && "how many needed", !pay && "pay", !j.employer?.trim() && "company name"].filter(Boolean).join(", ");
+        const missing = [!hasJobRole(j.role) && "job role", !hasFullLocation(j) && "full location", !(Number(j.positions ?? 0) > 0) && "how many needed", !pay && "pay", !j.employer?.trim() && "company name"].filter(Boolean).join(", ");
         out.push({ id: j.item_id, arm, qr: p.onboarded_source_id ?? null, via: p.onboarded_via ?? null, day: ist(j.created_at), cells: { MSME: j.employer?.trim() || "Name not given", "Job role": j.role?.trim() || "—", Vacancies: Math.max(0, Number(j.positions ?? 0)), Pay: pay || "—", Posted: ist(j.created_at) || "—", Missing: missing || "—", Listing: listingUrl(j.item_id) } });
       }
     }

@@ -109,7 +109,7 @@ describe("qrStats", () => {
     const users = [{ ...u("a"), created_at: "2026-10-01T00:00:00Z", onboarded_source_id: "q1" }, { ...u("b"), created_at: "bad", onboarded_source_id: "q1" }, { ...u("c"), onboarded_source_id: "deleted" }];
     // 9 Dec 00:00 IST is the first moment of the last 7 days on 15 Dec.
     const providers = [{ id: "p1", onboarded_by_org_id: "c1", created_at: "2026-12-08T18:30:00Z", onboarded_source_id: "q1" }, { id: "p2", onboarded_by_org_id: "c1", created_at: "2026-12-08T18:29:00Z", onboarded_source_id: "q1" }];
-    const postings = [{ created_by: "p1", created_at: null, lifecycle_status: "live", positions: 3, is_default_geo: false, salary_min: 10000 }, { created_by: "p1", created_at: null, lifecycle_status: "draft", positions: 0 }];
+    const postings = [{ created_by: "p1", created_at: null, lifecycle_status: "live", positions: 3, is_default_geo: false, lat: 28.75, lng: 77.29, salary_min: 10000 }, { created_by: "p1", created_at: null, lifecycle_status: "draft", positions: 0 }];
     const now = Date.parse("2026-12-15T06:00:00Z");
     const r = qrStats(users, [prof("a", "live")], [], postings, providers, ["c1"], ["q1", "q2"], now);
     expect(Object.keys(r)).toEqual(["q1"]);
@@ -155,16 +155,19 @@ describe("qrArmsByCoord", () => {
 });
 
 describe("posts.periodLocated", () => {
-  it("counts live posts of the period with a real location", () => {
+  it("counts live posts of the period with a full location: own point, not a city's centre", () => {
     const providers = [{ id: "p1", onboarded_by_org_id: "c1" }];
     const postings = [
+      { created_by: "p1", created_at: "2026-12-12T00:00:00Z", lifecycle_status: "live", positions: 1, is_default_geo: false, lat: 26.87, lng: 80.99 },
+      { created_by: "p1", created_at: "2026-12-12T00:00:00Z", lifecycle_status: "live", positions: 1, is_default_geo: true, lat: 26.87, lng: 80.99 },
+      // Just "Lucknow": the city's centre point.
+      { created_by: "p1", created_at: "2026-12-12T00:00:00Z", lifecycle_status: "live", positions: 1, is_default_geo: false, lat: 26.84669, lng: 80.94617 },
       { created_by: "p1", created_at: "2026-12-12T00:00:00Z", lifecycle_status: "live", positions: 1, is_default_geo: false },
-      { created_by: "p1", created_at: "2026-12-12T00:00:00Z", lifecycle_status: "live", positions: 1, is_default_geo: true },
-      { created_by: "p1", created_at: "2026-11-01T00:00:00Z", lifecycle_status: "live", positions: 1, is_default_geo: false },
+      { created_by: "p1", created_at: "2026-11-01T00:00:00Z", lifecycle_status: "live", positions: 1, is_default_geo: false, lat: 26.87, lng: 80.99 },
     ];
     const r = districtExtras([], [], [], postings, providers, ["c1"], { from: "2026-12-10T00:00:00Z", to: null }, NOW);
     expect(r.arms.c1.posts.periodLocated).toBe(1);
-    expect(r.arms.c1.posts.periodLive).toBe(2);
+    expect(r.arms.c1.posts.periodLive).toBe(4);
   });
 });
 

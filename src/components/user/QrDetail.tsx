@@ -122,7 +122,7 @@ export function QrNumbers({ stats }: { stats?: QrStats }) {
       { label: "Has age", n: f.age, help: "The profile gives an age." },
     ]} />}
     {p.periodLive > 0 && <FieldTable of={p.periodLive === 1 ? "live job post" : "live job posts"} base={p.periodLive} fields={[
-      { label: "Has location", n: p.periodLocated, help: "The post has a real location, not the default one." },
+      { label: "Has full location", n: p.periodLocated, help: "The post has its own map point, not just a city's centre or the default one." },
       { label: "Has job role", n: p.periodRole, help: "The post names a job role. \"Any\" and \"NA\" do not count." },
       { label: "Says how many needed", n: p.periodPositions, help: "The post says how many people it needs." },
       { label: "Has pay", n: p.periodPay, help: "The post gives a lowest or highest pay." },

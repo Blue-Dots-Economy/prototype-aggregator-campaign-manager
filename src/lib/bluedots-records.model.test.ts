@@ -8,7 +8,7 @@ const prof = (created_by: string, lifecycle_status: string, o: Partial<{ role: s
 });
 const post = (created_by: string, positions: number, o: Partial<{ employer: string | null; role: string | null; status: string; at: string }> = {}) => ({
   item_id: `j-${created_by}-${positions}-${o.role ?? ""}`, created_by, positions, created_at: o.at ?? "2026-12-12T00:00:00Z", lifecycle_status: o.status ?? "live",
-  employer: o.employer === undefined ? "Acme" : o.employer, role: o.role === undefined ? "Helper" : o.role, is_default_geo: false, salary_min: 10000, salary_max: null,
+  employer: o.employer === undefined ? "Acme" : o.employer, role: o.role === undefined ? "Helper" : o.role, is_default_geo: false, lat: 28.75, lng: 77.29, salary_min: 10000, salary_max: null,
 });
 
 describe("usableProfile", () => {

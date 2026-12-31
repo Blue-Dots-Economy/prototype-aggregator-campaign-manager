@@ -21,7 +21,7 @@ export const DEFINE = {
   periodLive: "Jobs posted in this period that are open now, by any MSME in this area (also ones that joined earlier). Unpublished and closed jobs are left out.",
   periodOpenings: "How many people those open jobs need in total. One job can need several people.",
   usable: "A live profile with a real location plus a job role, education or experience, so it can be matched to jobs.",
-  minSchema: "A job post that has all five: job role, company name, real location, number of people needed and pay.",
+  minSchema: "A job post that has all five: job role, company name, full location (more than just the city), number of people needed and pay.",
   period: "Shows people and MSMEs who joined, and jobs posted, between these dates. The 'today' numbers ignore it.",
   source: "Show only job seekers who joined this way: bot call, QR scan, bulk upload or signing up themselves. It never changes the numbers about jobs.",
   area: "Each coordinator is placed in a district using their QR codes. You see Ghaziabad and the six other programme districts. Hapur and Baghpat count as Ghaziabad; all other districts are grouped as Other districts.",

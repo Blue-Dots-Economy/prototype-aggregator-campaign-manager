@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useLiveRollup } from "./live-rollup";
 import { fetchDistrictExtras, fetchTopJobs, type Metric } from "@/lib/district-extras.functions";
-import { upDistrictOf, programmeDistrict, PROGRAMME_DISTRICTS, noQrRow, UNATTRIBUTED, sumArms, qrTotals, type ArmCounts, type Coverage } from "@/lib/district-extras.model";
+import { upDistrictOf, programmeDistrict, PROGRAMME_DISTRICTS, noQrRow, UNATTRIBUTED, emptyArm, sumArms, qrTotals, type ArmCounts, type Coverage } from "@/lib/district-extras.model";
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
 import { DEFINE, Headline, NumButton, SectionError, Tip, topGapText, TopJobsSection, zoneGapText, type OpenNumber } from "./BluedotsSections";
 import { NumberDrawer, type DrawerSpec } from "./BluedotsDrawer";
@@ -24,6 +24,8 @@ import { toast } from "sonner";
 import { instanceOf } from "@/lib/district-instance";
 import { fmtDay, fmtWindow } from "@/lib/district-dashboard.model";
 import { districtTree } from "./district-tree";
+import { areaTotal, placedArms, placedQrArms } from "./placed-jobs";
+import { JOB_METRICS } from "@/lib/bluedots-records.model";
 import { QrButton, QrStatsCtx } from "./QrDetail";
 
 /** One plain sentence on whether every record in the tables is counted somewhere on this page. */
@@ -36,7 +38,8 @@ function coverageText(c: Coverage) {
 
 const fmt = (n: number) => n.toLocaleString("en-IN");
 type Level = "district" | "org" | "coord" | "qr";
-type Agg = { id: string; name: string; ids: string[]; c?: ArmCounts; /** Why the row is there, for people with no QR code or no coordinator. */ why?: string };
+type Agg = { id: string; name: string; ids: string[]; c?: ArmCounts; /** Why the row is there, for people with no QR code or no coordinator. */ why?: string;
+  /** A district row: its job numbers are the jobs placed there (`jobArea`), whoever brought the MSME in. */ place?: string };
 type View = "seeker" | "provider";
 /** True once the counts read has failed: missing numbers then show "—" instead of loading forever. */
 const FailedCtx = createContext(false);
@@ -74,12 +77,12 @@ export function providerVals(c?: ArmCounts, more = false): Val[] {
     ] satisfies Val[] : []),
     { label: "Vacancies", n: p?.periodOpenings, help: DEFINE.periodOpenings, metric: "vacancies", key: true },
     ...(more ? [
-      share("Has location", `Share ${of} with a real location.`, p?.periodLocated, p?.periodLive, "of them have a real location (not the default one)", "live job posts created in the period"),
+      share("Has full location", `Share ${of} with a full location: their own map point, not just a city such as "Lucknow".`, p?.periodLocated, p?.periodLive, "of them have a full location (their own map point, not just a city's centre or the default one)", "live job posts created in the period"),
       share("Has job role", `Share ${of} with a job role.`, p?.periodRole, p?.periodLive, "of them name a job role", "live job posts created in the period"),
       share("Says how many needed", `Share ${of} saying how many people they need.`, p?.periodPositions, p?.periodLive, "of them say how many people they need", "live job posts created in the period"),
       share("Has pay", `Share ${of} with pay.`, p?.periodPay, p?.periodLive, "of them give pay", "live job posts created in the period"),
     ] satisfies Val[] : []),
-    share("Jobs with minimum schema", `Share ${of}: ${DEFINE.minSchema}`, p?.periodMin, p?.periodLive, "of them have all five: job role, company name, real location, number of people needed and pay", "live job posts created in the period"),
+    share("Jobs with minimum schema", `Share ${of}: ${DEFINE.minSchema}`, p?.periodMin, p?.periodLive, "of them have all five: job role, company name, full location, number of people needed and pay", "live job posts created in the period"),
   ];
 }
 export function seekerVals(c?: ArmCounts, more = false): Val[] {
@@ -326,12 +329,21 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
     const before = previousWindow(scope.from, scope.to, Date.now());
     return { ...await extrasFn({ data: { instance, ...scope, fresh, before: before && { from: before.from, to: before.to } } }), days: before?.days ?? null };
   }, placeholderData: (prev, prevQuery) => prevQuery?.queryKey[1] === instance ? prev : undefined, staleTime: 5 * 60_000, retry: 1 });
-  const extras = extrasQ.data;
-  const prev = useMemo(() => extras?.prev ? { arms: extras.prev } : undefined, [extras?.prev]);
+  const rawExtras = extrasQ.data;
+  const coordDistricts = useMemo(() => rawExtras?.coordDistricts ?? {}, [rawExtras?.coordDistricts]);
+  // A coordinator's own district: its QR codes, else the names.
+  const inDistrict = (c: { id: string; name: string }, orgName: string) => area === "all" || districtOfCoord(c, orgName, coordDistricts) === area;
+  // Parth: a picked district counts the jobs that are there (their own map point), whoever brought the MSME in.
+  // MSMEs and job seekers stay with their coordinator's district (`keep`); a coordinator from elsewhere brings only its jobs here.
+  const place = instance === "UP" && area !== "all" && scopeKind !== "coordinator" && rawExtras?.areaPosts ? area : null;
+  const placedArea = useMemo(() => place ? rawExtras?.areaPosts?.[place] ?? {} : null, [place, rawExtras?.areaPosts]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- inDistrict reads area and coordDistricts, both listed
+  const keep = useMemo(() => new Set(live.orgs.flatMap(o => o.coordinators.filter(c => inDistrict(c, o.name)).map(c => c.id))), [live.orgs, area, coordDistricts]);
+  const extras = useMemo(() => rawExtras && placedArea ? { ...rawExtras, arms: placedArms(rawExtras.arms, placedArea, keep), qrArms: placedQrArms(rawExtras.qrArms, placedArea, keep) } : rawExtras, [rawExtras, placedArea, keep]);
+  const prev = useMemo(() => rawExtras?.prev ? { arms: placedArea ? placedArms(rawExtras.prev, {}, keep) : rawExtras.prev } : undefined, [rawExtras?.prev, placedArea, keep]);
   const days = extras?.days ?? null;
   const windowed = !!scope.from || !!scope.to || !!scope.source;
-  const coordDistricts = useMemo(() => extras?.coordDistricts ?? {}, [extras?.coordDistricts]);
-  const inArea = (c: { id: string; name: string }, orgName: string) => area === "all" || districtOfCoord(c, orgName, coordDistricts) === area;
+  const inArea = (c: { id: string; name: string }, orgName: string) => inDistrict(c, orgName) || (!!placedArea && !!placedArea[c.id]);
   // Rows with nothing on either side are left out here, and each side hides its own empty rows below; organisation rows add up all their coordinators.
   const liveOrgs = useMemo(() => {
     const sum = (ids: string[]) => extras ? sumArms(ids.map(id => extras.arms[id])) : undefined;
@@ -343,7 +355,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
       return { id: o.id, name: o.name, ids, c: sum(ids), coords: mine.map(c => ({ id: c.id, name: c.name, ids: [c.id], c: sum([c.id]) })).filter(c => shows(c.c)) };
     }).filter(o => o.coords.length > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- inArea reads area and coordDistricts, both listed
-  }, [live.orgs, extras, windowed, area, coordDistricts]);
+  }, [live.orgs, extras, windowed, area, coordDistricts, placedArea]);
   // Remembered per district, so switching district never shows the previous one's organisations.
   const lastOrgs = useRef<{ instance: string; orgs: typeof liveOrgs }>({ instance, orgs: [] });
   useEffect(() => { if (liveOrgs.length) lastOrgs.current = { instance, orgs: liveOrgs }; }, [liveOrgs, instance]);
@@ -351,12 +363,13 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   // The coordinators under the drill-down pick; null = everyone in the area.
   // From every organisation in the area, not only the shown rows, so a drilled organisation with nothing in this view still totals its own coordinators.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- inArea reads area and coordDistricts, both listed
-  const scopeIds = useMemo(() => coord ? [coord.id] : org ? (() => { const o = live.orgs.find(x => x.id === org.id); return o ? o.coordinators.filter(c => inArea(c, o.name)).map(c => c.id) : []; })() : null, [coord, org, live.orgs, area, coordDistricts]);
+  const scopeIds = useMemo(() => coord ? [coord.id] : org ? (() => { const o = live.orgs.find(x => x.id === org.id); return o ? o.coordinators.filter(c => inArea(c, o.name)).map(c => c.id) : []; })() : null, [coord, org, live.orgs, area, coordDistricts, placedArea]);
   // Every coordinator in the area, shown or not, with its name: QR row labels and "Needs attention".
   // eslint-disable-next-line react-hooks/exhaustive-deps -- inArea reads area and coordDistricts, both listed
-  const areaCoords = useMemo(() => live.orgs.flatMap(o => o.coordinators.filter(c => inArea(c, o.name)).map(c => ({ id: c.id, name: scopeKind === "district" ? `${c.name} · ${o.name}` : c.name, short: c.name }))), [live.orgs, area, coordDistricts, scopeKind]);
+  const areaCoords = useMemo(() => live.orgs.flatMap(o => o.coordinators.filter(c => inArea(c, o.name)).map(c => ({ id: c.id, name: scopeKind === "district" ? `${c.name} · ${o.name}` : c.name, short: c.name }))), [live.orgs, area, coordDistricts, scopeKind, placedArea]);
   // The coordinators the page covers now: the drill-down pick, else the picked district's; null = everyone.
-  const pageIds = useMemo(() => scopeIds ?? (area === "all" ? null : areaCoords.map(c => c.id)), [scopeIds, area, areaCoords]);
+  // In a picked district its jobs include MSMEs with no coordinator on record.
+  const pageIds = useMemo(() => scopeIds ?? (area === "all" ? null : [...areaCoords.map(c => c.id), ...(placedArea ? [UNATTRIBUTED] : [])]), [scopeIds, area, areaCoords, placedArea]);
   // QR level: one row per QR link these coordinators' people and MSMEs used, plus one per other way of joining, so the rows add up to the Total.
   const qrRows = useMemo((): (Agg & { coordId?: string | null })[] => {
     if (!extras) return [];
@@ -366,7 +379,8 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
     return rows.map(r => ({ ...r, ids: [r.id], c: counts[r.id] })).filter(r => hasCounts(r.c, "provider", windowed) || hasCounts(r.c, "seeker", windowed));
   }, [extras, live.orgs, pageIds, windowed]);
   // People and MSMEs with no coordinator organisation: in the "all" total, so they get their own row there.
-  const unlinked = extras && area === "all" ? { id: UNATTRIBUTED, name: "No coordinator on record", why: "Their sign-up names no coordinator. Click a number to see how they joined.", ids: [UNATTRIBUTED], c: extras.arms[UNATTRIBUTED] } : null;
+  // In a picked district it holds only their jobs placed there; by district its jobs are already in the district rows.
+  const unlinked = extras && (area === "all" || placedArea) ? { id: UNATTRIBUTED, name: "No coordinator on record", why: placedArea ? "Jobs placed here by MSMEs whose sign-up names no coordinator." : "Their sign-up names no coordinator. Click a number to see how they joined.", ids: [UNATTRIBUTED], c: level === "district" && extras.arms[UNATTRIBUTED] ? { ...extras.arms[UNATTRIBUTED], posts: emptyArm().posts } : extras.arms[UNATTRIBUTED] } : null;
   // Totals add up every arm in the chosen area, shown or not. The server already limits arms to the login's scope.
   // A picked district needs every coordinator name; until then its totals are unknown, not 0.
   // Every page of names is in: a later page that failed leaves some coordinators out.
@@ -377,16 +391,17 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const badPick = allNames && !!extras && ((!!org && !live.orgs.some(o => o.id === org.id && o.coordinators.some(c => inArea(c, o.name)))) || (!!coord && !areaCoords.some(c => c.id === coord.id)));
   useEffect(() => { if (badPick) { setOrg(null); setCoord(null); } }, [badPick]);
   const namesFailed = !namesReady && !live.loading;
-  const sumArea = (src?: { arms: Record<string, ArmCounts> }) => src && namesReady ? (area === "all" ? sumArms(Object.values(src.arms)) : sumArms(areaCoords.map(c => src.arms[c.id]))) : undefined;
+  const sumArea = (src?: { arms: Record<string, ArmCounts> }) => src && namesReady ? (area === "all" ? sumArms(Object.values(src.arms)) : sumArms([...areaCoords.map(c => src.arms[c.id]), ...(placedArea ? [src.arms[UNATTRIBUTED]] : [])])) : undefined;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- sumArea reads area and areaCoords, both listed
-  const total = useMemo(() => sumArea(extras), [extras, area, areaCoords, namesReady]);
+  const total = useMemo(() => sumArea(extras), [extras, area, areaCoords, namesReady, placedArea]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- sumArea reads area and areaCoords, both listed
-  const prevTotal = useMemo(() => sumArea(prev), [prev, area, areaCoords, namesReady]);
+  const prevTotal = useMemo(() => sumArea(prev), [prev, area, areaCoords, namesReady, placedArea]);
   // District choices: the programme districts that have a coordinator here, then Other districts when some are elsewhere.
   const areaOptions = useMemo((): [Area, string][] => {
-    const found = new Set(live.orgs.flatMap(o => o.coordinators.map(c => districtOfCoord(c, o.name, coordDistricts))));
+    // Districts with a coordinator, and on UP districts where jobs are placed (Kanpur can have jobs and no coordinator).
+    const found = new Set([...live.orgs.flatMap(o => o.coordinators.map(c => districtOfCoord(c, o.name, coordDistricts))), ...Object.keys(rawExtras?.areaPosts ?? {}).filter(k => k !== "unknown")]);
     return [["all", jfcUp ? "Ghaziabad + Noida" : scopeKind === "district" ? "All UP" : "All districts"], ...PROGRAMME_DISTRICTS.filter(d => found.has(d)).map((d): [Area, string] => [d, d]), ...(found.has(OTHER_UP) ? [[OTHER_UP, "Other districts"] as [Area, string]] : [])];
-  }, [live.orgs, coordDistricts, jfcUp, scopeKind]);
+  }, [live.orgs, coordDistricts, jfcUp, scopeKind, rawExtras?.areaPosts]);
   const periodLabel = filters.time === "custom" ? customLabel(custom.from, custom.to) : PERIODS.find(([k]) => k === filters.time)?.[1] ?? "";
   const areaLabel = instance === "UP" ? areaOptions.find(([k]) => k === area)?.[1] ?? area : district;
   const baseLabel = scopeKind === "district" ? areaLabel : [scopeName, area !== "all" ? areaLabel : null].filter(Boolean).join(" · ");
@@ -400,12 +415,19 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   // The drawer: the whole page (the District filter's coordinators when one is picked), or one table row.
   // Top jobs follows the same District and drill-down picks as the cards: the whole page uses the counts' own list, a pick reads its coordinators.
   const topFn = useServerFn(fetchTopJobs);
-  const topIds = pageIds ? [...pageIds].sort() : null;
-  const topQ = useQuery({ queryKey: ["top-jobs", instance, scope.from ?? "", scope.to ?? "", scope.source ?? "", topIds?.join(",") ?? ""], queryFn: () => topFn({ data: { instance, ...scope, ids: topIds! } }), enabled: !!topIds && namesReady && !!extras, staleTime: 5 * 60_000, retry: 1 });
+  // Job seekers of the district's own coordinators; in a picked district the vacancies are the jobs placed there.
+  const topIds = pageIds ? pageIds.filter(id => !placedArea || keep.has(id)).sort() : null;
+  const postIds = place && scopeIds ? [...scopeIds].sort() : null;
+  const topQ = useQuery({ queryKey: ["top-jobs", instance, scope.from ?? "", scope.to ?? "", scope.source ?? "", topIds?.join(",") ?? "", place ?? "", postIds?.join(",") ?? ""], queryFn: () => topFn({ data: { instance, ...scope, ids: topIds!, place, postIds } }), enabled: !!topIds && namesReady && !!extras, staleTime: 5 * 60_000, retry: 1 });
   // It waits for the counts: they hold each coordinator's district, and the server then answers from the read it just did.
   // Counts kept over from the previous filters are not this period's top jobs.
   const top = topIds ? topQ.data : extrasQ.isPlaceholderData ? undefined : extras;
-  const openFor = (rowLabel: string, ids: string[] | null, byQr = false): OpenNumber => (metric, mTitle, expected) => setDrawer({ metric, title: mTitle, rowLabel, ids, byQr, within: byQr ? pageIds : null, expected });
+  // Job numbers of a district row or a picked district list the jobs placed there; MSME numbers stay by coordinator.
+  const openFor = (rowLabel: string, ids: string[] | null, byQr = false, rowPlace: string | null = place): OpenNumber => (metric, mTitle, expected) => {
+    const job = JOB_METRICS.has(metric), byPlace = job ? rowPlace : null;
+    const rowIds = job ? (byPlace && byPlace !== place ? null : ids) : ids && placedArea ? ids.filter(id => keep.has(id)) : ids;
+    setDrawer({ metric, title: mTitle, rowLabel, ids: rowIds, byQr, within: byQr ? pageIds : null, expected, place: byPlace });
+  };
   // Inside one coordinator the records split by QR code; anywhere else by coordinator.
   const openPage = coord || scopeKind === "coordinator" ? openFor("Total", null, true) : openFor("Total", pageIds);
   const drawerNames = useMemo(() => new Map<string, string>([...areaCoords.map(c => [c.id, c.name] as [string, string]), ...(extras?.qrs ?? []).map(q => [q.id, q.title] as [string, string])]), [areaCoords, extras?.qrs]);
@@ -413,7 +435,17 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const needle = find.trim().toLowerCase();
   const hit = (name: string) => name.toLowerCase().includes(needle);
   const sumOf = (ids: string[]) => extras ? sumArms(ids.map(id => extras.arms[id])) : undefined;
-  const byDistrict = level === "district" ? districtTree(orgs, (c, orgName) => districtOfCoord(c, orgName, coordDistricts), [...PROGRAMME_DISTRICTS.map((d): [string, string] => [d, d]), [OTHER_UP, "Other districts"]], needle).map(d => ({ ...d, c: sumOf(d.ids) })) : [];
+  // By district, job numbers follow each job's own place: a district with jobs but no coordinator gets a row, and jobs with no map point
+  // are "Location not known". MSMEs and job seekers stay with their coordinator's district.
+  const byDistrict = level === "district" ? (() => {
+    const ap = rawExtras?.areaPosts ?? {}, order: [string, string][] = [...PROGRAMME_DISTRICTS.map((d): [string, string] => [d, d]), [OTHER_UP, "Other districts"]];
+    const tree = districtTree(orgs, (c, orgName) => districtOfCoord(c, orgName, coordDistricts), order, needle).map(d => ({ ...d, place: d.key, c: { ...(sumOf(d.ids) ?? emptyArm()), posts: areaTotal(ap[d.key]) } }));
+    const have = new Set(tree.map(d => d.key));
+    const jobsOnly = [...order.filter(([k]) => !have.has(k)), ["unknown", "Location not known"] as [string, string]]
+      .filter(([k, label]) => ap[k] && (!needle || label.toLowerCase().includes(needle)))
+      .map(([k, label]) => ({ id: `d:${k}`, key: k, name: label, ids: [] as string[], orgs: [], open: false, place: k, c: { ...emptyArm(), posts: areaTotal(ap[k]) }, why: k === "unknown" ? "Job posts with no map point of their own, so no district." : undefined }));
+    return [...tree, ...jobsOnly];
+  })() : [];
   type Entry = { key: string; a: Agg; onDrill?: () => void; qrCoord?: string };
   const reset = () => { setGroup(null); setFind(""); };
   const goArea = (a: Area) => { setArea(a); reset(); };
@@ -425,7 +457,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
     const list: Entry[] = (level === "qr"
       ? qrRows.filter(r => !needle || hit(r.name)).map(r => ({ key: r.id, a: r, qrCoord: r.coordId ?? undefined }))
       : level === "district"
-      ? byDistrict.map(d => ({ key: d.id, a: d, onDrill: () => goArea(d.key) }))
+      ? byDistrict.map(d => ({ key: d.id, a: d, onDrill: d.key === "unknown" ? undefined : () => goArea(d.key) }))
       : level === "org"
       ? orgs.filter(o => !needle || hit(o.name) || o.coords.some(c => hit(c.name))).map(o => ({ key: o.id, a: o, onDrill: () => goOrg(o) }))
       : orgs.flatMap(o => o.coords.filter(c => !scopeIds || scopeIds.includes(c.id)).map(c => ({ key: c.id, a: { ...c, name: !org && scopeKind === "district" ? `${c.name} · ${o.name}` : c.name }, onDrill: () => goCoord(c) }))).filter(e => !needle || hit(e.a.name))
@@ -445,7 +477,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
       if (!codes.length) out.push(`${coord?.name ?? org?.name ?? baseLabel} has no QR codes, so nobody here could join through one.`);
       else if (idle) out.push(`${fmt(idle)} of ${fmt(codes.length)} QR code${codes.length === 1 ? "" : "s"} brought no ${v === "provider" ? "MSMEs or job posts" : "job seekers"} for these filters, so ${idle === 1 ? "it is" : "they are"} not listed.`);
     }
-    const u = scopeKind === "district" && area !== "all" && !scopeIds ? extras.arms[UNATTRIBUTED] : undefined, left = u && (v === "provider" ? u.employers.joined : u.seekers.signedUp);
+    const u = scopeKind === "district" && area !== "all" && !scopeIds ? rawExtras?.arms[UNATTRIBUTED] : undefined, left = u && (v === "provider" ? u.employers.joined : u.seekers.signedUp);
     if (left) out.push(`${fmt(left)} ${who(left)} who joined in this period ${left === 1 ? "has" : "have"} no coordinator on record, so no district. They count only under All UP, not here.`);
     return out;
   };
@@ -573,7 +605,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
               <tr className="border-t bg-muted font-semibold"><td className="sticky left-0 z-10 bg-muted px-3 py-2.5">Total</td>{vals(shownTotal, more).map(v => <Num key={v.label} v={v} onOpen={openPage} />)}{level === "qr" && <td />}</tr>
               {entries.map(e => <tr key={e.key} className="border-t hover:bg-muted/30">
                 <td className="sticky left-0 z-10 min-w-[7.5rem] bg-card px-3 py-2.5 md:min-w-[12rem]">{e.onDrill ? <button type="button" onClick={e.onDrill} className={cn("min-h-11 text-left font-semibold underline decoration-muted-foreground/60 underline-offset-4 hover:decoration-current md:min-h-0", keyN(view, e.a.c) ? "text-primary" : "text-muted-foreground")}>{e.a.name}</button> : <span className={cn("font-medium", !keyN(view, e.a.c) && "text-muted-foreground")}>{e.a.name}</span>}{e.a.why && <p className="mt-0.5 max-w-xs text-xs font-normal text-muted-foreground">{e.a.why}</p>}</td>
-                {vals(e.a.c, more).map(v => <Num key={v.label} v={v} onOpen={openFor(e.a.name, e.a.ids, level === "qr")} />)}
+                {vals(e.a.c, more).map(v => <Num key={v.label} v={v} onOpen={openFor(e.a.name, e.a.ids, level === "qr", e.a.place ?? place)} />)}
                 {level === "qr" && <td className="px-3 py-1.5 text-right">{e.qrCoord && <QrButton instance={instance} coordId={e.qrCoord} linkId={e.key} title={e.a.name} />}</td>}
               </tr>)}
               {noEntries && <tr><td colSpan={vals(undefined, more).length + 1 + Number(level === "qr")} className="px-3 py-6 text-center text-muted-foreground">{emptyText}</td></tr>}

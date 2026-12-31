@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CATCH_LABEL, isDay, fmtNum, fmtWindow, periodWindow, placeFromPoint, placeFromText, previousWindow, roleGroup, sortRows, splitOpenings, splitRoles, visibleTo, NEARBY, OTHER, UNKNOWN, type PeriodKey } from "./district-dashboard.model";
+import { CATCH_LABEL, jobArea, isDay, fmtNum, fmtWindow, periodWindow, placeFromPoint, placeFromText, previousWindow, roleGroup, sortRows, splitOpenings, splitRoles, visibleTo, NEARBY, OTHER, UNKNOWN, type PeriodKey } from "./district-dashboard.model";
 
 describe("places", () => {
   it("puts points in the nearest district and zone", () => {
@@ -75,5 +75,17 @@ describe("rows and roles", () => {
     expect(roleGroup("Steward")).not.toBe("Healthcare");
     expect(roleGroup("Ward boy")).toBe("Healthcare");
     expect(splitOpenings(10, 3)).toEqual([4, 3, 3]);
+  });
+});
+
+describe("jobArea", () => {
+  it("places a job by its own point, folding neighbours in like Parth's page", () => {
+    expect(jobArea({ lat: 26.45, lng: 80.33, is_default_geo: false })).toBe("Kanpur");
+    expect(jobArea({ lat: 26.55, lng: 80.49, is_default_geo: false })).toBe("Kanpur"); // Unnao
+    expect(jobArea({ lat: 28.57, lng: 77.32, is_default_geo: false })).toBe("Noida");
+    expect(jobArea({ lat: 28.4, lng: 77.85, is_default_geo: false })).toBe("Noida"); // Bulandshahr
+    expect(jobArea({ lat: 28.63, lng: 77.22, is_default_geo: false })).toBe("other"); // Delhi
+    expect(jobArea({ lat: 26.85, lng: 80.95, is_default_geo: true })).toBe("unknown");
+    expect(jobArea({ lat: null, lng: null, is_default_geo: false })).toBe("unknown");
   });
 });

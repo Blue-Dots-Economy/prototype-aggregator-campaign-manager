@@ -1,4 +1,5 @@
 // Every number on My Blue Dots, per coordinator arm, from one live read. Counts only; no participant rows.
+import { hasFullLocation } from "./job-location";
 import { addV2Profile, emptyV2Fields, hasJobRole, istDateKey, profileChecks, v2DateInScope, type V2Fields, type V2Profile } from "./bluedots-v2.model";
 
 /** Seekers who signed up in the period (cohort), and where that cohort is now. */
@@ -15,11 +16,11 @@ export type ArmSeekers = {
 export type ArmEmployers = { joined: number; new7d: number; withLiveJob: number; livePosts: number; openings: number };
 /** Job posts open right now, whatever the period; `periodLive`/`periodOpenings` are the live ones created in the period. */
 export type CoordPostings = { live: number; draft: number; openings: number; periodLive: number; periodOpenings: number; msmes: number; periodMsmes: number;
-  /** Live posts created in the period that carry a real location (not the default geo). */
+  /** Live posts created in the period with a full location: their own map point, not just a city's centre (`hasFullLocation`). */
   periodLocated: number;
-  /** Of `periodLive`: with a job role, a number of openings, pay, and all of minimum schema (role, company name, location, openings, pay). */
+  /** Of `periodLive`: with a job role, a number of openings, pay, and all of minimum schema (role, company name, full location, openings, pay). */
   periodRole: number; periodPositions: number; periodPay: number; periodMin: number;
-  /** All postings of the arm's MSMEs (any status, any date) and how many have a real location, for the Location bar. */
+  /** All postings of the arm's MSMEs (any status, any date) and how many have a full location, for the Location bar. */
   total: number; located: number };
 /** Live today, whatever the period: people of the arm with a live profile, and how many of them have a usable one. */
 export type ArmOpen = { livePeople: number; usablePeople: number };
@@ -113,10 +114,18 @@ const UP_DISTRICTS: [string, RegExp][] = [
   ["Unnao", /\b(unnao)\b/i],
 ];
 export const UP_DISTRICT_NAMES = UP_DISTRICTS.map(([name]) => name);
-/** The districts the page shows (Parth's spec): Ghaziabad and the six UP TPA districts. Hapur and Baghpat count in Ghaziabad;
+/** The districts the page shows (Parth's spec): Ghaziabad and the six UP TPA districts. Neighbouring districts count in them (ANCHOR);
  *  every other district is "Other districts", so the list never spreads across all 75. */
 export const PROGRAMME_DISTRICTS = ["Ghaziabad", "Noida", "Lucknow", "Kanpur", "Varanasi", "Gorakhpur", "Jhansi"];
-const ANCHOR: Record<string, string> = { Hapur: "Ghaziabad", Baghpat: "Ghaziabad" };
+// Neighbouring districts fold into a programme district, as on Parth's page (31 Dec 2026).
+const ANCHOR: Record<string, string> = {
+  Hapur: "Ghaziabad", Baghpat: "Ghaziabad", Bulandshahr: "Noida",
+  Barabanki: "Lucknow", Sitapur: "Lucknow", Raebareli: "Lucknow", Hardoi: "Lucknow",
+  Unnao: "Kanpur", Fatehpur: "Kanpur",
+  Chandauli: "Varanasi", Jaunpur: "Varanasi", Ghazipur: "Varanasi", Mirzapur: "Varanasi", Bhadohi: "Varanasi",
+  Deoria: "Gorakhpur", Kushinagar: "Gorakhpur", Maharajganj: "Gorakhpur", "Sant Kabir Nagar": "Gorakhpur", Basti: "Gorakhpur",
+  Lalitpur: "Jhansi", Jalaun: "Jhansi",
+};
 /** A detected district folded into the page's list; null for anything outside it (shown as Other districts). */
 export const programmeDistrict = (d: string | null): string | null => d ? ANCHOR[d] ?? (PROGRAMME_DISTRICTS.includes(d) ? d : null) : null;
 const GZB_NAME = /ghaziabad|\bgzb\b|गाज़ियाबाद|गाजियाबाद/i;
@@ -146,7 +155,7 @@ export function coordinatorDistricts(links: { coordinator_org_id: string | null;
 export type ExtrasUser = { id: string; created_at: string; onboarded_by_org_id: string | null; onboarded_via: string | null; onboarded_source_id?: string | null };
 export type ExtrasProfile = Omit<V2Profile, "item_id" | "created_at">;
 export type ExtrasApply = { source_item_owner: string; created_at: string };
-export type ExtrasPosting = { created_by: string; created_at: string | null; lifecycle_status: string | null; positions: number | null; is_default_geo?: boolean | null; salary_min?: number | null; salary_max?: number | null;
+export type ExtrasPosting = { created_by: string; created_at: string | null; lifecycle_status: string | null; positions: number | null; is_default_geo?: boolean | null; lat?: number | null; lng?: number | null; salary_min?: number | null; salary_max?: number | null;
   /** From the posting's item state: job role as entered and the company name. */ role?: string | null; employer?: string | null };
 export type ExtrasProvider = { id: string; onboarded_by_org_id: string | null; created_at?: string | null; onboarded_source_id?: string | null; onboarded_via?: string | null };
 /** `qr` keeps only the seekers and employers who signed up through that QR link. */
@@ -253,7 +262,8 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
     const arm = armAt(armOf.get(j.created_by));
     if (!arm) continue;
     arm.posts.total++;
-    if (j.is_default_geo === false) arm.posts.located++;
+    const full = hasFullLocation(j);
+    if (full) arm.posts.located++;
     if (j.lifecycle_status === "draft") arm.posts.draft++;
     if (j.lifecycle_status !== "live") continue;
     const openings = Math.max(0, Number(j.positions ?? 0));
@@ -269,12 +279,12 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
     arm.posts.periodLive++;
     if (!periodLive.has(j.created_by)) { periodLive.add(j.created_by); arm.posts.periodMsmes++; }
     arm.posts.periodOpenings += openings;
-    if (j.is_default_geo === false) arm.posts.periodLocated++;
+    if (full) arm.posts.periodLocated++;
     const hasRole = hasJobRole(j.role), hasPay = j.salary_min != null || j.salary_max != null;
     if (hasRole) arm.posts.periodRole++;
     if (openings > 0) arm.posts.periodPositions++;
     if (hasPay) arm.posts.periodPay++;
-    if (hasRole && hasPay && openings > 0 && j.is_default_geo === false && !!j.employer?.trim()) arm.posts.periodMin++;
+    if (hasRole && hasPay && openings > 0 && full && !!j.employer?.trim()) arm.posts.periodMin++;
     listings++;
     vacancies += openings;
   }
@@ -304,6 +314,22 @@ export function qrTotals(byCoord: Record<string, Record<string, ArmCounts>>, ids
   const found = new Map<string, ArmCounts[]>();
   for (const qrs of ids ? ids.map(id => byCoord[id] ?? {}) : Object.values(byCoord)) for (const [qr, c] of Object.entries(qrs)) found.set(qr, [...(found.get(qr) ?? []), c]);
   return Object.fromEntries([...found].map(([qr, list]) => [qr, sumArms(list)]));
+}
+
+/** Job counts by the post's own area (`areaOf`, e.g. `jobArea`), then coordinator, then QR row: the Jobs side of a picked district
+ *  counts the jobs that are there, whoever brought the MSME in. Only rows with posts are kept. */
+export type AreaPosts = Record<string, Record<string, Record<string, CoordPostings>>>;
+export function postsByArea(postings: ExtrasPosting[], providers: ExtrasProvider[], coordIds: string[], links: string[], scope: Scope, areaOf: (j: ExtrasPosting) => string, now = Date.now()): AreaPosts {
+  const groups = new Map<string, ExtrasPosting[]>();
+  for (const j of postings) { const a = areaOf(j); groups.set(a, [...(groups.get(a) ?? []), j]); }
+  const out: AreaPosts = {};
+  for (const [a, list] of groups) {
+    const byCoord = qrArmsByCoord([], [], [], list, providers, coordIds, links, scope, now);
+    for (const [c, qrs] of Object.entries(byCoord)) for (const [q, arm] of Object.entries(qrs)) {
+      if (arm.posts.total) ((out[a] ??= {})[c] ??= {})[q] = arm.posts;
+    }
+  }
+  return out;
 }
 
 /** One QR link, all time, for its dialog: the same counts as its table row on All time, plus when people signed up (job seekers and MSMEs together). */
