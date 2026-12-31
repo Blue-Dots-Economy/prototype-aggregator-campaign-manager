@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ scope: vi.fn(), load: vi.fn(), owner: vi.fn(), records: vi.fn() }));
+const mocks = vi.hoisted(() => ({ scope: vi.fn(), load: vi.fn(), owner: vi.fn(), records: vi.fn(), top: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
     const fn = { validator: (d: unknown) => d, inputValidator(v: (d: unknown) => unknown) { fn.validator = v; return fn; }, handler(h: (a: { data: unknown }) => unknown) { return async (a: { data: unknown }) => h({ data: fn.validator(a.data) }); } };
@@ -8,7 +8,7 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("./blue-dots-auth.server", () => ({ blueDotsScope: mocks.scope }));
-vi.mock("./district-extras.server", () => ({ loadDistrictExtras: mocks.load, ownerArms: mocks.owner, loadNumberRecords: mocks.records }));
+vi.mock("./district-extras.server", () => ({ loadDistrictExtras: mocks.load, ownerArms: mocks.owner, loadNumberRecords: mocks.records, loadTopJobs: mocks.top }));
 
 import { fetchDistrictExtras } from "./district-extras.functions";
 const call = (data: object) => (fetchDistrictExtras as unknown as (a: { data: object }) => Promise<unknown>)({ data });
@@ -57,5 +57,26 @@ describe("fetchNumberRecords scope", () => {
     await rec({ instance: "UP", metric: "seekers", ids: ["arm-1"] });
     expect(mocks.records).toHaveBeenCalledWith("UP", "seekers", expect.anything(), ["arm-9"], ["arm-1"], false);
     await expect(rec({ instance: "UP", metric: "phones" })).rejects.toThrow("Invalid number");
+  });
+});
+
+describe("fetchTopJobs scope", () => {
+  const top = async (data: object) => { const { fetchTopJobs } = await import("./district-extras.functions"); return (fetchTopJobs as unknown as (a: { data: object }) => Promise<unknown>)({ data }); };
+  const areaOfTop = () => mocks.top.mock.calls.at(-1)?.[2];
+  it("narrows to the picked coordinators inside the login's own area, never outside it", async () => {
+    mocks.scope.mockResolvedValue({ instance: "UP", areaCoords: ["gzb-1", "gzb-2"] });
+    await top({ instance: "UP", ids: ["gzb-2", "lko-9"] });
+    expect(areaOfTop()).toEqual(["gzb-2"]);
+  });
+  it("an unlimited login gets exactly the picked coordinators", async () => {
+    mocks.scope.mockResolvedValue({ instance: "UP" });
+    await top({ instance: "UP", ids: ["a", "b"], source: "qr" });
+    expect(areaOfTop()).toEqual(["a", "b"]);
+    expect(mocks.top.mock.calls.at(-1)?.[1]).toMatchObject({ source: "qr" });
+  });
+  it("rejects missing or bad ids before any scope check", async () => {
+    await expect(top({ instance: "UP" })).rejects.toThrow("Invalid rows");
+    await expect(top({ instance: "UP", ids: [""] })).rejects.toThrow("Invalid rows");
+    expect(mocks.scope).not.toHaveBeenCalled();
   });
 });

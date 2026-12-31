@@ -147,7 +147,7 @@ type Scope = { from?: string | null; to?: string | null; source?: string | null;
 const DAY = 86_400_000;
 /** Same rule as `usableProfile` in bluedots-records.model (kept here to avoid an import cycle). */
 const isUsable = (p: ExtrasProfile) => { if (p.lifecycle_status !== "live") return false; const c = profileChecks(p); return c.location && (c.role || c.education || c.experience); };
-const sourceOf = (s: string | null) => s === "link" ? "qr" : s === "jobstack_migration" ? "bulk" : s;
+export const sourceOf = (s: string | null) => s === "link" ? "qr" : s === "jobstack_migration" ? "bulk" : s;
 /** Arm of seekers and MSMEs whose sign-up names no coordinator organisation. */
 export const UNATTRIBUTED = "unattributed";
 const armKey = (id: string | null) => id || UNATTRIBUTED;

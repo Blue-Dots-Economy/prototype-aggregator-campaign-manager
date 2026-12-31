@@ -3,7 +3,7 @@ import { rpcRollupRows } from "./rollup.server";
 import { rollupFromCounts, resolveAggregator, type ArmCounts } from "./rollup.model";
 import { readAll } from "./read-all.server";
 import { JOB } from "./market-map.model";
-import { ghaziabadZones, recordsFor, topJobs, zoneTopJobs, SUMS_OPENINGS, type Metric, type Rec, type RoleRow, type ZoneRow } from "./bluedots-records.model";
+import { recordsFor, topJobsBlock, SUMS_OPENINGS, type Metric, type Rec, type RoleRow, type ZoneRow } from "./bluedots-records.model";
 import { loadCoordinatorQrs } from "./scoped-seekers.server";
 import { v2DateInScope } from "./bluedots-v2.model";
 import { coordinatorDistricts, coverageOf, districtExtras, isJfcAreaPlace, upDistrictOf, NO_QR, UNATTRIBUTED, qrFieldStats, type Coverage, type DistrictExtras, type DistrictQr, type QrFields, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
@@ -113,8 +113,6 @@ export type LoadedExtras = DistrictExtras & { qrs: DistrictQr[]; qrArms: Distric
   /** Ghaziabad by zone (UP only): the period's rows (same as Top jobs "New in") and everything open today. */ zones: { period: ZoneRow[]; open: ZoneRow[] } | null;
   /** Top roles per Ghaziabad zone (UP only), for the zone chips in Top jobs. */ zoneTop: { period: Record<string, RoleRow[]>; open: Record<string, RoleRow[]> } | null;
   /** Full-district logins only: what no number could place (null for area-limited logins). */ coverage: Coverage | null };
-const TOP = 12;
-const topOf = (rows: RoleRow[]) => [...rows.filter(r => r.vacancies).sort((a, b) => b.vacancies - a.vacancies || a.role.localeCompare(b.role)).slice(0, TOP), ...rows.filter(r => r.seekers).sort((a, b) => b.seekers - a.seekers || a.role.localeCompare(b.role)).slice(0, TOP)].filter((r, i, all) => all.findIndex(x => x.role === r.role) === i);
 /** The raw rows of one login's area: the single input of every number on the page. */
 async function scopedRows(instance: string, area: string[] | null | undefined, fresh = false) {
   const raw = await loadRaw(instance, fresh);
@@ -131,6 +129,12 @@ async function scopedRows(instance: string, area: string[] | null | undefined, f
   const coordIds = [...allArms].filter(inArea);
   const coverage: Coverage | null = allowed ? null : coverageOf(raw.users, raw.providers, raw.postings, raw.profiles, allArms);
   return { raw, users, providers, postings: raw.postings, areaPostings: raw.postings.filter(j => mine.has(j.created_by)), coordIds, inArea, coverage };
+}
+/** Top jobs for a narrower area than the login's (a picked district, organisation or coordinator); `area` is already narrowed. */
+export async function loadTopJobs(instance: string, scope: { from?: string | null; to?: string | null; source?: string | null }, area: string[] | null | undefined, fresh = false) {
+  const rows = await scopedRows(instance, area, fresh);
+  if (rows.raw.arms.error) throw new Error("Couldn't load district hierarchy");
+  return topJobsBlock(rows.users, rows.raw.profiles, rows.areaPostings, scope, instance === "UP");
 }
 export async function loadDistrictExtras(instance: string, scope: { from?: string | null; to?: string | null; source?: string | null; qr?: string | null }, area?: string[] | null, fresh = false): Promise<LoadedExtras> {
   const rows = await scopedRows(instance, area, fresh);
@@ -149,16 +153,7 @@ export async function loadDistrictExtras(instance: string, scope: { from?: strin
   const qrs = links.map(l => ({ id: l.link_id, title: titles.get(l.link_id) ?? ((l.title ?? l.name ?? "").trim() || "Untitled QR"), coordinatorId: l.coordinator_org_id }));
   const qrArms = districtExtras(users, profiles, applies, postings, providers, [...qrs.map(q => q.id), NO_QR], scope, undefined, "qr").arms;
   // Top jobs and zones read the same people and posts as the cards: this area.
-  const mineUsers = new Set(users.map(u => u.id));
-  const areaProfiles = profiles.filter(p => mineUsers.has(p.created_by) && p.lifecycle_status === "live");
-  const cohort = new Set(users.filter(u => v2DateInScope(u.created_at, scope)).map(u => u.id));
-  const livePosts = rows.areaPostings.filter(j => j.lifecycle_status === "live");
-  const periodPosts = livePosts.filter(j => v2DateInScope(j.created_at, scope)), cohortProfiles = areaProfiles.filter(p => cohort.has(p.created_by));
-  const topJobsOut = { period: topOf(topJobs(periodPosts, cohortProfiles)), open: topOf(topJobs(livePosts, areaProfiles)) };
-  const up = instance === "UP";
-  const zones = up ? { period: ghaziabadZones(cohortProfiles, periodPosts), open: ghaziabadZones(areaProfiles, livePosts) } : null;
-  const tops = (m: Record<string, RoleRow[]>) => Object.fromEntries(Object.entries(m).map(([z, r]) => [z, topOf(r)]));
-  const zoneTop = up ? { period: tops(zoneTopJobs(cohortProfiles, periodPosts)), open: tops(zoneTopJobs(areaProfiles, livePosts)) } : null;
+  const { topJobs: topJobsOut, zones, zoneTop } = topJobsBlock(users, profiles, rows.areaPostings, scope, instance === "UP");
   return { ...districtExtras(users, profiles, applies, postings, providers, coordIds, scope), qrs, qrArms, qrFields: qrFieldStats(users, profiles, postings, providers), coordDistricts, readAt, topJobs: topJobsOut, zones, zoneTop, coverage: rows.coverage };
 }
 

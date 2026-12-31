@@ -2,7 +2,7 @@
 // Pure functions over the rows the extras read already holds; no names or mobiles of job seekers ever leave here.
 import { placeFromPoint, roleGroup, splitOpenings, splitRoles, GZB, ZONES, ZONE_UNKNOWN, NEARBY } from "./district-dashboard.model";
 import { profileChecks, v2DateInScope } from "./bluedots-v2.model";
-import type { ExtrasPosting, ExtrasProfile, ExtrasProvider, ExtrasUser } from "./district-extras.model";
+import { sourceOf, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
 
 /** Feb 2026 import of old JobStack accounts. */
 export const JOBSTACK = "jobstack_migration";
@@ -130,4 +130,26 @@ export function zoneTopJobs<J extends ExtrasPosting & { lat?: number | null; lng
   for (const p of profiles) { if (p.lifecycle_status !== "live") continue; const z = zoneOf(p); if (z) by.get(z)!.profiles.push(p); }
   for (const j of posts) { if (j.lifecycle_status !== "live") continue; const z = zoneOf(j); if (z) by.get(z)!.posts.push(j); }
   return Object.fromEntries([...by].map(([z, r]) => [z, topJobs(r.posts, r.profiles)]));
+}
+
+const TOP = 12;
+/** The top roles by openings, then by job seekers, without repeats. */
+const topOf = (rows: RoleRow[]) => [...rows.filter(r => r.vacancies).sort((a, b) => b.vacancies - a.vacancies || a.role.localeCompare(b.role)).slice(0, TOP), ...rows.filter(r => r.seekers).sort((a, b) => b.seekers - a.seekers || a.role.localeCompare(b.role)).slice(0, TOP)].filter((r, i, all) => all.findIndex(x => x.role === r.role) === i);
+
+/** Top jobs and Ghaziabad zones for the people and posts of one area. Joined through narrows the job seekers only;
+ *  jobs never depend on it, like the cards. */
+export function topJobsBlock<J extends ExtrasPosting & { lat?: number | null; lng?: number | null }, P extends ExtrasProfile & { lat?: number | null; lng?: number | null }>(
+  users: ExtrasUser[], profiles: P[], areaPostings: J[], scope: { from?: string | null; to?: string | null; source?: string | null }, up: boolean,
+) {
+  const mineUsers = new Set(users.filter(u => !scope.source || sourceOf(u.onboarded_via) === scope.source).map(u => u.id));
+  const areaProfiles = profiles.filter(p => mineUsers.has(p.created_by) && p.lifecycle_status === "live");
+  const cohort = new Set(users.filter(u => mineUsers.has(u.id) && v2DateInScope(u.created_at, scope)).map(u => u.id));
+  const livePosts = areaPostings.filter(j => j.lifecycle_status === "live");
+  const periodPosts = livePosts.filter(j => v2DateInScope(j.created_at, scope)), cohortProfiles = areaProfiles.filter(p => cohort.has(p.created_by));
+  const tops = (m: Record<string, RoleRow[]>) => Object.fromEntries(Object.entries(m).map(([z, r]) => [z, topOf(r)]));
+  return {
+    topJobs: { period: topOf(topJobs(periodPosts, cohortProfiles)), open: topOf(topJobs(livePosts, areaProfiles)) },
+    zones: up ? { period: ghaziabadZones(cohortProfiles, periodPosts), open: ghaziabadZones(areaProfiles, livePosts) } : null,
+    zoneTop: up ? { period: tops(zoneTopJobs(cohortProfiles, periodPosts)), open: tops(zoneTopJobs(areaProfiles, livePosts)) } : null,
+  };
 }

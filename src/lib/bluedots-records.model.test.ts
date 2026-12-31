@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ghaziabadZones, recordsFor, topJobs, usableProfile, zoneTopJobs } from "./bluedots-records.model";
+import { ghaziabadZones, recordsFor, topJobs, topJobsBlock, usableProfile, zoneTopJobs } from "./bluedots-records.model";
 import { districtExtras, UNATTRIBUTED } from "./district-extras.model";
 
 const prof = (created_by: string, lifecycle_status: string, o: Partial<{ role: string | null; geo: boolean; edu: string | null; exp: string | null }> = {}) => ({
@@ -111,5 +111,24 @@ describe("zoneTopJobs", () => {
     expect(t.Modinagar).toEqual([{ role: expect.any(String), vacancies: 4, seekers: 1, names: ["driver"] }]);
     expect(t["Loni & Tronica City"].map(r => [r.vacancies, r.seekers])).toEqual([[0, 1]]);
     expect(t.Vijaynagar).toEqual([]);
+  });
+});
+
+describe("topJobsBlock", () => {
+  const user = (id: string, via: string) => ({ id, created_at: "2026-12-12T00:00:00Z", onboarded_by_org_id: "c1", onboarded_via: via });
+  const users = [user("u1", "voice"), user("u2", "link")];
+  const profiles = [prof("u1", "live", { role: "Driver" }), prof("u2", "live", { role: "Cook" })];
+  const posts = [post("m1", 3, { role: "Driver" })];
+  const all = { from: null, to: null, source: null };
+  it("counts every job seeker with no Joined through pick", () => {
+    const b = topJobsBlock(users, profiles, posts, all, false);
+    expect(b.topJobs.open.map(r => [r.role, r.seekers])).toEqual(expect.arrayContaining([["Cook", 1]]));
+  });
+  it("counts only job seekers who joined that way, on both period and open lists; jobs stay", () => {
+    const b = topJobsBlock(users, profiles, posts, { ...all, source: "qr" }, false);
+    for (const list of [b.topJobs.period, b.topJobs.open]) {
+      expect(list.filter(r => r.seekers).map(r => r.role)).toEqual(["Cook"]);
+      expect(list.find(r => r.vacancies)?.vacancies).toBe(3);
+    }
   });
 });

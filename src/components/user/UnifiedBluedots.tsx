@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useLiveRollup } from "./live-rollup";
 import type { ScopedSeekerRow } from "@/lib/scoped-seekers.functions";
-import { fetchDistrictExtras, type Metric } from "@/lib/district-extras.functions";
+import { fetchDistrictExtras, fetchTopJobs, type Metric } from "@/lib/district-extras.functions";
 import { upDistrictOf, programmeDistrict, PROGRAMME_DISTRICTS, NO_QR, UNATTRIBUTED, sumArms, type ArmCounts, type Coverage } from "@/lib/district-extras.model";
 import { istDateKey, v2TimeRange } from "@/lib/bluedots-v2.model";
 import { DEFINE, Headline, NumButton, SectionError, Tip, TopJobsSection, type OpenNumber } from "./BluedotsSections";
@@ -315,9 +315,14 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   const shownTotal = scopeIds ? scopeSum(extras) : total;
   const shownPrev = scopeIds ? scopeSum(prev) : prevTotal;
   const P = shownTotal?.posts;
-  const refreshAll = () => { live.refresh(); freshNext.current = true; void extrasQ.refetch(); if (prevWin) void prevQ.refetch(); };
+  const refreshAll = () => { live.refresh(); freshNext.current = true; void extrasQ.refetch(); if (prevWin) void prevQ.refetch(); if (topIds) void topQ.refetch(); };
   // The drawer: the whole page (the District filter's coordinators when one is picked), or one table row.
   const pageIds = scopeIds ?? (area === "all" ? null : areaCoords.map(c => c.id));
+  // Top jobs follows the same District and drill-down picks as the cards: the whole page uses the counts' own list, a pick reads its coordinators.
+  const topFn = useServerFn(fetchTopJobs);
+  const topIds = pageIds ? [...pageIds].sort() : null;
+  const topQ = useQuery({ queryKey: ["top-jobs", instance, scope.from ?? "", scope.to ?? "", scope.source ?? "", topIds?.join(",") ?? ""], queryFn: () => topFn({ data: { instance, ...scope, ids: topIds! } }), enabled: !!topIds && roles, staleTime: 5 * 60_000, retry: 1 });
+  const top = topIds ? topQ.data : extras;
   const openFor = (rowLabel: string, ids: string[] | null, byQr = false): OpenNumber => (metric, mTitle, expected) => setDrawer({ metric, title: mTitle, rowLabel, ids, byQr, expected });
   const openPage = openFor("Total", pageIds);
   const drawerNames = useMemo(() => new Map<string, string>([...areaCoords.map(c => [c.id, c.name] as [string, string]), ...(extras?.qrs ?? []).map(q => [q.id, q.title] as [string, string])]), [areaCoords, extras?.qrs]);
@@ -367,7 +372,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     : live.loading && !orgs.length ? <div className="space-y-2 p-4" aria-label="Loading breakdown"><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-4/5" /></div>
     : null;
   const sizeBtn = "h-11 md:h-9";
-  const topJobs = <TopJobsSection data={extras?.topJobs} zones={extras?.zones} zoneTop={extras?.zoneTop} showZones={instance === "UP" && (area === "all" || area === "Ghaziabad")} loading={extrasQ.isPending} error={extrasQ.isError} retry={refreshAll} periodLabel={periodLabel} note={area !== "all" ? `Covers ${onePage ? "all of UP" : "everyone on this page"}, not only ${areaLabel}.` : undefined} />;
+  const topJobs = <TopJobsSection data={top?.topJobs} zones={top?.zones} zoneTop={top?.zoneTop} showZones={instance === "UP" && (area === "all" || area === "Ghaziabad")} loading={topIds ? topQ.isPending : extrasQ.isPending} error={topIds ? topQ.isError : extrasQ.isError} retry={topIds ? () => void topQ.refetch() : refreshAll} periodLabel={periodLabel} note={scopeLabel !== baseLabel || area !== "all" ? `Covers ${scopeLabel} only.` : undefined} />;
   const headline = (v: View) => <Headline view={v} today={P && (v === "provider"
         ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Vacancies open today" onOpen={openPage} className="font-medium text-foreground" compact /> vacancies open today<Tip text={DEFINE.openPostsToday} /></p>
         : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.livePeople} metric="openProfiles" title="Live job seekers today" onOpen={openPage} className="font-medium text-foreground" compact /> live today<Tip text={DEFINE.openProfilesToday} /></p>)} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined} failed={extrasQ.isError && !extras} onOpen={openPage} stack={onePage} />;
@@ -392,7 +397,7 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
         {picker && <>{scopeKind !== "district" && scopeName && <span className="text-sm font-medium">{scopeName}</span>}<FilterMenu label="Area" value={area} options={areaOptions} onValueChange={goArea} /><Tip text={DEFINE.area} /></>}
         <span className="inline-flex items-center gap-2"><FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} size="lg" /><Tip text={DEFINE.period} /></span>
         {filters.time === "custom" && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Input type="date" aria-label="From date" value={custom.from} max={custom.to || undefined} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} className="h-9 w-36 text-xs" />to<Input type="date" aria-label="To date" value={custom.to} min={custom.from || undefined} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} className="h-9 w-36 text-xs" /></span>}
-        {(onePage || !roles && view === "seeker") && <FilterMenu label={onePage ? "Job seekers joined through" : "Joined through"} value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Signed up themselves"]]} onValueChange={setSource} />}{(onePage || !roles && view === "seeker") && <Tip text={DEFINE.source} />}
+        {(onePage || roles || view === "seeker") && <FilterMenu label={onePage ? "Job seekers joined through" : "Joined through"} value={source} options={[["all", "All"], ["voice", "Bot call"], ["qr", "QR scan"], ["bulk", "Bulk upload"], ["self", "Signed up themselves"]]} onValueChange={setSource} />}{(onePage || roles || view === "seeker") && <Tip text={DEFINE.source} />}
         <span className="flex-1" />
         {activeCount > 0 && <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); }}><X className="mr-1 h-3 w-3" />Clear ({activeCount})</Button>}
       </div>
