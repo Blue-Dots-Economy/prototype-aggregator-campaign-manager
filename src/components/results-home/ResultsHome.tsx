@@ -76,6 +76,8 @@ export function ResultsHome() {
   const ready = (...qs: Array<{ data?: unknown; isPlaceholderData: boolean }>) => qs.every((q) => !!q.data && !q.isPlaceholderData);
   const anyFailed = (...qs: Array<{ isError: boolean; data?: { error?: string } }>) => qs.some((q) => q.isError || !!q.data?.error);
   const prevReady = ready(before.kkb, before.dkb);
+  // Both periods must hold the same sources, or the change figures compare different things.
+  const prevFailed = anyFailed(before.kkb, before.dkb) || !!missing || !!before.kkb.data?.missingSource || !!before.dkb.data?.missingSource;
 
   return (
     <div className="space-y-5">
@@ -118,10 +120,10 @@ export function ResultsHome() {
         </div>
       ) : (
         <>
-          <Story outcomes={ready(outcomes) ? outcomes.data ?? [] : null} outcomesFailed={outcomes.isError} now={now.data} prev={prevReady ? before.data : {}} deltaLabel={`vs ${fmtDate(prev.from)} – ${fmtDate(prev.to)}`} profiles={profiles}
-            prevReady={prevReady} prevFailed={anyFailed(before.kkb, before.dkb)}
+          <Story outcomes={ready(outcomes) ? outcomes.data ?? [] : null} outcomesFailed={outcomes.isError} now={now.data} prev={prevReady && !prevFailed ? before.data : {}} deltaLabel={`vs ${fmtDate(prev.from)} – ${fmtDate(prev.to)}`} profiles={profiles}
+            prevReady={prevReady} prevFailed={prevFailed}
             cities={allCities ? <CitySplit gzb={gzb.data} ka={ka.data} loading={!ready(gzb.kkb, gzb.dkb, ka.kkb, ka.dkb)} failed={anyFailed(gzb.kkb, gzb.dkb, ka.kkb, ka.dkb)} onPick={(state) => setValue({ ...value, state })} /> : null}
-            campaigns={<RecentCampaigns rows={recentCampaigns({ kkb: kkbList.data, dkb: dkbList.data })} loading={kkbList.isLoading || dkbList.isLoading} failed={kkbList.isError || dkbList.isError} />} />
+            campaigns={<RecentCampaigns rows={recentCampaigns({ kkb: kkbList.data, dkb: dkbList.data })} channel={value.channel} loading={!ready(kkbList, dkbList)} failed={kkbList.isError || dkbList.isError} />} />
         </>
       )}
     </div>
@@ -143,7 +145,7 @@ function Story({ outcomes, outcomesFailed, now, prev, deltaLabel, profiles, prev
   const apps = applicationsOf(k);
   const profilesReady = !profiles.loading && !profiles.failed;
   const lines = storySummary({
-    calls, answered, people: num(k, "seekers"), engagedCalls: num(k, "engagedCalls"), kkbAnswered: num(k, "answeredCalls"),
+    calls, answered, people: num(k, "answeredSeekers"), engagedCalls: num(k, "engagedCalls"), kkbAnswered: num(k, "answeredCalls"),
     highIntent: num(k, "highIntentSeekers"), appliedPeople: num(k, "appliedSeekers"), applications: apps ?? 0, applicationsKnown: apps != null,
     joined: profilesReady ? profiles.t.joined : null, joinedByCall: profilesReady ? profiles.v.joined : null,
     jobsPosted: num(d, "newJobsPosted"), openings: num(d, "newOpenings"),
@@ -186,7 +188,7 @@ function Story({ outcomes, outcomesFailed, now, prev, deltaLabel, profiles, prev
             <CountList title="Call outcomes (KKB)" description="How every uploaded job seeker row ended, including ones not dialled."
               rows={countsOf([outcomes ?? []], (r) => r.outcome, (r) => r.n)}
               empty={outcomesFailed ? "Call outcomes could not load. Refresh to try again." : outcomes ? undefined : "Loading…"}
-              info="The outcome recorded on each KKB row, answered or not. Same numbers as Call outcomes on Campaign Overview. The total is rows uploaded, so it can be higher than Total calls." />
+              info="The outcome recorded on each KKB row, answered or not. Completed means the call ended normally, so it is higher than Answered. Same numbers as Call outcomes on Campaign Overview. The total is rows uploaded, so it can be higher than Total calls." />
             <CountList title="Intent score (KKB)" description="How keen people were to get a job, scored on the call."
               rows={countsOf([(kkb?.aggregates.intents ?? []).filter((r) => Number(r.score) > 0)], (r) => `Score ${r.score}`, (r) => r.count)}
               info="Job seeker calls with an intent score of 1 to 10. Calls without a score are left out. 5 or more = high intent. Counts calls, not people." />
@@ -307,9 +309,9 @@ function WhatMoved({ now, prev, ready, failed }: { now: Partial<Record<Program, 
   );
 }
 
-function RecentCampaigns({ rows, loading, failed }: { rows: ReturnType<typeof recentCampaigns>; loading: boolean; failed: boolean }) {
+function RecentCampaigns({ rows, channel, loading, failed }: { rows: ReturnType<typeof recentCampaigns>; channel?: string; loading: boolean; failed: boolean }) {
   return (
-    <Section title="Recent campaigns" info="One row per campaign and day. Rows uploaded includes contacts not dialled, so it can be higher than Calls on the campaign's own page. Engaged and High intent count calls. Converted = calls with a submitted application (KKB) or employers actively hiring (DKB)." description="Newest first, both programs, in the selected range."
+    <Section title="Recent campaigns" info="One row per campaign and day. Rows uploaded includes contacts not dialled, so it can be higher than Calls on the campaign's own page. Engaged and High intent count calls. Converted = calls with a submitted application (KKB) or employers actively hiring (DKB). DKB calls saved without a campaign name are not listed, but they count in the totals above." description="Newest first, both programs, in the selected range."
       action={<Button asChild variant="ghost" size="sm"><Link to="/results/campaigns">All campaigns</Link></Button>}>
       {failed ? <p className="text-sm text-muted-foreground">Campaigns could not load. Refresh to try again.</p> : loading ? <Skeleton className="h-40" /> : rows.length === 0 ? <p className="text-sm text-muted-foreground">No campaigns in this range.</p> : (
         <div className="overflow-x-auto">
@@ -324,7 +326,7 @@ function RecentCampaigns({ rows, loading, failed }: { rows: ReturnType<typeof re
                 <tr key={`${c.program}-${c.campaignType}-${c.campaignDate}-${c.region}-${i}`} className="border-t">
                   <td className="py-2 pr-4 whitespace-nowrap">{c.campaignDate ? fmtDate(c.campaignDate) : "–"}</td>
                   <td className="py-2 pr-4"><span className="text-xs font-medium text-muted-foreground mr-1.5">{c.program.toUpperCase()}</span>{c.campaignType ? (
-                    <Link to="/results/campaigns/$campaign" params={{ campaign: c.campaignType }} search={{ program: c.program, date: c.campaignDate ?? undefined, region: c.region === "GZB" || c.region === "KA" ? c.region : undefined }} className="hover:underline">{c.campaignType}</Link>
+                    <Link to="/results/campaigns/$campaign" params={{ campaign: c.campaignType }} search={{ program: c.program, date: c.campaignDate ?? undefined, region: c.region === "GZB" || c.region === "KA" ? c.region : undefined, channel: channel === "inbound" || channel === "outbound" ? channel : undefined, row: undefined }} className="hover:underline">{c.campaignType}</Link>
                   ) : "Unnamed"}</td>
                   <td className="py-2 pr-4 text-muted-foreground">{[c.region, c.language].filter(Boolean).join(" · ") || "–"}</td>
                   <td className="py-2 pr-4 text-right tabular-nums">{fmtInt(c.totalCalls)}</td>

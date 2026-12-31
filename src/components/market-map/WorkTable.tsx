@@ -101,7 +101,7 @@ export function WorkTable({
               short ? "font-semibold text-emerald-700 dark:text-emerald-400" : over ? "font-semibold text-red-700 dark:text-red-400" : undefined
             }
           >
-            {fmt1(r.rate)}
+            {r.seekers ? fmt1(r.rate) : "–"}
           </span>
         );
       },

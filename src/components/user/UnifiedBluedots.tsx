@@ -253,7 +253,9 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   const freshNext = useRef(false);
   const extrasQ = useQuery({ queryKey: ["district-extras", instance, scope.from ?? "", scope.to ?? "", scope.source ?? ""], queryFn: () => { const fresh = freshNext.current; freshNext.current = false; return extrasFn({ data: { instance, ...scope, fresh } }); }, placeholderData: (prev, prevQuery) => prevQuery?.queryKey[1] === instance ? prev : undefined, staleTime: 5 * 60_000, retry: 1 });
   // The window of the same length just before: deltas and "Needs attention". The server shares one table read, so this costs no extra read.
-  const prevWin = useMemo(() => previousWindow(scope.from, scope.to, Date.now()), [scope.from, scope.to]);
+  const [refreshes, setRefreshes] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- refreshes moves "up to the same time of day" along with the new counts
+  const prevWin = useMemo(() => previousWindow(scope.from, scope.to, Date.now()), [scope.from, scope.to, refreshes]);
   const prevQ = useQuery({ queryKey: ["district-extras", instance, prevWin?.from ?? "", prevWin?.to ?? "", scope.source ?? ""], queryFn: () => extrasFn({ data: { instance, from: prevWin!.from, to: prevWin!.to, source: scope.source } }), enabled: !!prevWin, staleTime: 5 * 60_000, retry: 1 });
   const extras = extrasQ.data;
   const prev = prevWin ? prevQ.data : undefined;
@@ -300,11 +302,14 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   // People and MSMEs with no coordinator organisation: in the "all" total, so they get their own row there.
   const unlinked = extras && area === "all" && hasCounts(extras.arms[UNATTRIBUTED], view, windowed) ? { id: UNATTRIBUTED, name: "No coordinator on record", ids: [UNATTRIBUTED], c: extras.arms[UNATTRIBUTED] } : null;
   // Totals add up every arm in the chosen area, shown or not. The server already limits arms to the login's scope.
-  const sumArea = (src?: { arms: Record<string, ArmCounts> }) => src ? (area === "all" ? sumArms(Object.values(src.arms)) : sumArms(areaCoords.map(c => src.arms[c.id]))) : undefined;
+  // A picked district needs every coordinator name; until then its totals are unknown, not 0.
+  const namesReady = area === "all" || (live.available && !live.loading);
+  const namesFailed = !namesReady && !live.loading;
+  const sumArea = (src?: { arms: Record<string, ArmCounts> }) => src && namesReady ? (area === "all" ? sumArms(Object.values(src.arms)) : sumArms(areaCoords.map(c => src.arms[c.id]))) : undefined;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- sumArea reads area and areaCoords, both listed
-  const total = useMemo(() => sumArea(extras), [extras, area, areaCoords]);
+  const total = useMemo(() => sumArea(extras), [extras, area, areaCoords, namesReady]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- sumArea reads area and areaCoords, both listed
-  const prevTotal = useMemo(() => sumArea(prev), [prev, area, areaCoords]);
+  const prevTotal = useMemo(() => sumArea(prev), [prev, area, areaCoords, namesReady]);
   // District choices: the programme districts that have a coordinator here, then Other districts when some are elsewhere.
   const areaOptions = useMemo((): [Area, string][] => {
     const found = new Set(live.orgs.flatMap(o => o.coordinators.map(c => districtOfCoord(c, o.name, coordDistricts))));
@@ -319,14 +324,15 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
   const shownTotal = scopeIds ? scopeSum(extras) : total;
   const shownPrev = scopeIds ? scopeSum(prev) : prevTotal;
   const P = shownTotal?.posts;
-  const refreshAll = () => { live.refresh(); freshNext.current = true; void extrasQ.refetch(); if (prevWin) void prevQ.refetch(); if (topIds) void topQ.refetch(); };
+  const refreshAll = () => { live.refresh(); setRefreshes(n => n + 1); freshNext.current = true; void extrasQ.refetch().then(() => { if (prevWin && scope.to) void prevQ.refetch(); if (topIds && namesReady) void topQ.refetch(); }); };
   // The drawer: the whole page (the District filter's coordinators when one is picked), or one table row.
   const pageIds = scopeIds ?? (area === "all" ? null : areaCoords.map(c => c.id));
   // Top jobs follows the same District and drill-down picks as the cards: the whole page uses the counts' own list, a pick reads its coordinators.
   const topFn = useServerFn(fetchTopJobs);
   const topIds = pageIds ? [...pageIds].sort() : null;
-  const topQ = useQuery({ queryKey: ["top-jobs", instance, scope.from ?? "", scope.to ?? "", scope.source ?? "", topIds?.join(",") ?? ""], queryFn: () => topFn({ data: { instance, ...scope, ids: topIds! } }), enabled: !!topIds && (roles || onePage), staleTime: 5 * 60_000, retry: 1 });
-  const top = topIds ? topQ.data : extras;
+  const topQ = useQuery({ queryKey: ["top-jobs", instance, scope.from ?? "", scope.to ?? "", scope.source ?? "", topIds?.join(",") ?? ""], queryFn: () => topFn({ data: { instance, ...scope, ids: topIds! } }), enabled: !!topIds && namesReady && (roles || onePage), staleTime: 5 * 60_000, retry: 1 });
+  // Counts kept over from the previous filters are not this period's top jobs.
+  const top = topIds ? topQ.data : extrasQ.isPlaceholderData ? undefined : extras;
   const openFor = (rowLabel: string, ids: string[] | null, byQr = false): OpenNumber => (metric, mTitle, expected) => setDrawer({ metric, title: mTitle, rowLabel, ids, byQr, expected });
   const openPage = openFor("Total", pageIds);
   const drawerNames = useMemo(() => new Map<string, string>([...areaCoords.map(c => [c.id, c.name] as [string, string]), ...(extras?.qrs ?? []).map(q => [q.id, q.title] as [string, string])]), [areaCoords, extras?.qrs]);
@@ -377,10 +383,10 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
     : null;
   const keyMax = Math.max(0, ...entries.map(e => keyN(e.a.c)));
   const sizeBtn = "h-11 md:h-9";
-  const topJobs = <TopJobsSection data={top?.topJobs} zones={top?.zones} zoneTop={top?.zoneTop} showZones={instance === "UP" && area === "Ghaziabad"} loading={topIds ? topQ.isPending : extrasQ.isPending} error={topIds ? topQ.isError : extrasQ.isError} retry={topIds ? () => void topQ.refetch() : refreshAll} periodLabel={periodLabel} note={scopeLabel !== baseLabel || area !== "all" ? `Covers ${scopeLabel} only.` : undefined} />;
+  const topJobs = <TopJobsSection data={top?.topJobs} zones={top?.zones} zoneTop={top?.zoneTop} showZones={instance === "UP" && area === "Ghaziabad"} loading={topIds ? topQ.isPending : extrasQ.isPending || extrasQ.isPlaceholderData} error={topIds ? topQ.isError || namesFailed : extrasQ.isError} retry={namesFailed ? live.retry : topIds ? () => void topQ.refetch() : refreshAll} periodLabel={periodLabel} note={scopeLabel !== baseLabel || area !== "all" ? `Covers ${scopeLabel} only.` : undefined} />;
   const headline = (v: View) => <Headline view={v} today={P && (v === "provider"
         ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Vacancies open today" onOpen={openPage} className="font-medium text-foreground" compact /> vacancies open today<Tip text={DEFINE.openPostsToday} /></p>
-        : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.livePeople} metric="openProfiles" title="Live job seekers today" onOpen={openPage} className="font-medium text-foreground" compact /> live today<Tip text={DEFINE.openProfilesToday} /></p>)} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined} failed={extrasQ.isError && !extras} onOpen={openPage} stack={onePage} />;
+        : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.livePeople} metric="openProfiles" title="Live job seekers today" onOpen={openPage} className="font-medium text-foreground" compact /> live today<Tip text={DEFINE.openProfilesToday} /></p>)} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined} failed={(extrasQ.isError && !extras) || namesFailed} onOpen={openPage} stack={onePage} />;
   return <TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError && !extras}><QrFieldsCtx.Provider value={extras?.qrFields}><section className="space-y-5">
     {/* Header: the page, what it shows, when it was read, and Refresh. */}
     <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
@@ -470,6 +476,6 @@ export function UnifiedBluedots({ district, title = "My Blue Dots", jfcArea = fa
         <p>{readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST from the Blue Dots tables. ` : ""}{extras?.coverage ? coverageText(extras.coverage) : ""}</p>
       </div>
     </details>
-    <NumberDrawer spec={drawer} onClose={() => setDrawer(null)} instance={instance} scope={scope} names={drawerNames} areaLabel={scopeLabel} periodLabel={periodLabel} />
+    <NumberDrawer spec={drawer} onClose={() => setDrawer(null)} instance={instance} scope={scope} names={drawerNames} areaLabel={scopeLabel} periodLabel={periodLabel} readAt={extras?.readAt} />
   </section></QrFieldsCtx.Provider></FailedCtx.Provider></TooltipProvider>;
 }

@@ -26,15 +26,16 @@ const NOTE: Partial<Record<Metric, string>> = {
 };
 const SHOWN = 10;
 
-export function NumberDrawer({ spec, onClose, instance, scope, names, areaLabel, periodLabel }: {
+export function NumberDrawer({ spec, onClose, instance, scope, names, areaLabel, periodLabel, readAt }: {
   spec: DrawerSpec | null; onClose: () => void; instance: string;
   scope: { from: string | null; to: string | null; source: string | null };
   /** Coordinator and QR names by id, for the split. */ names: Map<string, string>; areaLabel: string; periodLabel: string;
+  /** When the page's numbers were read; a new read opens new records. */ readAt?: number;
 }) {
   const fn = useServerFn(fetchNumberRecords);
   const [showAll, setShowAll] = useState(false);
   const q = useQuery({
-    queryKey: ["number-records", instance, spec?.metric, spec?.ids?.join(",") ?? "", spec?.byQr, scope.from ?? "", scope.to ?? "", scope.source ?? ""],
+    queryKey: ["number-records", instance, spec?.metric, spec?.ids?.join(",") ?? "", spec?.byQr, scope.from ?? "", scope.to ?? "", scope.source ?? "", readAt ?? 0],
     queryFn: () => fn({ data: { instance, metric: spec!.metric, ids: spec!.ids, byQr: spec!.byQr, ...scope } }),
     enabled: !!spec, staleTime: 2 * 60_000,
   });

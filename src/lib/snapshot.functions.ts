@@ -1001,7 +1001,9 @@ export const fetchCampaignList = createServerFn({ method: "GET" })
           type Item = { region?: unknown; campaignType?: unknown; campaignDate?: unknown } | null;
           const key = (it: unknown) => `${String((it as Item)?.campaignType ?? "")}|${String((it as Item)?.campaignDate ?? "")}`;
           // A mixed-region main campaign-day (region null) already holds its Hubli calls: keep it and skip the KA copy, so nothing counts twice.
-          const mixed = new Set(rpcData.filter((it) => (it as Item)?.region == null).map(key));
+          // After the cutover the main project holds no Hubli calls, so there both rows count, as in the totals.
+          const { usesSecondProject } = await import("./db.server");
+          const mixed = new Set(usesSecondProject(data.program) ? [] : rpcData.filter((it) => (it as Item)?.region == null).map(key));
           rpcData = [...rpcData.filter((it) => (it as Item)?.region !== "KA"), ...ka.filter((it) => !mixed.has(key(it)))];
         }
       }

@@ -176,14 +176,19 @@ function TranscriptReview() {
   const [celebrate, setCelebrate] = useState<null | "normal" | "milestone">(null);
   const turnRefs = useRef<Record<number, HTMLDivElement | null>>({});
 
+  // The call on screen, so a submit that finishes after moving on does not touch the next call. Null once the page is left.
+  const shownCall = useRef<string | null>(null);
+  // Prefill my previous review once per call: a background refetch must not overwrite edits in progress.
+  const prefilledFor = useRef<string | null>(null);
   useEffect(() => {
+    shownCall.current = callId;
+    prefilledFor.current = null;
     setIssues([]); setFlags([]); setFlagTurn(""); setFlagNote(""); setNotes(""); setRating(0);
     setCelebrate(null); setSubmitting(false);
     window.scrollTo(0, 0);
+    return () => { shownCall.current = null; };
   }, [callId]);
 
-  // Prefill my previous review once per call: a background refetch must not overwrite edits in progress.
-  const prefilledFor = useRef<string | null>(null);
   useEffect(() => {
     if (prefilledFor.current === callId) return;
     const mine = existingReviews.find((r) => (r.reviewer_email || "").toLowerCase() === reviewerEmail);
@@ -247,6 +252,7 @@ function TranscriptReview() {
       const newCount = sessionReviewed + 1;
       setSessionReviewed(newCount);
       try { window.sessionStorage.setItem("reviews_done_session", String(newCount)); } catch { /* ignore */ }
+      if (shownCall.current !== callId) { toast.success("Review submitted."); return; }
       playSwoosh();
       if (bulkMode) {
         const raw = sessionStorage.getItem("bulk_review_queue");
@@ -259,6 +265,7 @@ function TranscriptReview() {
         toast.success(praise(newCount, !!next, queue.length), next ? { description: `${remaining} ${remaining === 1 ? "call" : "calls"} to go` } : undefined);
         setCelebrate(milestone ? "milestone" : "normal");
         window.setTimeout(() => {
+          if (shownCall.current !== callId) return;
           if (next) {
             navigate({ to: "/review/$callId", params: { callId: next }, search: { bulk: "1", ds } });
           } else {
@@ -270,10 +277,10 @@ function TranscriptReview() {
       }
       toast.success("Review submitted — nice work!");
       setCelebrate("normal");
-      window.setTimeout(() => navigate({ to: "/review", search: { prefill: undefined } }), 170);
+      window.setTimeout(() => { if (shownCall.current === callId) navigate({ to: "/review", search: { prefill: undefined } }); }, 170);
     } catch (e) {
       toast.error(`Failed to submit: ${e instanceof Error ? e.message : "Try again."}`);
-      setSubmitting(false);
+      if (shownCall.current === callId) setSubmitting(false);
     }
   }
 

@@ -71,6 +71,9 @@ describe("rows and roles", () => {
     expect(roleGroup("any")).toBeNull();
     expect(roleGroup("Florist")).toBe("Florist");
     expect(splitRoles("Packer / Helper & Driver, cook and cleaner")).toEqual(["Packer", "Helper", "Driver", "cook", "cleaner"]);
+    expect(splitRoles("N/A")).toEqual([]);
+    expect(roleGroup("Steward")).not.toBe("Healthcare");
+    expect(roleGroup("Ward boy")).toBe("Healthcare");
     expect(splitOpenings(10, 3)).toEqual([4, 3, 3]);
   });
 });

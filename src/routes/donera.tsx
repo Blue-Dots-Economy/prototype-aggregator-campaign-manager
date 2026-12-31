@@ -56,8 +56,9 @@ function DonationPage() {
         return;
       }
       window.location.href = res.redirectUrl;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Något gick fel. Försök igen.");
+    } catch {
+      // A failed check arrives as raw validation JSON, not a message for the donor.
+      setError("Något gick fel. Kontrollera uppgifterna och försök igen.");
       setBusy(false);
     }
   }

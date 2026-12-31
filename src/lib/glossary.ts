@@ -92,7 +92,7 @@ export const TERMS: readonly Term[] = [
   {
     id: "call-outcomes", area: "Campaign calls (KKB and DKB)", label: "Call outcomes", source: "snapshot",
     meaning: "How every row in the batch ended, as the sheet records it.",
-    definition: "Rows grouped by their call_outcome value (blank shows as Unknown). Percentages are of all rows, including not-dialled ones.",
+    definition: "Rows grouped by their call_outcome value (blank shows as Unknown). Completed means the call ended normally, not that a person was counted as answering, so on KKB it is higher than Answered. Percentages are of all rows, including not-dialled ones.",
   },
   {
     id: "north-star", area: "Campaign calls (KKB)", label: "North Star rates", source: "snapshot",
@@ -132,7 +132,7 @@ export const TERMS: readonly Term[] = [
   {
     id: "dkb-new-jobs", area: "Campaign calls (DKB)", label: "Providers who posted new jobs", source: "snapshot",
     meaning: "Providers who posted a new listing during the call.",
-    definition: "Different phone numbers with new_job_posted = yes. New openings add every number up to 500 found in new_job_vacancies on those calls.",
+    definition: "Different phone numbers with new_job_posted = yes. New openings add the vacancies recorded on those calls, up to 500 each.",
   },
   {
     id: "dkb-high-intent", area: "Campaign calls (DKB)", label: "High-intent calls", source: "snapshot",
@@ -222,12 +222,12 @@ export const TERMS: readonly Term[] = [
   {
     id: "dkb-active-openings", area: "Campaign calls (DKB)", label: "Active openings", source: "snapshot",
     meaning: "Vacancies providers said are open, on calls marked active.",
-    definition: "The first number in num_vacancies_input, added up over calls whose job_status is active. A provider called twice can be counted twice. This is what providers told the bot, not Blue Dots listings.",
+    definition: "The vacancies recorded on the call, added up over calls whose job_status is active. A provider called twice can be counted twice. This is what providers told the bot, not Blue Dots listings.",
   },
   {
     id: "dkb-new-openings", area: "Campaign calls (DKB)", label: "New openings", source: "snapshot",
     meaning: "Vacancies on new listings posted during the calls.",
-    definition: "Every number up to 500 found in new_job_vacancies, added up over calls with new_job_posted = yes.",
+    definition: "The vacancies recorded on the call (up to 500 each), added up over calls with new_job_posted = yes.",
   },
   {
     id: "dkb-phases", area: "Campaign calls (DKB)", label: "Phases reached", source: "snapshot",
@@ -281,8 +281,8 @@ export const TERMS: readonly Term[] = [
   },
   {
     id: "completed-engaged", area: "Campaigns list", label: "Engaged", source: "snapshot",
-    meaning: "Answered calls the bot marked as engaged, for this campaign day.",
-    definition: "Rows where both call_answered and call_engaged are true. A count of calls.",
+    meaning: "Answered calls that became a conversation, for this campaign day.",
+    definition: "KKB: rows where both call_answered and call_engaged are true. DKB: answered calls of 30 seconds or more. A count of calls.",
   },
   {
     id: "batch-settings", area: "Raya calls", label: "Batch settings", source: "raya",

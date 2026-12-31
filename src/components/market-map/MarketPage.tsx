@@ -167,12 +167,12 @@ function Market({
         />
         <KpiCard
           label={`Per 100 seekers${of}`}
-          value={fmt1(m.rate)}
-          footnote={`district: ${fmt1(r.rate)}`}
+          value={m.seekers ? fmt1(m.rate) : "–"}
+          footnote={`district: ${r.seekers ? fmt1(r.rate) : "–"}`}
         />
         <KpiCard
           label="Against the district"
-          value={m.isRest ? "–" : `${fmt1(m.index)}×`}
+          value={m.isRest || !m.seekers ? "–" : `${fmt1(m.index)}×`}
           footnote="2× or more = more jobs; half or less = more seekers"
         />
       </KpiStrip>
@@ -210,6 +210,13 @@ function Market({
   );
 }
 
+/** Name of a market outside this district's list; ids look like "GZB-01", or "GZB-REST" for the rest of a district. */
+function marketName(id: string): string {
+  if (!id.endsWith("-REST")) return CENTRES.find((c) => c.market_id === id)?.market ?? id;
+  const near = CENTRES.find((c) => c.market_id.startsWith(id.slice(0, 3)));
+  return near ? `Rest of ${near.district}` : id;
+}
+
 /** Where this market's seekers applied, and where applicants to its jobs came from. */
 function Applications({
   flows,
@@ -243,7 +250,7 @@ function Applications({
             {f.placed.slice(0, 4).map((l: FlowLink) => (
               <li key={l.id} className="flex items-center justify-between gap-3 text-sm">
                 <MarketLink id={l.id} search={search}>
-                  {name.get(l.id) ?? l.id}
+                  {name.get(l.id) ?? marketName(l.id)}
                 </MarketLink>
                 <span className="tabular-nums">{fmtInt(l.n)}</span>
               </li>

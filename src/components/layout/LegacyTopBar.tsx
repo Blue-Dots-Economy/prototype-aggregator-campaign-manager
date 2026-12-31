@@ -1,6 +1,7 @@
 import { Upload, Rocket, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProgram } from "@/programs/context";
+import { registry } from "@/programs/registry";
 import { useAuth } from "@/auth/context";
 import { canSyncSnapshot, isDistrictReadOnly, isResultsPilot } from "@/auth/permissions";
 import { Link, useRouterState } from "@tanstack/react-router";
@@ -14,8 +15,10 @@ import {
 import { ConcurrencyChip } from "@/components/ConcurrencyChip";
 
 export function LegacyTopBar() {
-  const { config } = useProgram();
+  const { config: picked } = useProgram();
   const { session } = useAuth();
+  // A voicera login only ever reads KKB, whatever program is remembered.
+  const config = session?.role === "voicera" ? registry.kkb : picked;
   // The Results pilot login sees only /results, so no launch buttons.
   const canDirectLaunch = session?.role === "admin" && !isResultsPilot(session?.email);
   const readOnly = isDistrictReadOnly(session?.role) || session?.role === "voicera";

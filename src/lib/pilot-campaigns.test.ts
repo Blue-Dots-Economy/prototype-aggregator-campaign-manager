@@ -99,6 +99,21 @@ describe("mergeCampaigns", () => {
     expect(findCampaign(two, param, "2026-12-10", "KA")?.key).toBe("r:KKB_Day24|2026-12-10|KA");
     expect(findCampaign(two, param, "2026-12-10", "GZB")?.key).toBe("r:KKB_Day24|2026-12-10|GZB");
   });
+
+  const day = { campaign_type: "KKB_Day24", campaign_date: "2026-12-10" };
+  it("keeps the results reachable when a second request was approved for the same day", () => {
+    const rows = mergeCampaigns([result("KKB_Day24", "2026-12-10")], [request("a", "approved", day), request("b", "approved", day)], []);
+    expect(rows.map((r) => r.key)).toEqual(["r:KKB_Day24|2026-12-10|GZB"]);
+    const live = mergeCampaigns([result("KKB_Day24", "2026-12-10")], [request("a", "approved", day), request("b", "approved", { ...day, batch_id: "x" })], [batch("x", "running")]);
+    expect(live.map((r) => r.stage).sort()).toEqual(["finished", "running"]);
+    expect(findCampaign(live, "KKB_Day24", "2026-12-10", "GZB")?.stage).toBe("finished");
+  });
+  it("opens the exact row a link names, and never another city's", () => {
+    const rows = mergeCampaigns([], [request("old", "declined", day), request("new", "pending", { ...day, updated_at: "2026-12-05T00:00:00Z" })], []);
+    expect(findCampaign(rows, "KKB_Day24", "2026-12-10", "GZB", "q:old")?.key).toBe("q:old");
+    expect(findCampaign(rows, "KKB_Day24", "2026-12-10", "GZB", "q:gone")?.key).toBe("q:new");
+    expect(findCampaign(rows, "KKB_Day24", "2026-12-10", "KA")).toBeUndefined();
+  });
 });
 
 describe("funnel", () => {

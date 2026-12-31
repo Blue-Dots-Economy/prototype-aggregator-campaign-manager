@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { agendaOrder, istToday, monthEnd, monthGrid, needsAttention, requestDay, requestKind, shiftMonth, startTime, type RequestRow } from "./pilot-calendar";
 
-const row = (p: Partial<RequestRow>): RequestRow => ({
+const row = (p: Partial<RequestRow>): RequestRow => ({ program: "kkb", region: null,
   id: "r", status: "pending", campaign_date: null, campaign_type: null, batch_name: "b", agent_name: null,
   contact_count: 0, batch_id: null, schedule: null, ...p,
 });

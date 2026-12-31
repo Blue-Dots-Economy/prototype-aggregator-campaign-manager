@@ -37,4 +37,17 @@ describe("donation webhook safety", () => {
     expect(mocks.sendEmail).not.toHaveBeenCalled();
     expect(mocks.from).toHaveBeenCalledTimes(1);
   });
+
+  it("ignores failed and refunded payments", async () => {
+    const insert = vi.fn();
+    mocks.from.mockReturnValue({ insert });
+    for (const payload of [{ event: "payment.failed", id: "p" }, { event: "payment.completed", data: { id: "p", status: "refunded" } }])
+      expect(await processZeffyWebhook({ data: { token: "valid", payload } })).toMatchObject({ ignored: true });
+    expect(mocks.limit).not.toHaveBeenCalled();
+  });
+
+  it("fails, so Zeffy retries, when the lookup fails", async () => {
+    mocks.limit.mockResolvedValue({ data: null, error: { message: "down" } });
+    await expect(processZeffyWebhook({ data: { token: "valid", payload: { event: "payment.completed", id: "p" } } })).rejects.toThrow("down");
+  });
 });

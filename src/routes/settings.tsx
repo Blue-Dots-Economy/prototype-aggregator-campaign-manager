@@ -61,7 +61,6 @@ function GeneralSettings() {
   const overrides = useProgramOverrides(programId);
 
   const [agentId, setAgentId] = useState("");
-  const [sheetUrl, setSheetUrl] = useState("");
   const [keyConfigured, setKeyConfigured] = useState<boolean | "unknown" | null>(null);
   const [cap, setCap] = useState<number>(() => getConcurrencyCap());
   const [capText, setCapText] = useState(() => String(cap));
@@ -71,7 +70,6 @@ function GeneralSettings() {
   useEffect(() => {
     const o = getOverrides(programId);
     setAgentId(o.rayaAgentId ?? config.rayaAgentId ?? "");
-    setSheetUrl(o.sheetCsvUrl ?? config.sheetCsvUrl ?? "");
   }, [programId, config]);
 
   useEffect(() => {
@@ -81,7 +79,7 @@ function GeneralSettings() {
   }, [keyStatusFn]);
 
   const save = () => {
-    setOverrides(programId, { rayaAgentId: agentId, sheetCsvUrl: sheetUrl });
+    setOverrides(programId, { rayaAgentId: agentId });
     toast.success("Settings saved");
   };
 
@@ -145,7 +143,7 @@ function GeneralSettings() {
 
       <ExportStagingPanel program={programId} />
 
-      <Panel title="Program defaults" description={`${config.label} · fallbacks used when a program has no agent/sheet configured above.`}>
+      <Panel title="Program defaults" description={`${config.label} · fallback used when a program has no agent configured above.`}>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <Label htmlFor="agent" className="text-xs">Raya agent id</Label>
@@ -159,16 +157,6 @@ function GeneralSettings() {
             <p className="text-[11px] text-muted-foreground mt-1">
               Used by createBatch, startBatch, listBatches and initiateCall for the {config.label} program.
             </p>
-          </div>
-          <div>
-            <Label htmlFor="sheet" className="text-xs">Connected sheet (CSV URL)</Label>
-            <Input
-              id="sheet"
-              value={sheetUrl}
-              onChange={(e) => setSheetUrl(e.target.value)}
-              placeholder="https://docs.google.com/…/pub?output=csv"
-              className="mt-1"
-            />
           </div>
           <div className="sm:col-span-2 flex items-center justify-between border-t pt-3 mt-1">
             <p className="text-xs text-muted-foreground">

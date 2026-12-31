@@ -77,20 +77,21 @@ export function MarketsTable({ mv, search }: { mv: MarketView; search: MarketSea
       accessorKey: "rate",
       header: "Per 100 seekers",
       meta: R,
-      cell: ({ getValue }) => fmt1(getValue<number>()),
+      // No seekers: there is no rate, not a rate of 0.
+      cell: ({ row: { original: m } }) => (m.seekers ? fmt1(m.rate) : "–"),
     },
     {
       accessorKey: "index",
       header: "× district",
       meta: { ...R, className: "hidden lg:table-cell" },
-      cell: ({ row: { original: m } }) => (m.isRest ? "" : `${fmt1(m.index)}×`),
+      cell: ({ row: { original: m } }) => (m.isRest ? "" : m.seekers ? `${fmt1(m.index)}×` : "–"),
     },
   ];
   return (
     <Panel
       flush
       title="Markets"
-      description={`Jobs per 100 seekers in each market against the district's ${fmt1(r.rate)}. Under 30 seekers is too few to call.`}
+      description={`Jobs per 100 seekers in each market against the district's ${r.seekers ? fmt1(r.rate) : "–"}. Under 30 seekers is too few to call.`}
     >
       <DataTable
         download={`markets-${view.district}`}

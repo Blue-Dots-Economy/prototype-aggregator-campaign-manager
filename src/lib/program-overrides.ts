@@ -6,7 +6,6 @@ import type { ProgramId } from "@/programs/registry";
 
 interface Overrides {
   rayaAgentId?: string;
-  sheetCsvUrl?: string;
 }
 
 const KEY = (id: ProgramId) => `rozgar.${id}.overrides`;

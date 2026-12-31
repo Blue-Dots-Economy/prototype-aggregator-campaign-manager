@@ -17,5 +17,5 @@ export function maskEmail(e: string | null | undefined): string {
 export function maskPhonesInText(text: string): string {
   return text
     .replace(/(\$\{contact_phone\}\s*=\s*)([^\n]+)/g, (_, k: string, v: string) => k + maskPhone(v))
-    .replace(/(?<![\d•])(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/g, (m) => maskPhone(m));
+    .replace(/(?<![\d•])(?:(?:\+|00)?91[\s-]?|0[\s-]?)?[6-9](?:[\s-]?\d){9}(?!\d)/g, (m) => maskPhone(m));
 }

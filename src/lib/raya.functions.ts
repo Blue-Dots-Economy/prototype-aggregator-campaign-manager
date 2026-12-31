@@ -49,6 +49,8 @@ export const rayaStartBatch = createServerFn({ method: "POST" })
     }) => {
       if (!data.batchId) throw new Error("Missing batch id.");
       if (typeof data.concurrency !== "number") throw new Error("Lines must be a whole number from 1 to 20.");
+      if (data.maxRetries !== undefined && !(Number.isInteger(data.maxRetries) && data.maxRetries >= 0 && data.maxRetries <= 10)) throw new Error("Max retries must be a whole number from 0 to 10.");
+      if (data.retryAfterHrs !== undefined && !(data.retryAfterHrs >= 1 && data.retryAfterHrs <= 168)) throw new Error("Retry after must be between 1 and 168 hours.");
       if (data.schedule) {
         const s = data.schedule;
         if (!s.start_time || !s.end_time) throw new Error("Schedule requires start_time and end_time.");

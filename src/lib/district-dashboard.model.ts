@@ -102,7 +102,7 @@ const ROLE_RULES: [RegExp, string][] = [
   [/deliver|courier|rider/, "Delivery"], [/electric/, "Electrician"], [/plumb/, "Plumber"], [/weld/, "Welder"], [/mechanic|technician|fitter/, "Mechanic & technician"],
   [/cook|chef|kitchen/, "Cook"], [/teach|tutor/, "Teacher"], [/computer|data entry|operator computer|typist/, "Computer operator"],
   [/clean|housekeep|sweeper|maid/, "Housekeeping"], [/reception|front desk/, "Receptionist"], [/machine|cnc|lathe|operator|production/, "Machine operator"],
-  [/warehouse|store|picker|loader|godown/, "Warehouse"], [/beaut|salon|parlour|parlor/, "Beautician"], [/nurse|ward|hospital|medical/, "Healthcare"],
+  [/warehouse|store|picker|loader|godown/, "Warehouse"], [/beaut|salon|parlour|parlor/, "Beautician"], [/nurse|\bward\b|hospital|medical/, "Healthcare"],
   [/helper|labour|labor|worker|majdoor|mazdoor/, "Helper"], [/office|admin|clerk|back office/, "Office staff"], [/supervisor|manager|incharge/, "Supervisor"],
 ];
 const titleCase = (s: string) => s.replace(/\b\w/g, c => c.toUpperCase());
@@ -115,7 +115,7 @@ export function roleGroup(raw: string): string | null {
   return titleCase(n);
 }
 /** Splits "Packer / Helper & Driver" into parts. */
-export const splitRoles = (raw: string | null | undefined) => (raw ?? "").split(/,|\/|&|\band\b|\|/i).map(s => s.trim()).filter(Boolean);
+export const splitRoles = (raw: string | null | undefined) => (raw ?? "").replace(/\bn\/a\b/gi, "").split(/,|\/|&|\band\b|\|/i).map(s => s.trim()).filter(Boolean);
 /** Splits openings equally across the parts; the first part takes the remainder. */
 export function splitOpenings(n: number, parts: number): number[] {
   if (parts <= 0) return [];

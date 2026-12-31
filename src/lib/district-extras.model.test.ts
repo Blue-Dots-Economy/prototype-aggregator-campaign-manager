@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { districtExtras, isGzbPlace, NO_QR, qrFieldStats, sumArms, UNATTRIBUTED, upDistrictOf, UP_DISTRICT_NAMES, coverageOf, programmeDistrict, PROGRAMME_DISTRICTS } from "./district-extras.model";
+import { districtExtras, isGzbPlace, NO_QR, qrFieldStats, sumArms, UNATTRIBUTED, upDistrictOf, UP_DISTRICT_NAMES, coverageOf, isJfcAreaPlace, withoutTestAccounts, programmeDistrict, PROGRAMME_DISTRICTS } from "./district-extras.model";
 
 const NOW = Date.parse("2026-12-16T00:00:00Z");
 const u = (id: string, arm = "c1", created_at = "2026-12-01T00:00:00Z", via: string | null = "link") => ({ id, created_at, onboarded_by_org_id: arm, onboarded_via: via });
@@ -185,6 +185,15 @@ describe("upDistrictOf knows every UP district", () => {
     expect(upDistrictOf("Etah")).toBe("Etah");
     expect(upDistrictOf("Delhi")).toBeNull();
   });
+  it("lets a named district win over a Ghaziabad locality, but not a road's name", () => {
+    expect(upDistrictOf("Shastri Nagar, Meerut")).toBe("Meerut");
+    expect(upDistrictOf("Vijay Nagar, Kanpur")).toBe("Kanpur");
+    expect(upDistrictOf("Meerut Road, Raj Nagar")).toBe("Ghaziabad");
+    expect(upDistrictOf("Meerut Road")).toBe("Meerut");
+    expect(upDistrictOf("Shastri Nagar")).toBe("Ghaziabad");
+    expect(isJfcAreaPlace("Shastri Nagar, Meerut")).toBe(false);
+    expect(isJfcAreaPlace("Delhi Meerut Road, Raj Nagar Extension")).toBe(true);
+  });
 });
 
 
@@ -212,5 +221,23 @@ describe("programmeDistrict", () => {
     expect(programmeDistrict(upDistrictOf("Baghpat"))).toBe("Ghaziabad");
     expect(programmeDistrict(upDistrictOf("Meerut"))).toBeNull();
     expect(programmeDistrict(null)).toBeNull();
+  });
+});
+
+describe("withoutTestAccounts", () => {
+  const rows = {
+    users: [{ id: "u1", onboarded_by_org_id: "c1" }, { id: "u2", onboarded_by_org_id: "test" }, { id: "u3", onboarded_by_org_id: "ghost" }, { id: "u4", onboarded_by_org_id: null }],
+    providers: [{ id: "p1", onboarded_by_org_id: "c1" }, { id: "p2", onboarded_by_org_id: "test" }],
+    profiles: [{ created_by: "u1" }, { created_by: "u2" }], applies: [{ source_item_owner: "u2" }, { source_item_owner: "u3" }], postings: [{ created_by: "p1" }, { created_by: "p2" }],
+  };
+  it("drops only people of coordinators the rollup leaves out, with everything they made", () => {
+    const r = withoutTestAccounts(rows, ["c1", "test"], ["c1"]);
+    expect(r.users.map(u => u.id)).toEqual(["u1", "u3", "u4"]);
+    expect(r.providers.map(p => p.id)).toEqual(["p1"]);
+    expect([r.profiles.length, r.applies.length, r.postings.length]).toEqual([1, 1, 1]);
+  });
+  it("drops nothing when the coordinator list or the rollup is empty", () => {
+    expect(withoutTestAccounts(rows, [], ["c1"])).toBe(rows);
+    expect(withoutTestAccounts(rows, ["c1", "test"], [])).toBe(rows);
   });
 });

@@ -162,8 +162,8 @@ export function CampaignVerdict({ campaign, region, filters, config: programConf
 
   if (regionCauses.isError) return <ErrorState title="Campaign insights could not be loaded" message="The all-time drop baseline is unavailable." onRetry={() => void regionCauses.refetch()} />;
   if (causes.isError) return <ErrorState title="Campaign insights could not be loaded" message="Drop causes are unavailable, so this verdict is not shown as complete." onRetry={() => void causes.refetch()} />;
-  if (campaignAgg.isError || campaignAgg.data?.error) return <ErrorState title="Campaign insights could not be loaded" message="This campaign's data is unavailable, so no verdict is shown." onRetry={() => void campaignAgg.refetch()} />;
-  if (regionAgg.isError || regionAgg.data?.error) return <ErrorState title="Campaign insights could not be loaded" message="The baseline data is unavailable, so no verdict is shown." onRetry={() => void regionAgg.refetch()} />;
+  if (campaignAgg.isError || campaignAgg.data?.error || campaignAgg.data?.missingSource) return <ErrorState title="Campaign insights could not be loaded" message="This campaign's data is unavailable, so no verdict is shown." onRetry={() => void campaignAgg.refetch()} />;
+  if (regionAgg.isError || regionAgg.data?.error || regionAgg.data?.missingSource) return <ErrorState title="Campaign insights could not be loaded" message="The baseline data is unavailable, so no verdict is shown." onRetry={() => void regionAgg.refetch()} />;
   if (campaignAgg.isLoading || regionAgg.isLoading || causes.isLoading || regionCauses.isLoading) return <Skeleton className="h-40 rounded-xl" />;
   if (!campaignAgg.data || !regionAgg.data) return null;
 

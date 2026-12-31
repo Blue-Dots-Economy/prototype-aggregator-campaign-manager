@@ -258,6 +258,10 @@ describe("VoiceEra server scope", () => {
         args._state === "KA" ? { data: [item("mixed", "KA")], error: null } : { data: [{ ...item("mixed", ""), region: null, totalCalls: 5 }], error: null });
       const mixed = await fetchCampaignList({ data: { program: "kkb" } });
       expect(mixed.items.map((c) => [c.campaignType, c.totalCalls])).toEqual([["mixed", 5]]);
+      // After the cutover the main project holds no Hubli calls: both rows stay, as in the totals.
+      mocks.second.mockReturnValue(true);
+      const both = await fetchCampaignList({ data: { program: "kkb" } });
+      expect(both.items.map((c) => c.totalCalls).sort()).toEqual([1, 5]);
     }
   });
   it("KKB all adds the KA project's Hubli totals only under cutover routing, and keeps main if KA fails", async () => {

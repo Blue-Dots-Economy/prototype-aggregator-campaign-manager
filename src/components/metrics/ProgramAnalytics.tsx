@@ -114,7 +114,7 @@ export function ProgramAnalytics({
   const dropAnalysisQuery = useKkbDropAnalysis(scopedFilters, !isDkb);
   const dkbDropAnalysisQuery = useDkbDropAnalysis(scopedFilters, isDkb);
   const durationsQuery = useFunnelDurations(config, scopedFilters);
-  const stageDurations = durationsQuery.data ?? {};
+  const stageDurations = durationsQuery.isPlaceholderData ? {} : durationsQuery.data ?? {};
   const callOutcomes = useKkbCallOutcomes(scopedFilters, !isDkb);
   const data = query.data;
 
@@ -164,15 +164,14 @@ export function ProgramAnalytics({
   // Only needed for a Campaign Review comparison; otherwise it is never read.
   const stateAvgQuery = useProgramAggregates(config, stateAvgFilters, !!comparison);
 
-  const prevMetrics = comparison
-    ? (stateAvgQuery.isPlaceholderData ? undefined : stateAvgQuery.data?.metrics)
-    : prevFilters
-    ? (prevQuery.isPlaceholderData ? undefined : prevQuery.data?.metrics)
-    : undefined;
   const comparisonQuery = comparison ? stateAvgQuery : prevFilters ? prevQuery : null;
+  // A failed read, or one side without Hubli, is no comparison.
+  const baseline = comparisonQuery && !comparisonQuery.isPlaceholderData && !comparisonQuery.data?.error && !comparisonQuery.data?.missingSource && !data?.missingSource
+    ? comparisonQuery.data : undefined;
+  const prevMetrics = baseline?.metrics;
   // DKB high-intent calls are summed per day; the previous period sums the same way (not against an all-time baseline).
-  const prevHighIntentCalls = !comparison && prevFilters && !prevQuery.isPlaceholderData && prevQuery.data
-    ? (prevQuery.data.aggregates?.perDay ?? []).reduce((sum, p) => sum + (p.high_intent ?? 0), 0)
+  const prevHighIntentCalls = !comparison && baseline
+    ? (baseline.aggregates?.perDay ?? []).reduce((sum, p) => sum + (p.high_intent ?? 0), 0)
     : null;
 
   const perDay = data?.aggregates?.perDay ?? [];
@@ -209,7 +208,7 @@ export function ProgramAnalytics({
   const isEmpty = !data || data.source === "empty" || data.totalRows === 0;
   if (isEmpty) {
     const reason =
-      data?.emptyReason ?? (hasActiveFilters ? "no_results" : "no_connections");
+      hasActiveFilters ? "no_results" : data?.emptyReason ?? "no_connections";
     return (
       <NoDataState
         reason={reason}
@@ -222,11 +221,7 @@ export function ProgramAnalytics({
     data.aggregates;
   const metrics = data.metrics ?? {};
   const hasMetrics = Object.keys(metrics).length > 0;
-  const prevKpis = comparison
-    ? (stateAvgQuery.isPlaceholderData ? undefined : stateAvgQuery.data?.aggregates?.kpis)
-    : prevFilters
-    ? (prevQuery.isPlaceholderData ? undefined : prevQuery.data?.aggregates?.kpis)
-    : undefined;
+  const prevKpis = baseline?.aggregates?.kpis;
 
   // The baseline query has no date limit, so say "all-time", not "avg".
   const comparisonLabel = comparison ? (explain ? `vs ${comparison.region ?? "all regions"} all-time` : `vs ${comparison.label} avg`) : undefined;
@@ -342,7 +337,7 @@ export function ProgramAnalytics({
             comparisonLabel={comparisonLabel}
             onFunnelStageClick={handleStageClick}
             stageDurations={stageDurations}
-            callOutcomes={callOutcomes.data ?? []}
+            callOutcomes={callOutcomes.isPlaceholderData ? [] : callOutcomes.data ?? []}
           />
         )
       ) : (
@@ -507,7 +502,7 @@ export function ProgramAnalytics({
               term="drop-analysis"
               description="Normalized drop reasons across each conversation phase. Click a row to see the raw reasons inside it."
             >
-              <DropAnalysisHeatmap data={dropAnalysisQuery.data} loading={dropAnalysisQuery.isLoading} error={dropAnalysisQuery.isError} onRetry={() => void dropAnalysisQuery.refetch()} />
+              <DropAnalysisHeatmap data={dropAnalysisQuery.data} loading={dropAnalysisQuery.isLoading || dropAnalysisQuery.isPlaceholderData} error={dropAnalysisQuery.isError} onRetry={() => void dropAnalysisQuery.refetch()} />
             </Panel>
           </div>
 

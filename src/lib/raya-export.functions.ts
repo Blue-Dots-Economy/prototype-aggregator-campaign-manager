@@ -42,6 +42,15 @@ function parseSheetId(input: string): string {
   return "";
 }
 
+/** Every master sheet to keep staging away from: this project's list and the one the program's data lives in. */
+async function masterSheets(program: ProgramId) {
+  const { sbFor } = await import("./db.server");
+  const reads = await Promise.all([sb(), sbFor(program)].map((c) => c.from("sheet_connections").select("sheet_id,name,program")));
+  const failed = reads.find((r) => r.error);
+  if (failed?.error) throw new Error(failed.error.message);
+  return reads.flatMap((r) => r.data ?? []);
+}
+
 // ---------- target read ----------
 export const getExportTarget = createServerFn({ method: "GET" })
   .inputValidator((d: { program: ProgramId }) => {
@@ -76,11 +85,7 @@ export const setExportTarget = createServerFn({ method: "POST" })
     if (!sheetId) throw new Error("Provide a valid Google Sheet URL or ID.");
 
     const c = sb();
-    const { data: masters, error: e1 } = await c
-      .from("sheet_connections")
-      .select("sheet_id,name,program");
-    if (e1) throw new Error(e1.message);
-    const clash = (masters ?? []).find((m) => String(m.sheet_id).trim() === sheetId);
+    const clash = (await masterSheets(data.program)).find((m) => String(m.sheet_id).trim() === sheetId);
     if (clash) {
       throw new Error(
         `Refusing to use sheet ${sheetId} — it is configured as a master sheet (${clash.name ?? clash.program}) in Connections. Staging must be a separate sheet.`,
@@ -795,11 +800,7 @@ export const exportBatchToStaging = createServerFn({ method: "POST" })
     if (!target.enabled) throw new Error("Staging export is disabled for this program.");
 
     // SAFETY: never write to a master.
-    const { data: masters, error: me } = await c
-      .from("sheet_connections")
-      .select("sheet_id,name,program");
-    if (me) throw new Error(me.message);
-    const clash = (masters ?? []).find(
+    const clash = (await masterSheets(program)).find(
       (m) => String(m.sheet_id).trim() === String(target.sheet_id).trim(),
     );
     if (clash) {

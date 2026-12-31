@@ -40,6 +40,8 @@ export function agendaOrder(days: string[], today: string): string[] {
 /** The fields of a listCampaignRequests row this page reads. */
 export interface RequestRow {
   id: string;
+  program: string;
+  region: string | null;
   status: string;
   campaign_date: string | null;
   campaign_type: string | null;

@@ -290,6 +290,8 @@ function TabPicker({
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [manual, setManual] = useState(false);
+  // The tab an existing connection was saved with: never swapped for another one just because the sheet no longer lists it.
+  const [stored] = useState(sheetId ? value : "");
 
   useEffect(() => {
     if (!sheetId) {
@@ -305,7 +307,7 @@ function TabPicker({
         if (cancelled) return;
         if (res.ok) {
           setTabs(res.tabs);
-          if (!res.tabs.includes(value)) onChange(res.tabs[0] ?? "");
+          if (!res.tabs.includes(value) && !(stored && value === stored)) onChange(res.tabs[0] ?? "");
         } else {
           setTabs([]);
           setErr(res.error);
@@ -348,6 +350,7 @@ function TabPicker({
   }
   return (
     <div className="space-y-1">
+      {value && !tabs.includes(value) && <div className="text-xs text-red-600">Tab “{value}” was not found in this sheet. Pick another one.</div>}
       <Select value={value} onValueChange={onChange} disabled={disabled}>
         <SelectTrigger aria-label="Tab">
           <SelectValue placeholder="Pick a tab" />
@@ -481,7 +484,9 @@ function EditConnectionDialog({
       setName(connection.name);
       setTab(connection.tab_name ?? "");
     }
-  }, [open, connection]);
+    // Only on open: a background refetch must not wipe what is being typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const onSave = async () => {
     setSaving(true);

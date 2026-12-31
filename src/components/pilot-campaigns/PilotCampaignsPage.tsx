@@ -75,6 +75,7 @@ export function PilotCampaignsPage() {
         }
       />
       {kaUnavailable && !error ? <HubliUnavailableNotice /> : null}
+      {programId === "dkb" ? <p className="text-xs text-muted-foreground">DKB calls saved without a campaign name are not listed here. They still count in the totals on Results and Campaign Overview.</p> : null}
       {requestsError ? (
         <Alert><AlertDescription>Planned and scheduled requests could not load ({requestsError}), so those tabs may be empty.</AlertDescription></Alert>
       ) : null}
@@ -125,7 +126,7 @@ function Row({ c, program }: { c: CampaignRow; program: ProgramId }) {
           <Link
             to="/results/campaigns/$campaign"
             params={{ campaign: campaignParam(c) }}
-            search={{ date: c.day ?? undefined, program, region: c.region === "GZB" || c.region === "KA" ? c.region : undefined }}
+            search={{ date: c.day ?? undefined, program, region: c.region === "GZB" || c.region === "KA" ? c.region : undefined, channel: undefined, row: c.key }}
             className="rounded-sm font-medium text-foreground hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <span className="line-clamp-2 break-words" title={c.name}>{c.name}</span>

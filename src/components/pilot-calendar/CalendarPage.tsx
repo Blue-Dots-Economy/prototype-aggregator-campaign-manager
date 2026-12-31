@@ -58,9 +58,13 @@ export function CalendarPage({ month, onMonth }: { month: string; onMonth: (mont
     if (!v) byDay.set(day, (v = []));
     return v;
   };
+  // A scheduled request whose calls are already in the results is that Called chip, not a second one.
+  const ran = (r: RequestRow, day: string) => ((r.program === "dkb" ? dkb : kkb).data ?? []).some((c) =>
+    c.campaignType === r.campaign_type && c.campaignDate?.slice(0, 10) === day && (!r.region || !c.region || c.region === r.region));
   for (const r of requests.data ?? []) {
     const day = requestDay(r);
     const kind = requestKind(r);
+    if (day && kind === "scheduled" && ran(r, day)) continue;
     if (day?.startsWith(month) && kind) at(day).push({ kind: kind === "planned" ? "p" : "s", r });
   }
   for (const [program, q] of [["kkb", kkb], ["dkb", dkb]] as const)

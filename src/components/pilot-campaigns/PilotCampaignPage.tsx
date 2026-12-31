@@ -9,6 +9,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { PageHeader } from "@/components/explain/PageHeader";
 import { Panel } from "@/components/Panel";
 import { ErrorState, LoadingState } from "@/components/EmptyState";
+import { HubliUnavailableNotice } from "@/components/HubliUnavailableNotice";
 import { MetricCard } from "@/components/metrics/MetricCard";
 import { CampaignVerdict } from "@/components/campaigns/CampaignVerdict";
 import { CampaignVerdictDkb } from "@/components/campaigns/CampaignVerdictDkb";
@@ -26,11 +27,11 @@ import { Section, StageBadge } from "./parts";
 const tooltipStyle = { contentStyle: { background: "var(--color-card)", border: "1px solid var(--color-border)", borderRadius: 8, fontSize: 12 } } as const;
 const RAYA_NOTE = "Needs the Raya call copy, which is empty in this project.";
 
-export function PilotCampaignPage({ campaign, date, program, region }: { campaign: string; date?: string; program?: ProgramId; region?: string }) {
+export function PilotCampaignPage({ campaign, date, program, region, channel, row }: { campaign: string; date?: string; program?: ProgramId; region?: string; channel?: "inbound" | "outbound"; row?: string }) {
   const ctx = useProgram();
   const config = registry[program ?? ctx.programId];
-  const { rows, loading, error, refetch } = usePilotCampaignRows(config);
-  const c = findCampaign(rows, campaign, date, region);
+  const { rows, loading, error, refetch, kaUnavailable, requestsLoading, requestsError } = usePilotCampaignRows(config);
+  const c = findCampaign(rows, campaign, date, region, row);
   const result = c?.result ?? null;
   const agg = useProgramAggregates(
     config,
@@ -40,6 +41,7 @@ export function PilotCampaignPage({ campaign, date, program, region }: { campaig
       dateTo: result?.campaignDate ?? null,
       // One city's row: without its state the totals would add the other city's same-day run.
       state: result?.region === "KA" || result?.region === "GZB" ? result.region : "all",
+      channel: channel ?? "all",
     },
     !!result,
   );
@@ -48,12 +50,15 @@ export function PilotCampaignPage({ campaign, date, program, region }: { campaig
     if (c) document.title = `${c.name} | Blue Dots Dashboard`;
   }, [c]);
 
-  if (loading) return <LoadingState />;
+  // A planned campaign exists only in the requests, so wait for them before saying "not found".
+  if (loading || (!c && requestsLoading)) return <LoadingState />;
   if (error) return <ErrorState title="Campaign could not be loaded" message="The campaign list is unavailable. Please try again." onRetry={refetch} />;
   if (!c) {
     return (
       <div className="space-y-4">
         <Crumbs label="Not found" />
+        {kaUnavailable ? <HubliUnavailableNotice /> : null}
+        {requestsError ? <ErrorState title="Planned campaigns could not be loaded" message="This campaign may be one of them. Please try again." onRetry={refetch} /> : null}
         <Panel>
           <div className="py-8 text-center space-y-2">
             <p className="text-sm font-medium">Campaign not found</p>
@@ -81,6 +86,7 @@ export function PilotCampaignPage({ campaign, date, program, region }: { campaig
             q?.agent_name ?? c.live?.agentName,
             c.contacts != null ? `${fmtInt(c.contacts)} contacts` : null,
             c.region,
+            channel ? `${channel} calls only` : null,
             c.live ? `Raya batch ${c.live.batchId}` : q?.batch_id ? `Raya batch ${q.batch_id}` : null,
           ].filter(Boolean).join(" · ") || config.label}
           sources={result ? ["snapshot"] : c.live ? ["raya"] : undefined}
@@ -120,7 +126,7 @@ export function PilotCampaignPage({ campaign, date, program, region }: { campaig
             <Skeleton className="h-80 rounded-xl" />
           </div>
         ) : (
-          <Results config={config} c={c} data={agg.data} />
+          <Results config={config} c={c} data={agg.data} channel={channel} />
         )
       ) : !c.live ? (
         <Panel>
@@ -169,7 +175,7 @@ function LiveProgress({ c }: { c: CampaignRow }) {
   );
 }
 
-function Results({ config, c, data }: { config: ProgramConfig; c: CampaignRow; data: AggregatePayload }) {
+function Results({ config, c, data, channel }: { config: ProgramConfig; c: CampaignRow; data: AggregatePayload; channel?: "inbound" | "outbound" }) {
   const m = data.metrics;
   const dkb = config.id === "dkb";
   const days = callsPerDay(data.aggregates.perDay);
@@ -270,9 +276,9 @@ function Results({ config, c, data }: { config: ProgramConfig; c: CampaignRow; d
           )}
         </Panel>
         {dkb ? (
-          <CampaignVerdictDkb config={config} campaign={c.result!.campaignType} region={c.region} filters={{ dateFrom: c.day, dateTo: c.day }} />
+          <CampaignVerdictDkb config={config} campaign={c.result!.campaignType} region={c.region} filters={{ dateFrom: c.day, dateTo: c.day, channel }} />
         ) : (
-          <CampaignVerdict config={config} campaign={c.result!.campaignType} region={c.region} filters={{ dateFrom: c.day, dateTo: c.day }} />
+          <CampaignVerdict config={config} campaign={c.result!.campaignType} region={c.region} filters={{ dateFrom: c.day, dateTo: c.day, channel }} />
         )}
       </Section>
 

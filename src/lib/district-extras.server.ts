@@ -6,7 +6,7 @@ import { JOB } from "./market-map.model";
 import { recordsFor, topJobsBlock, SUMS_OPENINGS, type Metric, type Rec, type RoleRow, type ZoneRow } from "./bluedots-records.model";
 import { loadCoordinatorQrs } from "./scoped-seekers.server";
 import { v2DateInScope } from "./bluedots-v2.model";
-import { coordinatorDistricts, coverageOf, districtExtras, isJfcAreaPlace, upDistrictOf, NO_QR, UNATTRIBUTED, qrFieldStats, type Coverage, type DistrictExtras, type DistrictQr, type QrFields, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
+import { coordinatorDistricts, coverageOf, districtExtras, isJfcAreaPlace, upDistrictOf, withoutTestAccounts, NO_QR, UNATTRIBUTED, qrFieldStats, type Coverage, type DistrictExtras, type DistrictQr, type QrFields, type ExtrasApply, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
 
 // shortcut: QR names are cached per district for 10 minutes, so a QR created meanwhile shows its raw title until then.
 const QR_TTL = 10 * 60_000;
@@ -86,12 +86,19 @@ async function readRaw(instance: string) {
     if (lastKey) q = q.gt("item_id", lastKey);
     return q.order("item_id").limit(size);
   }, 1000, 1000);
+  // Coordinators known to the source. The rollup leaves its test organisations out, so an id here but not in the rollup is a test one.
+  const knownP = readAll<{ coordinator_org_id: string }>("coordinator_org_id", (lastKey, size) => {
+    let q = db.from("bluedot_aggregators").select("coordinator_org_id").eq("instance", instance).not("coordinator_org_id", "is", null);
+    if (lastKey) q = q.gt("coordinator_org_id", lastKey);
+    return q.order("coordinator_org_id").limit(size);
+  }).catch((error) => { console.error("Couldn't load the coordinator list; test accounts are not left out", { instance, error }); return []; });
   const armsP = rpcRollupRows(db, { p_instance: instance });
-  const [users, profiles, applies, providers, rawPostings, links, arms, jobInfo] = await Promise.all([usersP, profilesP, appliesP, providersP, postingsP, linksP, armsP, jobInfoP]);
+  const [users, profiles, applies, providers, rawPostings, links, arms, jobInfo, known] = await Promise.all([usersP, profilesP, appliesP, providersP, postingsP, linksP, armsP, jobInfoP, knownP]);
   if (arms.error) throw new Error("Couldn't load district hierarchy");
   const info = new Map(jobInfo.map(j => [j.item_id, j] as const));
   const postings = rawPostings.map(j => { const i = info.get(j.item_id); return { ...j, role: i?.role ?? null, employer: i?.employer ?? null, lat: i?.lat ?? null, lng: i?.lng ?? null }; });
-  return { users, profiles, applies, providers, postings, links, arms };
+  const armIds = ((arms.data ?? []) as { coordinator_org_id: string }[]).map(a => a.coordinator_org_id);
+  return { ...withoutTestAccounts({ users, profiles, applies, providers, postings }, known.map(k => k.coordinator_org_id), armIds), links, arms };
 }
 
 /** Coordinators placed in Ghaziabad or Noida: a QR district field or QR location there, or the place in the coordinator's or organisation's name.

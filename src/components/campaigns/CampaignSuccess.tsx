@@ -78,9 +78,9 @@ export function CampaignSuccess({
 
   const prevEntry = useMemo(() => {
     const items = list.data ?? [];
-    if (!language || !campaignDate) return null;
+    if (!campaignDate) return null;
     const sameLang = items
-      .filter((c) => (c.language ?? null) === language && (c.region ?? null) === region && !!c.campaignDate)
+      .filter((c) => (c.language ?? null) === (language ?? null) && (c.region ?? null) === region && !!c.campaignDate)
       .slice()
       .sort((a, b) => (a.campaignDate ?? "").localeCompare(b.campaignDate ?? ""));
     const earlier = sameLang.filter((c) => (c.campaignDate ?? "") < campaignDate);
@@ -105,7 +105,7 @@ export function CampaignSuccess({
   if (list.isError) return <ErrorState title="Campaign comparison could not be loaded" message="The earlier-campaign list is unavailable. Retry before calculating this verdict." onRetry={() => void list.refetch()} />;
   // Never judge against a baseline that is still loading or failed to load.
   const baselines = prevEntry ? [thisAgg, regionAgg, prevAgg] : [thisAgg, regionAgg];
-  if (baselines.some((q) => q.isError || q.data?.error)) return <ErrorState title="Campaign comparison could not be loaded" message="The baseline data is unavailable. Retry before calculating this verdict." onRetry={() => baselines.forEach((q) => void q.refetch())} />;
+  if (baselines.some((q) => q.isError || q.data?.error || q.data?.missingSource)) return <ErrorState title="Campaign comparison could not be loaded" message="The baseline data is unavailable. Retry before calculating this verdict." onRetry={() => baselines.forEach((q) => void q.refetch())} />;
   if (list.isLoading || baselines.some((q) => q.isLoading)) return <Skeleton className="h-40 rounded-xl" />;
   if (!thisM || !thisM.totalCalls) return null;
 
@@ -150,7 +150,7 @@ export function CampaignSuccess({
       : `Below the ${regionLabel} average`;
   const c3Detail = c3Pass
     ? `Significant applications (${applicationsTotal.toLocaleString("en-IN")} attempts · ${submitted.toLocaleString("en-IN")} submitted + ${blocked.toLocaleString("en-IN")} blocked)`
-    : `Few applications (${applicationsTotal.toLocaleString("en-IN")} attempts · ${submitted.toLocaleString("en-IN")} submitted + ${blocked.toLocaleString("en-IN")} blocked)`;
+    : `${applicationsTotal < 10 ? "Few applications" : `Below the ${regionLabel} application rate`} (${applicationsTotal.toLocaleString("en-IN")} attempts · ${submitted.toLocaleString("en-IN")} submitted + ${blocked.toLocaleString("en-IN")} blocked)`;
 
   return (
     <div className={`rounded-lg border ${tone} p-5`}>

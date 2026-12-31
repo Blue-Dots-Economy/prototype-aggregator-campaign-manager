@@ -166,7 +166,9 @@ export const processZeffyWebhook = createServerFn({ method: "POST" })
     const email = (payment.buyer?.email ?? payment.email ?? "").toLowerCase().trim();
     const eventType = String(data.payload["event"] ?? data.payload["type"] ?? "payment.completed");
 
-    if (!eventType.toLowerCase().includes("payment")) {
+    // A failed, refunded or unfinished payment must not mark a submission paid.
+    const outcome = `${eventType} ${String((payment as { status?: unknown }).status ?? "")}`;
+    if (!eventType.toLowerCase().includes("payment") || /fail|refund|cancel|declin|pending/i.test(outcome)) {
       await logEvent(supabaseAdmin, null, "webhook_ignored", { event: eventType });
       return { ok: true as const, ignored: true };
     }
@@ -176,21 +178,23 @@ export const processZeffyWebhook = createServerFn({ method: "POST" })
     let matched: { id: string; plan: string; email: string; status: string } | null = null;
     const paymentId = payment.id != null ? String(payment.id) : null;
     if (paymentId) {
-      const { data: rows } = await supabaseAdmin
+      const { data: rows, error } = await supabaseAdmin
         .from("donation_submissions")
         .select("id, plan, email, status")
         .eq("zeffy_payment_id", paymentId)
         .limit(1);
+      if (error) throw new Error(`Donation lookup failed: ${error.message}`);
       matched = rows?.[0] ?? null;
     }
     if (!matched && email) {
-      const { data: rows } = await supabaseAdmin
+      const { data: rows, error } = await supabaseAdmin
         .from("donation_submissions")
         .select("id, plan, email, status")
         .eq("email", email)
         .eq("status", "pending")
         .order("created_at", { ascending: false })
         .limit(1);
+      if (error) throw new Error(`Donation lookup failed: ${error.message}`);
       matched = rows?.[0] ?? null;
     }
 

@@ -151,13 +151,17 @@ export function mergeCampaigns(results: CampaignListItem[], requests: RequestRow
     if (q.status === "declined" || q.status === "rejected") { rows.push(fromRequest(q, "declined", null)); continue; }
     if (q.batch_id) usedBatches.add(q.batch_id);
     const done = q.campaign_type ? findFinished(finished, q) : undefined;
-    if (done && !done.request) {
-      done.request = q;
-      done.contacts = q.contact_count;
-      done.sub = q.agent_name ?? done.sub;
-      continue;
-    }
     const b = q.batch_id ? liveById.get(q.batch_id) ?? null : null;
+    if (done) {
+      const first = !done.request;
+      if (first) {
+        done.request = q;
+        done.contacts = q.contact_count;
+        done.sub = q.agent_name ?? done.sub;
+      }
+      // The day has run: a second approved request for it is not "scheduled", unless its batch is calling right now.
+      if (first || !b || !RUNNING_STATUSES.has(b.status)) continue;
+    }
     rows.push(fromRequest(q, b && RUNNING_STATUSES.has(b.status) ? "running" : "scheduled", b));
   }
   for (const b of live) {
@@ -209,11 +213,16 @@ export function campaignParam(r: CampaignRow): string {
   return r.campaignType ?? r.request?.batch_name ?? r.live?.batchName ?? r.name;
 }
 
-/** The row a /results/campaigns/$campaign?date= link means: same day first, else the newest. */
-export function findCampaign(rows: CampaignRow[], campaign: string, date?: string, region?: string): CampaignRow | undefined {
-  const matches = sortByActivity(rows).filter((r) => campaignParam(r) === campaign);
+/** The row a /results/campaigns/$campaign?date= link means: the exact row when the link names it, else same day (finished first), else the newest. A region never opens another city's row. */
+export function findCampaign(rows: CampaignRow[], campaign: string, date?: string, region?: string, key?: string): CampaignRow | undefined {
+  const named = sortByActivity(rows).filter((r) => campaignParam(r) === campaign);
+  const exact = key ? named.find((r) => r.key === key) : undefined;
+  if (exact) return exact;
+  const matches = region ? named.filter((r) => r.region === region || !r.region) : named;
   const sameDay = date ? matches.filter((r) => r.day === date) : [];
-  return (region ? sameDay.find((r) => r.region === region) : undefined) ?? sameDay[0] ?? matches[0];
+  const own = sameDay.filter((r) => r.region === region);
+  const pick = own.length ? own : sameDay;
+  return pick.find((r) => r.result) ?? pick[0] ?? matches[0];
 }
 
 export interface FunnelStep {

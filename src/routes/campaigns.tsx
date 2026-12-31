@@ -190,6 +190,7 @@ function CompletedCampaigns() {
         </div>
       </div>
       {kaUnavailable && !isError && <HubliUnavailableNotice />}
+      {isDkb && <p className="text-xs text-muted-foreground">DKB calls saved without a campaign name are not listed here. They still count in the totals on Results and Campaign Overview.</p>}
       {isLoading && !data ? <LoadingState /> : isError ? (
         <ErrorState title="Completed campaigns could not be loaded" message="The campaign list is unavailable. Please try again." onRetry={() => void refetch()} />
       ) : <div className={cn(isPlaceholderData && "opacity-50 transition-opacity")} aria-busy={isPlaceholderData}>{view === "calendar" ? (

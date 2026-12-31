@@ -25,7 +25,7 @@ export function MarketKpis({ data, mv }: { data: MarketData; mv: MarketView }) {
         <KpiCard
           size="fact"
           label={role ? `Jobs per 100 seekers · ${role}` : "Jobs per 100 seekers"}
-          value={fmt1(r.rate)}
+          value={r.seekers ? fmt1(r.rate) : "–"}
           footnote={`${word} per 100 seekers across ${view.district}`}
         />
         <KpiCard

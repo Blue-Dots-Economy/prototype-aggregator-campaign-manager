@@ -37,7 +37,7 @@ export const isGzbPlace = (text: string | null | undefined) => !!text && GZB_PLA
 // Noida (Gautam Buddh Nagar district, Greater Noida included), in English and Hindi.
 const NOIDA_PLACE = /noida|gautam ?buddh?a? ?nagar|नोएडा|नोयडा|गौतम ?बुद्ध ?नगर/i;
 /** Ghaziabad or Noida: the area a JFC login in UP may read. */
-export const isJfcAreaPlace = (text: string | null | undefined) => isGzbPlace(text) || (!!text && NOIDA_PLACE.test(text));
+export const isJfcAreaPlace = (text: string | null | undefined) => ["Ghaziabad", "Noida"].includes(upDistrictOf(text) ?? "");
 // UP districts the District filter offers, matched on QR district text, QR location, then names; programmeDistrict() then folds them into the page list.
 // The first seven keep their Hindi spellings. The rest are English names (old names included), as whole words so short ones
 // like Mau or Etah don't match inside other words. Earlier entries win, so a Ghaziabad locality (e.g. Kaushambi) stays Ghaziabad.
@@ -119,7 +119,15 @@ export const PROGRAMME_DISTRICTS = ["Ghaziabad", "Noida", "Lucknow", "Kanpur", "
 const ANCHOR: Record<string, string> = { Hapur: "Ghaziabad", Baghpat: "Ghaziabad" };
 /** A detected district folded into the page's list; null for anything outside it (shown as Other districts). */
 export const programmeDistrict = (d: string | null): string | null => d ? ANCHOR[d] ?? (PROGRAMME_DISTRICTS.includes(d) ? d : null) : null;
-export const upDistrictOf = (text: string | null | undefined): string | null => (text ? UP_DISTRICTS.find(([, re]) => re.test(text))?.[0] ?? null : null);
+const GZB_NAME = /ghaziabad|\bgzb\b|गाज़ियाबाद|गाजियाबाद/i;
+// "Meerut Road, Raj Nagar" is a street in Ghaziabad, not Meerut.
+const ROAD_NAME = /[\p{L}\p{M}]+\s+(?:road|rd|marg|highway)(?![\p{L}\p{M}])/giu;
+/** A district's own name wins over a Ghaziabad locality ("Shastri Nagar, Meerut" is Meerut); a road's name counts only when nothing else matches. */
+export function upDistrictOf(text: string | null | undefined): string | null {
+  if (!text) return null;
+  const named = (t: string) => GZB_NAME.test(t) ? "Ghaziabad" : UP_DISTRICTS.find(([name, re]) => name !== "Ghaziabad" && re.test(t))?.[0] ?? null;
+  return named(text.replace(ROAD_NAME, " ")) ?? (GZB_PLACE.test(text) ? "Ghaziabad" : named(text));
+}
 /** One district per coordinator: the district most of its QR links name, else its first QR location that names one. */
 export function coordinatorDistricts(links: { coordinator_org_id: string | null; district?: string | null }[], locationDistrict: Map<string, string>): Record<string, string> {
   const votes = new Map<string, Map<string, number>>();
@@ -261,7 +269,7 @@ export function districtExtras(users: ExtrasUser[], profiles: ExtrasProfile[], a
 }
 
 /** A post names a job role; "NA" and "Any" are not one. */
-export const hasJobRole = (role: string | null | undefined) => !!role?.trim() && !/^(na|any)$/i.test(role.trim());
+export const hasJobRole = (role: string | null | undefined) => !!role?.trim() && !/^(n\/?a|any)$/i.test(role.trim());
 
 /** Per QR link, all time: the field completion of what it brought, seekers' live profiles and MSMEs' postings. */
 export type QrFields = { seekers: V2Fields; postings: { total: number; live: number; salary: number; location: number; positions: number } };
@@ -298,5 +306,21 @@ export function coverageOf(users: ExtrasUser[], providers: ExtrasProvider[], pos
     orphanPosts: postings.filter(j => !msmeIds.has(j.created_by)).length,
     orphanProfiles: new Set(profiles.filter(p => !seekerIds.has(p.created_by)).map(p => p.created_by)).size,
     undated: users.filter(u => undated(u.created_at)).length + providers.filter(p => undated(p.created_at)).length,
+  };
+}
+
+/** Drops people and employers of test coordinators (in the source list but left out of the rollup), with their profiles, applications and posts. */
+export function withoutTestAccounts<U extends { id: string; onboarded_by_org_id: string | null }, V extends { id: string; onboarded_by_org_id: string | null }, P extends { created_by: string }, A extends { source_item_owner: string }, J extends { created_by: string }>(
+  rows: { users: U[]; providers: V[]; profiles: P[]; applies: A[]; postings: J[] }, known: string[], rollup: string[]) {
+  const listed = new Set(rollup);
+  // An empty rollup says nothing about who is a test account.
+  const test = new Set(listed.size ? known.filter(id => !listed.has(id)) : []);
+  if (!test.size) return rows;
+  const isTest = (r: { onboarded_by_org_id: string | null }) => !!r.onboarded_by_org_id && test.has(r.onboarded_by_org_id);
+  const gone = new Set([...rows.users, ...rows.providers].filter(isTest).map(r => r.id));
+  return {
+    users: rows.users.filter(r => !gone.has(r.id)), providers: rows.providers.filter(r => !gone.has(r.id)),
+    profiles: rows.profiles.filter(r => !gone.has(r.created_by)), applies: rows.applies.filter(r => !gone.has(r.source_item_owner)),
+    postings: rows.postings.filter(r => !gone.has(r.created_by)),
   };
 }

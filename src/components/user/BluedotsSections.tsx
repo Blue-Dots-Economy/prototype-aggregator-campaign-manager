@@ -85,7 +85,7 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view, to
     { label: "Job seekers joined", help: DEFINE.signedUp, value: s?.signedUp, prev: ps?.signedUp, metric: "seekers", foot: s && call(s.signedUp - s.usable, "have no usable profile", "noUsable") },
     { label: "Live job seekers", help: DEFINE.live, value: s?.live, prev: ps?.live, metric: "live", key: true, foot: <>{s && <p className="mt-1 text-xs text-muted-foreground"><span className="font-medium text-foreground tabular-nums">{fmt(s.usable)}</span> with a usable profile{s.live ? <span title={`${fmt(s.usable)} ÷ ${fmt(s.live)} live job seekers`}> ({Math.round(s.usable / s.live * 100)}%)</span> : null}<Tip text={DEFINE.usable} /></p>}{today}</> },
   ];
-  const u = unlinked && (unlinked.seekers.signedUp || unlinked.employers.joined) ? unlinked : null;
+  const u = unlinked && (view === "provider" ? unlinked.employers.joined : unlinked.seekers.signedUp) > 0 ? unlinked : null;
   return <div className={stack ? "flex flex-col gap-2" : "space-y-2"}>
     <div className={cn("flex items-stretch gap-1 sm:gap-2", stack && "flex-1 flex-col !gap-0 divide-y overflow-hidden rounded-2xl border bg-card sm:flex-row sm:divide-x sm:divide-y-0")}>
       {cards.map((f, i) => <Fragment key={f.label}>{i > 0 && !stack && <ChevronRight aria-hidden className="h-4 w-4 shrink-0 self-center text-muted-foreground/60" />}<div className={cn("min-w-0 flex-1", stack ? cn("px-4 py-4", f.key && "bg-primary/10") : cn("rounded-xl border px-2.5 py-2 sm:px-4 sm:py-3", f.key ? "border-primary/30 bg-primary/5" : "bg-card"))}>

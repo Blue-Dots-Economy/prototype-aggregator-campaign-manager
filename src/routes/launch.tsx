@@ -100,6 +100,8 @@ function LaunchWizard() {
   const [selectedStatuses, setSelectedStatuses] = useState<string[]>(["Pending"]);
 
   const [batchName, setBatchName] = useState("");
+  // A name typed by hand is not replaced when the campaign type changes.
+  const nameTouched = useRef(false);
   const [campaignDay, setCampaignDay] = useState<string>("Day 1");
   const [campaignDate, setCampaignDate] = useState<string>(() => istDateKey(Date.now()));
   // The IST day the defaults were set for, and whether the date was picked by hand: a page left open past midnight is caught on Review.
@@ -223,7 +225,7 @@ function LaunchWizard() {
 
   // Auto-fill batchName to the computed campaign_type so they line up.
   useEffect(() => {
-    if (campaignType) setBatchName(campaignType);
+    if (campaignType && !nameTouched.current) setBatchName(campaignType);
   }, [campaignType]);
 
 
@@ -274,7 +276,7 @@ function LaunchWizard() {
     if (step === 3) return schedule.startTime < schedule.endTime && schedule.days.length > 0;
     if (step === 5 && windowEnded) return false;
     if (step === 4) {
-      if (!(linesValid && maxRetries >= 0 && retryAfterHrs > 0)) return false;
+      if (!(linesValid && Number.isInteger(maxRetries) && maxRetries >= 0 && maxRetries <= 10 && retryAfterHrs >= 1 && retryAfterHrs <= 168)) return false;
       if (usageUnknown) return false;
       if (typeof available === "number" && concurrency > available) return false;
       return true;
@@ -380,10 +382,11 @@ function LaunchWizard() {
     source === "cohort"
       ? cohortContacts.map((c) => ({ ...c, _region: region }))
       : uploadRows.map((r) => ({
+            // First, so an extra column can never replace the checked name, phone or code.
+            ...r.extras,
             contact_name: r.name,
             contact_phone: r.phone,
             country_code: r.cc,
-            ...r.extras,
             _region: region,
           }));
 
@@ -980,7 +983,7 @@ function LaunchWizard() {
           <div className="mt-6 grid gap-4 sm:grid-cols-3 max-w-3xl">
             <div>
               <Label htmlFor="bn" className="text-xs">Edit batch name</Label>
-              <Input id="bn" value={batchName} onChange={(e) => { setBatchName(e.target.value); setCreateUncertain(false); }} className="mt-1" />
+              <Input id="bn" value={batchName} onChange={(e) => { nameTouched.current = true; setBatchName(e.target.value); setCreateUncertain(false); }} className="mt-1" />
             </div>
             <div>
               <Label htmlFor="cday" className="text-xs">Campaign day</Label>
@@ -1036,7 +1039,10 @@ function LaunchWizard() {
             {startPending && batchId && !launching && (
               <div className="flex flex-wrap items-center gap-2">
                 <Button
-                  onClick={() => startCreatedBatch(batchId)}
+                  onClick={() => {
+                    if (!checkPassedStart()) { setLaunchError("The start time had passed. Check the new time on this page and press Retry start again."); return; }
+                    void startCreatedBatch(batchId);
+                  }}
                   className="bg-brand text-brand-foreground hover:bg-brand/90 gap-1.5"
                 >
                   <Rocket className="h-4 w-4" /> Retry start
@@ -1114,7 +1120,7 @@ function LaunchWizard() {
             Next <ChevronRight className="ml-1 h-4 w-4" />
           </Button>
         ) : (
-          <Button variant="outline" onClick={() => { fileValidationRef.current++; setStep(0); setBatchId(null); setStartStatus(null); setStartPending(false); setCreateUncertain(false); setValidating(false); setFile(null); setParsed(null); setReport(null); setRequested(false); setLaunchError(null); setRecordWarning(null); setSource("upload"); setStopped(false); setLeaveOutRepeats(true); setScheduleNote(null); nextDayFn({ data: { program } }).then((r) => setCampaignDay(r.next)).catch(() => {}); }}>
+          <Button variant="outline" disabled={launching || requesting} onClick={() => { nameTouched.current = false; if (campaignType) setBatchName(campaignType); fileValidationRef.current++; setStep(0); setBatchId(null); setStartStatus(null); setStartPending(false); setCreateUncertain(false); setValidating(false); setFile(null); setParsed(null); setReport(null); setRequested(false); setLaunchError(null); setRecordWarning(null); setSource("upload"); setStopped(false); setLeaveOutRepeats(true); setScheduleNote(null); nextDayFn({ data: { program } }).then((r) => setCampaignDay(r.next)).catch(() => {}); }}>
             Start over
           </Button>
         )}
