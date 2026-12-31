@@ -116,9 +116,9 @@ export async function jfcAreaCoords(instance: string): Promise<Set<string>> {
 }
 
 export type LoadedExtras = DistrictExtras & { qrs: DistrictQr[]; qrArms: DistrictExtras["arms"]; qrFields: Record<string, QrFields>; coordDistricts: Record<string, string>; readAt: number;
-  /** Top roles: posts and profiles of the period, and everything open today. */ topJobs: { period: RoleRow[]; open: RoleRow[] };
-  /** Ghaziabad by zone (UP only): the period's rows (same as Top jobs "New in") and everything open today. */ zones: { period: ZoneRow[]; open: ZoneRow[] } | null;
-  /** Top roles per Ghaziabad zone (UP only), for the zone chips in Top jobs. */ zoneTop: { period: Record<string, RoleRow[]>; open: Record<string, RoleRow[]> } | null;
+  /** Top roles: posts and profiles of the period. */ topJobs: RoleRow[];
+  /** Ghaziabad by zone (UP only), for the period. */ zones: ZoneRow[] | null;
+  /** Top roles per Ghaziabad zone (UP only), for the zone chips in Top jobs. */ zoneTop: Record<string, RoleRow[]> | null;
   /** Full-district logins only: what no number could place (null for area-limited logins). */ coverage: Coverage | null };
 /** The raw rows of one login's area: the single input of every number on the page. */
 async function scopedRows(instance: string, area: string[] | null | undefined, fresh = false) {

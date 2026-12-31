@@ -534,7 +534,7 @@ function Profiles({ p }: { p: ProfilesRead }) {
           <Tile label="Joined Blue Dots" info="Job seekers who created a Blue Dots account in the selected dates, any channel." value={fmtInt(t.joined)} sub="Unique job seekers" />
           <Tile label="Joined through a bot call" info="Of those, people whose account was created through a voice bot call." value={fmtInt(v.joined)} sub={`${fmtPct(ratio(v.joined, t.joined))} of everyone who joined`} />
           <Tile label="Started a profile" info="People who started a profile (live or draft), from the ones who joined in these dates." value={fmtInt(t.profiles)} sub="Live or draft profile" />
-          <Tile label="Live job seekers" info="People from this group with a published profile employers can see. Someone with two profiles counts once. Same as Live job seekers on People & Jobs." value={fmtInt(t.live)} sub={`${fmtPct(ratio(t.live, t.joined))} of joined`} />
+          <Tile label="Live job seekers" info="People from this group with a published profile employers can see. Someone with two profiles counts once. Same as Joined and live now on People & Jobs." value={fmtInt(t.live)} sub={`${fmtPct(ratio(t.live, t.joined))} of joined`} />
           <Tile label="Profiles with a location" info="Live profiles where the person gave a real location instead of the default area. Counts profiles, so one person with two live profiles counts twice." value={fmtInt(t.withLocation)} sub={`${fmtPct(ratio(t.withLocation, t.liveCounted))} of live profiles`} />
           <Tile label="Applied in the app" info="People from this group who applied to a job inside the Blue Dots app, any time." value={fmtInt(t.appliedInApp)} sub="Of those who joined, applied on Blue Dots" />
         </div>

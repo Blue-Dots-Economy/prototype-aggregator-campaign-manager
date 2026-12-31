@@ -1,5 +1,5 @@
 // The People & Jobs report: one Excel file with a summary sheet, one table per side, and the top jobs.
-import type { RoleRow } from "@/lib/bluedots-records.model";
+import { shortOf, type RoleRow } from "@/lib/bluedots-records.model";
 import { colName, type XCell, type XSheet } from "@/lib/xlsx";
 
 /** A count, or a share kept as its two counts so the file holds the exact %. */
@@ -14,7 +14,7 @@ export type ReportSide = {
 export type ReportInput = {
   title: string; scope: string; period: string; /** "Organisation", "District"… */ level: string;
   /** What the report covers, in reading order. */ covers: [string, string][]; days: number | null; notes: string[];
-  sides: ReportSide[]; top: { heading: string; rows: RoleRow[] }[];
+  sides: ReportSide[]; /** Top roles of the period. */ top: RoleRow[];
   /** Set when the Find box hides rows. */ find?: string;
 };
 
@@ -64,9 +64,9 @@ export function buildReport(r: ReportInput): XSheet[] {
   add([{ v: `${r.title} report`, s: "title" }], 30);
   add([{ v: subtitle, s: "subtitle" }]);
   const facts = (list: [string, string][]) => { for (const [k, v] of list) { add([{ v: k, s: "bold" }, { v, s: "cell" }, ...blank(width - 2, "cell")], 4 + 16 * lines(v, r.days ? 115 : 85)); wide("B"); } };
-  const open = byVacancies(r.top.at(-1)?.rows ?? [])[0];
+  const most = byVacancies(r.top)[0];
   section("In short");
-  facts([...r.sides.map((s): [string, string] => [s.name, inShort(s, r.days)]), ...(open ? [["Most needed job now", `${open.role}: ${count(open.vacancies)} ${open.vacancies === 1 ? "vacancy" : "vacancies"}, wanted by ${count(open.seekers)} job ${open.seekers === 1 ? "seeker" : "seekers"}.`] as [string, string]] : [])]);
+  facts([...r.sides.map((s): [string, string] => [s.name, inShort(s, r.days)]), ...(most?.vacancies ? [["Most needed job", `${most.role}: ${count(most.vacancies)} ${most.vacancies === 1 ? "vacancy" : "vacancies"}, wanted by ${count(most.seekers)} job ${most.seekers === 1 ? "seeker" : "seekers"}.`] as [string, string]] : [])]);
   section("What this report covers");
   facts(r.covers);
   for (const side of r.sides) {
@@ -100,13 +100,12 @@ export function buildReport(r: ReportInput): XSheet[] {
     };
   });
 
-  const top: XSheet = { name: "Top jobs", cols: [46, 16, 26], rows: [{ cells: [{ v: "Top jobs", s: "title" }], height: 30 }, { cells: [{ v: subtitle, s: "subtitle" }] }] };
-  for (const t of r.top) {
-    top.rows.push({ cells: [], height: 14 }, { cells: [{ v: t.heading, s: "section" }, ...blank(2, "section")], height: 24 },
-      { cells: [{ v: "Job", s: "head" }, { v: "Vacancies", s: "headNum" }, { v: "Job seekers who want it", s: "headNum" }], height: 22 },
-      ...(t.rows.length ? byVacancies(t.rows).map((x) => ({ cells: [{ v: x.role, s: "cell" as const }, { v: Math.round(x.vacancies), s: "int" as const }, { v: Math.round(x.seekers), s: "int" as const }], height: 18 * lines(x.role, 46) }))
-        : [{ cells: [{ v: "None", s: "note" as const }] }]));
-  }
+  const top: XSheet = { name: "Top jobs", cols: [46, 16, 26, 18], rows: [
+    { cells: [{ v: "Top jobs", s: "title" }], height: 30 }, { cells: [{ v: subtitle, s: "subtitle" }] }, { cells: [] },
+    { cells: [{ v: "Job", s: "head" }, { v: "Vacancies", s: "headNum" }, { v: "Job seekers who want it", s: "headNum" }, { v: "Shortage", s: "headNum" }], height: 22 },
+    ...(r.top.length ? byVacancies(r.top).map((x) => ({ cells: [{ v: x.role, s: "cell" as const }, { v: Math.round(x.vacancies), s: "int" as const }, { v: x.seekers, s: "int" as const }, { v: shortOf(x), s: "int" as const }], height: 18 * lines(x.role, 46) }))
+      : [{ cells: [{ v: "None", s: "note" as const }] }]),
+  ] };
 
   return [{ name: "Report", cols: r.days ? [30, 15, 18, 13, 76] : [30, 15, 76], rows, merges, landscape: true }, ...tables, top];
 }

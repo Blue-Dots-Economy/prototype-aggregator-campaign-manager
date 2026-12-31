@@ -92,7 +92,7 @@ function seekerVals(c?: ArmCounts, more = false): Val[] {
       { label: "Job seekers joined", n: s?.signedUp, help: DEFINE.signedUp, metric: "seekers" },
       { label: "Not published", n: s && s.started - s.live, help: DEFINE.drafts, metric: "drafts" },
     ] satisfies Val[] : []),
-    { label: "Live job seekers", n: s?.live, help: DEFINE.live, metric: "live", key: true },
+    { label: "Joined and live now", n: s?.live, help: DEFINE.live, metric: "live", key: true },
     ...(more ? [
       { label: "Applied", n: s?.applied, help: DEFINE.applied, metric: "applied" },
       share("Has location", `Share ${of} with a real location.`, f?.location, f?.total, "of them have a real location", "live profiles of the people who joined in the period (one person can have two)"),
@@ -105,11 +105,11 @@ function seekerVals(c?: ArmCounts, more = false): Val[] {
 }
 type Filters = { time: "all" | "custom" | "this_year" | "last_15_days" | "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month"; signal: "all" | ScopedSeekerRow["profileSignal"]; status: "all" | Status };
 
-function FilterMenu<T extends string>({ label, value, options, onValueChange, active = value !== "all", size = "sm" }: { label: string; value: T; options: [T, string][]; onValueChange: (v: T) => void; active?: boolean; size?: "sm" | "lg" }) {
+function FilterMenu<T extends string>({ label, value, options, onValueChange, active = value !== "all", size = "sm", disabled }: { label: string; value: T; options: [T, string][]; onValueChange: (v: T) => void; active?: boolean; size?: "sm" | "lg"; disabled?: boolean }) {
   const selected = options.find(([v]) => v === value)?.[1] ?? value;
   const lg = size === "lg";
   return <DropdownMenu>
-    <DropdownMenuTrigger asChild>
+    <DropdownMenuTrigger asChild disabled={disabled}>
       <Button variant="outline" aria-label={`${label}: ${selected}`} className={cn("inline-flex h-auto min-h-11 items-center gap-1.5 rounded-lg border bg-muted/40 shadow-none md:min-h-9", lg ? "gap-2 border-primary/40 bg-primary/10 px-3.5 py-2 text-base font-extrabold text-foreground" : "px-2.5 py-1.5 text-[13px]", !lg && active && "border-primary/30 bg-primary/10 text-foreground")}>
         {lg ? <CalendarDays className="h-4 w-4 text-primary" /> : <span className={cn("text-xs text-muted-foreground", active && "text-primary/80")}>{label}</span>}
         <span>{selected}</span><ChevronDown className={cn("opacity-60", lg ? "h-4 w-4" : "h-3 w-3")} />
@@ -373,7 +373,6 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const vals = view === "provider" ? providerVals : seekerVals;
   // One report for the whole page: both tables at the current level and Top jobs, with every filter on the page applied.
   const SOURCE_LABEL: Record<typeof source, string> = { all: "All", voice: "Bot call", qr: "QR scan", bulk: "Bulk upload", self: "Signed up themselves" };
-  const topPeriodLabel = /^(Last|This|Today|Yesterday|All)\b/.test(periodLabel) ? periodLabel[0].toLowerCase() + periodLabel.slice(1) : periodLabel;
   const reportReady = !!extras && !extrasQ.isPlaceholderData && !!top && allNames;
   const [exporting, setExporting] = useState(false);
   const exportReport = async () => {
@@ -383,12 +382,12 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
       const values = (c?: ArmCounts) => f(c, true).map(x => x.pct || x.dash ? { n: x.formula?.num, base: x.formula?.base } : { n: x.n });
       const b = shownPrev;
       const before: Record<string, number | undefined> = v === "provider"
-        ? { "MSMEs joined": b?.employers.joined, "Job posts": b?.posts.periodLive, "Vacancies": b?.posts.periodOpenings }
-        : { "Job seekers joined": b?.seekers.signedUp, "Live job seekers": b?.seekers.live };
+        ? { "MSMEs joined": b?.employers.joined }
+        : { "Job seekers joined": b?.seekers.signedUp, "Joined and live now": b?.seekers.live };
       const measures = f(undefined, true).map(x => ({ label: x.label, help: x.help, pct: x.pct }));
       return {
         name: VIEW_LABEL[v], measures, total: values(shownTotal), before: measures.map(m => before[m.label]),
-        today: v === "provider" ? { label: "Vacancies open today", help: DEFINE.openPostsToday, n: P?.openings } : { label: "Live job seekers today", help: DEFINE.openProfilesToday, n: shownTotal?.open.livePeople },
+        today: v === "provider" ? { label: "Vacancies open today", help: DEFINE.openPostsToday, n: P?.openings } : { label: "All live job seekers today", help: DEFINE.openProfilesToday, n: shownTotal?.open.livePeople },
         rows: entriesFor(v).map(e => ({ name: e.a.name, values: values(e.a.c) })),
       };
     };
@@ -403,7 +402,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
         covers: [["Area", scopeLabel], ["Period", period], ["Job seekers joined through", SOURCE_LABEL[source]], ["Tables split by", LEVEL_LABEL[level]], ...(needle ? [["Tables show only names with", find.trim()] as [string, string]] : []), ["Numbers read", `${fmtDay(istDateKey(readAt))}, ${readTime(readAt)} IST, from Blue Dots`]],
         notes: [...(prevWin && prev ? [DEFINE.delta] : []), ...(level === "qr" && (area !== "all" || scopeIds) ? ["QR rows can add up to less than the Total: the rest joined another way."] : []), ...(extras.coverage ? [coverageText(extras.coverage)] : [])],
         sides: [side("provider"), side("seeker")],
-        top: [{ heading: `New in ${topPeriodLabel}`, rows: top?.topJobs?.period ?? [] }, { heading: "All open now", rows: top?.topJobs?.open ?? [] }],
+        top: top?.topJobs ?? [],
       }), `${title.replace("&", "and")} report, ${scopeLabel}, ${dates}.xlsx`.replace(/[\\/:*?"<>|·]+/g, " ").replace(/\s+/g, " "));
     } catch (e) {
       console.error("report download failed", e);
@@ -417,11 +416,13 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
     ? <SectionError text={live.error instanceof Error && live.error.message ? `Couldn't load organisation names: ${live.error.message}.` : "Couldn't load organisation names."} retry={live.retry} />
     : live.loading && !orgs.length ? <div className="space-y-2 p-4" aria-label="Loading breakdown"><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-4/5" /></div>
     : null;
+  // Jobs never depend on how job seekers joined, so that filter is off on the Jobs tab.
+  const jobsTab = !roles && view === "provider";
   const sizeBtn = "h-11 md:h-9";
-  const topJobs = <TopJobsSection data={top?.topJobs} zones={top?.zones} zoneTop={top?.zoneTop} showZones={instance === "UP" && area === "Ghaziabad"} loading={topIds ? topQ.isPending : extrasQ.isPending || extrasQ.isPlaceholderData} error={topIds ? topQ.isError || namesFailed : extrasQ.isError} retry={namesFailed ? live.retry : topIds ? () => void topQ.refetch() : refreshAll} periodLabel={periodLabel} note={scopeLabel !== baseLabel || area !== "all" ? `Covers ${scopeLabel} only.` : undefined} />;
+  const topJobs = <TopJobsSection data={top?.topJobs} zones={top?.zones} zoneTop={top?.zoneTop} showZones={instance === "UP" && area === "Ghaziabad"} loading={topIds ? topQ.isPending : extrasQ.isPending || extrasQ.isPlaceholderData} error={topIds ? topQ.isError || namesFailed : extrasQ.isError} retry={namesFailed ? live.retry : topIds ? () => void topQ.refetch() : refreshAll} periodLabel={periodLabel} note={[scopeLabel !== baseLabel || area !== "all" ? `Covers ${scopeLabel} only.` : "", source !== "all" ? "Joined through changes the job seekers, not the vacancies." : ""].filter(Boolean).join(" ")} />;
   const headline = (v: View) => <Headline view={v} today={P && (v === "provider"
         ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Vacancies open today" onOpen={openPage} className="font-medium text-foreground" compact /> vacancies open <span className="whitespace-nowrap">today <Tip text={DEFINE.openPostsToday} /></span></p>
-        : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.livePeople} metric="openProfiles" title="Live job seekers today" onOpen={openPage} className="font-medium text-foreground" compact /> live <span className="whitespace-nowrap">today <Tip text={DEFINE.openProfilesToday} /></span></p>)} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined} failed={(extrasQ.isError && !extras) || namesFailed} onOpen={openPage} />;
+        : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.livePeople} metric="openProfiles" title="All live job seekers today" onOpen={openPage} className="font-medium text-foreground" compact /> live job seekers today <span className="whitespace-nowrap">in all <Tip text={DEFINE.openProfilesToday} /></span></p>)} total={shownTotal} prev={shownPrev} days={prevWin && prev ? prevWin.days : null} unlinked={scopeKind === "district" && area === "all" && !scopeIds ? extras?.arms[UNATTRIBUTED] : undefined} failed={(extrasQ.isError && !extras) || namesFailed} onOpen={openPage} />;
   return <TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError && !extras}><QrFieldsCtx.Provider value={extras?.qrFields}><section className="space-y-5">
     {/* Header: the page, what it shows, when it was read, and Refresh. */}
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -441,7 +442,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
         {picker && <>{scopeKind !== "district" && scopeName && <span className="text-sm font-medium">{scopeName}</span>}<FilterMenu label="Area" value={area} options={areaOptions} onValueChange={goArea} /><Tip text={DEFINE.area} /></>}
         <span className="inline-flex items-center gap-2"><FilterMenu label="Period" value={filters.time} options={PERIODS} onValueChange={v => setFilters(f => ({ ...f, time: v }))} active={filters.time !== "last_15_days"} /><Tip text={DEFINE.period} /></span>
         {filters.time === "custom" && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Input type="date" aria-label="From date" value={custom.from} max={custom.to || undefined} onChange={e => setCustom(c => ({ ...c, from: e.target.value }))} className="h-9 w-36 text-xs" />to<Input type="date" aria-label="To date" value={custom.to} min={custom.from || undefined} onChange={e => setCustom(c => ({ ...c, to: e.target.value }))} className="h-9 w-36 text-xs" /></span>}
-        <FilterMenu label="Joined through" value={source} options={Object.entries(SOURCE_LABEL) as [typeof source, string][]} onValueChange={setSource} /><Tip text={DEFINE.source} />
+        <FilterMenu label="Joined through" value={source} options={Object.entries(SOURCE_LABEL) as [typeof source, string][]} onValueChange={setSource} active={source !== "all" && !jobsTab} disabled={jobsTab} /><Tip text={DEFINE.source} />
         <span className="flex-1" />
         {activeCount > 0 && <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={() => { setFilters({ time: "last_15_days", signal: "all", status: "all" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); }}><X className="mr-1 h-3 w-3" />Clear ({activeCount})</Button>}
       </div>
@@ -487,7 +488,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
             <tbody>
               <tr className="border-t bg-muted font-semibold"><td className="sticky left-0 z-10 bg-muted px-3 py-2.5">Total</td>{vals(shownTotal, more).map(v => <Num key={v.label} v={v} onOpen={openPage} />)}{level === "qr" && <td />}</tr>
               {entries.map(e => <tr key={e.key} className="border-t hover:bg-muted/30">
-                <td className="sticky left-0 z-10 min-w-[7.5rem] bg-card px-3 py-2.5 md:min-w-[12rem]">{e.onDrill ? <button type="button" onClick={e.onDrill} className={cn("min-h-11 text-left font-semibold hover:underline md:min-h-0", keyN(view, e.a.c) ? "text-primary" : "text-muted-foreground")}>{e.a.name}</button> : <span className={cn("font-medium", !keyN(view, e.a.c) && "text-muted-foreground")}>{e.a.name}</span>}</td>
+                <td className="sticky left-0 z-10 min-w-[7.5rem] bg-card px-3 py-2.5 md:min-w-[12rem]">{e.onDrill ? <button type="button" onClick={e.onDrill} className={cn("min-h-11 text-left font-semibold underline decoration-muted-foreground/60 underline-offset-4 hover:decoration-current md:min-h-0", keyN(view, e.a.c) ? "text-primary" : "text-muted-foreground")}>{e.a.name}</button> : <span className={cn("font-medium", !keyN(view, e.a.c) && "text-muted-foreground")}>{e.a.name}</span>}</td>
                 {vals(e.a.c, more).map(v => <Num key={v.label} v={v} onOpen={openFor(e.a.name, e.a.ids, level === "qr")} />)}
                 {level === "qr" && <td className="px-3 py-1.5 text-right">{e.qrCoord && <QrButton instance={instance} coordId={e.qrCoord} linkId={e.key} title={e.a.name} />}</td>}
               </tr>)}

@@ -6,6 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import type { ArmCounts } from "@/lib/district-extras.model";
 import type { Metric, RoleRow, ZoneRow } from "@/lib/district-extras.functions";
+import { shortOf } from "@/lib/bluedots-records.model";
 import { deltaText } from "./bluedots-metrics";
 
 const fmt = (n: number) => n.toLocaleString("en-IN");
@@ -27,14 +28,15 @@ export const DEFINE = {
   usable: "A live profile with a real location plus a job role, education or experience, so it can be matched to jobs.",
   minSchema: "A job post that has all five: job role, company name, real location, number of people needed and pay.",
   period: "Shows people and MSMEs who joined, and jobs posted, between these dates. The 'today' numbers ignore it.",
-  source: "Show only job seekers who joined this way: bot call, QR scan, bulk upload or signing up themselves.",
+  source: "Show only job seekers who joined this way: bot call, QR scan, bulk upload or signing up themselves. It never changes the numbers about jobs.",
   area: "Each coordinator is placed in a district using their QR codes. You see Ghaziabad and the six other programme districts. Hapur and Baghpat count as Ghaziabad; all other districts are grouped as Other districts.",
   openPostsToday: "People needed on every job open on Blue Dots right now, whatever the period and whenever it was posted.",
   openProfilesToday: "Job seekers in this area with a profile employers can see right now, whenever they joined.",
   noLiveJob: "MSMEs that joined in this period but have no open job now.",
   noUsable: "People who joined in this period whose profile is not ready to match yet (no profile, not published, or missing location or details).",
-  delta: "Compared with the same number of days just before, up to the same time of day. Jobs and vacancies count only posts still open today, so earlier posts that have closed since are missing.",
+  delta: "Compared with the same number of days just before, up to the same time of day.",
   needs: "People needed on open jobs, grouped by job role.",
+  short: "Vacancies minus the job seekers who want that job. One person can want several jobs, so the real shortage can be bigger.",
   wants: "Job seekers with a live profile who want each job role. One person can want several roles.",
 } as const;
 
@@ -72,18 +74,20 @@ export function NumButton({ n, metric, title, onOpen, className, compact }: { n:
  *  today's open count under it; red follow-up lists sit under the card they belong to. */
 export function Headline({ total, prev, days, unlinked, failed, onOpen, view, today }: { total?: ArmCounts; prev?: ArmCounts; days: number | null; unlinked?: ArmCounts; failed: boolean; onOpen?: OpenNumber; view: "seeker" | "provider"; today?: ReactNode }) {
   const s = total?.seekers, e = total?.employers, p = total?.posts;
-  const ps = prev?.seekers, pe = prev?.employers, pp = prev?.posts;
+  const ps = prev?.seekers, pe = prev?.employers;
   // Red lists: the people and MSMEs a coordinator should follow up. They hold no mobiles, so they are not call lists.
   const call = (n: number, text: string, metric: "noLiveJob" | "noUsable") => n > 0 && <span className="mt-1 flex items-center gap-1">{onOpen
     ? <button type="button" onClick={() => onOpen(metric, `${text[0].toUpperCase()}${text.slice(1)}`, n)} className="-my-2 min-h-11 text-left text-[11px] font-semibold text-red-600 sm:text-xs underline-offset-4 hover:underline dark:text-red-400 md:my-0 md:min-h-0">{fmt(n)} {text} · <span className="whitespace-nowrap">See list</span></button>
     : <span className="text-xs font-semibold text-red-600 dark:text-red-400">{fmt(n)} {text}</span>}<Tip text={DEFINE[metric]} /></span>;
+  // No comparison on posts and vacancies: earlier posts that closed since cannot be counted, so any change would look too good.
   const cards: (Figure & { foot?: ReactNode })[] = view === "provider" ? [
     { label: "MSMEs joined", help: DEFINE.joined, value: e?.joined, prev: pe?.joined, metric: "msmes", foot: e && call(e.joined - e.withLiveJob, "have no live job", "noLiveJob") },
-    { label: "Job posts", help: DEFINE.periodLive, value: p?.periodLive, prev: pp?.periodLive, metric: "posts" },
-    { label: "Vacancies", help: DEFINE.periodOpenings, value: p?.periodOpenings, prev: pp?.periodOpenings, metric: "vacancies", foot: today },
+    { label: "Job posts", help: DEFINE.periodLive, value: p?.periodLive, metric: "posts" },
+    { label: "Vacancies", help: DEFINE.periodOpenings, value: p?.periodOpenings, metric: "vacancies", foot: today },
   ] : [
     { label: "Job seekers joined", help: DEFINE.signedUp, value: s?.signedUp, prev: ps?.signedUp, metric: "seekers", foot: s && call(s.signedUp - s.usable, "have no usable profile", "noUsable") },
-    { label: "Live job seekers", help: DEFINE.live, value: s?.live, prev: ps?.live, metric: "live", foot: <>{s && <p className="mt-1 text-xs text-muted-foreground"><span className="font-medium text-foreground tabular-nums">{fmt(s.usable)}</span> with a usable <span className="whitespace-nowrap">profile{s.live ? <span title={`${fmt(s.usable)} ÷ ${fmt(s.live)} live job seekers`}> ({Math.round(s.usable / s.live * 100)}%)</span> : null} <Tip text={DEFINE.usable} /></span></p>}{today}</> },
+    { label: "Joined and live now", help: DEFINE.live, value: s?.live, prev: ps?.live, metric: "live", foot: <>{s && <p className="mt-1 text-xs text-muted-foreground"><span className="font-medium text-foreground tabular-nums">{fmt(s.usable)}</span> with a usable <span className="whitespace-nowrap">profile{s.live ? <span title={`${fmt(s.usable)} ÷ ${fmt(s.live)} of those live now`}> ({Math.round(s.usable / s.live * 100)}%)</span> : null} <Tip text={DEFINE.usable} /></span></p>}{today}</> },
+    { label: "Applied", help: DEFINE.applied, value: s?.applied, metric: "applied" },
   ];
   const u = unlinked && (view === "provider" ? unlinked.employers.joined : unlinked.seekers.signedUp) > 0 ? unlinked : null;
   return <div className="space-y-2">
@@ -91,7 +95,7 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view, to
       {cards.map(f => <div key={f.label} className="min-w-0 flex-1 px-4 py-3">
         <div className="flex items-center gap-1 text-xs text-muted-foreground sm:gap-1.5 sm:text-sm">{f.label}<Tip text={f.help} /></div>
         <div className="mt-1 text-2xl font-semibold tabular-nums">{f.value === undefined ? (failed ? "—" : <Skeleton className="h-8 w-20" />) : <NumButton n={f.value} metric={f.metric} title={f.label} onOpen={onOpen} compact />}</div>
-        {f.value !== undefined && f.prev !== undefined && days ? <p className={"mt-0.5 text-[11px] text-muted-foreground tabular-nums"} title={DEFINE.delta}>{deltaText(f.value, f.prev, days)}</p> : null}
+        {f.value !== undefined && f.prev !== undefined && days ? <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums" title={DEFINE.delta}>{deltaText(f.value, f.prev, days)}</p> : null}
         {f.foot}
       </div>)}
     </div>
@@ -99,58 +103,58 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view, to
   </div>;
 }
 
-/** "Last 15 days" inside a sentence: "last 15 days". Custom dates keep their capitals. */
-const midPeriod = (p: string) => /^(Last|This|Today|Yesterday|All)\b/.test(p) ? p[0].toLowerCase() + p.slice(1) : p;
-
-/** Top roles: what employers need against what job seekers want, in the period or open today. */
-type When = "period" | "open";
-/** Top jobs and, on UP, Ghaziabad by zone: one "New in / All open now" switch and one zone pick drive both cards. */
-export function TopJobsSection({ data, zones, zoneTop, showZones, loading, error, retry, periodLabel, note }: { data?: { period: RoleRow[]; open: RoleRow[] }; zones?: { period: ZoneRow[]; open: ZoneRow[] } | null; zoneTop?: { period: Record<string, RoleRow[]>; open: Record<string, RoleRow[]> } | null; showZones: boolean; loading: boolean; error: boolean; retry: () => void; periodLabel: string; note?: string }) {
-  const [when, setWhen] = useState<When>("period");
+/** Top jobs and, on UP, Ghaziabad by zone, for the page's period; one zone pick drives both cards. */
+export function TopJobsSection({ data, zones, zoneTop, showZones, loading, error, retry, periodLabel, note }: { data?: RoleRow[]; zones?: ZoneRow[] | null; zoneTop?: Record<string, RoleRow[]> | null; showZones: boolean; loading: boolean; error: boolean; retry: () => void; periodLabel: string; note?: string }) {
   const [zone, setZone] = useState<string | null>(null);
-  const z = showZones ? zones?.[when] : undefined;
-  return <div className={cn("grid gap-4", z && "lg:grid-cols-2")}>
-    <TopJobsCard data={data} zoneTop={showZones ? zoneTop?.[when] : undefined} zone={zone} setZone={setZone} when={when} setWhen={setWhen} loading={loading} error={error} retry={retry} periodLabel={periodLabel} note={note} />
-    {z && <ZonesCard zones={z} label={when === "period" ? `new in ${midPeriod(periodLabel)}` : "open today"} zone={zone} setZone={setZone} />}
+  const z = showZones ? zones : undefined;
+  return <div className={cn("grid items-start gap-4", z && "lg:grid-cols-2")}>
+    <TopJobsCard data={data} zoneTop={showZones ? zoneTop : undefined} zone={zone} setZone={setZone} loading={loading} error={error} retry={retry} note={note} />
+    {z && <ZonesCard zones={z} label={periodLabel} zone={zone} setZone={setZone} />}
   </div>;
 }
 
-function TopJobsCard({ data, zoneTop, zone, setZone, when, setWhen, loading, error, retry, periodLabel, note }: { data?: { period: RoleRow[]; open: RoleRow[] }; zoneTop?: Record<string, RoleRow[]>; zone: string | null; setZone: (z: string | null) => void; when: When; setWhen: (w: When) => void; loading: boolean; error: boolean; retry: () => void; periodLabel: string; note?: string }) {
+const ROLE_COLS = [
+  { key: "vacancies", label: "Vacancies", help: DEFINE.needs, of: (r: RoleRow) => Math.round(r.vacancies) },
+  { key: "seekers", label: "Job seekers", help: DEFINE.wants, of: (r: RoleRow) => r.seekers },
+  { key: "short", label: "Shortage", help: DEFINE.short, of: shortOf },
+] as const;
+const ROLES_SHOWN = 10;
+/** One row per role: vacancies, the people who want it, and how many people are missing. */
+function TopJobsCard({ data, zoneTop, zone, setZone, loading, error, retry, note }: { data?: RoleRow[]; zoneTop?: Record<string, RoleRow[]> | null; zone: string | null; setZone: (z: string | null) => void; loading: boolean; error: boolean; retry: () => void; note?: string }) {
+  const [sort, setSort] = useState<(typeof ROLE_COLS)[number]["key"]>("vacancies");
+  const [all, setAll] = useState(false);
   const picked = zoneTop && zone ? zone : null;
-  const rows = (picked ? zoneTop![picked] : data?.[when]) ?? [];
+  const by = ROLE_COLS.find(c => c.key === sort)!.of;
+  const rows = [...((picked ? zoneTop![picked] : data) ?? [])].sort((a, b) => by(b) - by(a) || b.vacancies - a.vacancies || a.role.localeCompare(b.role));
   // Zones with something to show in this view; the picked one stays so it can be switched off.
   const chips = zoneTop ? Object.keys(zoneTop).filter(k => zoneTop[k].length || k === picked) : [];
-  const list = (key: "vacancies" | "seekers", head: string, unit: string) => {
-    const top = rows.filter(r => r[key] > 0).sort((a, b) => b[key] - a[key] || a.role.localeCompare(b.role)).slice(0, 5);
-    return <div className="min-w-0">
-      <h3 className="mb-2 flex items-center gap-1 text-xs font-semibold text-muted-foreground">{head}<Tip text={key === "vacancies" ? DEFINE.needs : DEFINE.wants} /></h3>
-      {!top.length ? <p className="text-xs text-muted-foreground">None in this {when === "period" ? "period" : "view"}.</p> : <ol className="divide-y border-t">{top.map(r => <li key={r.role} className="py-2">
-        <details className="group">
-          <summary className="cursor-pointer list-none rounded [&::-webkit-details-marker]:hidden"><span className="flex items-baseline justify-between gap-2 text-sm"><span className="truncate font-medium">{r.role}</span><span className="shrink-0 tabular-nums text-muted-foreground"><span className="font-semibold text-foreground">{fmt(Math.round(r[key]))}</span> {unit}</span></span></summary>
-          {r.names.length > 1 && <p className="mt-1 text-[11px] text-muted-foreground">Includes: {r.names.slice(0, 12).join(", ")}{r.names.length > 12 ? ` and ${r.names.length - 12} more` : ""}</p>}
-        </details>
-      </li>)}</ol>}
-    </div>;
-  };
-  return <SectionCard title="Top jobs" aside={<div role="group" aria-label="Which jobs" className="inline-flex rounded-lg bg-muted p-0.5 text-xs font-semibold">
-    {([["period", `New in ${midPeriod(periodLabel)}`], ["open", "All open now"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={when === k} onClick={() => setWhen(k)} className={cn("min-h-11 rounded-md px-3 md:min-h-8", when === k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
-  </div>}>
+  return <SectionCard title="Top jobs">
     {chips.length > 0 && <div role="group" aria-label="Ghaziabad zone" className="flex flex-wrap gap-1.5 border-b px-4 py-2">
       {[[null, "All zones"] as const, ...chips.map(k => [k, k] as const)].map(([k, l]) => <button key={l} type="button" aria-pressed={picked === k} onClick={() => setZone(k)} className={cn("min-h-11 rounded-md border px-3 text-xs md:min-h-7", picked === k ? "border-foreground/60 font-semibold text-foreground" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
     </div>}
-    {error && !data ? <SectionError text="Couldn't load top jobs." retry={retry} /> : loading && !data ? <div className="grid gap-4 p-4 sm:grid-cols-2"><Skeleton className="h-32" /><Skeleton className="h-32" /></div>
-      : <div className="grid gap-6 p-4 sm:grid-cols-2">{list("vacancies", "Employers need", "vacancies")}{list("seekers", "Job seekers want", "people")}</div>}
-    <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">Similar role names are merged; open a role to see the names it covers. A post naming several roles shares its vacancies between them.{picked ? ` Showing ${picked} only, placed by each profile's or post's own map point.` : note ? ` ${note}` : ""}</p>
+    {error && !data ? <SectionError text="Couldn't load top jobs." retry={retry} /> : loading && !data ? <div className="p-4"><Skeleton className="h-64" /></div>
+      : !rows.length ? <p className="px-4 py-6 text-center text-sm text-muted-foreground">No jobs posted and no job seekers joined in this period.</p>
+      : <div className="overflow-x-auto"><table className="w-full text-sm">
+        <thead className="bg-muted text-xs text-muted-foreground"><tr><th scope="col" className="px-4 py-2 text-left font-medium">Job</th>
+          {ROLE_COLS.map(c => <th key={c.key} scope="col" aria-sort={sort === c.key ? "descending" : undefined} className="px-2 py-2 text-right font-medium last:pr-4 sm:px-3"><span className="inline-flex items-center gap-1"><button type="button" onClick={() => setSort(c.key)} title={`Sort by ${c.label.toLowerCase()}`} className={cn("min-h-11 hover:text-foreground md:min-h-0", sort === c.key && "font-semibold text-foreground")}>{c.label}{sort === c.key && " ↓"}</button><Tip text={c.help} /></span></th>)}
+        </tr></thead>
+        <tbody>{rows.slice(0, all ? undefined : ROLES_SHOWN).map(r => <tr key={r.role} className="border-t align-top">
+          <td className="px-4 py-2.5">{r.names.length > 1 ? <details><summary className="ml-4 cursor-pointer list-outside font-medium">{r.role}</summary><p className="mt-1 text-[11px] text-muted-foreground">Includes: {r.names.slice(0, 12).join(", ")}{r.names.length > 12 ? ` and ${r.names.length - 12} more` : ""}</p></details> : <span className="ml-4 block font-medium">{r.role}</span>}</td>
+          {ROLE_COLS.map(c => <td key={c.key} className={cn("px-2 py-2.5 text-right tabular-nums last:pr-4 sm:px-3", sort === c.key && "font-semibold")}>{c.key === "short" && !c.of(r) ? <span className="font-normal text-muted-foreground">Enough</span> : fmt(c.of(r))}</td>)}
+        </tr>)}</tbody>
+      </table></div>}
+    {rows.length > ROLES_SHOWN && <button type="button" onClick={() => setAll(!all)} className="min-h-11 w-full border-t px-4 text-left text-xs font-medium hover:underline md:min-h-9">{all ? `Show ${ROLES_SHOWN}` : `Show all ${rows.length}`}</button>}
+    <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">Jobs posted in the period that are still open, and live job seekers who joined in it. Similar role names are merged; open a role to see the names it covers. A post naming several roles shares its vacancies between them.{picked ? ` Showing ${picked} only, placed by each profile's or post's own map point.` : ""}{note ? ` ${note}` : ""}</p>
   </SectionCard>;
 }
 
-/** Ghaziabad by zone: open posts and live profiles today, placed by the dot's own location. */
+/** Ghaziabad by zone: open posts and live profiles of the period, placed by the dot's own location. */
 function ZonesCard({ zones, label, zone, setZone }: { zones: ZoneRow[]; label: string; zone: string | null; setZone: (z: string | null) => void }) {
   const sum = zones.reduce((t, z) => ({ p: t.p + z.liveProfiles, j: t.j + z.livePosts, o: t.o + z.openings }), { p: 0, j: 0, o: 0 });
   return <SectionCard title="Ghaziabad by zone" aside={<span className="text-[11px] text-muted-foreground">{label}</span>}>
     <div className="overflow-x-auto"><table className="w-full text-sm">
       <thead className="bg-muted/50 text-xs text-muted-foreground"><tr><th scope="col" className="px-4 py-2 text-left font-medium">Zone</th><th scope="col" className="px-3 py-2 text-right font-medium">Live profiles</th><th scope="col" className="px-3 py-2 text-right font-medium">Live job posts</th><th scope="col" className="px-4 py-2 text-right font-medium">Vacancies</th></tr></thead>
-      <tbody>{zones.map(z => <tr key={z.zone} className={cn("border-t", zone === z.zone && "bg-primary/5")}><td className="px-4 py-1.5"><button type="button" onClick={() => setZone(zone === z.zone ? null : z.zone)} className="min-h-11 text-left hover:underline md:min-h-0" title="Show this zone's top jobs">{z.zone}</button></td><td className="px-3 py-1.5 text-right tabular-nums">{fmt(z.liveProfiles)}</td><td className="px-3 py-1.5 text-right tabular-nums">{fmt(z.livePosts)}</td><td className="px-4 py-1.5 text-right tabular-nums">{fmt(z.openings)}</td></tr>)}</tbody>
+      <tbody>{zones.map(z => <tr key={z.zone} className={cn("border-t", zone === z.zone && "bg-primary/5")}><td className="px-4 py-1.5"><button type="button" onClick={() => setZone(zone === z.zone ? null : z.zone)} className="min-h-11 text-left underline decoration-muted-foreground/60 underline-offset-4 hover:decoration-current md:min-h-0" title="Show this zone's top jobs">{z.zone}</button></td><td className="px-3 py-1.5 text-right tabular-nums">{fmt(z.liveProfiles)}</td><td className="px-3 py-1.5 text-right tabular-nums">{fmt(z.livePosts)}</td><td className="px-4 py-1.5 text-right tabular-nums">{fmt(z.openings)}</td></tr>)}</tbody>
       <tfoot className="border-t font-semibold"><tr><td className="px-4 py-1.5">Total</td><td className="px-3 py-1.5 text-right tabular-nums">{fmt(sum.p)}</td><td className="px-3 py-1.5 text-right tabular-nums">{fmt(sum.j)}</td><td className="px-4 py-1.5 text-right tabular-nums">{fmt(sum.o)}</td></tr></tfoot>
     </table></div>
     <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">Placed by the profile's or post's own map point. Points outside Ghaziabad and dots still on the default location are left out, so this can be less than the cards; "Zone not known" holds Ghaziabad points outside every zone; "Nearby districts" are Hapur and Baghpat. Click a zone to see its top jobs.</p>

@@ -13,7 +13,7 @@ const arm = (k: number) => {
   return a;
 };
 const jobs = [["Tailor", 40, 25], ["Machine operator", 31, 12], ["Helper", 22, 34], ["Packer", 9, 18]].map(([role, vacancies, seekers]) => ({ role, vacancies, seekers, names: [role] }));
-const extras = { arms: { c1: arm(3), c2: arm(1) }, qrArms: {}, qrs: [], qrFields: {}, coordDistricts: { c1: "Ghaziabad", c2: "Lucknow" }, readAt: 0, topJobs: { period: jobs, open: jobs } };
+const extras = { arms: { c1: arm(3), c2: arm(1) }, qrArms: {}, qrs: [], qrFields: {}, coordDistricts: { c1: "Ghaziabad", c2: "Lucknow" }, readAt: 0, topJobs: jobs };
 vi.mock("./live-rollup", () => ({ useLiveRollup: () => ({ orgs: [{ id: "o1", name: "Org one", coordinators: [{ id: "c1", name: "Coord one" }] }, { id: "o2", name: "Org two", coordinators: [{ id: "c2", name: "Coord two" }] }], loading: false, available: true, isError: false, error: null, refresh: () => {}, retry: () => {} }) }));
 vi.mock("@tanstack/react-start", async (orig) => ({ ...(await orig<object>()), useServerFn: () => async () => ({}) }));
 vi.mock("@tanstack/react-query", async (orig) => ({ ...(await orig<object>()), useQuery: ({ queryKey }: { queryKey: unknown[] }) => ({ data: queryKey[0] === "district-extras" ? extras : undefined, isPending: false, isError: false, isFetching: false, isPlaceholderData: false, refetch: () => {} }) }));

@@ -9,7 +9,7 @@ const input: ReportInput = {
     total: [{ n: 1200 }, { n: 1, base: 3 }], before: [1000, undefined], today: { label: "Vacancies open today", help: "Open now", n: 50 },
     rows: [{ name: "=A&B <Trust>", values: [{ n: 100 }, { n: 40, base: 100 }] }, { name: "Small", values: [{ n: 4 }, { n: 1, base: 4 }] }, { name: "None", values: [{}, { n: 0, base: 0 }] }],
   }],
-  top: [{ heading: "All open now", rows: [{ role: "Helper", vacancies: 2, seekers: 1 }, { role: "Tailor", vacancies: 9, seekers: 1 }] as ReportInput["top"][0]["rows"] }],
+  top: [{ role: "Helper", vacancies: 2, seekers: 1 }, { role: "Tailor", vacancies: 9, seekers: 1 }] as ReportInput["top"],
 };
 const sheet = (name: string, over: Partial<ReportInput> = {}) => buildReport({ ...input, ...over }).find((s) => s.name === name) as XSheet;
 const row = (s: XSheet, first: string) => s.rows.find((r) => r.cells[0]?.v === first)!.cells;
@@ -21,7 +21,7 @@ describe("People & Jobs report", () => {
   it("opens with the main numbers in words, leaving out thin shares", () => {
     const s = sheet("Report");
     expect(row(s, "Jobs")[1].v).toBe("Job posts: 1,200, 200 more than the 15 days before.");
-    expect(row(s, "Most needed job now")[1].v).toBe("Tailor: 9 vacancies, wanted by 1 job seeker.");
+    expect(row(s, "Most needed job")[1].v).toBe("Tailor: 9 vacancies, wanted by 1 job seeker.");
     const side = { ...input.sides[0], measures: [...input.sides[0].measures, { label: "Complete", help: "", pct: true }], total: [{ n: 1000 }, { n: 60, base: 100 }, { n: 25, base: 100 }] };
     expect(row(sheet("Report", { sides: [side] }), "Jobs")[1].v).toBe("Job posts: 1,000, the same as the 15 days before. Complete: 25.0%. Weakest part: got interest, 60.0%.");
   });
@@ -52,6 +52,7 @@ describe("People & Jobs report", () => {
   it("lists the job with the most vacancies first", () => {
     const names = sheet("Top jobs").rows.map((r) => r.cells[0]?.v);
     expect(names.indexOf("Tailor")).toBeLessThan(names.indexOf("Helper"));
+    expect(row(sheet("Top jobs"), "Tailor").map((c) => c.v)).toEqual(["Tailor", 9, 1, 8]);
   });
 });
 

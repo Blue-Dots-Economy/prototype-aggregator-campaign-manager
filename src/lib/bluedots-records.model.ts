@@ -134,8 +134,10 @@ export function zoneTopJobs<J extends ExtrasPosting & { lat?: number | null; lng
 }
 
 const TOP = 12;
-/** The top roles by openings, then by job seekers, without repeats. */
-const topOf = (rows: RoleRow[]) => [...rows.filter(r => r.vacancies).sort((a, b) => b.vacancies - a.vacancies || a.role.localeCompare(b.role)).slice(0, TOP), ...rows.filter(r => r.seekers).sort((a, b) => b.seekers - a.seekers || a.role.localeCompare(b.role)).slice(0, TOP)].filter((r, i, all) => all.findIndex(x => x.role === r.role) === i);
+/** Vacancies beyond the job seekers who want the role; 0 when there are enough. */
+export const shortOf = (r: Pick<RoleRow, "vacancies" | "seekers">) => Math.max(0, Math.round(r.vacancies) - r.seekers);
+/** The top roles by vacancies, by job seekers and by shortage, without repeats. */
+const topOf = (rows: RoleRow[]) => [...new Set([(r: RoleRow) => r.vacancies, (r: RoleRow) => r.seekers, shortOf].flatMap(by => rows.filter(by).sort((a, b) => by(b) - by(a) || a.role.localeCompare(b.role)).slice(0, TOP)))];
 
 /** Top jobs and Ghaziabad zones for the people and posts of one area. Joined through narrows the job seekers only;
  *  jobs never depend on it, like the cards. */
@@ -147,10 +149,9 @@ export function topJobsBlock<J extends ExtrasPosting & { lat?: number | null; ln
   const cohort = new Set(users.filter(u => mineUsers.has(u.id) && v2DateInScope(u.created_at, scope)).map(u => u.id));
   const livePosts = areaPostings.filter(j => j.lifecycle_status === "live");
   const periodPosts = livePosts.filter(j => v2DateInScope(j.created_at, scope)), cohortProfiles = areaProfiles.filter(p => cohort.has(p.created_by));
-  const tops = (m: Record<string, RoleRow[]>) => Object.fromEntries(Object.entries(m).map(([z, r]) => [z, topOf(r)]));
   return {
-    topJobs: { period: topOf(topJobs(periodPosts, cohortProfiles)), open: topOf(topJobs(livePosts, areaProfiles)) },
-    zones: up ? { period: ghaziabadZones(cohortProfiles, periodPosts), open: ghaziabadZones(areaProfiles, livePosts) } : null,
-    zoneTop: up ? { period: tops(zoneTopJobs(cohortProfiles, periodPosts)), open: tops(zoneTopJobs(areaProfiles, livePosts)) } : null,
+    topJobs: topOf(topJobs(periodPosts, cohortProfiles)),
+    zones: up ? ghaziabadZones(cohortProfiles, periodPosts) : null,
+    zoneTop: up ? Object.fromEntries(Object.entries(zoneTopJobs(cohortProfiles, periodPosts)).map(([z, r]) => [z, topOf(r)])) : null,
   };
 }

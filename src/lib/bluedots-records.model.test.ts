@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ghaziabadZones, recordsFor, topJobs, topJobsBlock, usableProfile, zoneTopJobs } from "./bluedots-records.model";
+import { ghaziabadZones, recordsFor, shortOf, topJobs, topJobsBlock, usableProfile, zoneTopJobs } from "./bluedots-records.model";
 import { districtExtras, UNATTRIBUTED } from "./district-extras.model";
 
 const prof = (created_by: string, lifecycle_status: string, o: Partial<{ role: string | null; geo: boolean; edu: string | null; exp: string | null }> = {}) => ({
@@ -132,13 +132,22 @@ describe("topJobsBlock", () => {
   const all = { from: null, to: null, source: null };
   it("counts every job seeker with no Joined through pick", () => {
     const b = topJobsBlock(users, profiles, posts, all, false);
-    expect(b.topJobs.open.map(r => [r.role, r.seekers])).toEqual(expect.arrayContaining([["Cook", 1]]));
+    expect(b.topJobs.map(r => [r.role, r.seekers])).toEqual(expect.arrayContaining([["Cook", 1]]));
   });
-  it("counts only job seekers who joined that way, on both period and open lists; jobs stay", () => {
+  it("counts only job seekers who joined that way; jobs stay", () => {
     const b = topJobsBlock(users, profiles, posts, { ...all, source: "qr" }, false);
-    for (const list of [b.topJobs.period, b.topJobs.open]) {
-      expect(list.filter(r => r.seekers).map(r => r.role)).toEqual(["Cook"]);
-      expect(list.find(r => r.vacancies)?.vacancies).toBe(3);
-    }
+    expect(b.topJobs.filter(r => r.seekers).map(r => r.role)).toEqual(["Cook"]);
+    expect(b.topJobs.find(r => r.vacancies)?.vacancies).toBe(3);
+  });
+  it("follows the period: an older post still open is left out", () => {
+    const b = topJobsBlock(users, profiles, posts, { ...all, from: "2027-01-01T00:00:00Z" }, false);
+    expect(b.topJobs).toEqual([]);
+  });
+  it("keeps a role with a big shortage even when 12 others beat it on vacancies and on job seekers", () => {
+    const roles = ["Cook", "Driver", "Tailor", "Welder", "Plumber", "Electrician", "Carpenter", "Painter", "Beautician", "Security guard", "Packer", "Teacher"];
+    const many = roles.flatMap((role, i) => Array.from({ length: 10 }, (_, k) => prof(`s${i}-${k}`, "live", { role })));
+    const people = many.map(p => user(p.created_by, "voice"));
+    const b = topJobsBlock(people, many, [...roles.map((role, i) => post(`m${i}`, 10, { role })), post("mx", 9, { role: "Nurse" })], all, false);
+    expect(b.topJobs.map(shortOf).filter(Boolean)).toEqual([9]);
   });
 });
