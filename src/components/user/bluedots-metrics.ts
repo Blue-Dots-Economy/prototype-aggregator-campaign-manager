@@ -1,6 +1,7 @@
 // Pure maths behind My Blue Dots: comparison window, "needs attention" lists and CSV export.
 import type { ArmCounts } from "@/lib/district-extras.model";
 import type { RoleRow } from "@/lib/bluedots-records.model";
+type View = "provider" | "seeker";
 
 const DAY = 86_400_000;
 
@@ -41,3 +42,10 @@ export function reportRows({ title, filters, tables, top }: { title: string; fil
   ];
   return parts.flatMap((p, i) => (i ? [[], ...p] : p));
 }
+
+/** Whether an arm has anything to count on one side of the page. */
+export const hasCounts = (c: ArmCounts | undefined, view: View, windowed: boolean) => !!c && (view === "provider" ? (windowed ? c.employers.joined + c.posts.periodLive > 0 : c.employers.joined + c.posts.live + c.posts.draft > 0) : (windowed ? c.seekers.signedUp > 0 : c.seekers.signedUp + c.seekers.live > 0));
+/** Whether a table row shows on one side. Counts still loading keep their row; for all time every listed organisation and coordinator shows under Job seekers (`strict` rows, QR codes and "No coordinator", never do that). */
+export const rowShows = (c: ArmCounts | undefined, view: View, windowed: boolean, strict = false) => strict ? hasCounts(c, view, windowed) : !c || (view === "seeker" && !windowed) || hasCounts(c, view, windowed);
+/** A login name that is really a record id (UUID, or a long run without spaces that has digits). */
+export const looksLikeId = (s: string) => /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(s) || /^(?=.*\d)[\w-]{16,}$/.test(s);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyArm, type ArmCounts } from "@/lib/district-extras.model";
-import { deltaText, previousWindow, reportRows, toCsv } from "./bluedots-metrics";
+import { looksLikeId, rowShows, deltaText, previousWindow, reportRows, toCsv } from "./bluedots-metrics";
 
 const NOW = Date.parse("2026-12-29T06:30:00Z");
 const arm = (signedUp: number, live = 0, joined = 0): ArmCounts => { const a = emptyArm(); a.seekers.signedUp = signedUp; a.seekers.live = live; a.employers.joined = joined; return a; };
@@ -57,5 +57,23 @@ describe("reportRows", () => {
   });
   it("an empty top-jobs list says so", () => {
     expect(reportRows({ title: "T", filters: [], tables: [], top: [{ heading: "Top jobs: all open now", rows: [] }] }).slice(-1)).toEqual([["None"]]);
+  });
+});
+
+describe("table rows per side", () => {
+  const arm = (joined: number, signedUp: number) => { const a = emptyArm(); a.employers.joined = joined; a.seekers.signedUp = signedUp; return a; };
+  it("keeps a coordinator with only job seekers in the Job seekers table", () => {
+    expect(rowShows(arm(0, 5), "seeker", true)).toBe(true);
+    expect(rowShows(arm(0, 5), "provider", true)).toBe(false);
+    expect(rowShows(arm(2, 0), "provider", true)).toBe(true);
+  });
+  it("shows every listed row under Job seekers for all time, but not empty QR codes", () => {
+    expect(rowShows(arm(0, 0), "seeker", false)).toBe(true);
+    expect(rowShows(arm(0, 0), "seeker", false, true)).toBe(false);
+    expect(rowShows(undefined, "provider", true)).toBe(true);
+  });
+  it("tells ids from names", () => {
+    for (const id of ["0b54b9de-1c1f-4c0e-9a77-3a2f5f0f8f11", "org_7f3k2m9x8q1z5w4v"]) expect(looksLikeId(id)).toBe(true);
+    for (const n of ["Samadhan", "Asha Foundation 2", "DistrictEmploymentOffice"]) expect(looksLikeId(n)).toBe(false);
   });
 });

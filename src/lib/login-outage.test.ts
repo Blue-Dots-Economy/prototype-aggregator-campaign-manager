@@ -1,0 +1,29 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+const m = vi.hoisted(() => ({ rpc: vi.fn(), issue: vi.fn() }));
+vi.mock("@tanstack/react-start", () => ({
+  createServerFn: () => ({ inputValidator: () => ({ handler: (fn: unknown) => fn }) }),
+}));
+vi.mock("@/lib/db.server", () => ({ sbForAuth: () => ({ rpc: m.rpc }) }));
+vi.mock("./blue-dots-auth.server", () => ({ issueBlueDotsSession: m.issue }));
+import { resolveLogin } from "./reviewers.functions";
+
+const login = () => (resolveLogin as unknown as (a: { data: { email: string; password: string } }) => Promise<{ role: string | null }>)({ data: { email: "someone@example.org", password: "x" } });
+
+describe("resolveLogin", () => {
+  beforeEach(() => { m.rpc.mockReset(); m.issue.mockReset(); vi.spyOn(console, "error").mockImplementation(() => {}); });
+  it("refuses an unknown login", async () => {
+    m.rpc.mockResolvedValue({ data: [], error: null });
+    expect(await login()).toEqual({ role: null });
+  });
+  it("reports an outage instead of a wrong password", async () => {
+    m.rpc.mockResolvedValue({ data: null, error: { message: "down" } });
+    await expect(login()).rejects.toThrow("not available");
+    m.rpc.mockRejectedValue(new Error("network"));
+    await expect(login()).rejects.toThrow("not available");
+  });
+  it("signs in a known login", async () => {
+    m.rpc.mockResolvedValue({ data: [{ role: "samadhan" }], error: null });
+    expect((await login()).role).toBe("samadhan");
+    expect(m.issue).toHaveBeenCalledOnce();
+  });
+});

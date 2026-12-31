@@ -40,6 +40,7 @@ export const submitCampaignRequest = createServerFn({ method: "POST" })
   .inputValidator((data: { request: CampaignRequestInput }) => {
     const r = data?.request;
     if (!r || (r.program !== "kkb" && r.program !== "dkb")) throw new Error("Unknown program.");
+    if (!String(r.batch_name ?? "").trim()) throw new Error("Missing batch name.");
     if (r.schedule) {
       const s = r.schedule;
       if (!Array.isArray(s.days) || s.days.length === 0) throw new Error("Pick at least one day of the week.");

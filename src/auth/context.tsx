@@ -41,6 +41,14 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/** The next login in this tab starts with its own filters and program, not the last person's. */
+function clearTabChoices() {
+  try {
+    const store = window.sessionStorage;
+    for (const k of Object.keys(store)) if (k.startsWith("bluedots_filters_") || k === "bd_program") store.removeItem(k);
+  } catch { /* storage blocked */ }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [hydrated, setHydrated] = useState(false);
@@ -129,6 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (typeof window !== "undefined") {
       try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
       clearCookie(COOKIE_KEY);
+      clearTabChoices();
     }
     setSession(null);
     queryClient.clear();

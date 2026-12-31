@@ -31,7 +31,7 @@ import { CalendarPage } from "./CalendarPage";
 describe("CalendarPage", () => {
   it("renders the legend, needs attention and every chip kind", () => {
     const html = renderToString(<CalendarPage month={month} onMonth={() => {}} />);
-    for (const t of ["Calendar", "Key:", "Planned", "Scheduled", "Called", "Needs attention (2)", "Overdue", "Overdue batch", "Undated batch", "Approved batch", "Starts 10:00", "Mela · Push", "10 calls, 40%", "KKB", "/results/campaigns/Mela_Push"]) expect(html, t).toContain(t);
+    for (const t of ["Calendar", "Key:", "Planned", "Scheduled", "Called", "Needs attention (2)", "Overdue", "Overdue batch", "Undated batch", "Approved batch", "Starts 10:00", "Mela · Push", "10 rows uploaded, 40%", "KKB", "/results/campaigns/Mela_Push"]) expect(html, t).toContain(t);
     expect(html).not.toContain("Declined batch");
     expect(html).not.toContain("Plan a campaign");
   });

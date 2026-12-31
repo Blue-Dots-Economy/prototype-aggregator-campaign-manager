@@ -66,6 +66,9 @@ type ParsedCallContext = {
 const CONTEXT_JOB_KEYS = ["job_id", "role", "company", "qualification", "salary", "vacancy", "location"] as const;
 
 function parseCallContext(raw: unknown): ParsedCallContext | null {
+  if (typeof raw === "string" && raw.trim().startsWith("[")) {
+    try { raw = JSON.parse(raw); } catch { /* plain text */ }
+  }
   let text: string | null = null;
   if (Array.isArray(raw)) {
     for (const el of raw as Record<string, unknown>[]) {
@@ -284,22 +287,6 @@ function TranscriptReview() {
     }
   }
 
-  if (callQuery.isLoading) return <div className="flex items-center justify-center py-24"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
-  if (!call) return (
-    <div className="space-y-4">
-      <button onClick={() => navigate({ to: "/review", search: { prefill: undefined } })} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Back to review</button>
-      {callQuery.isError ? (
-        <ErrorState
-          title="Call"
-          message={`Couldn't load this call: ${callQuery.error instanceof Error ? callQuery.error.message : "unknown error"}`}
-          onRetry={() => void callQuery.refetch()}
-        />
-      ) : (
-        <div className="rounded-2xl border border-dashed border-border bg-muted/20 p-10 text-center text-sm text-muted-foreground">Call not found.</div>
-      )}
-    </div>
-  );
-
   const bulkInfo = (() => {
     if (!bulkMode) return null;
     try {
@@ -312,6 +299,29 @@ function TranscriptReview() {
       return { idx, total: queue.length, next };
     } catch { return null; }
   })();
+  const skipButton = bulkInfo && (
+    <button onClick={() => bulkInfo.next ? navigate({ to: "/review/$callId", params: { callId: bulkInfo.next }, search: { bulk: "1", ds } }) : navigate({ to: "/review", search: { prefill: undefined } })} className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted">Skip <SkipForward className="h-3.5 w-3.5" /></button>
+  );
+
+  if (callQuery.isLoading) return <div className="flex items-center justify-center py-24"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
+  if (!call) return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-3">
+        <button onClick={() => navigate({ to: "/review", search: { prefill: undefined } })} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Back to review</button>
+        {skipButton}
+      </div>
+      {callQuery.isError ? (
+        <ErrorState
+          title="Call"
+          message={`Couldn't load this call: ${callQuery.error instanceof Error ? callQuery.error.message : "unknown error"}`}
+          onRetry={() => void callQuery.refetch()}
+        />
+      ) : (
+        <div className="rounded-2xl border border-dashed border-border bg-muted/20 p-10 text-center text-sm text-muted-foreground">Call not found.</div>
+      )}
+    </div>
+  );
+
   const bulkPct = bulkInfo && bulkInfo.total > 0 ? Math.round((bulkInfo.idx / bulkInfo.total) * 100) : 0;
   const canSubmit = issues.length > 0 && rating > 0 && !isAdmin;
   const submitHint = isAdmin ? "The admin account can't submit reviews — sign in with your own email" : issues.length === 0 ? "Select at least one issue" : rating === 0 ? "Add an overall rating to submit" : "";
@@ -337,9 +347,7 @@ function TranscriptReview() {
           <h1 className="truncate text-lg font-semibold">{call.call_id || call.job_id}</h1>
           <p className="truncate text-xs text-muted-foreground">{call.campaign_day} · {call.language} · {call.city_campaign} · {call.call_datetime_ist}</p>
         </div>
-        {bulkInfo && (
-          <button onClick={() => bulkInfo.next ? navigate({ to: "/review/$callId", params: { callId: bulkInfo.next }, search: { bulk: "1", ds } }) : navigate({ to: "/review", search: { prefill: undefined } })} className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted">Skip <SkipForward className="h-3.5 w-3.5" /></button>
-        )}
+        {skipButton}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2.5 py-1 text-xs text-muted-foreground">
@@ -386,7 +394,7 @@ function TranscriptReview() {
                     <div className="flex items-start gap-3">
                       <span className={cn("mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full", isBot ? "bg-primary" : "bg-slate-400")} />
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline justify-between gap-2"><span className="text-sm font-semibold">{isBot ? "Bot" : "Employer"}<span className="ml-2 text-xs font-normal text-muted-foreground">#{idx}</span></span></div>
+                        <div className="flex items-baseline justify-between gap-2"><span className="text-sm font-semibold">{isBot ? "Bot" : dataset === "kkb" ? "Job seeker" : "Employer"}<span className="ml-2 text-xs font-normal text-muted-foreground">#{idx}</span></span></div>
                         <p className={cn("mt-1 whitespace-pre-wrap text-sm leading-relaxed", turn.no_audio ? "italic text-muted-foreground" : "text-foreground/90")}>{turn.content || (turn.no_audio ? "[no audio]" : "")}</p>
                       </div>
                     </div>

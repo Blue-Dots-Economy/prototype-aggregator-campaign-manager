@@ -15,7 +15,8 @@ export function maskEmail(e: string | null | undefined): string {
 
 /** Mask the call-context phone line and any Indian mobile number inside free text such as a transcript. */
 export function maskPhonesInText(text: string): string {
+  // Transcripts can be stored as JSON text: stop at a quote or an escaped line break, or the JSON no longer parses.
   return text
-    .replace(/(\$\{contact_phone\}\s*=\s*)([^\n]+)/g, (_, k: string, v: string) => k + maskPhone(v))
+    .replace(/(\$\{contact_phone\}\s*=\s*)([^\n\\"]+)/g, (_, k: string, v: string) => k + maskPhone(v))
     .replace(/(?<![\d•])(?:(?:\+|00)?91[\s-]?|0[\s-]?)?[6-9](?:[\s-]?\d){9}(?!\d)/g, (m) => maskPhone(m));
 }

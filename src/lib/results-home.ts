@@ -140,6 +140,8 @@ export interface StoryInput {
   appliedPeople: number; applications: number; applicationsKnown: boolean;
   /** null while Blue Dots profiles are loading or failed. */
   joined: number | null; joinedByCall: number | null;
+  /** Set when the joined count covers a wider area than the calls. */
+  joinedArea?: string;
   /** Employers who posted, not posts. */
   jobsPosted: number; openings: number;
 }
@@ -151,7 +153,7 @@ export function storySummary(i: StoryInput): string[] {
   const out = [`The bots made ${int(i.calls)} calls and ${int(i.answered)} (${i.calls ? ((i.answered / i.calls) * 100).toFixed(1) : "0.0"}%) were answered; job seeker bots reached ${int(i.people)} different people.`];
   if (i.kkbAnswered) out.push(`${int(i.engagedCalls)} job seeker calls became a real conversation, and ${int(i.highIntent)} people clearly want a job now.`);
   out.push(i.applicationsKnown ? `${int(i.appliedPeople)} people applied to ${int(i.applications)} jobs on a call.` : `${int(i.appliedPeople)} people applied to a job on a call.`);
-  if (i.joined) out.push(`${int(i.joined)} people joined Blue Dots${i.joinedByCall ? `, ${int(i.joinedByCall)} of them through a bot call` : ""}.`);
+  if (i.joined) out.push(`${int(i.joined)} people joined Blue Dots${i.joinedArea ? ` in ${i.joinedArea}` : ""}${i.joinedByCall ? `, ${int(i.joinedByCall)} of them through a bot call` : ""}.`);
   if (i.jobsPosted) out.push(`${int(i.jobsPosted)} employers posted new jobs, with ${int(i.openings)} openings.`);
   return out;
 }

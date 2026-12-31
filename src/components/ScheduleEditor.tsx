@@ -61,6 +61,18 @@ export function movePassedStart(s: ScheduleState, now: Date = new Date()): Sched
   return { ...s, startTime: start };
 }
 
+/** IST date (YYYY-MM-DD) of the first calling day: today while its window is still open, else the next picked weekday. */
+export function firstCallDate(s: ScheduleState, now: Date = new Date()): string {
+  const local = new Date(now.getTime() + 330 * 60_000);
+  for (let i = 0; i <= 7; i++) {
+    const day = new Date(local.getTime() + i * 86_400_000);
+    if (!s.days.includes(((day.getUTCDay() + 6) % 7) + 1)) continue;
+    if (i === 0 && local.toISOString().slice(11, 16) >= s.endTime) continue;
+    return day.toISOString().slice(0, 10);
+  }
+  return local.toISOString().slice(0, 10);
+}
+
 const DAYS: { v: number; label: string }[] = [
   { v: 1, label: "Mon" },
   { v: 2, label: "Tue" },

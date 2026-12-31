@@ -156,13 +156,14 @@ function AuthGate({ children }: { children: ReactNode }) {
   const isAtlas = pathname === "/atlas" || pathname.startsWith("/atlas/");
   const allowed = isPublic || isLogin || (isAtlas ? canAccessAtlas(role, session?.email) : isResultsPilot(session?.email) ? !!role && isResultsPilotRoute(pathname) : isResultsPilotRoute(pathname) ? false : canAccess(role, pathname, session?.district));
 
-  // Opening the site address ("/") lands on the login's landing page (My Bluedots); later clicks on Campaign Overview stay there.
+  // Opening the site address ("/") lands on the login's landing page (My Bluedots); later clicks on Campaign Overview, and a refresh of it, stay there.
   const entry = useRef(true);
   useEffect(() => {
     if (!hydrated) return;
     const first = entry.current;
     entry.current = false;
-    if (first && isAuthenticated && session && pathname === "/" && !searchStr) {
+    const reloaded = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload";
+    if (first && !reloaded && isAuthenticated && session && pathname === "/" && !searchStr) {
       const landing = landingFor(role, session.district, session.email);
       if (landing !== "/") { navigate({ to: landing, replace: true }); return; }
     }

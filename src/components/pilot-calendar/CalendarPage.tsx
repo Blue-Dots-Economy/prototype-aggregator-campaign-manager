@@ -156,11 +156,11 @@ function Chip({ it }: { it: Item }) {
       <a
         href={campaignHref(c)}
         className={cn(chip, CALLED, "hover:bg-primary/15")}
-        title={`${name} (${c.program.toUpperCase()}): ${fmtInt(c.totalCalls)} calls, ${fmtPct(rate)} connected`}
+        title={`${name} (${c.program.toUpperCase()}): ${fmtInt(c.totalCalls)} rows uploaded, ${fmtPct(rate)} of them answered`}
       >
         <span className="block truncate font-medium text-accent-foreground">{name}</span>
         <span className="tabular-nums text-muted-foreground">
-          {fmtInt(c.totalCalls)} {c.totalCalls === 1 ? "call" : "calls"}, {fmtPct(rate)} · {c.program.toUpperCase()}
+          {fmtInt(c.totalCalls)} {c.totalCalls === 1 ? "row" : "rows"}, {fmtPct(rate)} answered · {c.program.toUpperCase()}
         </span>
       </a>
     );

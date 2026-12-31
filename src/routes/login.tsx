@@ -30,7 +30,7 @@ function LoginPage() {
   const { redirect } = Route.useSearch();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<false | "refused" | "unavailable">(false);
   const [sessionExpired, setSessionExpired] = useState(false);
 
   // The sign-in page is always dark; AppShell sets the theme again after sign-in.
@@ -55,10 +55,10 @@ function LoginPage() {
     try {
       const s = await login(email, password);
       if (s) navigate({ to: postLoginPath(s, redirect) });
-      else setError(true);
+      else setError("refused");
     } catch {
-      // Network or server failure: show the error instead of failing silently.
-      setError(true);
+      // Network or server failure: say so, it is not a wrong password.
+      setError("unavailable");
     } finally {
       setPending(false);
     }
@@ -90,7 +90,7 @@ function LoginPage() {
               value={email}
               onChange={(e) => { setEmail(e.target.value); setError(false); setSessionExpired(false); }}
               required
-              aria-invalid={error || undefined}
+              aria-invalid={error === "refused" || undefined}
               aria-describedby={error ? "login-error" : undefined}
             />
           </div>
@@ -102,13 +102,13 @@ function LoginPage() {
               autoComplete="current-password"
               value={password}
               onChange={(e) => { setPassword(e.target.value); setError(false); setSessionExpired(false); }}
-              aria-invalid={error || undefined}
+              aria-invalid={error === "refused" || undefined}
               aria-describedby={error ? "login-error" : undefined}
             />
           </div>
           {sessionExpired && <p id="login-error" role="alert" className="text-xs text-rose-600">{PILOT_SESSION_NOTICE}</p>}
           {error && !sessionExpired && (
-            <p id="login-error" role="alert" className="text-xs text-rose-600">Not an authorised email, or wrong admin password.</p>
+            <p id="login-error" role="alert" className="text-xs text-rose-600">{error === "unavailable" ? "Sign-in is not working right now. Your details may be correct, so try again in a few minutes." : "Not an authorised email, or wrong admin password."}</p>
           )}
           <Button type="submit" className="w-full" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</Button>
         </form>

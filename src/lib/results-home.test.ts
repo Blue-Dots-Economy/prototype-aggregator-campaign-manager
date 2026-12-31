@@ -98,6 +98,9 @@ describe("storySummary", () => {
       "7 employers posted new jobs, with 15 openings.",
     ]);
   });
+  it("names the wider area of the joined count", () => {
+    expect(storySummary({ ...base, joinedArea: "all of Uttar Pradesh" })[3]).toBe("80 people joined Blue Dots in all of Uttar Pradesh, 50 of them through a bot call.");
+  });
   it("leaves out what is not known or is zero", () => {
     const s = storySummary({ ...base, applicationsKnown: false, joined: null, jobsPosted: 0, openings: 0 });
     expect(s[2]).toBe("30 people applied to a job on a call.");

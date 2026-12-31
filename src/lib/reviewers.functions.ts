@@ -23,8 +23,10 @@ export const resolveLogin = createServerFn({ method: "POST" })
     const email = (data.email || "").trim().toLowerCase();
     const password = data.password || "";
     const client = await sb();
+    let outage: unknown = null;
     try {
-      const { data: rows } = await client.rpc("app_user_login", { _email: email, _password: password || null });
+      const { data: rows, error } = await client.rpc("app_user_login", { _email: email, _password: password || null });
+      if (error) throw error;
       const row = (Array.isArray(rows) ? rows[0] : rows) as Record<string, string> | undefined;
       if (row?.role) {
         // Separate signed, httpOnly credential for server-only Blue Dots mirrors.
@@ -39,7 +41,7 @@ export const resolveLogin = createServerFn({ method: "POST" })
           node_name: row.node_name ?? null,
         };
       }
-    } catch { /* fall through to legacy checks */ }
+    } catch (e) { outage = e; /* fall through to legacy checks */ }
     if (ADMIN_CREDENTIALS[email] && ADMIN_CREDENTIALS[email] === password) {
       const { issueBlueDotsSession } = await import("./blue-dots-auth.server");
       await issueBlueDotsSession(email);
@@ -49,6 +51,11 @@ export const resolveLogin = createServerFn({ method: "POST" })
       const { issueBlueDotsSession } = await import("./blue-dots-auth.server");
       await issueBlueDotsSession(email);
       return { role: "ecosystem" };
+    }
+    // The login check itself failed: do not report it as a wrong password.
+    if (outage) {
+      console.error("[login] sign-in check failed", outage);
+      throw new Error("Sign-in is not available right now.");
     }
     return { role: null };
   });

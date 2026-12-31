@@ -147,7 +147,7 @@ function Story({ outcomes, outcomesFailed, now, prev, deltaLabel, profiles, prev
   const lines = storySummary({
     calls, answered, people: num(k, "answeredSeekers"), engagedCalls: num(k, "engagedCalls"), kkbAnswered: num(k, "answeredCalls"),
     highIntent: num(k, "highIntentSeekers"), appliedPeople: num(k, "appliedSeekers"), applications: apps ?? 0, applicationsKnown: apps != null,
-    joined: profilesReady ? profiles.t.joined : null, joinedByCall: profilesReady ? profiles.v.joined : null,
+    joined: profilesReady ? profiles.t.joined : null, joinedByCall: profilesReady ? profiles.v.joined : null, joinedArea: profiles.widerArea,
     jobsPosted: num(d, "newJobsPosted"), openings: num(d, "newOpenings"),
   });
   const drops = countsOf([kkb?.aggregates.drops ?? []], (r) => r.reason, (r) => r.count);
@@ -239,7 +239,7 @@ function KpiRow({ now, prev, kkbDaily, deltaLabel, profiles }: { now: Partial<Re
         footnote={`${fmtPct(ratio(applied, num(k, "answeredSeekers")))} of ${fmtInt(num(k, "answeredSeekers"))} job seekers who answered`}
         info={<>Different people who applied to at least one job on a job seeker (KKB) call. Counted in people, not calls.</>} />
       <KpiTile {...common} label="Joined Blue Dots" value={profilesReady ? fmtInt(profiles.t.joined) : "–"}
-        footnote={profilesReady ? `${fmtInt(profiles.v.joined)} through a bot call` : profiles.failed ? "Could not load" : "Loading…"}
+        footnote={profilesReady ? `${fmtInt(profiles.v.joined)} through a bot call${profiles.widerArea ? `, ${profiles.widerArea}` : ""}` : profiles.failed ? "Could not load" : "Loading…"}
         info={<>Job seekers who created a Blue Dots account in the selected dates, any channel. Same count as People & Jobs.</>} />
       <KpiTile {...common} label="Employers who posted jobs" value={fmtInt(num(d, "newJobsPosted"))} delta={pct(num(d, "newJobsPosted"), num(pd, "newJobsPosted"))}
         footnote={`${fmtInt(num(d, "newOpenings"))} openings, from employer (DKB) calls`}
@@ -519,7 +519,9 @@ function useProfiles(state: string, range: Range) {
   const t = profileTotals(all.map((q) => q.data));
   const v = profileTotals(voice.map((q) => q.data));
   const where = instances.map((i) => (i === "UP" ? "Uttar Pradesh" : "Karnataka")).join(" + ");
-  return { loading, failed, t, v, where };
+  // Ghaziabad is not read on its own here: the count covers the whole state.
+  const widerArea = state === "GZB" ? "all of Uttar Pradesh" : undefined;
+  return { loading, failed, t, v, where, widerArea };
 }
 type ProfilesRead = ReturnType<typeof useProfiles>;
 

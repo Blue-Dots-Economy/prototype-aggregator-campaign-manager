@@ -241,6 +241,8 @@ export function useSyncProgram(programId: ProgramId) {
       // drop analysis, funnel durations, cause breakdowns, review lists) — but not unrelated
       // heavy reads such as My Bluedots.
       qc.invalidateQueries({ predicate: (q) => isCallRowsQueryKey(q.queryKey) });
+      // Pages not on screen do not refetch when opened (refetchOnMount: false), so drop their old numbers.
+      qc.removeQueries({ predicate: (q) => isCallRowsQueryKey(q.queryKey), type: "inactive" });
       if (res.silent) return;
       if (res.skipped) return; // a sync was already running — nothing to brag about
       if (res.ok) toast.success(`Synced · ${res.rowCount} rows`);

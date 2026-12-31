@@ -44,7 +44,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ScheduleEditor, type ScheduleState, makeDefaultSchedule, movePassedStart } from "@/components/ScheduleEditor";
+import { ScheduleEditor, type ScheduleState, firstCallDate, makeDefaultSchedule, movePassedStart } from "@/components/ScheduleEditor";
 import { appendLaunchLog } from "@/lib/launch-log";
 import { cn } from "@/lib/utils";
 import { loadSeekersAsync, type Seeker } from "@/lib/my-blue-dots-live.functions";
@@ -103,7 +103,8 @@ function LaunchWizard() {
   // A name typed by hand is not replaced when the campaign type changes.
   const nameTouched = useRef(false);
   const [campaignDay, setCampaignDay] = useState<string>("Day 1");
-  const [campaignDate, setCampaignDate] = useState<string>(() => istDateKey(Date.now()));
+  const [dayUnknown, setDayUnknown] = useState(false);
+  const [campaignDate, setCampaignDate] = useState<string>(() => firstCallDate(schedule));
   // The IST day the defaults were set for, and whether the date was picked by hand: a page left open past midnight is caught on Review.
   const defaultsDay = useRef(istDateKey(Date.now()));
   const dateTouched = useRef(false);
@@ -214,12 +215,17 @@ function LaunchWizard() {
     setCreateUncertain(false);
   }, [program, defaultAgentId]);
 
+  // Results are filed under the campaign date, so it follows the first calling day until it is picked by hand.
+  useEffect(() => {
+    if (!dateTouched.current) setCampaignDate(firstCallDate(schedule));
+  }, [schedule]);
+
   // Fetch next campaign day suggestion when program changes.
   useEffect(() => {
     let cancelled = false;
     nextDayFn({ data: { program } }).then((r) => {
-      if (!cancelled) setCampaignDay(r.next);
-    }).catch(() => {});
+      if (!cancelled) { setCampaignDay(r.next); setDayUnknown(false); }
+    }).catch(() => { if (!cancelled) setDayUnknown(true); });
     return () => { cancelled = true; };
   }, [program, nextDayFn]);
 
@@ -270,11 +276,12 @@ function LaunchWizard() {
       if (source === "pick") return pickCount > 0 && !!launchRegion;
       if (validating || !report || !region) return false;
       if (report.missingCols.length > 0) return false;
+      if (report.valid === 0) return false;
       if (report.invalid === 0) return true;
       return proceedInvalid;
     }
     if (step === 3) return schedule.startTime < schedule.endTime && schedule.days.length > 0;
-    if (step === 5 && windowEnded) return false;
+    if (step === 5 && (windowEnded || !batchName.trim())) return false;
     if (step === 4) {
       if (!(linesValid && Number.isInteger(maxRetries) && maxRetries >= 0 && maxRetries <= 10 && retryAfterHrs >= 1 && retryAfterHrs <= 168)) return false;
       if (usageUnknown) return false;
@@ -282,7 +289,7 @@ function LaunchWizard() {
       return true;
     }
     return true;
-  }, [step, program, agentId, launchAgents, report, validating, proceedInvalid, schedule, concurrency, linesValid, maxRetries, retryAfterHrs, available, usageUnknown, source, seekers, seekersLoading, seekersError, cohortContacts.length, pickCount, region, windowEnded, launchRegion]);
+  }, [step, program, agentId, launchAgents, report, batchName, validating, proceedInvalid, schedule, concurrency, linesValid, maxRetries, retryAfterHrs, available, usageUnknown, source, seekers, seekersLoading, seekersError, cohortContacts.length, pickCount, region, windowEnded, launchRegion]);
 
   const pickFilters = (): MasterFilters => ({
     program,
@@ -420,7 +427,7 @@ function LaunchWizard() {
         } } });
         setRequested(true);
         void qc.invalidateQueries({ queryKey: ["campaign-requests"] });
-        toast.success("Request saved. An admin or district lead launches it; tell them it is waiting.");
+        toast.success("Request saved. No calls start until an admin launches the campaign.");
       } catch (e) { toast.error(e instanceof Error ? e.message : "Request failed"); }
       return;
     }
@@ -469,7 +476,7 @@ function LaunchWizard() {
       });
       setRequested(true);
       void qc.invalidateQueries({ queryKey: ["campaign-requests"] });
-      toast.success("Request saved. An admin or district lead launches it; tell them it is waiting.");
+      toast.success("Request saved. No calls start until an admin launches the campaign.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Request failed");
     }
@@ -681,7 +688,7 @@ function LaunchWizard() {
       const weekday = (key: string) => ((new Date(`${key}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
       const oldDay = weekday(defaultsDay.current);
       defaultsDay.current = today;
-      if (!dateTouched.current) setCampaignDate(today);
+      if (!dateTouched.current) setCampaignDate(firstCallDate(schedule));
       if (schedule.days.length === 1 && schedule.days[0] === oldDay) {
         setSchedule({ ...schedule, days: [weekday(today)] });
         setScheduleNote("The date changed since this page opened, so the calling day moved to today. Check the times.");
@@ -963,7 +970,7 @@ function LaunchWizard() {
             <div className="mt-4 max-w-3xl rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
               <div className="flex items-center gap-2 font-medium">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-                {report!.calledBeforeCount} {report!.calledBeforeCount === 1 ? "person was" : "people were"} called in the last 7 days
+                {report!.calledBeforeCount} {report!.calledBeforeCount === 1 ? "person was" : "people were"} in a campaign created in the last 7 days
               </div>
               <label className="mt-2 flex items-center gap-2 text-xs">
                 <Checkbox checked={leaveOutRepeats} onCheckedChange={(v) => setLeaveOutRepeats(v === true)} />
@@ -987,7 +994,8 @@ function LaunchWizard() {
             </div>
             <div>
               <Label htmlFor="cday" className="text-xs">Campaign day</Label>
-              <Input id="cday" value={campaignDay} onChange={(e) => setCampaignDay(e.target.value)} placeholder="Day 1" className="mt-1" />
+              <Input id="cday" value={campaignDay} onChange={(e) => { setCampaignDay(e.target.value); setDayUnknown(false); }} placeholder="Day 1" className="mt-1" />
+              {dayUnknown && <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">Could not look up the last campaign day. Check this one.</p>}
             </div>
             <div>
               <Label htmlFor="cdate" className="text-xs">Campaign date</Label>
@@ -1002,22 +1010,17 @@ function LaunchWizard() {
           <div className="space-y-4 max-w-xl">
             {!requested && !batchId && !launching && (
               <div className="space-y-3">
-                <Button
-                  onClick={requestCampaign}
-                  className="bg-brand text-brand-foreground hover:bg-brand/90 gap-1.5"
-                  size="lg"
-                  disabled={createUncertain || requesting || wrongLanguage || windowEnded}
-                >
-                  {requesting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Rocket className="h-4 w-4" />} Request campaign
-                </Button>
                 {canDirectLaunch && (
-                  <div className="space-y-1">
-                    <Button onClick={() => setConfirmOpen(true)} variant="outline" className="gap-1.5" disabled={createUncertain || requesting || wrongLanguage || windowEnded}>
-                      <Rocket className="h-4 w-4" /> Launch campaign
-                    </Button>
-                    <p className="text-xs text-muted-foreground">Launch now (skips the request queue)</p>
-                  </div>
+                  <Button onClick={() => setConfirmOpen(true)} size="lg" className="bg-brand text-brand-foreground hover:bg-brand/90 gap-1.5" disabled={createUncertain || requesting || wrongLanguage || windowEnded}>
+                    <Rocket className="h-4 w-4" /> Launch campaign
+                  </Button>
                 )}
+                <div className="space-y-1">
+                  <Button onClick={requestCampaign} variant="outline" className="gap-1.5" disabled={createUncertain || requesting || wrongLanguage || windowEnded}>
+                    {requesting && <Loader2 className="h-4 w-4 animate-spin" />} Save as request
+                  </Button>
+                  <p className="text-xs text-muted-foreground">Only keeps a record. Nobody is called until an admin sets up and launches the campaign here.</p>
+                </div>
                 {wrongLanguage && (
                   <p className="text-sm text-red-700 dark:text-red-400">This bot speaks {botLang}; the audience is {audienceRegion}. Pick a matching bot or audience.</p>
                 )}
@@ -1025,7 +1028,7 @@ function LaunchWizard() {
             )}
             {requested && !batchId && (
               <div className="rounded-md bg-brand-soft text-brand px-3 py-2 text-sm flex items-center gap-2">
-                <Check className="h-4 w-4" /> Request saved — an admin or district lead launches it
+                <Check className="h-4 w-4" /> Request saved. No calls start until an admin launches the campaign here.
               </div>
             )}
             {launching && (

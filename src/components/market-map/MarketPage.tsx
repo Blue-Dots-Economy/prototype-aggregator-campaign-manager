@@ -307,7 +307,7 @@ function Employers({
     },
     {
       accessorKey: "openings",
-      header: "Openings",
+      header: age === "30d" ? "Openings (all postings)" : "Openings",
       meta: R,
       cell: ({ getValue }) => fmtInt(getValue<number>()),
     },

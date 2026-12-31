@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeDefaultSchedule, movePassedStart, scheduleStartPassed } from "./ScheduleEditor";
+import { firstCallDate, makeDefaultSchedule, movePassedStart, scheduleStartPassed } from "./ScheduleEditor";
 
 // 2026-12-15 is a Tuesday. IST = UTC+5:30.
 const ist = (hhmm: string, date = "2026-12-15") => new Date(`${date}T${hhmm}:00+05:30`);
@@ -38,5 +38,19 @@ describe("movePassedStart", () => {
   });
   it("leaves a future start alone", () => {
     expect(movePassedStart(s, ist("08:00"))).toBe(s);
+  });
+});
+
+describe("firstCallDate", () => {
+  const at = (iso: string) => new Date(iso);
+  it("is tomorrow when the evening default moves calls to the next day", () => {
+    const now = at("2026-12-31T13:00:00Z"); // Thu 18:30 IST
+    expect(firstCallDate(makeDefaultSchedule(now), now)).toBe("2027-01-01");
+  });
+  it("is today while the window is open, else the next picked weekday", () => {
+    const s = { timezone: "Asia/Kolkata", startTime: "10:00", endTime: "13:00", days: [4] };
+    expect(firstCallDate(s, at("2026-12-31T05:00:00Z"))).toBe("2026-12-31");
+    expect(firstCallDate(s, at("2026-12-31T08:00:00Z"))).toBe("2027-01-07");
+    expect(firstCallDate({ ...s, days: [1, 6] }, at("2026-12-31T05:00:00Z"))).toBe("2027-01-02");
   });
 });

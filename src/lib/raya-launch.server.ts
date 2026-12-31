@@ -88,7 +88,8 @@ export async function createRayaBatch(data: CreateRayaBatchInput): Promise<Creat
   try {
     res = await rayaFetch("/batch", { method: "POST", json: body });
   } catch (e) {
-    if (e instanceof RayaApiError && e.body && typeof e.body === "object") {
+    // A 5xx may still have created the batch, so only a 4xx counts as a plain validation refusal.
+    if (e instanceof RayaApiError && e.status < 500 && e.body && typeof e.body === "object") {
       const b = e.body as Record<string, any>;
       if (b.status === "error" || Array.isArray(b.errors)) {
         return {
