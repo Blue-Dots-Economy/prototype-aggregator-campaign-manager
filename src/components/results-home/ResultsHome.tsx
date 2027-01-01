@@ -235,7 +235,7 @@ function KpiRow({ now, prev, kkbDaily, deltaLabel, profiles }: { now: Partial<Re
     <KpiStrip>
       <KpiTile {...common} label="Total calls" value={fmtInt(calls)} delta={pct(calls, pCalls)} color={COLORS.rows}
         footnote={`${fmtPct(ratio(answered, calls))} answered (${fmtInt(answered)})`}
-        info={<>Every call the KKB and DKB bots dialled in the selected dates, answered or not, test calls left out. Contacts uploaded but not dialled are not counted. The change compares with the same number of days just before.</>} />
+        info={<>Every KKB call dialled in the selected dates, answered or not, test calls left out, plus every DKB row in those dates. KKB contacts not dialled are not counted; DKB rows are counted even when not dialled yet (a few percent in past data). The change compares with the same number of days just before.</>} />
       <KpiTile {...common} label="People who applied" value={fmtInt(applied)} delta={pct(applied, num(pk, "appliedSeekers"))} series={spark((x) => x.applied)} color={COLORS.applied}
         footnote={`${fmtPct(ratio(applied, num(k, "answeredSeekers")))} of ${fmtInt(num(k, "answeredSeekers"))} job seekers who answered`}
         info={<>Different people who applied to at least one job on a job seeker (KKB) call. Counted in people, not calls.</>} />
@@ -454,7 +454,7 @@ function ProviderFunnel({ dkb }: { dkb?: AggregatePayload }) {
   return (
     <Section title="Job provider funnel (DKB)" info="Each step counts calls. The % is the share of DKB calls that reached that step." description="Calls at each step; share of calls made.">
       <Stages rows={[
-        { label: "Called", value: num(d, "totalCalls") },
+        { label: "On the list", value: num(d, "totalCalls") },
         { label: "Answered", value: num(d, "answeredCalls") },
         { label: "Productive", value: num(d, "productiveCalls") },
         ...(posted ? [{ label: "Job posted", value: posted.calls }] : []),
