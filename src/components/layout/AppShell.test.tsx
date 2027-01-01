@@ -32,6 +32,8 @@ describe("shell", () => {
     expect(pilot).toContain('href="/results"');
     for (const l of ['href="/campaigns"', 'href="/review"', 'href="/launch"', 'href="/settings"', 'href="/user-level-analysis"', 'href="/atlas"']) expect(pilot, l).not.toContain(l);
     expect(render("admin", "a@b.org", "/")).not.toContain('href="/results"');
+    expect(pilot).toContain('href="/results/users"');
+    for (const r of ["admin", "samadhan"]) expect(render(r, "a@b.org", "/user-level-analysis"), r).not.toContain('href="/results/users"');
     expect(pilot).toContain("/brand/blue-dots-logo-dark.png");
     expect(render("admin", "a@b.org", "/")).not.toContain("blue-dots-logo");
   });

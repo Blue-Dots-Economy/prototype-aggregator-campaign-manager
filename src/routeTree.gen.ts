@@ -31,6 +31,7 @@ import { Route as ResultsCallsRouteImport } from './routes/results_.calls'
 import { Route as ResultsCampaignsRouteImport } from './routes/results_.campaigns'
 import { Route as ResultsMarketMapRouteImport } from './routes/results_.market-map'
 import { Route as ResultsQrAttributionRouteImport } from './routes/results_.qr-attribution'
+import { Route as ResultsUsersRouteImport } from './routes/results_.users'
 import { Route as ReviewCallIdRouteImport } from './routes/review_.$callId'
 import { Route as ResultsCampaignsCampaignRouteImport } from './routes/results_.campaigns_.$campaign'
 import { Route as ResultsMarketMapMarketIdRouteImport } from './routes/results_.market-map_.$marketId'
@@ -148,6 +149,11 @@ const ResultsQrAttributionRoute = ResultsQrAttributionRouteImport.update({
   path: '/results/qr-attribution',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResultsUsersRoute = ResultsUsersRouteImport.update({
+  id: '/results_/users',
+  path: '/results/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReviewCallIdRoute = ReviewCallIdRouteImport.update({
   id: '/review_/$callId',
   path: '/review/$callId',
@@ -206,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/results/campaigns': typeof ResultsCampaignsRoute
   '/results/market-map': typeof ResultsMarketMapRoute
   '/results/qr-attribution': typeof ResultsQrAttributionRoute
+  '/results/users': typeof ResultsUsersRoute
   '/review/$callId': typeof ReviewCallIdRoute
   '/results/campaigns/$campaign': typeof ResultsCampaignsCampaignRoute
   '/results/market-map/$marketId': typeof ResultsMarketMapMarketIdRoute
@@ -236,6 +243,7 @@ export interface FileRoutesByTo {
   '/results/campaigns': typeof ResultsCampaignsRoute
   '/results/market-map': typeof ResultsMarketMapRoute
   '/results/qr-attribution': typeof ResultsQrAttributionRoute
+  '/results/users': typeof ResultsUsersRoute
   '/review/$callId': typeof ReviewCallIdRoute
   '/results/campaigns/$campaign': typeof ResultsCampaignsCampaignRoute
   '/results/market-map/$marketId': typeof ResultsMarketMapMarketIdRoute
@@ -267,6 +275,7 @@ export interface FileRoutesById {
   '/results_/campaigns': typeof ResultsCampaignsRoute
   '/results_/market-map': typeof ResultsMarketMapRoute
   '/results_/qr-attribution': typeof ResultsQrAttributionRoute
+  '/results_/users': typeof ResultsUsersRoute
   '/review_/$callId': typeof ReviewCallIdRoute
   '/results_/campaigns_/$campaign': typeof ResultsCampaignsCampaignRoute
   '/results_/market-map_/$marketId': typeof ResultsMarketMapMarketIdRoute
@@ -299,6 +308,7 @@ export interface FileRouteTypes {
     | '/results/campaigns'
     | '/results/market-map'
     | '/results/qr-attribution'
+    | '/results/users'
     | '/review/$callId'
     | '/results/campaigns/$campaign'
     | '/results/market-map/$marketId'
@@ -329,6 +339,7 @@ export interface FileRouteTypes {
     | '/results/campaigns'
     | '/results/market-map'
     | '/results/qr-attribution'
+    | '/results/users'
     | '/review/$callId'
     | '/results/campaigns/$campaign'
     | '/results/market-map/$marketId'
@@ -359,6 +370,7 @@ export interface FileRouteTypes {
     | '/results_/campaigns'
     | '/results_/market-map'
     | '/results_/qr-attribution'
+    | '/results_/users'
     | '/review_/$callId'
     | '/results_/campaigns_/$campaign'
     | '/results_/market-map_/$marketId'
@@ -390,6 +402,7 @@ export interface RootRouteChildren {
   ResultsCampaignsRoute: typeof ResultsCampaignsRoute
   ResultsMarketMapRoute: typeof ResultsMarketMapRoute
   ResultsQrAttributionRoute: typeof ResultsQrAttributionRoute
+  ResultsUsersRoute: typeof ResultsUsersRoute
   ReviewCallIdRoute: typeof ReviewCallIdRoute
   ResultsCampaignsCampaignRoute: typeof ResultsCampaignsCampaignRoute
   ResultsMarketMapMarketIdRoute: typeof ResultsMarketMapMarketIdRoute
@@ -554,6 +567,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResultsQrAttributionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/results_/users': {
+      id: '/results_/users'
+      path: '/results/users'
+      fullPath: '/results/users'
+      preLoaderRoute: typeof ResultsUsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/review_/$callId': {
       id: '/review_/$callId'
       path: '/review/$callId'
@@ -622,6 +642,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResultsCampaignsRoute: ResultsCampaignsRoute,
   ResultsMarketMapRoute: ResultsMarketMapRoute,
   ResultsQrAttributionRoute: ResultsQrAttributionRoute,
+  ResultsUsersRoute: ResultsUsersRoute,
   ReviewCallIdRoute: ReviewCallIdRoute,
   ResultsCampaignsCampaignRoute: ResultsCampaignsCampaignRoute,
   ResultsMarketMapMarketIdRoute: ResultsMarketMapMarketIdRoute,
