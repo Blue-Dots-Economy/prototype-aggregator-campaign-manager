@@ -34,6 +34,7 @@ describe("shell", () => {
     expect(render("admin", "a@b.org", "/")).not.toContain('href="/results"');
     expect(pilot).toContain('href="/results/users"');
     expect(pilot).toContain('href="/user-level-analysis"');
+    expect(pilot).not.toContain("QR attribution"); // the same page under its old name
     for (const r of ["admin", "samadhan"]) expect(render(r, "a@b.org", "/user-level-analysis"), r).not.toContain('href="/results/users"');
     expect(pilot).toContain("/brand/blue-dots-logo-dark.png");
     expect(render("admin", "a@b.org", "/")).not.toContain("blue-dots-logo");

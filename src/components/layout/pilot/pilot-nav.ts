@@ -1,6 +1,6 @@
 // Pilot navigation, laid out like bluedotsdashboard: grouped by the job (planning, results, bot health, reach).
 import type { LucideIcon } from "lucide-react";
-import { CalendarDays, LayoutDashboard, Map as MapIcon, Megaphone, Phone, QrCode, Stethoscope, UserCog, Users } from "lucide-react";
+import { CalendarDays, LayoutDashboard, Map as MapIcon, Megaphone, Phone, Stethoscope, UserCog, Users } from "lucide-react";
 
 export type PilotNavItem = { to: string; label: string; icon: LucideIcon };
 export type PilotNavSection = { label: string; items: PilotNavItem[] };
@@ -26,7 +26,6 @@ export const PILOT_SECTIONS: PilotNavSection[] = [
     items: [
       { to: "/user-level-analysis", label: "People & Jobs", icon: Users },
       { to: "/results/market-map", label: "Market map", icon: MapIcon },
-      { to: "/results/qr-attribution", label: "QR attribution", icon: QrCode },
     ],
   },
   { label: "Logins", items: [{ to: "/results/users", label: "Users", icon: UserCog }] },
