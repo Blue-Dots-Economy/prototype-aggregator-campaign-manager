@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMarketData, districtOf, employerOf, familyOf, marketOf, openingsOf, toItem, JOB, SEEKER, type RawAction, type RawItem } from "./market-map.model";
+import { buildMarketData, districtOf, employerOf, familyOf, seekerFamily, marketOf, openingsOf, toItem, JOB, SEEKER, type RawAction, type RawItem } from "./market-map.model";
 
 const NOW = Date.parse("2026-12-27T00:00:00Z");
 const day = (n: number) => new Date(NOW - n * 86_400_000).toISOString();
@@ -18,10 +18,20 @@ describe("market map model", () => {
     expect(toItem(raw("p")).bad).toBeNull();
   });
   it("reads openings from free text", () => {
-    expect(["5-10, call 9876543210", "10000000000", "abc", null, "0"].map(openingsOf)).toEqual([5, 50, 1, 1, 0]);
+    expect(["5-10, call 9876543210", "10000000000", "abc", null, "0"].map(openingsOf)).toEqual([5, 1, 1, 1, 0]);
+    expect(["call 9876543210", "need 80", "Call 98765 43210"].map(openingsOf)).toEqual([1, 50, 50]);
   });
   it("sorts text into the first matching kind of work, on whole words where the rule says so", () => {
     expect(["", "it support", "with", "ac mechanic", "हाईस्कूल", "astronaut"].map(familyOf)).toEqual(["Not stated", "IT & software", "Other", "Mechanic, auto & AC", "Studied, no trade stated", "Other"]);
+  });
+  it("takes a seeker's kind of work from the trade, education only as a fallback", () => {
+    expect(seekerFamily({ itiTrade: "Driver", collegeQualification: "B.Com" })).toBe("Logistics & delivery");
+    expect(seekerFamily({ collegeQualification: "B.Com" })).toBe("Accounts & finance");
+    expect(seekerFamily({ itiTrade: "astronaut", schoolQualification: "12th" })).toBe("Studied, no trade stated");
+  });
+  it("leaves test postings out of every count", () => {
+    const d = buildMarketData([raw("t1", { item_type: JOB, role: "Fitter", jobProviderName: "Test Company" }), raw("j1", { item_type: JOB, role: "Fitter", jobProviderName: "Vrl" })].map(toItem), [], [], NOW);
+    expect(d.markets.find((m) => m.market_id === "GZB-01")).toMatchObject({ postings: 1 });
   });
   it("merges employer spellings and drops test and nameless postings", () => {
     expect(employerOf("V R L Limited")?.key).toBe(employerOf("Vrl")?.key);

@@ -2,10 +2,10 @@ import * as React from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Map as MapIcon } from "lucide-react";
 import { KpiRowSkeleton } from "./ui";
-import { PageHeader } from "./ui";
+import { PageHeader, PresentButton } from "./ui";
 import { Panel } from "./ui";
 import { EmptyState, ErrorState, PanelSkeleton } from "./ui";
-import { dataUpTo, fmtDateTime } from "./format";
+import { dataUpTo, fmtDateTime, fmtInt } from "./format";
 import { Button } from "@/components/ui/button";
 import { newestFor, type MarketData } from "./datasets";
 import { useMarketData } from "./hooks";
@@ -40,6 +40,7 @@ export function MarketMapPage({ search, onSearch }: Props) {
             ? `Where job seekers and jobs meet, market by market. ${dataUpTo(newestFor(q.data.newest, search.district))} Worked out ${fmtDateTime(q.data.computedAt)}.`
             : "Where job seekers and jobs meet, market by market."
         }
+        actions={<PresentButton />}
         toolbar={
           <MarketFilters value={search} roleOptions={mv?.roleOptions ?? []} onChange={set} />
         }
@@ -97,7 +98,7 @@ function Overview({
           flush
           className="lg:col-span-2"
           title="Map"
-          description="Each card is one micro-market."
+          description={restNote(r, view)}
         >
           <div className="relative h-[480px] sm:h-[520px] lg:h-[clamp(520px,calc(100svh-17rem),600px)]">
             <React.Suspense fallback={<div className="absolute inset-0 animate-pulse bg-muted" />}>
@@ -118,6 +119,15 @@ function Overview({
       <WorkTable data={data} mv={mv} onPick={(role) => set({ role })} />
     </>
   );
+}
+
+/** The cards leave out places beyond every market circle; say how many, so the cards and the totals reconcile. */
+function restNote(r: MarketView["result"], view: MarketView["view"]) {
+  const rest = r.markets.find((m) => m.isRest);
+  const extra = rest && (rest.seekers || rest.demand)
+    ? ` ${fmtInt(rest.seekers)} seekers and ${fmtInt(rest.demand)} ${demandWord(view)} sit outside every market circle, so they are in the totals but not on a card.`
+    : "";
+  return `Each card is one micro-market.${extra}`;
 }
 
 function Loading() {

@@ -5,7 +5,7 @@ import { fmtInt } from "./format";
 import { Button } from "@/components/ui/button";
 import type { MarketData } from "./datasets";
 import { familyTotals, NO_ROLE } from "./lib/families";
-import { fmt1 } from "./lib/logic";
+import { ageSuffix, fmt1 } from "./lib/logic";
 import { demandWord, type MarketView } from "./view";
 
 type Row = {
@@ -84,7 +84,7 @@ export function WorkTable({
     },
     {
       accessorKey: "demand",
-      header: view.measure === "openings" ? "Openings" : "Postings",
+      header: `${view.measure === "openings" ? "Openings" : "Postings"}${ageSuffix(view.age)}`,
       meta: R,
       cell: ({ getValue }) => fmtInt(getValue<number>()),
     },
@@ -128,7 +128,7 @@ export function WorkTable({
     <Panel
       flush
       title={marketId ? "Kinds of work here" : "Kinds of work"}
-      description={`Green: far more ${word} than seekers. Red: far more seekers. Hard to fill = under 5 matching seekers within 10 km.`}
+      description={`Green: at least 2× the district's ${word} per seeker. Red: half or less. Hard to fill = under 5 matching seekers within 10 km.`}
     >
       <DataTable
         download={`kinds-of-work-${marketId ?? view.district}`}

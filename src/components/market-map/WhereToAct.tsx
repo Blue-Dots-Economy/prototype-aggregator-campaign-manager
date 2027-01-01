@@ -36,11 +36,11 @@ export function WhereToAct({ mv, search }: { mv: MarketView; search: MarketSearc
     points.push({
       key: "pocket",
       tone: "danger",
-      label: "More seekers than jobs",
+      label: "Fewest jobs per seeker",
       body: (
         <>
           {link(r.pocket.market_id, r.pocket.market)} has {fmtInt(r.pocket.seekers)} seekers and
-          only {fmtInt(r.pocket.demand)} {word}.
+          only {fmtInt(r.pocket.demand)} {word}, under half the district rate.
         </>
       ),
     });

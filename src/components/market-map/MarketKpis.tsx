@@ -36,7 +36,7 @@ export function MarketKpis({ data, mv }: { data: MarketData; mv: MarketView }) {
             role
               ? "in this kind of work"
               : stateSeekers
-                ? `of ${fmtInt(stateSeekers.total_live)} live profiles in ${state}`
+                ? `of ${fmtInt(stateSeekers.total_live)} live profiles in the ${state} project`
                 : undefined
           }
         />
@@ -46,15 +46,15 @@ export function MarketKpis({ data, mv }: { data: MarketData; mv: MarketView }) {
           value={fmtInt(r.demand)}
           footnote={
             view.age === "all"
-              ? `${fmtInt(fresh)} added in the last 30 days`
-              : "added in the last 30 days"
+              ? `${fmtInt(fresh)} added in the last 30 days${view.measure === "openings" ? ". Number stated on each post, 1 if none, at most 50" : ""}`
+              : `added in the last 30 days${view.measure === "openings" ? ". Number stated on each post, 1 if none, at most 50" : ""}`
           }
         />
         <KpiCard
           size="fact"
           label="Seekers placed on map"
           value={stateSeekers ? `${fmt1(stateSeekers.usable_pct)}%` : "–"}
-          footnote={`of live profiles in ${state}; the rest can't be placed on the map`}
+          footnote={`of live profiles in the ${state} project; the rest can't be placed on the map`}
         />
       </KpiStrip>
       {(stateSeekers || statePosts) && (

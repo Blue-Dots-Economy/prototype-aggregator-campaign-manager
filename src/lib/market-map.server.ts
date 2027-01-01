@@ -16,14 +16,14 @@ async function readInstance(instance: Instance) {
     let q = db.from("bluedot_items").select(COLS).eq("instance", instance).eq("item_type", type).eq("lifecycle_status", "live").eq("item_network", "blue_dot");
     if (k) q = q.gt("item_id", k);
     return q.order("item_id").limit(n) as unknown as PromiseLike<{ data: RawItem[] | null; error: { message: string } | null }>;
-  });
+  }, 1000, 1000);
   const [seekers, jobs, actions] = await Promise.all([
     items(SEEKER), items(JOB),
     readAll<RawAction>("action_id", (k, n) => {
       let q = db.from("bluedot_item_actions").select("action_id,instance,source_item_id,target_item_id,source_item_type,target_item_type,action_status,created_at").eq("instance", instance).eq("action_type", "apply");
       if (k) q = q.gt("action_id", k);
       return q.order("action_id").limit(n);
-    }),
+    }, 1000, 1000),
   ]);
   const live = [...seekers, ...jobs].map(toItem);
   // Applications count whatever the item's status is today, so look up the pins of those no longer live.

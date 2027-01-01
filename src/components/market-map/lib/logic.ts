@@ -93,7 +93,7 @@ export const THIN_SEEKERS = 30;
 export const HOTSPOT_AT = 2;
 export const POCKET_AT = 0.5;
 export const PILE_WARN_AT = 40;
-export const OPENINGS_CAP = 50; // already applied in SQL; listed so the method note can quote it
+export const OPENINGS_CAP = 50; // a posting counts at most 50 openings; the Openings footnote quotes it
 
 export const round1 = (x: number) => Math.round(x * 10) / 10;
 

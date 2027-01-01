@@ -5,7 +5,7 @@ import { ArrowLeft, MapPinOff } from "lucide-react";
 import { KpiRowSkeleton } from "./ui";
 import { DataTable } from "./DataTable";
 import { KpiCard, KpiStrip } from "./ui";
-import { PageHeader } from "./ui";
+import { PageHeader, PresentButton } from "./ui";
 import { Panel } from "./ui";
 import { EmptyState, ErrorState, PanelSkeleton } from "./ui";
 import { StatusBadge } from "./ui";
@@ -74,7 +74,7 @@ export function MarketPage({ marketId, search }: { marketId: string; search: Mar
         <PageHeader eyebrow={back} title="Market not found" />
         <EmptyState
           icon={MapPinOff}
-          title={`No market ${marketId}`}
+          title="This market is not in the list"
           description="Pick one from the market map."
         />
       </div>
@@ -145,11 +145,10 @@ function Market({
           <MarketFilters value={search} roleOptions={mv.roleOptions} onChange={set} hideDistrict />
         }
         actions={
-          m.isRest ? null : (
-            <StatusBadge tone={callTone(m.call)}>
-              {callText(m.call)}
-            </StatusBadge>
-          )
+          <>
+            {m.isRest ? null : <StatusBadge tone={callTone(m.call)}>{callText(m.call)}</StatusBadge>}
+            <PresentButton />
+          </>
         }
       />
       {showPileWarning(m) && (
@@ -258,7 +257,7 @@ function Applications({
           </ul>
           {f.unplaced > 0 && (
             <p className="text-xs text-muted-foreground">
-              + {fmtInt(f.unplaced)} with no usable location
+              + {fmtInt(f.unplaced)} from outside these markets or with no usable location
             </p>
           )}
         </>
@@ -269,7 +268,7 @@ function Applications({
     <Panel
       title="Applications"
       // Applications are not split by kind of work: say so under a picked one.
-      description={mv.role ? "All kinds of work" : undefined}
+      description={[mv.role ? "All kinds of work" : "", mv.view.age === "30d" ? "All time, not only the last 30 days" : ""].filter(Boolean).join(". ") || undefined}
     >
       <div
         className={wide ? "grid gap-4 sm:grid-cols-2" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-1"}
@@ -328,7 +327,7 @@ function Employers({
     <Panel
       flush
       title="Biggest employers here"
-      description={`${allWork ? "All kinds of work. " : ""}${fmtInt(rows[0].employers_in_market)} ${rows[0].employers_in_market === 1 ? "employer has" : "employers have"} live postings in this market. Test postings are left out.`}
+      description={`${allWork ? "All kinds of work. " : ""}${fmtInt(rows[0].employers_in_market)} ${rows[0].employers_in_market === 1 ? "employer has" : "employers have"} live postings in this market. Applied counts applications to these live posts.`}
     >
       <DataTable
         download={`employers-${marketId}`}

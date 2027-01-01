@@ -8,7 +8,7 @@ import { Map as MapIcon } from "lucide-react";
 import { Segmented } from "./ui";
 import { EmptyState } from "./ui";
 import { cn } from "@/lib/utils";
-import { fmtInt } from "./lib/logic";
+import { ageLabel, fmtInt } from "./lib/logic";
 import { zonesFor } from "./lib/zones";
 import { widen } from "./lib/widen";
 import { tokenColour } from "./lib/colours";
@@ -242,7 +242,7 @@ function Layers({ result, view, selected, onSelect }: Props) {
     };
   }, [map, outline, dark]);
 
-  // The chosen market's own area (the same shape the counts use) lights up.
+  // The chosen market's own area lights up (drawn from the same centres the counts use; borders can differ by a few hundred metres).
   const zones = useMemo(() => zonesFor(view.district, CENTRES, OUTLINES), [view.district]);
 
   // One border around the whole group of market areas, none between neighbours (white under navy, so it reads on the
@@ -441,13 +441,14 @@ function Legend({ view }: { view: View }) {
   );
   return (
     <div className="absolute bottom-3 left-3 z-10 grid w-auto gap-1 sm:w-56 rounded-lg border bg-card p-3 text-xs text-muted-foreground shadow-sm">
+      <p className="font-medium text-foreground">{ageLabel(view.age)}</p>
       {row("bg-chart-4", "Seekers in the market")}
       {row(
         "bg-chart-1",
         view.measure === "openings" ? "Openings in the market" : "Job postings in the market",
       )}
       <p className="mt-1 hidden leading-snug sm:block">
-        Card edge: green more jobs, red more seekers. Click a card to open it.
+        Card edge: green = at least 2× the district's jobs per seeker, red = half or less, grey = under 30 seekers or a new hub. Click a card to open it.
       </p>
     </div>
   );

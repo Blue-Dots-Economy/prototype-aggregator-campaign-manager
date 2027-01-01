@@ -62,8 +62,8 @@ export function familyOf(text: string): string {
   return f;
 }
 
-/** Openings of a posting: the first number in the free text, 1 when there is none, at most 50. */
-export const openingsOf = (positions: Text) => Math.min(Number(/[0-9]{1,6}/.exec(positions ?? "")?.[0] ?? 1), OPENINGS_CAP);
+/** Openings of a posting: the first number of 1-6 digits in the free text (longer runs are phone numbers), 1 when there is none, at most 50. */
+export const openingsOf = (positions: Text) => Math.min(Number(/(?<![0-9])[0-9]{1,6}(?![0-9])/.exec(positions ?? "")?.[0] ?? 1), OPENINGS_CAP);
 
 type Pt = readonly [number, number];
 const RINGS = OUTLINES.features.map((f) => {
@@ -99,7 +99,14 @@ export function marketOf(district: string, lat: number, lng: number): string {
   return min <= best!.radius_km ? best!.market_id : `${best!.market_id.slice(0, 3)}-REST`;
 }
 
-const SEEKER_TEXT = ["itiTrade", "nameOfJobRolesInterestedIn", "polytechnicDiploma", "vocationalTrainingOther", "collegeQualification", "schoolQualification", "educationCategory"] as const;
+const SEEKER_TRADE = ["itiTrade", "nameOfJobRolesInterestedIn", "polytechnicDiploma", "vocationalTrainingOther"] as const;
+const SEEKER_TEXT = [...SEEKER_TRADE, "collegeQualification", "schoolQualification", "educationCategory"] as const;
+/** A seeker's kind of work from their trade; education decides only when the trade says nothing we recognise (a driver with a B.Com stays a driver). */
+export function seekerFamily(r: Partial<Record<(typeof SEEKER_TEXT)[number], Text>>): string {
+  const join = (keys: readonly string[]) => keys.map((k) => r[k as keyof typeof r]).filter((v) => v != null).join(" ").toLowerCase();
+  const trade = familyOf(join(SEEKER_TRADE));
+  return trade === "Not stated" || trade === "Other" ? familyOf(join(SEEKER_TEXT)) : trade;
+}
 export function toItem(r: RawItem): Item {
   const job = r.item_type === JOB, inst = r.instance as Instance;
   const lat = Number(r.lat), lng = Number(r.lng);
@@ -107,18 +114,20 @@ export function toItem(r: RawItem): Item {
   const placed = r.lat != null && r.lng != null && Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
   const district = placed ? districtOf(inst, lat, lng) : null;
   const role = (r.role ?? "").trim();
-  const text = job ? (role === "na" || role === "Any" ? "" : role) : SEEKER_TEXT.map((k) => r[k]).filter((v) => v != null).join(" ");
+  const text = job ? (role === "na" || role === "Any" ? "" : role) : "";
   return {
     id: r.item_id, inst, job, lat, lng, at: Date.parse(r.created_at), createdAt: r.created_at,
     bad: !placed ? "no_location" : r.is_default_geo ? "default" : null,
     district, market: district && marketOf(district, lat, lng),
-    openings: job ? openingsOf(r.positions) : 0, family: familyOf(text.toLowerCase()), employer: r.jobProviderName ?? "",
+    openings: job ? openingsOf(r.positions) : 0, family: job ? familyOf(text.toLowerCase()) : seekerFamily(r), employer: r.jobProviderName ?? "",
   };
 }
 
 const COMPANY_WORDS = new RegExp(`${B}(m/s|ms|pvt|private|ltd|limited|corp|corporation|company|co|india|inc|llp|and|the)${E}`, "gu");
 const TEST_EMPLOYER = new RegExp(`^(test${E}|abcd$|xyz|dummy)|test (company|organi[sz]ation)`, "u");
 /** Display name and merge key ("V R L Limited" = "Vrl"); null for test postings and postings without a name. */
+/** True for a test posting's employer name. */
+export const isTestEmployer = (raw: string) => TEST_EMPLOYER.test(raw.trim().replace(/\s+/g, " ").toLowerCase());
 export function employerOf(raw: string): { name: string; key: string } | null {
   const low = raw.trim().replace(/\s+/g, " ").toLowerCase();
   if (!low || TEST_EMPLOYER.test(low)) return null;
@@ -145,6 +154,8 @@ export function buildMarketData(live: Item[], past: Item[], actions: RawAction[]
   const newestAt: Partial<Record<Instance, number>> = {};
   const onMap: Item[] = [];
 
+  // Test postings ("test company", "dummy") count nowhere, not only in the employer table.
+  live = live.filter((i) => !(i.job && isTestEmployer(i.employer)));
   for (const i of live) {
     if (i.at > (newestAt[i.inst] ?? 0)) { newestAt[i.inst] = i.at; newest[i.inst] = i.createdAt; }
     const kind = i.job ? "Job postings" : "Seekers";
@@ -229,7 +240,7 @@ function employersOf(items: Item[], actions: RawAction[], now: number): Employer
   const applied = new Map<string, { n: number; ok: number }>();
   for (const a of actions) {
     // Same rule as flowsOf: cancelled applications are left out.
-    if (!a.action_status || a.action_status === "cancelled") continue;
+    if (!a.action_status || a.action_status === "cancelled" || a.source_item_type !== SEEKER || a.target_item_type !== JOB) continue;
     const t = applied.get(a.target_item_id) ?? { n: 0, ok: 0 };
     t.n++; if (a.action_status === "accepted") t.ok++;
     applied.set(a.target_item_id, t);

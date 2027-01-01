@@ -1,7 +1,8 @@
 import { SegmentedControl } from "@/components/ui/segmented-control";
 // The market map's page furniture, brought over from bluedotsdashboard so both maps look the same.
+import * as React from "react";
 import type { ReactNode } from "react";
-import { AlertTriangle, Inbox, RotateCw } from "lucide-react";
+import { AlertTriangle, Inbox, Maximize2, Minimize2, RotateCw } from "lucide-react";
 import { KpiStrip } from "@/components/results-home/KpiStrip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -228,5 +229,26 @@ export function PanelSkeleton({ className }: { className?: string }) {
       <Skeleton className="mt-2 h-3 w-56 max-w-full" />
       <Skeleton className="mt-6 min-h-0 w-full flex-1" />
     </div>
+  );
+}
+
+/** Full screen for presenting: the whole app goes full screen, so opening a market keeps it. Hidden where the browser can't. */
+export function PresentButton() {
+  const [can, setCan] = React.useState(false);
+  const [on, setOn] = React.useState(false);
+  React.useEffect(() => {
+    setCan(!!document.fullscreenEnabled);
+    const sync = () => setOn(!!document.fullscreenElement);
+    sync();
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  if (!can) return null;
+  return (
+    <Button variant="outline" size="sm" className="min-h-11 gap-1.5 sm:min-h-0"
+      onClick={() => void (on ? document.exitFullscreen() : document.documentElement.requestFullscreen())}>
+      {on ? <Minimize2 className="size-4" aria-hidden /> : <Maximize2 className="size-4" aria-hidden />}
+      {on ? "Exit full screen" : "Present"}
+    </Button>
   );
 }

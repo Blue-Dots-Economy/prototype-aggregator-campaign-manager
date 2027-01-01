@@ -44,7 +44,7 @@ export const callTone = (c: Call): Tone =>
 
 /** Plain words for a call, as the badges and tables show it. */
 export const callText = (c: Call) =>
-  c === "Demand hotspot" ? "More jobs" : c === "Supply pocket" ? "More seekers" : callLabel(c);
+  c === "Demand hotspot" ? "Well above district" : c === "Supply pocket" ? "Well below district" : callLabel(c);
 
 export const demandWord = (v: View, plural = true) =>
   v.measure === "openings" ? (plural ? "openings" : "opening") : plural ? "postings" : "posting";
