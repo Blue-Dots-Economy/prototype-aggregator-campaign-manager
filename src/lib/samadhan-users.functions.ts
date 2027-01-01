@@ -72,6 +72,7 @@ export const resetSamadhanPassword = createServerFn({ method: "POST" })
   });
 
 /** First sign-in with a password someone else chose: proves that password, saves the person's own, then signs them in.
+ *  CREATE_PASSWORD_EMAILS logins without a password have none to prove: the first person to sign in creates it.
  *  Public like resolveLogin: there is no session before this. */
 export const setFirstPassword = createServerFn({ method: "POST" })
   .inputValidator((d: { email: string; password: string; newPassword: string }) => d)
@@ -82,9 +83,17 @@ export const setFirstPassword = createServerFn({ method: "POST" })
     const { data: rows, error } = await db.rpc("app_user_login", { _email: email, _password: password || null });
     if (error) throw new Error("Could not save your password. Try again.");
     const u = (Array.isArray(rows) ? rows[0] : rows) as Record<string, string | null> | undefined;
-    if (!password || u?.role !== "samadhan" || u.node_type !== TEMP_PASSWORD) return { role: null };
+    if (u?.role !== "samadhan") return { role: null };
+    let creating = false;
+    const { CREATE_PASSWORD_EMAILS } = await import("./write-auth.server");
+    if (CREATE_PASSWORD_EMAILS.has(email)) {
+      const { data: row, error: readError } = await db.from("app_users").select("password_hash").eq("email", email).maybeSingle();
+      if (readError || !row) throw new Error("Could not save your password. Try again.");
+      creating = !row.password_hash;
+    }
+    if (!creating && (!password || u.node_type !== TEMP_PASSWORD)) return { role: null };
     assertPassword(data.newPassword);
-    if (data.newPassword === password) throw new Error("Choose a password different from the one you were given.");
+    if (!creating && data.newPassword === password) throw new Error("Choose a password different from the one you were given.");
     const { error: saveError } = await db.rpc("upsert_app_user", {
       _email: email, _name: u.name ?? "", _role: "samadhan", _district: u.district ?? "", _program: u.program ?? "",
       _node_type: "", _node_name: u.node_name ?? "", _password: data.newPassword, _active: true,

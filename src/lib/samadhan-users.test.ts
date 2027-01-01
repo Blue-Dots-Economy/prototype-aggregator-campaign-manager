@@ -111,6 +111,20 @@ describe("first sign-in", () => {
     expect(saved()).toEqual([]);
     expect(issue).not.toHaveBeenCalled();
   });
+  it("lets Ashish and Anurag create a password only while they have none", async () => {
+    const email = "ashish@samadhan.group", own = { ...row, node_type: null };
+    m.users = [user(email, "samadhan", { password_hash: null }), user("new@x.org", "samadhan", { password_hash: null })];
+    answer(own);
+    await expect(first({ email, password: "", newPassword: "short" })).rejects.toThrow(/8 characters/);
+    expect((await first({ email: "Ashish@samadhan.group", password: "", newPassword: "my own one" })).role).toBe("samadhan");
+    expect(saved()).toHaveLength(1);
+    expect(saved()[0][1]).toMatchObject({ _email: email, _role: "samadhan", _node_type: "", _password: "my own one" });
+    m.users[0].password_hash = "HASH";
+    expect(await first({ email, password: "my own one", newPassword: "another one" })).toEqual({ role: null });
+    expect(await first({ email: "new@x.org", password: "", newPassword: "my own one" })).toEqual({ role: null });
+    expect(saved()).toHaveLength(1);
+    expect(issue).toHaveBeenCalledTimes(1);
+  });
   it("refuses a short password or the same one again, and gives no session if saving fails", async () => {
     answer(row);
     await expect(first({ email: "new@x.org", password: PW, newPassword: "short" })).rejects.toThrow(/8 characters/);

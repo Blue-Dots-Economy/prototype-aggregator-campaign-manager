@@ -35,8 +35,8 @@ type AuthContextValue = {
   isAuthenticated: boolean;
   isAdmin: boolean;
   hydrated: boolean;
-  /** "set-password": the password is right but someone else chose it; call again with the person's own `newPassword`. */
-  login: (email: string, password: string, newPassword?: string) => Promise<Session | "set-password" | null>;
+  /** "set-password": the password is right but someone else chose it; call again with the person's own `newPassword`. "create-password": the same, but the login has no password yet. */
+  login: (email: string, password: string, newPassword?: string) => Promise<Session | "set-password" | "create-password" | null>;
   loginCoordinator: (identity: { email: string; name?: string | null; org_id?: string | null; aggregator_id?: string | null; district?: string | null }) => Session;
   logout: () => Promise<void>;
 };
@@ -108,6 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (email: string, password: string, newPassword?: string) => {
     const res = newPassword ? await setFirst({ data: { email, password, newPassword } }) : await resolve({ data: { email, password } });
     if ("mustSetPassword" in res && res.mustSetPassword) return "set-password" as const;
+    if ("mustCreatePassword" in res && res.mustCreatePassword) return "create-password" as const;
     if (res?.role) {
       const s: Session = { email: email.trim().toLowerCase(), role: res.role, name: res.name ?? null, district: res.district ?? null, program: res.program ?? null, nodeType: res.node_type ?? null, nodeName: res.node_name ?? null };
       const raw = JSON.stringify(s);

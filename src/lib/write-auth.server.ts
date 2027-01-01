@@ -112,6 +112,10 @@ export async function requireLaunch(): Promise<string> {
   return email;
 }
 
+/** Samadhan managers whose logins were added without a password: each creates their own at the next sign-in. Once one is saved, this has no effect.
+ *  Kept in a server file so the browser code never names a login that can still be claimed. */
+export const CREATE_PASSWORD_EMAILS = new Set(["ashish@samadhan.group", "anurag@samadhan.group"]);
+
 /** Samadhan logins manage Samadhan logins. A login without a password opens for anyone who knows its email, so it cannot. */
 export async function requireSamadhanManager(): Promise<{ email: string; district: string | null }> {
   let email: string;
@@ -119,7 +123,7 @@ export async function requireSamadhanManager(): Promise<{ email: string; distric
   const { sbForAuth } = await import("./db.server");
   const { data: actor, error } = await sbForAuth().from("app_users").select("role,active,district,password_hash,node_type").eq("email", email).maybeSingle();
   if (error || !actor || actor.active !== true || actor.role !== "samadhan") throw new Error("Unauthorized");
-  if (!actor.password_hash) throw new Error("Your login has no password yet, so it cannot manage users. Ask a Blue Dots admin to set one, then sign in again.");
+  if (!actor.password_hash) throw new Error("Your login has no password yet, so it cannot manage users. Sign out and sign in again to create one. If you are not asked for one, ask a Blue Dots admin.");
   if (actor.node_type === TEMP_PASSWORD) throw new Error("Your password was reset. Sign out, sign in with the new one and set your own.");
   return { email, district: actor.district };
 }

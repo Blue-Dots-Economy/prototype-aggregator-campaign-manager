@@ -20,7 +20,7 @@ const ECOSYSTEM_CREDENTIALS: Record<string, string> = {
 
 export const resolveLogin = createServerFn({ method: "POST" })
   .inputValidator((d: { email: string; password?: string }) => d)
-  .handler(async ({ data }): Promise<{ role: "admin" | "user" | "ecosystem" | "jfc" | "jfc_readonly" | "hhh" | "samadhan" | "owner" | "coordinator" | "voicera" | null; name?: string | null; district?: string | null; program?: string | null; node_type?: string | null; node_name?: string | null; /** Right password, but someone else chose it: no session until setFirstPassword. */ mustSetPassword?: boolean }> => {
+  .handler(async ({ data }): Promise<{ role: "admin" | "user" | "ecosystem" | "jfc" | "jfc_readonly" | "hhh" | "samadhan" | "owner" | "coordinator" | "voicera" | null; name?: string | null; district?: string | null; program?: string | null; node_type?: string | null; node_name?: string | null; /** Right password, but someone else chose it: no session until setFirstPassword. */ mustSetPassword?: boolean; /** The login has no password yet: no session until the person creates one. */ mustCreatePassword?: boolean }> => {
     const email = (data.email || "").trim().toLowerCase();
     const password = data.password || "";
     const client = await sb();
@@ -30,6 +30,11 @@ export const resolveLogin = createServerFn({ method: "POST" })
       if (error) throw error;
       const row = (Array.isArray(rows) ? rows[0] : rows) as Record<string, string> | undefined;
       if (row?.role === "samadhan" && row.node_type === TEMP_PASSWORD) return { role: null, mustSetPassword: true };
+      if (row?.role === "samadhan" && (await import("./write-auth.server")).CREATE_PASSWORD_EMAILS.has(email)) {
+        const { data: u, error: readError } = await client.from("app_users").select("password_hash").eq("email", email).maybeSingle();
+        if (readError || !u) throw readError ?? new Error("login not found");
+        if (!u.password_hash) return { role: null, mustCreatePassword: true };
+      }
       if (row?.role) {
         // Separate signed, httpOnly credential for server-only Blue Dots mirrors.
         const { issueBlueDotsSession } = await import("./blue-dots-auth.server");

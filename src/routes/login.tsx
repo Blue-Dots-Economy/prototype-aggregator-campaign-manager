@@ -50,7 +50,7 @@ function LoginPage() {
 
   const [pending, setPending] = useState(false);
   // First sign-in with a password someone else chose: the person sets their own before they get in.
-  const [firstTime, setFirstTime] = useState(false);
+  const [firstTime, setFirstTime] = useState<false | "set-password" | "create-password">(false);
   const [own, setOwn] = useState({ first: "", again: "" });
   const [ownError, setOwnError] = useState("");
 
@@ -62,7 +62,7 @@ function LoginPage() {
     setOwnError("");
     try {
       const s = await login(email, password, own.first);
-      if (s && s !== "set-password") navigate({ to: postLoginPath(s, redirect) });
+      if (s && typeof s !== "string") navigate({ to: postLoginPath(s, redirect) });
       else { setFirstTime(false); setPassword(""); setError("refused"); } // reset again, or switched off, since this step opened
     } catch (err) {
       setOwnError(err instanceof Error && err.message ? err.message : "Could not save your password. Try again.");
@@ -78,7 +78,7 @@ function LoginPage() {
     setPending(true);
     try {
       const s = await login(email, password);
-      if (s === "set-password") { setOwn({ first: "", again: "" }); setOwnError(""); setFirstTime(true); }
+      if (typeof s === "string") { setOwn({ first: "", again: "" }); setOwnError(""); setFirstTime(s); }
       else if (s) navigate({ to: postLoginPath(s, redirect) });
       else setError("refused");
     } catch {
@@ -101,8 +101,8 @@ function LoginPage() {
       <div className="relative z-10 w-full max-w-sm rounded-2xl border border-border bg-card/90 backdrop-blur-sm p-8 shadow-sm">
 
         <div className="flex flex-col items-center text-center">
-          <h1 className="text-2xl font-semibold text-foreground">{firstTime ? "Set your password" : "Dashboard"}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{firstTime ? "The one you were given works only once. Choose your own to continue." : "Sign in to continue"}</p>
+          <h1 className="text-2xl font-semibold text-foreground">{firstTime === "create-password" ? "Create your password" : firstTime ? "Set your password" : "Dashboard"}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{firstTime === "create-password" ? "You will use it every time you sign in." : firstTime ? "The one you were given works only once. Choose your own to continue." : "Sign in to continue"}</p>
         </div>
 
         {firstTime ? <form onSubmit={onSetPassword} className="mt-6 space-y-4">
