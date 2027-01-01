@@ -110,7 +110,7 @@ export function BotDoctorPage() {
             <KpiTile label="Problems found" value={fmtInt(d.issues.length)}
               info="Different kinds of mistake found, such as a tool error or a line the bot repeats. Each is listed below with how many calls had it." />
             <KpiTile label="High priority" value={fmtInt(high)}
-              info="Problems that give people wrong information, skip their yes, read out internal text, or hit 5% or more of calls (with 10+ calls). Fix these first." />
+              info="Problems where the bot says a step worked after it failed, saves without the person's yes, reads out internal text, or gets consent wrong, hang-ups on 20% or more of calls, and any problem on 5% or more of calls (with 10+ calls). Fix these first." />
           </KpiStrip>
 
           <Section flush title="Problems" info="Each row is one kind of mistake. Click a row for what happens, why it matters, the fix, and example calls you can open."

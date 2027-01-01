@@ -23,5 +23,13 @@ describe("Bot Doctor on campaign data", () => {
     expect(echo.examples.map((e) => e.callId)).toEqual(["a", "b"]);
     expect(s.bots).toEqual([{ bot: "KKB · Ghaziabad · Hindi", read: 3, withIssue: 2 }]);
   });
-});
 
+  it("counts a callback the call row recorded as kept", () => {
+    const promise = "Bot: ठीक है, हम आपको बाद में दोबारा कॉल करेंगे।";
+    const row = (id: string, data: Record<string, unknown>) => ({ call_id: id, program: "kkb", campaign_date: "2026-12-10", city_campaign: "Ghaziabad", language: "Hindi", data: { call_transcript: promise, ...data } });
+    const sigs = (data: Record<string, unknown>) => summarise([row("a", data)]).issues.map((i) => i.signature);
+    expect(sigs({})).toContain("unkept_promise:callback");
+    expect(sigs({ callback_requested: "2026-12-11 10:00" })).not.toContain("unkept_promise:callback");
+    expect(sigs({ raw: { callback_requested: "yes" } })).not.toContain("unkept_promise:callback");
+  });
+});

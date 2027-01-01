@@ -53,6 +53,15 @@ export function transcriptOf(data: unknown): unknown {
   return null;
 }
 
+/** The call row's own fields (data.raw under data), minus the transcript: what the bot recorded for the call. */
+export function outputsOf(data: unknown): Record<string, unknown> | null {
+  if (!data || typeof data !== "object") return null;
+  const d = data as Record<string, unknown>;
+  const raw = d.raw && typeof d.raw === "object" ? (d.raw as Record<string, unknown>) : {};
+  const { call_transcript: _t, transcript: _u, raw: _r, ...rest } = { ...raw, ...d };
+  return rest;
+}
+
 const roleOf = (speaker: string): string | null => {
   const s = speaker.trim().toLowerCase();
   if (/^(assistant|bot|agent|ai)$/.test(s)) return "assistant";
@@ -118,7 +127,7 @@ export function summarise(rows: DoctorCallRow[]): DoctorSummary {
     b.read++;
     bots.set(bot, b);
     // arg_value is only an input for spotting constant values across calls, not an issue by itself.
-    const findings = detect(messages, { language: r.language }).filter((f) => f.detector !== "arg_value");
+    const findings = detect(messages, { language: r.language, outputs: outputsOf(r.data) }).filter((f) => f.detector !== "arg_value");
     if (findings.length) {
       withIssue++;
       b.withIssue++;

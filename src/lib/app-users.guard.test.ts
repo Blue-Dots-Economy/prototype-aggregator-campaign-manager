@@ -9,7 +9,7 @@ vi.mock("@tanstack/react-start", () => ({
 
 const rpc = vi.hoisted(() => vi.fn(async () => ({ error: null })));
 const guardUsers = vi.hoisted(() => ({ list: [{ email: "me@x.org", role: "admin", active: true }] }));
-const update = vi.hoisted(() => vi.fn(() => ({ eq: async () => ({ error: null }) })));
+const update = vi.hoisted(() => vi.fn(() => ({ eq: () => ({ select: async () => ({ data: [{ email: "x" }], error: null }) }) })));
 vi.mock("./write-auth.server", () => ({ requireAdmin: async () => "me@x.org" }));
 vi.mock("@/lib/db.server", () => ({ sbForAuth: () => ({
   rpc, from: () => ({ update, select: () => Object.assign(Promise.resolve({ data: guardUsers.list, error: null }), {
@@ -18,7 +18,8 @@ vi.mock("@/lib/db.server", () => ({ sbForAuth: () => ({
   }) }),
 }) }));
 
-import { assertAdminChangeAllowed, assertPasswordRule, setAppUserActive, upsertAppUser } from "./app-users.functions";
+import { assertAdminChangeAllowed, assertPasswordRule, nodeTypeFor, setAppUserActive, upsertAppUser } from "./app-users.functions";
+import { TEMP_PASSWORD } from "@/auth/permissions";
 
 const users = [
   { email: "me@x.org", role: "admin", active: true },
@@ -78,6 +79,19 @@ describe("assertPasswordRule", () => {
   });
 });
 
+describe("password length and reset flag", () => {
+  it("rejects a password bcrypt would cut (over 72 bytes)", () => {
+    expect(() => assertPasswordRule(true, "a".repeat(73))).toThrow(/too long/);
+    expect(() => assertPasswordRule(true, "a".repeat(72))).not.toThrow();
+  });
+  it("marks a Samadhan password set by an admin as temporary, and keeps the mark on other edits", () => {
+    expect(nodeTypeFor("samadhan", "newpass123", "", null)).toBe(TEMP_PASSWORD);
+    expect(nodeTypeFor("samadhan", undefined, "", TEMP_PASSWORD)).toBe(TEMP_PASSWORD);
+    expect(nodeTypeFor("samadhan", undefined, "", "")).toBe("");
+    expect(nodeTypeFor("admin", "newpass123", "ecosystem", null)).toBe("ecosystem");
+  });
+});
+
 describe("upsertAppUser", () => {
   it("rejects an unknown role", async () => {
     await expect(upsertAppUser({ data: { user: { email: "a@x.org", role: "superuser" } } } as never)).rejects.toThrow(/Unknown role/);
@@ -99,5 +113,13 @@ describe("last active admin guard on the server paths", () => {
     expect(rpc).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
     guardUsers.list = [{ email: "me@x.org", role: "admin", active: true }];
+  });
+});
+
+describe("setAppUserActive", () => {
+  it("says so when no row matched the email", async () => {
+    update.mockReturnValueOnce({ eq: () => ({ select: async () => ({ data: [], error: null }) }) });
+    const run = setAppUserActive as unknown as (a: { data: { email: string; active: boolean } }) => Promise<unknown>;
+    await expect(run({ data: { email: "nobody@x.org", active: true } })).rejects.toThrow(/No user/);
   });
 });

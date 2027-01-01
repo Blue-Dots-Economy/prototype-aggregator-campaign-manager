@@ -24,7 +24,7 @@ export function WhereToAct({ mv, search }: { mv: MarketView; search: MarketSearc
     points.push({
       key: "top",
       tone: "success",
-      label: "More jobs than seekers",
+      label: "Most jobs per seeker",
       body: (
         <>
           {link(r.top.market_id, r.top.market)} has {fmt1(r.top.rate)} {word} per 100 seekers,{" "}

@@ -102,8 +102,9 @@ export function marketOf(district: string, lat: number, lng: number): string {
 const SEEKER_TEXT = ["itiTrade", "nameOfJobRolesInterestedIn", "polytechnicDiploma", "vocationalTrainingOther", "collegeQualification", "schoolQualification", "educationCategory"] as const;
 export function toItem(r: RawItem): Item {
   const job = r.item_type === JOB, inst = r.instance as Instance;
-  const placed = r.lat != null && r.lng != null;
   const lat = Number(r.lat), lng = Number(r.lng);
+  // 0,0 is a blank GPS fix, not a place.
+  const placed = r.lat != null && r.lng != null && Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
   const district = placed ? districtOf(inst, lat, lng) : null;
   const role = (r.role ?? "").trim();
   const text = job ? (role === "na" || role === "Any" ? "" : role) : SEEKER_TEXT.map((k) => r[k]).filter((v) => v != null).join(" ");

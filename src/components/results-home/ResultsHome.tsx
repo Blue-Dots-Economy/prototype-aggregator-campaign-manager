@@ -27,7 +27,7 @@ import {
 const fmtInt = (n: number) => Math.round(n).toLocaleString("en-IN");
 const fmtPct = (r: number | null) => (r == null ? "–" : `${(r * 100).toFixed(1)}%`);
 const fmtPts = (p: number | null) => (p == null ? "" : `${p >= 0 ? "+" : "−"}${Math.abs(p).toFixed(1)} pts`);
-const fmtDelta = (p: number | null) => (p == null ? "–" : `${p >= 0 ? "+" : "−"}${Math.abs(p).toFixed(0)}%`);
+const fmtDelta = (p: number | null) => (p == null ? "–" : Math.round(p) === 0 ? "0%" : `${p > 0 ? "+" : "−"}${Math.abs(p).toFixed(0)}%`);
 const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 const CITY = { GZB: "Ghaziabad", KA: "Hubli-Dharwad" } as const;
 const COLORS = { rows: "var(--color-chart-1)", answered: "var(--color-chart-2)", engaged: "var(--color-chart-3)", applied: "var(--color-chart-4)" };
@@ -123,7 +123,7 @@ export function ResultsHome() {
         <>
           <Story outcomes={ready(outcomes) ? outcomes.data ?? [] : null} outcomesFailed={outcomes.isError} now={now.data} prev={prevReady && !prevFailed ? before.data : {}} deltaLabel={`vs ${fmtDate(prev.from)} – ${fmtDate(prev.to)}`} profiles={profiles}
             prevReady={prevReady} prevFailed={prevFailed}
-            cities={allCities ? <CitySplit gzb={gzb.data} ka={ka.data} loading={!ready(gzb.kkb, gzb.dkb, ka.kkb, ka.dkb)} failed={anyFailed(gzb.kkb, gzb.dkb, ka.kkb, ka.dkb)} onPick={(state) => setValue({ ...value, state })} /> : null}
+            cities={allCities ? <CitySplit total={calls} gzb={gzb.data} ka={ka.data} loading={!ready(gzb.kkb, gzb.dkb, ka.kkb, ka.dkb)} failed={anyFailed(gzb.kkb, gzb.dkb, ka.kkb, ka.dkb)} onPick={(state) => setValue({ ...value, state })} /> : null}
             campaigns={<RecentCampaigns rows={recentCampaigns({ kkb: kkbList.data, dkb: dkbList.data })} channel={value.channel} loading={!ready(kkbList, dkbList)} failed={kkbList.isError || dkbList.isError} />} />
         </>
       )}
@@ -275,7 +275,7 @@ function DailyChart({ daily }: { daily: DayPoint[] }) {
 
 function Delta({ cur, prev }: { cur: number | null; prev: number | null }) {
   const p = cur == null ? null : pctChange(cur, prev);
-  return <span className={p == null ? "text-muted-foreground" : p >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}>{fmtDelta(p)}</span>;
+  return <span className={p == null || Math.round(p) === 0 ? "text-muted-foreground" : p > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}>{fmtDelta(p)}</span>;
 }
 
 function WhatMoved({ now, prev, ready, failed }: { now: Partial<Record<Program, AggregatePayload>>; prev: Partial<Record<Program, AggregatePayload>>; ready: boolean; failed: boolean }) {
@@ -345,8 +345,11 @@ function RecentCampaigns({ rows, channel, loading, failed }: { rows: ReturnType<
   );
 }
 
-function CitySplit({ gzb, ka, loading, failed, onPick }: { gzb: Partial<Record<Program, AggregatePayload>>; ka: Partial<Record<Program, AggregatePayload>>; loading: boolean; failed: boolean; onPick: (state: "GZB" | "KA") => void }) {
+function CitySplit({ total, gzb, ka, loading, failed, onPick }: { total: number; gzb: Partial<Record<Program, AggregatePayload>>; ka: Partial<Record<Program, AggregatePayload>>; loading: boolean; failed: boolean; onPick: (state: "GZB" | "KA") => void }) {
   const cities = [{ key: "GZB" as const, data: gzb }, { key: "KA" as const, data: ka }];
+  const cityCalls = (data: Partial<Record<Program, AggregatePayload>>) => num(data.kkb?.metrics, "totalCalls") + num(data.dkb?.metrics, "totalCalls");
+  // Calls with no city and no Hindi or Kannada bot count in the total but in neither city.
+  const noCity = total - cityCalls(gzb) - cityCalls(ka);
   return (
     <Section flush title="By city" info="The same numbers split by city. Ghaziabad = Hindi bots, Hubli-Dharwad = Kannada bots. Click a city to see only its results." description="Ghaziabad runs Hindi bots, Hubli-Dharwad Kannada bots. Click a city to filter the page.">
       {failed ? <p className="m-4 text-sm text-muted-foreground">The city split could not load. Refresh to try again.</p> : loading ? <Skeleton className="m-4 h-20" /> : (
@@ -378,6 +381,13 @@ function CitySplit({ gzb, ka, loading, failed, onPick }: { gzb: Partial<Record<P
                   </tr>
                 );
               })}
+              {noCity > 0 ? (
+                <tr className="border-t text-muted-foreground">
+                  <td className="px-4 py-2">No city</td>
+                  <td className="px-4 py-2 text-right tabular-nums">{fmtInt(noCity)}</td>
+                  <td colSpan={5} className="px-4 py-2 text-xs">Calls with no city and no Hindi or Kannada bot: in the total, in neither city.</td>
+                </tr>
+              ) : null}
             </tbody>
           </table>
         </div>

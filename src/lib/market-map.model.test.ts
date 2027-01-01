@@ -13,6 +13,10 @@ describe("market map model", () => {
     expect(marketOf("Ghaziabad", 28.668, 77.44)).toBe("GZB-01");
     expect(marketOf("Ghaziabad", 29.5, 77.44)).toBe("GZB-REST");
   });
+  it("treats a 0,0 pin as no location", () => {
+    expect(toItem(raw("z", { lat: 0, lng: 0 })).bad).toBe("no_location");
+    expect(toItem(raw("p")).bad).toBeNull();
+  });
   it("reads openings from free text", () => {
     expect(["5-10, call 9876543210", "10000000000", "abc", null, "0"].map(openingsOf)).toEqual([5, 50, 1, 1, 0]);
   });

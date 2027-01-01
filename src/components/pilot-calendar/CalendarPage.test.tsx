@@ -5,6 +5,9 @@ import { istToday } from "@/lib/pilot-calendar";
 const month = istToday().slice(0, 7);
 const past = `${month}-01`;
 
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children, to, params, search: _s, ...rest }: { children: unknown; to: string; params?: { campaign?: string }; search?: unknown; className?: string; title?: string }) => <a href={to.replace("$campaign", params?.campaign ?? "")} {...rest}>{children as never}</a>,
+}));
 vi.mock("@/programs/useProgramAggregates", () => ({
   useCampaignList: (config: { id: string }) => ({
     data: config.id === "kkb" ? [{ campaignType: "Mela_Push", campaignDate: past, language: "hi", region: "GZB", totalCalls: 10, answered: 4, engaged: 2, highIntent: 1, converted: 1 }] : [],

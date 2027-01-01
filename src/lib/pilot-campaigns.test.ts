@@ -41,7 +41,9 @@ describe("mergeCampaigns", () => {
     expect(byKey["q:run"].stage).toBe("running");
     expect(byKey["q:wait"].stage).toBe("scheduled");
     expect(byKey["b:b-solo"].stage).toBe("running");
-    expect(byKey["r:KKB_Hindi_Day24|2026-12-10|GZB"].stage).toBe("finished");
+    // Its rows have started to sync, but its batch is still calling.
+    expect(byKey["r:KKB_Hindi_Day24|2026-12-10|GZB"].stage).toBe("running");
+    expect(byKey["r:KKB_Hindi_Day24|2026-12-10|GZB"].live?.batchId).toBe("b-done");
   });
 
   it("folds an approved request into its finished result and never repeats a batch", () => {
@@ -61,12 +63,12 @@ describe("mergeCampaigns", () => {
   });
 
   it("counts tabs, with declined only under All", () => {
-    expect(countTabs(rows)).toEqual({ planned: 1, scheduled: 1, running: 2, finished: 1, all: 6 });
+    expect(countTabs(rows)).toEqual({ planned: 1, scheduled: 1, running: 3, finished: 0, all: 6 });
   });
 
   it("filters by tab and searches name, agent and region", () => {
-    expect(filterRows(rows, "running", "").map((r) => r.key).sort()).toEqual(["b:b-solo", "q:run"]);
-    expect(filterRows(rows, "all", "raya bot").map((r) => r.key).sort()).toEqual(["b:b-solo", "q:run", "q:wait"]);
+    expect(filterRows(rows, "running", "").map((r) => r.key).sort()).toEqual(["b:b-solo", "q:run", "r:KKB_Hindi_Day24|2026-12-10|GZB"]);
+    expect(filterRows(rows, "all", "raya bot").map((r) => r.key).sort()).toEqual(["b:b-solo", "q:run", "q:wait", "r:KKB_Hindi_Day24|2026-12-10|GZB"]);
     expect(filterRows(rows, "all", "hindi").map((r) => r.key)).toEqual(["r:KKB_Hindi_Day24|2026-12-10|GZB"]);
     expect(filterRows(rows, "finished", "nothing")).toEqual([]);
   });

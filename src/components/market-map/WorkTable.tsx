@@ -112,13 +112,14 @@ export function WorkTable({
             accessorKey: "hardJobs",
             header: `Hard to fill${live}`,
             meta: R,
-            cell: ({ getValue }) => fmtInt(getValue<number>()),
+            // Rows with no job role are left out of the matching, so they have no count.
+            cell: ({ row: { original: r } }) => (NO_ROLE.has(r.family) ? "–" : fmtInt(r.hardJobs ?? 0)),
           },
           {
             accessorKey: "stranded",
             header: `Seekers with no job near${live}`,
             meta: R,
-            cell: ({ getValue }) => fmtInt(getValue<number>()),
+            cell: ({ row: { original: r } }) => (NO_ROLE.has(r.family) ? "–" : fmtInt(r.stranded ?? 0)),
           },
         ] satisfies ColumnDef<Row>[])
       : []),

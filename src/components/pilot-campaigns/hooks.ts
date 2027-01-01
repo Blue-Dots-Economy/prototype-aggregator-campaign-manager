@@ -31,7 +31,9 @@ export function usePilotCampaignRows(config: ProgramConfig) {
     () => mergeCampaigns(results.data ?? [], requests.data ?? [], liveBatches ?? []),
     [results.data, requests.data, liveBatches],
   );
-  const liveError = live.data && !live.data.ok ? live.data.error : live.isError ? (live.error as Error).message : null;
+  const failed = live.data?.ok ? live.data.failedAgents ?? [] : [];
+  const liveError = live.data && !live.data.ok ? live.data.error : live.isError ? (live.error as Error).message
+    : failed.length ? `no batches for ${failed.join(", ")}` : null;
   return {
     rows,
     loading: results.isLoading && !results.data,

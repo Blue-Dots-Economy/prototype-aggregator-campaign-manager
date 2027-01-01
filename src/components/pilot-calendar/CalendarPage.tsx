@@ -2,6 +2,7 @@
 // phone agenda), read only. Called chips come from the campaign list behind Campaign Overview;
 // planned and scheduled chips come from campaign requests.
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PageHeader } from "@/components/explain/PageHeader";
 import { Panel } from "@/components/Panel";
@@ -39,10 +40,15 @@ type Item = { kind: "p" | "s"; r: RequestRow } | { kind: "c"; c: Called };
 
 const keyOf = (it: Item) => (it.kind === "c" ? `c-${it.c.program}-${it.c.campaignType}-${it.c.campaignDate}-${it.c.region ?? ""}` : `${it.kind}-${it.r.id}`);
 // The pilot campaign page has the same param meaning as /campaigns/$campaign (raw campaign_type).
-const campaignHref = (c: Called) => {
-  const q = new URLSearchParams({ program: c.program, ...(c.campaignDate ? { date: c.campaignDate } : {}), ...(c.region === "GZB" || c.region === "KA" ? { region: c.region } : {}) });
-  return `/results/campaigns/${encodeURIComponent(c.campaignType)}?${q.toString()}`;
-};
+const campaignLink = (c: Called) => ({
+  to: "/results/campaigns/$campaign" as const,
+  params: { campaign: c.campaignType },
+  search: {
+    program: c.program, date: c.campaignDate || undefined,
+    region: c.region === "GZB" || c.region === "KA" ? (c.region as "GZB" | "KA") : undefined,
+    channel: undefined, row: undefined,
+  },
+});
 
 /** Read-only month of planned, scheduled and called campaigns. */
 export function CalendarPage({ month, onMonth }: { month: string; onMonth: (month: string) => void }) {
@@ -153,8 +159,8 @@ function Chip({ it }: { it: Item }) {
     const name = humanizeCampaignType(c.campaignType);
     const rate = c.totalCalls ? c.answered / c.totalCalls : null;
     return (
-      <a
-        href={campaignHref(c)}
+      <Link
+        {...campaignLink(c)}
         className={cn(chip, CALLED, "hover:bg-primary/15")}
         title={`${name} (${c.program.toUpperCase()}): ${fmtInt(c.totalCalls)} rows uploaded, ${fmtPct(rate)} of them answered`}
       >
@@ -162,7 +168,7 @@ function Chip({ it }: { it: Item }) {
         <span className="tabular-nums text-muted-foreground">
           {fmtInt(c.totalCalls)} {c.totalCalls === 1 ? "row" : "rows"}, {fmtPct(rate)} answered · {c.program.toUpperCase()}
         </span>
-      </a>
+      </Link>
     );
   }
   const { r } = it;

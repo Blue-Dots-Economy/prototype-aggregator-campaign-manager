@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { ROLE_ROUTES } from "@/auth/permissions";
+import { ROLE_ROUTES, TEMP_PASSWORD } from "@/auth/permissions";
 
 async function sb() {
   const { sbForAuth } = await import("./db.server");
@@ -34,6 +34,15 @@ export function assertPasswordRule(isNewUser: boolean, password?: string): void 
   if ((password?.length ?? 0) < 8) {
     throw new Error("Set a password of at least 8 characters for a new user.");
   }
+  // bcrypt reads only the first 72 bytes, so anything longer would be cut without a word.
+  if (new TextEncoder().encode(password ?? "").length > 72) throw new Error("The password is too long. Use at most 72 characters.");
+}
+
+/** A Samadhan password an admin sets is temporary (the person sets their own at sign-in); other edits keep that mark. */
+export function nodeTypeFor(role: string, password: string | undefined, requested: string, existing: string | null): string {
+  if (role !== "samadhan") return requested;
+  if (password || existing === TEMP_PASSWORD) return TEMP_PASSWORD;
+  return requested;
 }
 
 /** Blocks changes that would lock admins out: self-demotion/deactivation, or zero active admins left. */
@@ -68,7 +77,7 @@ export const upsertAppUser = createServerFn({ method: "POST" })
     if (!u.email || !u.role) throw new Error("Email and role are required.");
     if (!Object.hasOwn(ROLE_ROUTES, u.role)) throw new Error("Unknown role.");
     const { data: existingUser, error: existingUserError } = await (await sb()).from("app_users")
-      .select("email")
+      .select("email,node_type")
       .eq("email", u.email) // same key upsert_app_user writes
       .maybeSingle();
     if (existingUserError) throw new Error(existingUserError.message);
@@ -77,7 +86,7 @@ export const upsertAppUser = createServerFn({ method: "POST" })
     const { error } = await (await sb()).rpc("upsert_app_user", {
       _email: u.email, _name: u.name ?? "", _role: u.role,
       _district: u.district ?? "", _program: u.program ?? "",
-      _node_type: u.node_type ?? "", _node_name: u.node_name ?? "",
+      _node_type: nodeTypeFor(u.role, u.password, u.node_type ?? "", existingUser?.node_type ?? null), _node_name: u.node_name ?? "",
       _password: u.password ?? null, _active: u.active ?? true,
     });
     if (error) throw new Error(error.message);
@@ -90,9 +99,11 @@ export const setAppUserActive = createServerFn({ method: "POST" })
     const { requireAdmin } = await import("./write-auth.server");
     const caller = await requireAdmin();
     if (!data.active) assertAdminChangeAllowed(caller, await loadAdminGuardUsers(), { email: data.email, active: false });
-    const { error } = await (await sb()).from("app_users")
+    const { data: changed, error } = await (await sb()).from("app_users")
       .update({ active: data.active, updated_at: new Date().toISOString() })
-      .eq("email", data.email.trim()); // case-sensitive key, as in upsertAppUser
+      .eq("email", data.email.trim()) // case-sensitive key, as in upsertAppUser
+      .select("email");
     if (error) throw new Error(error.message);
+    if (!changed?.length) throw new Error("No user with that email was found.");
     return { ok: true };
   });

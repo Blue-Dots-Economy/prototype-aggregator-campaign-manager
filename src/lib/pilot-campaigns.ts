@@ -158,6 +158,8 @@ export function mergeCampaigns(results: CampaignListItem[], requests: RequestRow
         done.request = q;
         done.contacts = q.contact_count;
         done.sub = q.agent_name ?? done.sub;
+        // Rows sync while the batch still calls: the counts so far are not final.
+        if (b && RUNNING_STATUSES.has(b.status)) { done.stage = "running"; done.live = b; }
       }
       // The day has run: a second approved request for it is not "scheduled", unless its batch is calling right now.
       if (first || !b || !RUNNING_STATUSES.has(b.status)) continue;
