@@ -52,7 +52,7 @@ function Num({ v, onOpen }: { v: Val; onOpen?: OpenNumber }) {
 /** A % you can open: which two counts it divides, and what each one is. */
 function Formula({ v }: { v: Val }) {
   const f = v.formula!;
-  return <Popover><PopoverTrigger asChild><button type="button" title="How this % is worked out" className="rounded tabular-nums underline decoration-dotted decoration-muted-foreground/50 underline-offset-4 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{v.n}%</button></PopoverTrigger>
+  return <Popover><PopoverTrigger asChild><button type="button" title="How this % is worked out" className="relative rounded tabular-nums after:absolute after:-inset-x-1 after:-inset-y-3 md:after:inset-0 underline decoration-dotted decoration-muted-foreground/50 underline-offset-4 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{v.n}%</button></PopoverTrigger>
     <PopoverContent align="end" className="w-72 text-left text-xs leading-relaxed">
       <p className="font-semibold">{v.label}</p>
       <p className="mt-1 text-base font-bold tabular-nums">{fmt(f.num)} ÷ {fmt(f.base)} = {v.n}%</p>

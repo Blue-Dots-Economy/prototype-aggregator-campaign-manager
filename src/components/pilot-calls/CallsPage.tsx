@@ -12,13 +12,13 @@ import { InfoTip } from "@/components/explain/InfoTip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CallDrawer } from "./CallDrawer";
-import { campaignOf, extraColumnsFor, fmtDay, statusesFor, type CallsSearch } from "./calls-view";
+import { campaignOf, extraColumnsFor, fmtDay, outcomeText, statusesFor, type CallsSearch } from "./calls-view";
 import { fetchCallsList, CALLS_PAGE, type CallsCity, type CallsProgram, type CallsStatus } from "@/lib/calls-list.functions";
 import { lastDays } from "@/lib/results-home";
 import { cn } from "@/lib/utils";
 
 const fmtDur = (s: number | null) => { if (s == null) return "–"; const t = Math.round(s); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
-const control = "h-10 w-full rounded-md border bg-background px-3 text-sm sm:h-9";
+const control = "h-11 w-full rounded-md border bg-background px-3 text-sm sm:h-9";
 const STATUS_LABEL: Record<CallsStatus, string> = { all: "All calls", answered: "Answered", unanswered: "Not answered", applied: "Applied to a job" };
 const route = getRouteApi("/results_/calls");
 
@@ -91,8 +91,8 @@ export function CallsPage() {
       >
         {!valid ? null : q.isPending ? <div className="p-4"><Skeleton className="h-64" /></div> : q.isError ? (
           <div className="flex items-center justify-between gap-3 p-4 text-sm text-destructive">
-            <span>Calls could not load: {(q.error as Error).message}</span>
-            <Button size="sm" variant="outline" onClick={() => void q.refetch()}>Try again</Button>
+            <span title={(q.error as Error).message}>Calls could not load. Check your connection and try again.</span>
+            <Button size="sm" variant="outline" className="min-h-11 sm:min-h-0" onClick={() => void q.refetch()}>Try again</Button>
           </div>
         ) : rows.length === 0 ? (
           <div className="p-4"><NoDataState reason="no_results" onClearFilters={() => void navigate({ search: {}, replace: true })} /></div>
@@ -122,7 +122,7 @@ export function CallsPage() {
                     <td className="px-4 py-2">
                       <span className={cn("inline-flex items-center gap-1.5")}>
                         <span className={cn("size-1.5 rounded-full", r.applied_to_job ? "bg-chart-3" : r.call_answered ? "bg-chart-1" : "bg-muted-foreground/40")} aria-hidden />
-                        {r.call_outcome || (r.call_answered ? "Answered" : "Not answered")}
+                        {(r.call_outcome && outcomeText(r.call_outcome)) || (r.call_answered ? "Answered" : "Not answered")}
                       </span>
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">{fmtDur(r.call_duration_seconds)}</td>
@@ -137,7 +137,7 @@ export function CallsPage() {
             </table>
             {q.hasNextPage ? (
               <div className="border-t p-3 text-center">
-                <Button variant="outline" size="sm" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
+                <Button variant="outline" size="sm" className="min-h-11 sm:min-h-0" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
                   {q.isFetchingNextPage ? "Loading…" : `Load ${CALLS_PAGE} more`}
                 </Button>
               </div>

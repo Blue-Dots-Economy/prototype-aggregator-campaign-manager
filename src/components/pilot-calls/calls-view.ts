@@ -1,4 +1,5 @@
 // URL state and per-program columns for the pilot Calls page.
+import { humanizeCampaignType } from "@/lib/campaign-name";
 import type { CallRow, CallsCity, CallsProgram, CallsStatus } from "@/lib/calls-list.functions";
 
 export type CallsSearch = { program?: CallsProgram; city?: CallsCity; from?: string; to?: string; status?: CallsStatus };
@@ -29,4 +30,7 @@ export const fmtDay = (d: string | null) =>
   d ? new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }) : "–";
 
 export const campaignOf = (r: Pick<CallRow, "campaign_type" | "language" | "channel">) =>
-  [r.campaign_type, r.language, r.channel === "inbound" ? "inbound" : null].filter(Boolean).join(" · ") || "–";
+  [r.campaign_type ? humanizeCampaignType(r.campaign_type) : null, r.language, r.channel === "inbound" ? "inbound" : null].filter(Boolean).join(" · ") || "–";
+
+/** A stored call outcome ("no_answer", "completed") as words: "No answer", "Completed". */
+export const outcomeText = (o: string) => { const t = o.trim().replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };

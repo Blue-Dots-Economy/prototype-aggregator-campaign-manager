@@ -17,7 +17,10 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { HubliUnavailableNotice } from "@/components/HubliUnavailableNotice";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { registry } from "@/programs/registry";
+import { humanizeCampaignType } from "@/lib/campaign-name";
+import { outcomeText } from "@/components/pilot-calls/calls-view";
 import { useCampaignList, useKkbCallOutcomes, useProgramAggregates, type OverviewFilters as Filters } from "@/programs/useProgramAggregates";
 import type { AggregatePayload } from "@/lib/snapshot.functions";
 import { fetchDistrictExtras } from "@/lib/district-extras.functions";
@@ -92,7 +95,7 @@ export function ResultsHome() {
           <Button asChild variant="outline" size="sm" className="min-h-10 sm:min-h-0"><Link to="/results/campaigns">Campaigns</Link></Button>
         </>}
         // Clearing the dates goes back to the last 30 days, which is what the page shows.
-        toolbar={<OverviewFilters value={value} onChange={(v) => setValue(v.dateFrom || v.dateTo ? v : { ...v, dateFrom: blank().dateFrom, dateTo: blank().dateTo })} showChannel allowAllTime={false} />}
+        toolbar={<OverviewFilters value={value} onChange={(v) => setValue(v.dateFrom || v.dateTo ? v : { ...v, dateFrom: blank().dateFrom, dateTo: blank().dateTo })} showChannel allowAllTime={false} defaultValue={blank()} />}
       />
 
       {/* missingSource is only ever Hubli-Dharwad. */}
@@ -101,8 +104,8 @@ export function ResultsHome() {
       {failed ? (
         <Alert variant="destructive">
           <AlertDescription className="flex items-center justify-between gap-3">
-            <span>Results could not load: {failed.data?.error ?? (failed.error as Error | null)?.message ?? "unknown error"}</span>
-            <Button size="sm" variant="outline" onClick={() => { now.kkb.refetch(); now.dkb.refetch(); }}>Try again</Button>
+            <span title={failed.data?.error ?? (failed.error as Error | null)?.message ?? undefined}>Results could not load. The database may be busy; try again in a moment.</span>
+            <Button size="sm" variant="outline" className="min-h-11 sm:min-h-0" onClick={() => { now.kkb.refetch(); now.dkb.refetch(); }}>Try again</Button>
           </AlertDescription>
         </Alert>
       ) : loading ? (
@@ -177,7 +180,7 @@ function Story({ outcomes, outcomesFailed, now, prev, deltaLabel, profiles, prev
             <CountList title="Why calls ended (KKB)" description="Drop reasons on job seeker calls that did not finish." rows={drops}
               info="The reason recorded when a call ended early. % is the share of all calls with a reason." />
             <CountList title="Call outcomes (KKB)" description="How every uploaded job seeker row ended, including ones not dialled."
-              rows={countsOf([outcomes ?? []], (r) => r.outcome, (r) => r.n)}
+              rows={countsOf([outcomes ?? []], (r) => outcomeText(r.outcome), (r) => r.n)}
               empty={outcomesFailed ? "Call outcomes could not load. Refresh to try again." : outcomes ? undefined : "Loading…"}
               info="The outcome recorded on each KKB row, answered or not. Completed means the call ended normally, so it is higher than Answered. Same numbers as Call outcomes on Campaign Overview. The total is rows uploaded, so it can be higher than Total calls." />
             <CountList title="Intent score (KKB)" description="How keen people were to get a job, scored on the call."
@@ -309,7 +312,7 @@ function WhatMoved({ now, prev, ready, failed }: { now: Partial<Record<Program, 
 function RecentCampaigns({ rows, channel, loading, failed }: { rows: ReturnType<typeof recentCampaigns>; channel?: string; loading: boolean; failed: boolean }) {
   return (
     <Section title="Recent campaigns" info="One row per campaign and day. Rows uploaded includes contacts not dialled, so it can be higher than Calls on the campaign's own page. Engaged and High intent count calls. Converted = calls with a submitted application (KKB) or employers actively hiring (DKB). DKB calls saved without a campaign name are not listed, but they count in the totals above." description="Newest first, both programs, in the selected range."
-      action={<Button asChild variant="ghost" size="sm"><Link to="/results/campaigns">All campaigns</Link></Button>}>
+      action={<Button asChild variant="ghost" size="sm" className="min-h-11 sm:min-h-0"><Link to="/results/campaigns">All campaigns</Link></Button>}>
       {failed ? <p className="text-sm text-muted-foreground">Campaigns could not load. Refresh to try again.</p> : loading ? <Skeleton className="h-40" /> : rows.length === 0 ? <p className="text-sm text-muted-foreground">No campaigns in this range.</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -323,7 +326,7 @@ function RecentCampaigns({ rows, channel, loading, failed }: { rows: ReturnType<
                 <tr key={`${c.program}-${c.campaignType}-${c.campaignDate}-${c.region}-${i}`} className="border-t">
                   <td className="py-2 pr-4 whitespace-nowrap">{c.campaignDate ? fmtDate(c.campaignDate) : "–"}</td>
                   <td className="py-2 pr-4"><span className="text-xs font-medium text-muted-foreground mr-1.5">{c.program.toUpperCase()}</span>{c.campaignType ? (
-                    <Link to="/results/campaigns/$campaign" params={{ campaign: c.campaignType }} search={{ program: c.program, date: c.campaignDate ?? undefined, region: c.region === "GZB" || c.region === "KA" ? c.region : undefined, channel: channel === "inbound" || channel === "outbound" ? channel : undefined, row: undefined }} className="hover:underline">{c.campaignType}</Link>
+                    <Link to="/results/campaigns/$campaign" params={{ campaign: c.campaignType }} search={{ program: c.program, date: c.campaignDate ?? undefined, region: c.region === "GZB" || c.region === "KA" ? c.region : undefined, channel: channel === "inbound" || channel === "outbound" ? channel : undefined, row: undefined }} className="hover:underline">{humanizeCampaignType(c.campaignType)}</Link>
                   ) : "Unnamed"}</td>
                   <td className="py-2 pr-4 text-muted-foreground">{[c.region, c.language].filter(Boolean).join(" · ") || "–"}</td>
                   <td className="py-2 pr-4 text-right tabular-nums">{fmtInt(c.totalCalls)}</td>
@@ -479,9 +482,9 @@ function CountList({ title, description, rows, info, empty = "Nothing recorded i
   );
 }
 
-function Tile({ label, value, sub, info }: { label: string; value: string; sub?: string; info: string }) {
+function Tile({ label, value, sub, info, className }: { label: string; value: string; sub?: string; info: string; className?: string }) {
   return (
-    <div className="min-w-0 bg-card p-3">
+    <div className={cn("min-w-0 bg-card p-3", className)}>
       <p className="flex items-center gap-1 text-xs font-medium text-muted-foreground">{label}<InfoTip label={label}>{info}</InfoTip></p>
       <p className="mt-1 font-display text-xl font-bold tabular-nums text-brand-navy sm:text-2xl">{value}</p>
       {sub ? <p className="mt-1 text-xs text-muted-foreground">{sub}</p> : null}
@@ -501,7 +504,7 @@ function Applications({ kkb }: { kkb?: AggregatePayload }) {
         <Tile label="Applications submitted" info="Total jobs applied to on KKB calls. One call where a person applies to three jobs adds 3." value={apps == null ? "Not reported" : fmtInt(apps)} sub="Every job applied to, summed" />
         <Tile label="Calls with an application" info="Answered KKB calls with at least one application, submitted or blocked." value={fmtInt(callsWithApp)} sub={`${fmtPct(ratio(callsWithApp, num(k, "answeredCalls")))} of answered calls`} />
         <Tile label="Applications per call" info="Applications submitted ÷ calls made. The line below divides by answered calls instead." value={apps != null && calls ? (apps / calls).toFixed(2) : "–"} sub={`${apps != null && num(k, "answeredCalls") ? (apps / num(k, "answeredCalls")).toFixed(2) : "–"} per answered call`} />
-        <Tile label="People who applied on a call" info="Different people (phone numbers) who applied to at least one job on a KKB call." value={fmtInt(num(k, "appliedSeekers"))} sub={`of ${fmtInt(num(k, "answeredSeekers"))} people who answered`} />
+        <Tile className="col-span-2 lg:col-span-1" label="People who applied on a call" info="Different people (phone numbers) who applied to at least one job on a KKB call." value={fmtInt(num(k, "appliedSeekers"))} sub={`of ${fmtInt(num(k, "answeredSeekers"))} people who answered`} />
       </div>
     </Section>
   );

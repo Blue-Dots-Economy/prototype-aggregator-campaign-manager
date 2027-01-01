@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AudioPlayer } from "@/components/review/AudioPlayer";
 import { fetchCallDetail } from "@/lib/review.functions";
@@ -25,12 +26,11 @@ export function CallDrawer({ program, callId, label, cityCampaign, open, onOpenC
           <SheetTitle className="font-display text-brand-navy">{label ?? "Call"}</SheetTitle>
           <SheetDescription>
             {program.toUpperCase()} · transcript from the campaign data. Phone numbers are masked.
-            {callId ? <span className="mt-1 block break-all font-mono text-[11px]">Call ID {callId}</span> : null}
-          </SheetDescription>
+                      </SheetDescription>
         </SheetHeader>
         <div className="mt-4 space-y-4 px-4 pb-6">
           {q.isPending ? <Skeleton className="h-64" /> : q.isError ? (
-            <p className="text-sm text-destructive">The transcript could not load: {(q.error as Error).message}</p>
+            <div role="alert" className="flex items-center justify-between gap-3 text-sm text-destructive"><span title={(q.error as Error).message}>The transcript could not load.</span><Button size="sm" variant="outline" className="min-h-11 sm:min-h-0" onClick={() => void q.refetch()}>Try again</Button></div>
           ) : (
             <>
               {q.data?.call_recording_url ? <AudioPlayer src={q.data.call_recording_url} /> : null}

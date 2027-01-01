@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
 import { istDateKey } from "@/lib/bluedots-v2.model";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 export type StateValue = "all" | "GZB" | "KA";
 export type CampaignTypeValue = "all" | "normal" | "higher_education";
@@ -53,6 +54,7 @@ export function OverviewFilters({
   showChannel = false,
   allowAllTime = true,
   showState = true,
+  defaultValue,
 }: {
   value: OverviewFilterValue;
   onChange: (next: OverviewFilterValue) => void;
@@ -62,8 +64,11 @@ export function OverviewFilters({
   allowAllTime?: boolean;
   /** False for logins the server pins to one state; the caller shows that state instead. */
   showState?: boolean;
+  /** The page's own starting filters: Clear goes back to them and hides while they are on. */
+  defaultValue?: OverviewFilterValue;
 }) {
   const [open, setOpen] = useState(false);
+  const isMobile = useIsMobile();
 
   const range: DateRange | undefined = useMemo(() => {
     if (!value.dateFrom && !value.dateTo) return undefined;
@@ -76,11 +81,11 @@ export function OverviewFilters({
   const dateLabel = useMemo(() => {
     if (!value.dateFrom && !value.dateTo) return "All time";
     if (value.dateFrom && value.dateTo && value.dateFrom === value.dateTo) {
-      return format(parseLocal(value.dateFrom), "MMM d, yyyy");
+      return format(parseLocal(value.dateFrom), "d MMM yyyy");
     }
-    const f = value.dateFrom ? format(parseLocal(value.dateFrom), "MMM d, yyyy") : "…";
-    const t = value.dateTo ? format(parseLocal(value.dateTo), "MMM d, yyyy") : "…";
-    return `${f} → ${t}`;
+    const f = value.dateFrom ? format(parseLocal(value.dateFrom), "d MMM yyyy") : "…";
+    const t = value.dateTo ? format(parseLocal(value.dateTo), "d MMM yyyy") : "…";
+    return `${f} – ${t}`;
   }, [value.dateFrom, value.dateTo]);
 
 
@@ -95,12 +100,19 @@ export function OverviewFilters({
     setOpen(false);
   };
 
-  const isClearable =
+  const isDefault =
+    !!defaultValue &&
+    value.dateFrom === defaultValue.dateFrom &&
+    value.dateTo === defaultValue.dateTo &&
+    value.state === defaultValue.state &&
+    value.campaignType === defaultValue.campaignType &&
+    value.channel === defaultValue.channel;
+  const isClearable = !isDefault && (
     value.dateFrom ||
     value.dateTo ||
     (showState && value.state !== "all") ||
     (showCampaignType && value.campaignType !== "all") ||
-    (showChannel && value.channel !== "all");
+    (showChannel && value.channel !== "all"));
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -115,7 +127,7 @@ export function OverviewFilters({
               aria-pressed={active}
               onClick={() => onChange({ ...value, state: opt.value })}
               className={cn(
-                "px-3 py-1.5 rounded transition-colors",
+                "px-3 py-1.5 rounded transition-colors min-h-11 sm:min-h-0",
                 active
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground",
@@ -139,7 +151,7 @@ export function OverviewFilters({
                 aria-pressed={active}
                 onClick={() => onChange({ ...value, campaignType: opt.value })}
                 className={cn(
-                  "px-3 py-1.5 rounded transition-colors",
+                  "px-3 py-1.5 rounded transition-colors min-h-11 sm:min-h-0",
                   active
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -164,7 +176,7 @@ export function OverviewFilters({
                 aria-pressed={active}
                 onClick={() => onChange({ ...value, channel: opt.value })}
                 className={cn(
-                  "px-3 py-1.5 rounded transition-colors",
+                  "px-3 py-1.5 rounded transition-colors min-h-11 sm:min-h-0",
                   active
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -184,7 +196,7 @@ export function OverviewFilters({
             variant="outline"
             size="sm"
             className={cn(
-              "h-8 gap-2 text-xs font-normal",
+              "h-8 gap-2 text-xs font-normal max-sm:h-11",
               !value.dateFrom && !value.dateTo && "text-muted-foreground",
             )}
           >
@@ -198,7 +210,7 @@ export function OverviewFilters({
               {allowAllTime && (
                 <button
                   type="button"
-                  className="text-left px-2 py-1.5 rounded hover:bg-muted"
+                  className="text-left px-2 py-1.5 rounded hover:bg-muted min-h-11 sm:min-h-0"
                   onClick={() => setPreset(null)}
                 >
                   All time
@@ -206,14 +218,14 @@ export function OverviewFilters({
               )}
               <button
                 type="button"
-                className="text-left px-2 py-1.5 rounded hover:bg-muted"
+                className="text-left px-2 py-1.5 rounded hover:bg-muted min-h-11 sm:min-h-0"
                 onClick={() => setPreset(7)}
               >
                 Last 7 days
               </button>
               <button
                 type="button"
-                className="text-left px-2 py-1.5 rounded hover:bg-muted"
+                className="text-left px-2 py-1.5 rounded hover:bg-muted min-h-11 sm:min-h-0"
                 onClick={() => setPreset(30)}
               >
                 Last 30 days
@@ -221,7 +233,7 @@ export function OverviewFilters({
             </div>
             <Calendar
               mode="range"
-              numberOfMonths={2}
+              numberOfMonths={isMobile ? 1 : 2}
               selected={range}
               onSelect={(r) => {
                 const from = r?.from ? fmt(r.from) : null;
@@ -246,8 +258,8 @@ export function OverviewFilters({
         <Button
           variant="ghost"
           size="sm"
-          className="h-8 gap-1 text-xs text-muted-foreground"
-          onClick={() => onChange({ state: "all", dateFrom: null, dateTo: null, campaignType: "all", channel: "all" })}
+          className="h-8 gap-1 text-xs text-muted-foreground max-sm:h-11"
+          onClick={() => onChange(defaultValue ?? { state: "all", dateFrom: null, dateTo: null, campaignType: "all", channel: "all" })}
         >
           <X className="h-3.5 w-3.5" />
           Clear

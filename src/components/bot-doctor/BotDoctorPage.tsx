@@ -47,7 +47,7 @@ export function BotDoctorPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Bot Doctor"
+        title="Bot doctor"
         purpose="Mistakes the bots make on calls, found by fixed rules on the call transcripts (no AI). KKB and DKB answered calls from the campaign data behind Results."
         sources={["raya"]}
         actions={q.isFetching && d ? <span className="text-xs text-muted-foreground" aria-live="polite">Updating…</span> : null}
@@ -97,8 +97,8 @@ export function BotDoctorPage() {
       ) : q.isError ? (
         <Alert variant="destructive">
           <AlertDescription className="flex items-center justify-between gap-3">
-            <span>Bot Doctor could not load: {(q.error as Error).message}</span>
-            <Button size="sm" variant="outline" onClick={() => q.refetch()}>Try again</Button>
+            <span title={(q.error as Error).message}>Bot doctor could not load. Try again in a moment.</span>
+            <Button size="sm" variant="outline" className="min-h-11 sm:min-h-0" onClick={() => q.refetch()}>Try again</Button>
           </AlertDescription>
         </Alert>
       ) : !d ? (

@@ -94,7 +94,7 @@ export function MarketMap(props: Props) {
       <EmptyState
         icon={MapIcon}
         title="Map not set up"
-        description="Add VITE_GOOGLE_MAPS_API_KEY in Lovable and publish again to show the map. The tables still work."
+        description="The map is not available right now. The tables below still work."
       />
     );
   }

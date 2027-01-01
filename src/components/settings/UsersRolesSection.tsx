@@ -95,6 +95,8 @@ const EMPTY: FormState = {
 };
 
 /** `confirmDeactivate` asks before deactivating and refuses to deactivate the last active admin. */
+const DISTRICT_NAME: Record<string, string> = { GZB: "Ghaziabad", KA: "Hubli-Dharwad" };
+
 export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeactivate?: boolean } = {}) {
   const qc = useQueryClient();
   const listFn = useServerFn(listAppUsers);
@@ -184,7 +186,7 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
     return (
       <ErrorState
         title="Users & Roles"
-        message={`Could not load users: ${error instanceof Error ? error.message : String(error)}`}
+        message="Users could not load. Try again in a moment."
         onRetry={() => void refetch()}
       />
     );
@@ -194,7 +196,7 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
 
   return (
     <Panel
-      title="Users & Roles"
+      title={confirmDeactivate ? undefined : "Users & Roles"}
       description="Manage who can sign in and what each role can access."
     >
       <div className="mb-3 flex justify-end">
@@ -250,7 +252,7 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
                   </Badge>
                 </TableCell>
                 <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
-                  {[u.district, u.program].filter(Boolean).join(" · ") || "—"}
+                  {[u.district ? DISTRICT_NAME[u.district] ?? u.district : null, u.program].filter(Boolean).join(" · ") || "—"}
                 </TableCell>
                 <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
                   {[u.node_type, u.node_name].filter(Boolean).join(" · ") || "—"}
@@ -261,13 +263,14 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
                     <span className="text-xs text-muted-foreground" title="Legacy and ecosystem logins can't be changed here.">Locked</span>
                   ) : (
                   <>
-                  <Button variant="ghost" size="sm" className="min-h-11 sm:min-h-0" onClick={() => openEdit(u)}>
+                  <Button variant="ghost" size="sm" className="min-h-11 sm:min-h-0" aria-label={`Edit ${u.email}`} onClick={() => openEdit(u)}>
                     Edit
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
                     className="min-h-11 sm:min-h-0"
+                    aria-label={`${u.active ? "Deactivate" : "Reactivate"} ${u.email}`}
                     disabled={toggleActive.isPending}
                     onClick={() => {
                       if (confirmDeactivate && u.active) {
@@ -365,8 +368,8 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
                 <SelectTrigger id="u-district" className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NONE}>None</SelectItem>
-                  <SelectItem value="KA">KA</SelectItem>
-                  <SelectItem value="GZB">GZB</SelectItem>
+                  <SelectItem value="KA">Hubli-Dharwad</SelectItem>
+                  <SelectItem value="GZB">Ghaziabad</SelectItem>
                   <ExtraItem value={form.district} known={["KA", "GZB"]} />
                 </SelectContent>
               </Select>

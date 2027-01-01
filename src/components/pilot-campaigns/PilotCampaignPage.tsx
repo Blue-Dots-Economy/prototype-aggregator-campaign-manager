@@ -80,7 +80,7 @@ export function PilotCampaignPage({ campaign, date, program, region, channel, ro
         <PageHeader
           title={
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="break-all">{c.name}</span>
+              <span className="break-words">{c.name}</span>
               <StageBadge stage={c.stage} />
             </span>
           }
@@ -89,7 +89,6 @@ export function PilotCampaignPage({ campaign, date, program, region, channel, ro
             c.contacts != null ? `${fmtInt(c.contacts)} contacts` : null,
             c.region,
             channel ? `${channel} calls only` : null,
-            c.live ? `Raya batch ${c.live.batchId}` : q?.batch_id ? `Raya batch ${q.batch_id}` : null,
           ].filter(Boolean).join(" · ") || config.label}
           sources={result ? ["snapshot"] : c.live ? ["raya"] : undefined}
         />

@@ -58,7 +58,7 @@ export function PilotCampaignsPage() {
                 type="search"
                 aria-label="Search campaigns by name, agent or region"
                 placeholder="Name, agent or region"
-                className="h-9 pl-8"
+                className="h-11 pl-8 sm:h-9"
                 maxLength={100}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
@@ -78,10 +78,10 @@ export function PilotCampaignsPage() {
       {kaUnavailable && !error ? <HubliUnavailableNotice /> : null}
       {programId === "dkb" ? <p className="text-xs text-muted-foreground">DKB calls saved without a campaign name are not listed here. They still count in the totals on Results and Campaign Overview.</p> : null}
       {requestsError ? (
-        <Alert><AlertDescription>Planned and scheduled requests could not load ({requestsError}), so those tabs may be empty.</AlertDescription></Alert>
+        <Alert><AlertDescription><span title={requestsError}>Planned and scheduled requests could not load, so those tabs may be empty. Refresh to try again.</span></AlertDescription></Alert>
       ) : null}
       {liveError ? (
-        <Alert><AlertDescription>Live Raya batches could not load ({liveError}), so Running may be incomplete.</AlertDescription></Alert>
+        <Alert><AlertDescription><span title={liveError}>Live calls could not load, so Running may be incomplete. Refresh to try again.</span></AlertDescription></Alert>
       ) : null}
       <TabsContent value={tab} className="mt-0">
         {loading ? (

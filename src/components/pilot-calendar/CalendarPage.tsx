@@ -94,17 +94,17 @@ export function CalendarPage({ month, onMonth }: { month: string; onMonth: (mont
         purpose="Campaigns by day: requests waiting for review, scheduled batches and finished calls."
         toolbar={
           <div className="flex items-center gap-1">
-            <Button variant="outline" size="icon" className="size-10 sm:size-8" aria-label="Previous month" onClick={() => onMonth(shiftMonth(month, -1))}>
+            <Button variant="outline" size="icon" className="size-11 sm:size-8" aria-label="Previous month" onClick={() => onMonth(shiftMonth(month, -1))}>
               <ChevronLeft className="size-4" />
             </Button>
             <span className="w-36 text-center text-sm font-medium" aria-live="polite">
               {monthTitle(month)}
             </span>
-            <Button variant="outline" size="icon" className="size-10 sm:size-8" aria-label="Next month" onClick={() => onMonth(shiftMonth(month, 1))}>
+            <Button variant="outline" size="icon" className="size-11 sm:size-8" aria-label="Next month" onClick={() => onMonth(shiftMonth(month, 1))}>
               <ChevronRight className="size-4" />
             </Button>
             {month !== today.slice(0, 7) ? (
-              <Button variant="ghost" size="sm" className="h-10 sm:h-8" onClick={() => onMonth(today.slice(0, 7))}>
+              <Button variant="ghost" size="sm" className="h-11 sm:h-8" onClick={() => onMonth(today.slice(0, 7))}>
                 Today
               </Button>
             ) : null}
@@ -121,8 +121,8 @@ export function CalendarPage({ month, onMonth }: { month: string; onMonth: (mont
       {failed ? (
         <Alert variant="destructive">
           <AlertDescription className="flex items-center justify-between gap-3">
-            <span>The calendar could not load: {(failed.error as Error | null)?.message ?? "unknown error"}</span>
-            <Button size="sm" variant="outline" onClick={() => { kkb.refetch(); dkb.refetch(); requests.refetch(); }}>
+            <span title={(failed.error as Error | null)?.message ?? undefined}>The calendar could not load. Try again in a moment.</span>
+            <Button size="sm" variant="outline" className="min-h-11 sm:min-h-0" onClick={() => { kkb.refetch(); dkb.refetch(); requests.refetch(); }}>
               Try again
             </Button>
           </AlertDescription>
@@ -319,7 +319,7 @@ function Agenda({ byDay, today }: { byDay: Map<string, Item[]>; today: string })
   const days = agendaOrder([...byDay.keys()], today);
   if (!days.length)
     return (
-      <p className="rounded-xl border bg-card p-4 text-center text-sm text-muted-foreground md:hidden">No campaigns this month.</p>
+      <p className="rounded-xl border bg-card p-4 text-center text-sm text-muted-foreground">No campaigns this month.</p>
     );
   return (
     <ol className="space-y-2 md:hidden">
