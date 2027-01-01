@@ -11,16 +11,24 @@ export interface AppUser {
   district: string | null; program: string | null;
   node_type: string | null; node_name: string | null;
   active: boolean; created_at: string;
+  /** Legacy or ecosystem login: shown, never changed from this screen. */
+  locked?: boolean;
+}
+
+const LOCKED_MESSAGE = "Legacy and ecosystem logins can't be changed here.";
+/** Legacy logins and ecosystem logins are hands off (Gaurav): refuse to change one or to make one. */
+export function assertEditableLogin(isLegacy: (email: string) => boolean, email: string, existingRole: string | null, newRole: string | null): void {
+  if (isLegacy(email.trim().toLowerCase()) || existingRole === "ecosystem" || newRole === "ecosystem") throw new Error(LOCKED_MESSAGE);
 }
 
 export const listAppUsers = createServerFn({ method: "GET" }).handler(async (): Promise<AppUser[]> => {
-  const { requireAdmin } = await import("./write-auth.server");
+  const { requireAdmin, isLegacyEmail } = await import("./write-auth.server");
   await requireAdmin();
   const { data, error } = await (await sb()).from("app_users")
     .select("email,name,role,district,program,node_type,node_name,active,created_at")
     .order("created_at", { ascending: true });
   if (error) throw new Error(error.message);
-  return (data ?? []) as AppUser[];
+  return ((data ?? []) as AppUser[]).map((u) => ({ ...u, locked: isLegacyEmail(u.email.trim().toLowerCase()) || u.role === "ecosystem" }));
 });
 
 export interface UpsertAppUserInput {
@@ -70,17 +78,18 @@ async function loadAdminGuardUsers() {
 export const upsertAppUser = createServerFn({ method: "POST" })
   .inputValidator((d: { user: UpsertAppUserInput }) => d)
   .handler(async ({ data }): Promise<{ ok: boolean }> => {
-    const { requireAdmin } = await import("./write-auth.server");
+    const { requireAdmin, isLegacyEmail } = await import("./write-auth.server");
     const caller = await requireAdmin();
     // Trim only: app_users.email is case-sensitive, so lowercasing would duplicate an existing mixed-case row.
     const u = { ...data.user, email: data.user.email?.trim() };
     if (!u.email || !u.role) throw new Error("Email and role are required.");
     if (!Object.hasOwn(ROLE_ROUTES, u.role)) throw new Error("Unknown role.");
     const { data: existingUser, error: existingUserError } = await (await sb()).from("app_users")
-      .select("email,node_type")
+      .select("email,node_type,role")
       .eq("email", u.email) // same key upsert_app_user writes
       .maybeSingle();
     if (existingUserError) throw new Error(existingUserError.message);
+    assertEditableLogin(isLegacyEmail, u.email, existingUser?.role ?? null, u.role);
     assertPasswordRule(!existingUser, u.password);
     assertAdminChangeAllowed(caller, await loadAdminGuardUsers(), { email: u.email, role: u.role, active: u.active ?? true });
     const { error } = await (await sb()).rpc("upsert_app_user", {
@@ -96,8 +105,12 @@ export const upsertAppUser = createServerFn({ method: "POST" })
 export const setAppUserActive = createServerFn({ method: "POST" })
   .inputValidator((d: { email: string; active: boolean }) => d)
   .handler(async ({ data }): Promise<{ ok: boolean }> => {
-    const { requireAdmin } = await import("./write-auth.server");
+    const { requireAdmin, isLegacyEmail } = await import("./write-auth.server");
     const caller = await requireAdmin();
+    const { data: target, error: targetError } = await (await sb()).from("app_users")
+      .select("role").eq("email", data.email.trim()).maybeSingle();
+    if (targetError) throw new Error(targetError.message);
+    assertEditableLogin(isLegacyEmail, data.email, target?.role ?? null, null);
     if (!data.active) assertAdminChangeAllowed(caller, await loadAdminGuardUsers(), { email: data.email, active: false });
     const { data: changed, error } = await (await sb()).from("app_users")
       .update({ active: data.active, updated_at: new Date().toISOString() })

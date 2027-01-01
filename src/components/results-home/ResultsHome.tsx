@@ -434,9 +434,9 @@ function Stages({ rows }: { rows: { label: string; value: number }[] }) {
 function SeekerFunnel({ kkb }: { kkb?: AggregatePayload }) {
   const k = kkb?.metrics;
   return (
-    <Section title="Job seeker funnel (KKB)" info="Each step counts different people. The % is the share of people called who reached that step. Steps are not nested: High intent does not need Shown jobs, and Applied does not need High intent, so a step can be bigger than the one before." description="People at each step; share of people called.">
+    <Section title="Job seeker funnel (KKB)" info="Each step counts different people. On the list is everyone in the campaign sheets, including people not dialled yet. The % is the share of people on the list who reached that step. Steps are not nested: High intent does not need Shown jobs, and Applied does not need High intent, so a step can be bigger than the one before." description="People at each step; share of people on the list.">
       <Stages rows={[
-        { label: "Called", value: num(k, "seekers") },
+        { label: "On the list", value: num(k, "seekers") },
         { label: "Answered", value: num(k, "answeredSeekers") },
         { label: "Engaged", value: num(k, "engagedSeekers") },
         { label: "Shown jobs", value: num(k, "jobsShownSeekers") },

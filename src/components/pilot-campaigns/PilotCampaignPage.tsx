@@ -192,7 +192,7 @@ function Results({ config, c, data, channel }: { config: ProgramConfig; c: Campa
         { label: "Productive", value: num(m, "productiveCalls") },
       ]
     : [
-        { label: "Called", value: num(m, "seekers") },
+        { label: "On the list", value: num(m, "seekers") },
         { label: "Answered", value: num(m, "answeredSeekers") },
         { label: "Engaged", value: num(m, "engagedSeekers") },
         { label: "Shown jobs", value: num(m, "jobsShownSeekers") },
@@ -236,7 +236,7 @@ function Results({ config, c, data, channel }: { config: ProgramConfig; c: Campa
         ))}
       </nav>
 
-      <Section id="reach" title="Who we reached" description={dkb ? "Calls, from dialled to a productive call." : "People, not calls: each person counts once however often they were dialled. Steps after Engaged are not nested, so one can be bigger than the step before."}>
+      <Section id="reach" title="Who we reached" description={dkb ? "Calls, from dialled to a productive call." : "People, not calls: each person counts once however often they were dialled. On the list includes people not dialled yet. Steps after Engaged are not nested, so one can be bigger than the step before."}>
         <Panel title={dkb ? "Funnel in calls" : "Funnel in people"}>
           {f.biggest ? (
             <p className="mb-3 rounded-md bg-muted px-3 py-2 text-sm text-foreground">

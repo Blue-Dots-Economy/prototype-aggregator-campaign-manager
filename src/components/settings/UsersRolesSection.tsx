@@ -228,6 +228,10 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
                 </TableCell>
                 <TableCell className="text-xs">{u.active ? "Yes" : "No"}</TableCell>
                 <TableCell className="text-right whitespace-nowrap">
+                  {u.locked ? (
+                    <span className="text-xs text-muted-foreground" title="Legacy and ecosystem logins can't be changed here.">Locked</span>
+                  ) : (
+                  <>
                   <Button variant="ghost" size="sm" onClick={() => openEdit(u)}>
                     Edit
                   </Button>
@@ -248,6 +252,8 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
                   >
                     {u.active ? "Deactivate" : "Reactivate"}
                   </Button>
+                  </>
+                  )}
                 </TableCell>
               </TableRow>
             ))}
@@ -286,7 +292,8 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
               <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
                 <SelectTrigger id="u-role" className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {ROLE_OPTIONS.map((r) => (
+                  {/* Ecosystem logins are hands off: the server refuses to make one. */}
+                  {ROLE_OPTIONS.filter((r) => r.value !== "ecosystem").map((r) => (
                     <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
                   ))}
                   <ExtraItem value={form.role} known={ROLE_OPTIONS.map((r) => r.value)} />

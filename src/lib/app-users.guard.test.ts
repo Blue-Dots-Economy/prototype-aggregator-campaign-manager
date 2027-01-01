@@ -10,7 +10,7 @@ vi.mock("@tanstack/react-start", () => ({
 const rpc = vi.hoisted(() => vi.fn(async () => ({ error: null })));
 const guardUsers = vi.hoisted(() => ({ list: [{ email: "me@x.org", role: "admin", active: true }] }));
 const update = vi.hoisted(() => vi.fn(() => ({ eq: () => ({ select: async () => ({ data: [{ email: "x" }], error: null }) }) })));
-vi.mock("./write-auth.server", () => ({ requireAdmin: async () => "me@x.org" }));
+vi.mock("./write-auth.server", () => ({ requireAdmin: async () => "me@x.org", isLegacyEmail: (e: string) => e === "legacy@x.org" }));
 vi.mock("@/lib/db.server", () => ({ sbForAuth: () => ({
   rpc, from: () => ({ update, select: () => Object.assign(Promise.resolve({ data: guardUsers.list, error: null }), {
     // eq("role", "admin") is awaited by the guard read; eq("email", …).maybeSingle() by the existing-user check.
@@ -18,7 +18,7 @@ vi.mock("@/lib/db.server", () => ({ sbForAuth: () => ({
   }) }),
 }) }));
 
-import { assertAdminChangeAllowed, assertPasswordRule, nodeTypeFor, setAppUserActive, upsertAppUser } from "./app-users.functions";
+import { assertAdminChangeAllowed, assertEditableLogin, assertPasswordRule, nodeTypeFor, setAppUserActive, upsertAppUser } from "./app-users.functions";
 import { TEMP_PASSWORD } from "@/auth/permissions";
 
 const users = [
@@ -121,5 +121,22 @@ describe("setAppUserActive", () => {
     update.mockReturnValueOnce({ eq: () => ({ select: async () => ({ data: [], error: null }) }) });
     const run = setAppUserActive as unknown as (a: { data: { email: string; active: boolean } }) => Promise<unknown>;
     await expect(run({ data: { email: "nobody@x.org", active: true } })).rejects.toThrow(/No user/);
+  });
+});
+
+describe("legacy and ecosystem logins", () => {
+  const legacy = (e: string) => e === "legacy@x.org";
+  it("refuses to change a legacy or ecosystem login, or make one", () => {
+    expect(() => assertEditableLogin(legacy, "Legacy@X.org", "admin", "admin")).toThrow(/can't be changed here/);
+    expect(() => assertEditableLogin(legacy, "eco@x.org", "ecosystem", "ecosystem")).toThrow(/can't be changed here/);
+    expect(() => assertEditableLogin(legacy, "new@x.org", null, "ecosystem")).toThrow(/can't be changed here/);
+  });
+  it("allows other logins", () => {
+    expect(() => assertEditableLogin(legacy, "s@x.org", "samadhan", "samadhan")).not.toThrow();
+    expect(() => assertEditableLogin(legacy, "new@x.org", null, "jfc")).not.toThrow();
+  });
+  it("blocks deactivating a legacy login on the server", async () => {
+    const run = setAppUserActive as unknown as (a: { data: { email: string; active: boolean } }) => Promise<unknown>;
+    await expect(run({ data: { email: "legacy@x.org", active: false } })).rejects.toThrow(/can't be changed here/);
   });
 });
