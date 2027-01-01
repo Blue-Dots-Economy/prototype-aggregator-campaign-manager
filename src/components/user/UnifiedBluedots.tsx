@@ -39,7 +39,8 @@ function coverageText(c: Coverage) {
 const fmt = (n: number) => n.toLocaleString("en-IN");
 type Level = "district" | "org" | "coord" | "qr";
 type Agg = { id: string; name: string; ids: string[]; c?: ArmCounts; /** Why the row is there, for people with no QR code or no coordinator. */ why?: string;
-  /** A district row: its job numbers are the jobs placed there (`jobArea`), whoever brought the MSME in. */ place?: string };
+  /** A district row: its job numbers are the jobs placed there (`jobArea`), whoever brought the MSME in. */ place?: string;
+  /** A row with job numbers only (jobs placed in a district with no coordinator, or with no map point): not on the Job seekers tab. */ jobsOnly?: boolean };
 type View = "seeker" | "provider";
 /** True once the counts read has failed: missing numbers then show "—" instead of loading forever. */
 const FailedCtx = createContext(false);
@@ -455,7 +456,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
     const have = new Set(tree.map(d => d.key));
     const jobsOnly = [...order.filter(([k]) => !have.has(k)), ["unknown", "Location not known"] as [string, string]]
       .filter(([k, label]) => ap[k] && (!needle || label.toLowerCase().includes(needle)))
-      .map(([k, label]) => ({ id: `d:${k}`, key: k, name: label, ids: [] as string[], orgs: [], open: false, place: k, c: { ...emptyArm(), posts: areaTotal(ap[k]) }, why: k === "unknown" ? "Job posts with no map point of their own, so no district." : undefined }));
+      .map(([k, label]) => ({ id: `d:${k}`, key: k, name: label, ids: [] as string[], orgs: [], open: false, place: k, jobsOnly: true, c: { ...emptyArm(), posts: areaTotal(ap[k]) }, why: k === "unknown" ? "Job posts with no map point of their own, so no district." : undefined }));
     return [...tree, ...jobsOnly];
   })() : [];
   // Everything on the page, by how people and MSMEs joined.
@@ -485,7 +486,9 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
       : orgs.flatMap(o => o.coords.filter(c => !scopeIds || scopeIds.includes(c.id)).map(c => ({ key: c.id, a: { ...c, name: !org && scopeKind === "district" ? `${c.name} · ${o.name}` : c.name }, onDrill: () => goCoord(c) }))).filter(e => !needle || hit(e.a.name))
     // Biggest first, like Parth's; rows with nothing stay at the bottom, greyed.
     // Every organisation shows, also with 0, and so does every coordinator of a picked one; the other lists leave empty rows out.
-    ).filter(e => level === "org" || (level === "coord" && !!org) || rowShows(e.a.c, v, windowed, level === "qr")).sort((x, y) => keyN(v, y.a.c) - keyN(v, x.a.c) || x.a.name.localeCompare(y.a.name));
+    // In a picked district, a row that is there only for the jobs placed in it has no job seekers here.
+    ).filter(e => v === "provider" || (!(e.a as Agg).jobsOnly && (!placedArea || level === "qr" || e.a.ids.some(id => keep.has(id)))))
+    .filter(e => level === "org" || (level === "coord" && !!org) || rowShows(e.a.c, v, windowed, level === "qr")).sort((x, y) => keyN(v, y.a.c) - keyN(v, x.a.c) || x.a.name.localeCompare(y.a.name));
     if (level !== "qr" && !scopeIds && unlinked && rowShows(unlinked.c, v, windowed, true) && (!needle || hit(unlinked.name))) list.push({ key: UNATTRIBUTED, a: unlinked });
     return list;
   };
@@ -507,7 +510,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
     const u = scopeKind === "district" && area !== "all" && !scopeIds ? rawExtras?.arms[UNATTRIBUTED] : undefined, of = (c: ArmCounts) => v === "provider" ? c.employers.joined : c.seekers.signedUp, left = u ? of(u) : 0;
     if (!left || !rawExtras) return null;
     const how = byWay(rawExtras.qrArms[UNATTRIBUTED] ?? {}).filter(w => of(w.c)).map(w => `${w.name.toLowerCase().replace("qr", "QR")} ${fmt(of(w.c))}`).join(", ");
-    return `${fmt(left)} ${v === "provider" ? `MSME${left === 1 ? "" : "s"}` : left === 1 ? "person" : "people"} who joined in this period ${left === 1 ? "has" : "have"} no coordinator on record, so no district${how ? ` (${how})` : ""}. They count only under All UP, not here.`;
+    return `${fmt(left)} ${v === "provider" ? `MSME${left === 1 ? "" : "s"}` : left === 1 ? "person" : "people"} who joined in this period ${left === 1 ? "has" : "have"} no coordinator on record, so no district${how ? ` (${how})` : ""}. They count only under All UP, not here.${v === "provider" && place ? " Job posts they placed here do count here." : ""}`;
   };
   // Where you are, once: area (a picker on UP) › organisation › coordinator. The last one is the current level.
   const picker = instance === "UP" && scopeKind !== "coordinator";

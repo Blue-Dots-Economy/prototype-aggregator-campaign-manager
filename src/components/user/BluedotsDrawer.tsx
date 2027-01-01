@@ -25,7 +25,7 @@ export type DrawerSpec = {
 const NOTE: Partial<Record<Metric, string>> = {
   posts: "Live job posts created in the period. Their Vacancies column adds up to the Vacancies number.",
   vacancies: "The live job posts created in the period. Their Vacancies column adds up to the Vacancies number.",
-  openPosts: "Every job post that is open on Blue Dots today, whatever the period. Their Vacancies column adds up to the number.",
+  openPosts: "Every job post of this area that is open today, whatever the period. Their Vacancies column adds up to the number.",
   openProfiles: "Every job seeker of this area with a live profile today, whenever they joined. One row per person; Live profiles says how many they have.",
   noUsable: "People who joined in the period with no usable profile: none live with a real location plus a job role, education or experience. They need help to finish it.",
   noLiveJob: "MSMEs that joined in the period with no job post live today. They need help to post or publish one.",
