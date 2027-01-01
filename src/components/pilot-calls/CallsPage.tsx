@@ -64,7 +64,7 @@ export function CallsPage() {
         </label>
         <label className="space-y-1 text-xs text-muted-foreground">Calls
           <select aria-label="Calls" className={control} value={status} onChange={(e) => setStatus(e.target.value as CallsStatus)}>
-            <option value="all">All calls</option><option value="answered">Answered</option><option value="unanswered">Not answered</option><option value="applied">With an application</option>
+            <option value="all">All calls</option><option value="answered">Answered</option><option value="unanswered">Not answered</option><option value="applied">Applied to a job</option>
           </select>
         </label>
       </div>

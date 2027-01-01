@@ -14,10 +14,11 @@ vi.mock("@/programs/useProgramAggregates", () => ({
     isError: false,
   }),
 }));
+const req = vi.hoisted(() => ({ fail: false }));
 vi.mock("./useCampaignRequests", () => {
   const base = { campaign_type: null, agent_name: "Raya Agent", contact_count: 2, batch_id: null, schedule: null };
   return {
-    useCampaignRequests: () => ({
+    useCampaignRequests: () => req.fail ? { isError: true, data: undefined, error: new Error("boom"), refetch: () => {} } : ({
       isError: false,
       data: [
         { ...base, id: "1", status: "pending", campaign_date: past, batch_name: "Overdue batch" },
@@ -37,5 +38,14 @@ describe("CalendarPage", () => {
     for (const t of ["Calendar", "Key:", "Planned", "Scheduled", "Called", "Needs attention (2)", "Overdue", "Overdue batch", "Undated batch", "Approved batch", "Starts 10:00", "Mela · Push", "10 rows uploaded, 40%", "KKB", "/results/campaigns/Mela_Push"]) expect(html, t).toContain(t);
     expect(html).not.toContain("Declined batch");
     expect(html).not.toContain("Plan a campaign");
+  });
+
+  it("still shows called campaigns when the requests read fails", () => {
+    req.fail = true;
+    const html = renderToString(<CalendarPage month={month} onMonth={() => {}} />);
+    req.fail = false;
+    expect(html).toContain("Campaign requests could not load");
+    expect(html).toContain("Mela · Push");
+    expect(html).not.toContain("The calendar could not load");
   });
 });

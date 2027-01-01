@@ -79,9 +79,11 @@ export function CalendarPage({ month, onMonth }: { month: string; onMonth: (mont
   const order = { p: 0, s: 1, c: 2 } as const;
   for (const items of byDay.values()) items.sort((a, b) => order[a.kind] - order[b.kind]);
 
-  const failed = [kkb, dkb, requests].find((q) => q.isError);
+  // Called campaigns still show when only the requests read fails; a note says planned and scheduled are missing.
+  const failed = [kkb, dkb].find((q) => q.isError);
+  const requestsFailed = requests.isError;
   // The previous month's list stays as placeholder while the new month loads.
-  const loading = !kkb.data || !dkb.data || !requests.data || kkb.isPlaceholderData || dkb.isPlaceholderData;
+  const loading = !kkb.data || !dkb.data || (!requests.data && !requestsFailed) || kkb.isPlaceholderData || dkb.isPlaceholderData;
 
   return (
     <div className="space-y-4">
@@ -127,6 +129,14 @@ export function CalendarPage({ month, onMonth }: { month: string; onMonth: (mont
         <Skeleton className="h-[36rem] w-full rounded-xl" />
       ) : (
         <>
+          {requestsFailed ? (
+            <Alert>
+              <AlertDescription className="flex items-center justify-between gap-3">
+                <span>Campaign requests could not load, so planned and scheduled campaigns are missing. Called campaigns are shown.</span>
+                <Button size="sm" variant="outline" onClick={() => requests.refetch()}>Try again</Button>
+              </AlertDescription>
+            </Alert>
+          ) : null}
           <MonthGrid month={month} today={today} byDay={byDay} />
           <Agenda byDay={byDay} today={today} />
         </>
