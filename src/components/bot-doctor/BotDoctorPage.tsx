@@ -9,13 +9,14 @@ import { InfoTip } from "@/components/explain/InfoTip";
 import { CallDrawer } from "@/components/pilot-calls/CallDrawer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/explain/PageHeader";
 import { fetchBotDoctor, type BotDoctorInput } from "@/lib/bot-doctor-campaign.functions";
 import type { DoctorIssue } from "@/lib/bot-doctor/campaign";
 import { fmtInt, fmtPct } from "@/lib/bot-doctor/format";
-import { lastDays } from "@/lib/results-home";
+import { lastDays, todayIst } from "@/lib/results-home";
 import { cn } from "@/lib/utils";
 
 const PRIORITY_STYLE: Record<DoctorIssue["priority"], string> = {
@@ -54,20 +55,10 @@ export function BotDoctorPage() {
       />
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3">
-        {[7, 14, 30].map((n) => {
-          const r = lastDays(n);
-          return (
-            <Button key={n} size="sm" className="min-h-11 sm:min-h-0" aria-pressed={filters.from === r.from && filters.to === r.to} variant={filters.from === r.from && filters.to === r.to ? "default" : "outline"} onClick={() => set(r)}>
-              Last {n} days
-            </Button>
-          );
-        })}
-        <label className="space-y-1 text-xs text-muted-foreground">From
-          <input aria-label="From" type="date" className={cn(control, "block")} value={filters.from} max={filters.to} onChange={(e) => e.target.value && set({ from: e.target.value })} />
-        </label>
-        <label className="space-y-1 text-xs text-muted-foreground">To
-          <input aria-label="To" type="date" className={cn(control, "block")} value={filters.to} min={filters.from} onChange={(e) => e.target.value && set({ to: e.target.value })} />
-        </label>
+        <div className="space-y-1 text-xs text-muted-foreground">
+          <span>Dates</span>
+          <DateRangePicker value={{ from: filters.from, to: filters.to }} onChange={set} today={todayIst()} label="Dates" className="flex w-60" />
+        </div>
         <div className="space-y-1 text-xs text-muted-foreground">
           <span id="bd-city">City</span>
           <Select value={filters.state} onValueChange={(v) => set({ state: v as BotDoctorInput["state"] })}>

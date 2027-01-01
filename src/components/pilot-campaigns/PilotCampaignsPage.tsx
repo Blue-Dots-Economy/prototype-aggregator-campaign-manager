@@ -7,13 +7,13 @@ import { Search } from "lucide-react";
 import { PageHeader } from "@/components/explain/PageHeader";
 import { Panel } from "@/components/Panel";
 import { ErrorState } from "@/components/EmptyState";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { HubliUnavailableNotice } from "@/components/HubliUnavailableNotice";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { cn } from "@/lib/utils";
 import { TABS, campaignParam, countTabs, filterRows, type CampaignRow, type Tab, fmtDay, fmtInt, fmtPct } from "@/lib/pilot-campaigns";
 import { useProgram } from "@/programs/context";
 import { registry, type ProgramId } from "@/programs/registry";
@@ -36,19 +36,7 @@ export function PilotCampaignsPage() {
         purpose="Every campaign from plan to results. Open one to see its plan and how it did."
         sources={["snapshot", "raya"]}
         actions={
-          <div className="inline-flex rounded-md border border-border bg-card p-0.5 text-xs" role="group" aria-label="Program">
-            {(["kkb", "dkb"] as ProgramId[]).map((id) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={programId === id}
-                onClick={() => setProgramId(id)}
-                className={cn("min-h-11 px-3 py-1.5 rounded transition-colors sm:min-h-0", programId === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
-              >
-                {id.toUpperCase()}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl label="Program" value={programId} onChange={setProgramId} options={(["kkb", "dkb"] as ProgramId[]).map((id) => [id, id.toUpperCase()] as const)} />
         }
         toolbar={
           <div className="flex flex-wrap items-center gap-2">

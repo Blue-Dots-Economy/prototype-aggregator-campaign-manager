@@ -5,6 +5,7 @@ import type { DateRange } from "react-day-picker";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { cn } from "@/lib/utils";
 import { istDateKey } from "@/lib/bluedots-v2.model";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -116,77 +117,17 @@ export function OverviewFilters({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {/* State segmented control */}
-      {showState && <div className="inline-flex rounded-md border border-border bg-card p-0.5 text-xs">
-        {STATE_OPTIONS.map((opt) => {
-          const active = value.state === opt.value;
-          return (
-            <button
-              key={opt.value}
-              type="button"
-              aria-pressed={active}
-              onClick={() => onChange({ ...value, state: opt.value })}
-              className={cn(
-                "px-3 py-1.5 rounded transition-colors min-h-11 sm:min-h-0",
-                active
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
-      </div>}
-
-      {/* Campaign type segmented control (KKB only) */}
-      {showCampaignType && (
-        <div className="inline-flex rounded-md border border-border bg-card p-0.5 text-xs">
-          {CAMPAIGN_TYPE_OPTIONS.map((opt) => {
-            const active = value.campaignType === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onChange({ ...value, campaignType: opt.value })}
-                className={cn(
-                  "px-3 py-1.5 rounded transition-colors min-h-11 sm:min-h-0",
-                  active
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
+      {showState && (
+        <SegmentedControl label="City" value={value.state} onChange={(state) => onChange({ ...value, state })}
+          options={STATE_OPTIONS.map((o) => [o.value, o.label] as const)} />
       )}
-
-      {/* Channel segmented control (KKB only) */}
+      {showCampaignType && (
+        <SegmentedControl label="Campaign type" value={value.campaignType} onChange={(campaignType) => onChange({ ...value, campaignType })}
+          options={CAMPAIGN_TYPE_OPTIONS.map((o) => [o.value, o.label] as const)} />
+      )}
       {showChannel && (
-        <div className="inline-flex rounded-md border border-border bg-card p-0.5 text-xs">
-          {CHANNEL_OPTIONS.map((opt) => {
-            const active = value.channel === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onChange({ ...value, channel: opt.value })}
-                className={cn(
-                  "px-3 py-1.5 rounded transition-colors min-h-11 sm:min-h-0",
-                  active
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl label="Calls" value={value.channel} onChange={(channel) => onChange({ ...value, channel })}
+          options={CHANNEL_OPTIONS.map((o) => [o.value, o.label] as const)} />
       )}
 
       {/* Date range */}

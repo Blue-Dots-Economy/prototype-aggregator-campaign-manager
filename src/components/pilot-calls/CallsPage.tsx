@@ -14,11 +14,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CallDrawer } from "./CallDrawer";
 import { campaignOf, extraColumnsFor, fmtDay, outcomeText, statusesFor, type CallsSearch } from "./calls-view";
 import { fetchCallsList, CALLS_PAGE, type CallsCity, type CallsProgram, type CallsStatus } from "@/lib/calls-list.functions";
-import { lastDays } from "@/lib/results-home";
+import { lastDays, todayIst } from "@/lib/results-home";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 const fmtDur = (s: number | null) => { if (s == null) return "–"; const t = Math.round(s); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
-const control = "h-11 w-full rounded-md border bg-background px-3 text-sm sm:h-9";
+const control = "h-11 rounded-md border bg-background px-3 text-sm sm:h-9";
 const STATUS_LABEL: Record<CallsStatus, string> = { all: "All calls", answered: "Answered", unanswered: "Not answered", applied: "Applied to a job" };
 const route = getRouteApi("/results_/calls");
 
@@ -54,29 +57,32 @@ export function CallsPage() {
         title="Calls"
         purpose="Every bot call in the campaign data behind Results, newest first. Open a call to read its transcript."
         toolbar={
-          <div className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
-            <label className="space-y-1 text-xs text-muted-foreground">Program
+          <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3">
+            <div className="space-y-1 text-xs text-muted-foreground">
+              <span>Program</span>
               {/* DKB has no "Applied to a job", so switching to it resets that filter. */}
-              <select aria-label="Program" className={control} value={program} onChange={(e) => { const p = e.target.value as CallsProgram; setSearch({ program: p, status: statusesFor(p).includes(status) ? search.status : undefined }); }}>
-                <option value="kkb">KKB · job seekers</option><option value="dkb">DKB · employers</option>
-              </select>
-            </label>
-            <label className="space-y-1 text-xs text-muted-foreground">City
-              <select aria-label="City" className={control} value={city} onChange={(e) => setSearch({ city: e.target.value as CallsCity })}>
-                <option value="Ghaziabad">Ghaziabad</option><option value="Hubli-Dharwad">Hubli-Dharwad</option>
-              </select>
-            </label>
-            <label className="space-y-1 text-xs text-muted-foreground">From
-              <input aria-label="From" type="date" className={control} value={from} max={to} onChange={(e) => e.target.value && setSearch({ from: e.target.value })} />
-            </label>
-            <label className="space-y-1 text-xs text-muted-foreground">To
-              <input aria-label="To" type="date" className={control} value={to} min={from} onChange={(e) => e.target.value && setSearch({ to: e.target.value })} />
-            </label>
-            <label className="space-y-1 text-xs text-muted-foreground">Calls
-              <select aria-label="Calls" className={control} value={status} onChange={(e) => setSearch({ status: e.target.value as CallsStatus })}>
-                {statusesFor(program).map((v) => <option key={v} value={v}>{STATUS_LABEL[v]}</option>)}
-              </select>
-            </label>
+              <SegmentedControl label="Program" size="md" value={program} className="flex"
+                onChange={(p) => setSearch({ program: p, status: statusesFor(p).includes(status) ? search.status : undefined })}
+                options={[["kkb", "KKB · job seekers"], ["dkb", "DKB · employers"]]} />
+            </div>
+            <div className="space-y-1 text-xs text-muted-foreground">
+              <span>City</span>
+              <SegmentedControl label="City" size="md" value={city} className="flex" onChange={(c) => setSearch({ city: c })}
+                options={[["Ghaziabad", "Ghaziabad"], ["Hubli-Dharwad", "Hubli-Dharwad"]]} />
+            </div>
+            <div className="space-y-1 text-xs text-muted-foreground">
+              <span>Dates</span>
+              <DateRangePicker value={{ from, to }} onChange={(r) => setSearch(r)} today={todayIst()} label="Dates" className="flex w-60" />
+            </div>
+            <div className="space-y-1 text-xs text-muted-foreground">
+              <span id="calls-status">Calls</span>
+              <Select value={status} onValueChange={(v) => setSearch({ status: v as CallsStatus })}>
+                <SelectTrigger aria-labelledby="calls-status" className={cn(control, "w-48")}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {statusesFor(program).map((v) => <SelectItem key={v} value={v}>{STATUS_LABEL[v]}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         }
       />

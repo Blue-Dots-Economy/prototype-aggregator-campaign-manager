@@ -1,3 +1,4 @@
+import { SegmentedControl } from "@/components/ui/segmented-control";
 // The market map's page furniture, brought over from bluedotsdashboard so both maps look the same.
 import type { ReactNode } from "react";
 import { AlertTriangle, Inbox, RotateCw } from "lucide-react";
@@ -72,47 +73,14 @@ export function StatusBadge({ tone, children }: { tone: Tone; children: ReactNod
 }
 
 /** Small toggle group: one of N options, the active one reported via aria-pressed. */
-export function Segmented<T extends string>({
-  value,
-  onChange,
-  options,
-  label,
-  className,
-}: {
+export function Segmented<T extends string>(props: {
   value: T;
   onChange: (v: T) => void;
   options: ReadonlyArray<readonly [T, string]>;
   label: string;
   className?: string;
 }) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className={cn(
-        // Wraps instead of scrolling, so no option hides off-screen on a phone.
-        "inline-flex max-w-full flex-wrap rounded-md border bg-card p-0.5 text-xs",
-        className,
-      )}
-    >
-      {options.map(([v, text]) => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={value === v}
-          onClick={() => onChange(v)}
-          className={cn(
-            "shrink-0 whitespace-nowrap rounded px-3 py-2.5 transition-colors sm:py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            value === v
-              ? "bg-primary text-primary-foreground"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {text}
-        </button>
-      ))}
-    </div>
-  );
+  return <SegmentedControl {...props} />;
 }
 
 /**
