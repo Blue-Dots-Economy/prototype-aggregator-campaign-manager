@@ -1,5 +1,5 @@
 import type { Role } from "@/auth/context";
-import { canAccess, canAccessAtlas, isResultsPilot, isResultsPilotRoute, landingFor } from "@/auth/permissions";
+import { canAccess, canAccessAtlas, isResultsPilot, isResultsPilotRoute, landingFor, pilotCanOpen } from "@/auth/permissions";
 
 export const PILOT_SESSION_NOTICE_KEY = "rozgar-pilot-session-expired";
 export const PILOT_SESSION_NOTICE = "Your session expired, please sign in again.";
@@ -61,7 +61,7 @@ export function postLoginPath(
   const allowed = isAtlas
     ? canAccessAtlas(session.role, session.email)
     : isResultsPilot(session.email)
-      ? isResultsPilotRoute(path)
+      ? pilotCanOpen(path)
       : !isResultsPilotRoute(path) && canAccess(session.role, path, session.district);
   return allowed ? redirect : landing;
 }

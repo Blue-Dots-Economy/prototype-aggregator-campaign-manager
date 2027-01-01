@@ -30,9 +30,10 @@ describe("shell", () => {
   it("only the pilot login gets the Results link", () => {
     const pilot = render("admin", "gaurav.khandelwal@ekstepplus.org", "/results");
     expect(pilot).toContain('href="/results"');
-    for (const l of ['href="/campaigns"', 'href="/review"', 'href="/launch"', 'href="/settings"', 'href="/user-level-analysis"', 'href="/atlas"']) expect(pilot, l).not.toContain(l);
+    for (const l of ['href="/campaigns"', 'href="/review"', 'href="/launch"', 'href="/settings"', 'href="/atlas"']) expect(pilot, l).not.toContain(l);
     expect(render("admin", "a@b.org", "/")).not.toContain('href="/results"');
     expect(pilot).toContain('href="/results/users"');
+    expect(pilot).toContain('href="/user-level-analysis"');
     for (const r of ["admin", "samadhan"]) expect(render(r, "a@b.org", "/user-level-analysis"), r).not.toContain('href="/results/users"');
     expect(pilot).toContain("/brand/blue-dots-logo-dark.png");
     expect(render("admin", "a@b.org", "/")).not.toContain("blue-dots-logo");

@@ -130,7 +130,7 @@ import { AppShell } from "../components/layout/AppShell";
 import { AuthProvider, useAuth } from "../auth/context";
 import { ThemeProvider } from "../lib/theme";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { canAccess, landingFor, canAccessAtlas, isResultsPilot, isResultsPilotRoute } from "../auth/permissions";
+import { canAccess, landingFor, canAccessAtlas, isResultsPilot, isResultsPilotRoute, pilotCanOpen } from "../auth/permissions";
 import { signInTransition } from "../lib/reveal";
 import { postLoginPath } from "../auth/pilot-session";
 
@@ -146,7 +146,7 @@ function AuthGate({ children }: { children: ReactNode }) {
   const isLogin = pathname === "/login" || pathname === "/auth/callback" || pathname === "/coordinator-login";
   const role = session?.role;
   const isAtlas = pathname === "/atlas" || pathname.startsWith("/atlas/");
-  const allowed = isPublic || isLogin || (isAtlas ? canAccessAtlas(role, session?.email) : isResultsPilot(session?.email) ? !!role && isResultsPilotRoute(pathname) : isResultsPilotRoute(pathname) ? false : canAccess(role, pathname, session?.district));
+  const allowed = isPublic || isLogin || (isAtlas ? canAccessAtlas(role, session?.email) : isResultsPilot(session?.email) ? !!role && pilotCanOpen(pathname) : isResultsPilotRoute(pathname) ? false : canAccess(role, pathname, session?.district));
 
   // Opening the site address ("/") lands on the login's landing page (My Bluedots); later clicks on Campaign Overview, and a refresh of it, stay there.
   const entry = useRef(true);

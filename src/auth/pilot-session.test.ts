@@ -71,5 +71,7 @@ describe("postLoginPath", () => {
     const pilot = { role: "admin" as const, email: "gaurav.khandelwal@ekstepplus.org" };
     expect(postLoginPath(pilot, "/settings")).toBe("/results");
     expect(postLoginPath(pilot, "/results")).toBe("/results");
+    expect(postLoginPath(pilot, "/user-level-analysis?d=Ghaziabad")).toBe("/user-level-analysis?d=Ghaziabad");
+    expect(postLoginPath(pilot, "/campaigns")).toBe("/results");
   });
 });
