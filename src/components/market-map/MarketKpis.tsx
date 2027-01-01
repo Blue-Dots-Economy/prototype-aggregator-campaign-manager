@@ -62,8 +62,8 @@ export function MarketKpis({ data, mv }: { data: MarketData; mv: MarketView }) {
           {fmtInt(unplaced(statePosts))} live postings and {fmtInt(unplaced(stateSeekers))} seekers
           in {state} have no usable location and are not on the map.
           {(statePosts?.outside_district || stateSeekers?.outside_district)
-            ? ` ${fmtInt(statePosts?.outside_district ?? 0)} postings and ${fmtInt(stateSeekers?.outside_district ?? 0)} seekers are placed outside the districts shown.`
-            : ""}
+            ? ` ${fmtInt(statePosts?.outside_district ?? 0)} postings and ${fmtInt(stateSeekers?.outside_district ?? 0)} seekers are placed outside the districts shown. `
+            : " "}
           Many of the pins that are shown mark where people signed up, not where they live.
         </p>
       )}
