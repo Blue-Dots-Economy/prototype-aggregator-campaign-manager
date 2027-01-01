@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRad
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { useLiveRollup } from "./live-rollup";
 import { fetchDistrictExtras, fetchTopJobs, type Metric } from "@/lib/district-extras.functions";
@@ -589,16 +590,18 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
         {picker && <>{scopeKind !== "district" && scopeName && <span className="text-sm font-medium">{scopeName}</span>}<FilterMenu label="Area" value={area} options={areaOptions} onValueChange={goArea} /><Tip text={DEFINE.area} /></>}
         <span className="inline-flex items-center gap-2"><PeriodPicker value={filters.time} periods={PERIODS.filter((p): p is [Exclude<Filters["time"], "custom">, string] => p[0] !== "custom")} custom={custom} label={periodLabel} today={currentIstDate} active={filters.time !== "last_15_days"} onPeriod={t => setFilters({ time: t })} onCustom={r => { setCustom(r); setFilters({ time: "custom" }); }} /><Tip text={DEFINE.period} /></span>
         {orgPick}{coordPick}
-        <span className="inline-flex items-center gap-2"><FilterMenu label="Joined through" value={source} options={Object.entries(SOURCE_LABEL) as [typeof source, string][]} onValueChange={setSource} active={source !== "all" && !jobsTab} disabled={jobsTab} note="Changes job seeker numbers only; open Job seekers or Top jobs to use it" /><Tip text={DEFINE.source} /></span>
+        <span className="inline-flex items-center gap-2"><FilterMenu label="Joined through" value={source} options={Object.entries(SOURCE_LABEL) as [typeof source, string][]} onValueChange={setSource} active={source !== "all" && !jobsTab} disabled={jobsTab} note="Changes job seeker numbers only; open Job seekers or Top jobs to use it" />{jobsTab && <span className="text-xs text-muted-foreground">Job seekers only</span>}<Tip text={DEFINE.source} /></span>
         <span className="flex-1" />
         {activeCount > 0 && <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={() => { setFilters({ time: "last_15_days" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); }}><X className="mr-1 h-3 w-3" />Clear ({activeCount})</Button>}
       </div>
     </div>
 
     {/* The three windows. The filters above act on all of them. */}
-    <div role="tablist" aria-label="What to show" className="flex gap-6 border-b">
-      {([["provider", "Jobs"], ["seeker", "Job seekers"], ["roles", "Top jobs"]] as const).map(([k, l]) => { const on = k === "roles" ? roles : !roles && view === k; return <button key={k} type="button" role="tab" aria-selected={on} onClick={() => { if (k === "roles") setRoles(true); else { setRoles(false); setView(k); } }} className={cn("-mb-px min-h-11 border-b-2 text-base font-semibold", on ? "border-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>{l}</button>; })}
-    </div>
+    <Tabs value={roles ? "roles" : view} onValueChange={k => { if (k === "roles") setRoles(true); else { setRoles(false); setView(k as View); } }}>
+      <TabsList aria-label="What to show" className="flex h-auto w-full justify-start gap-6 rounded-none border-b bg-transparent p-0">
+        {([["provider", "Jobs"], ["seeker", "Job seekers"], ["roles", "Top jobs"]] as const).map(([k, l]) => <TabsTrigger key={k} value={k} className="-mb-px min-h-11 rounded-none border-b-2 border-transparent px-0 py-0 text-base font-semibold text-muted-foreground hover:text-foreground focus-visible:ring-offset-0 data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none">{l}</TabsTrigger>)}
+      </TabsList>
+    </Tabs>
 
     {/* Where you are, only after clicking into an organisation or coordinator. */}
     {crumbs.length > 1 && <nav aria-label="Where you are" className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-base font-semibold">

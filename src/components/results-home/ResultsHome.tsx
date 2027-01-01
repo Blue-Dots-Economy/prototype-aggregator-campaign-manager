@@ -10,6 +10,8 @@ import { Link } from "@tanstack/react-router";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { KpiStrip, KpiTile, Section } from "./KpiStrip";
 import { InfoTip } from "@/components/explain/InfoTip";
+import { PageHeader } from "@/components/explain/PageHeader";
+import { NoDataState } from "@/components/EmptyState";
 import { OverviewFilters, type OverviewFilterValue } from "@/components/metrics/OverviewFilters";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { HubliUnavailableNotice } from "@/components/HubliUnavailableNotice";
@@ -81,23 +83,17 @@ export function ResultsHome() {
   const prevFailed = anyFailed(before.kkb, before.dkb) || !!missing || !!before.kkb.data?.missingSource || !!before.dkb.data?.missingSource;
 
   return (
-    <div className="space-y-5">
-      <div className="space-y-3">
-        <div className="flex items-start justify-between gap-4 flex-wrap">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Results</h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              {fmtDate(range.from)} – {fmtDate(range.to)}{allCities ? "" : `, ${CITY[value.state as "GZB" | "KA"]}`}. Changes compare with {fmtDate(prev.from)} – {fmtDate(prev.to)}.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            {updating && !loading ? <span className="text-xs text-muted-foreground" aria-live="polite">Updating…</span> : null}
-            <Button asChild variant="outline" size="sm"><Link to="/results/campaigns">Campaigns</Link></Button>
-          </div>
-        </div>
-        {/* Clearing the dates goes back to the last 30 days, which is what the page shows. */}
-        <OverviewFilters value={value} onChange={(v) => setValue(v.dateFrom || v.dateTo ? v : { ...v, dateFrom: blank().dateFrom, dateTo: blank().dateTo })} showChannel allowAllTime={false} />
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title="Results"
+        purpose={<>{fmtDate(range.from)} – {fmtDate(range.to)}{allCities ? "" : `, ${CITY[value.state as "GZB" | "KA"]}`}. Changes compare with {fmtDate(prev.from)} – {fmtDate(prev.to)}.</>}
+        actions={<>
+          {updating && !loading ? <span className="text-xs text-muted-foreground" aria-live="polite">Updating…</span> : null}
+          <Button asChild variant="outline" size="sm" className="min-h-10 sm:min-h-0"><Link to="/results/campaigns">Campaigns</Link></Button>
+        </>}
+        // Clearing the dates goes back to the last 30 days, which is what the page shows.
+        toolbar={<OverviewFilters value={value} onChange={(v) => setValue(v.dateFrom || v.dateTo ? v : { ...v, dateFrom: blank().dateFrom, dateTo: blank().dateTo })} showChannel allowAllTime={false} />}
+      />
 
       {/* missingSource is only ever Hubli-Dharwad. */}
       {missing || kkbList.kaUnavailable || outcomes.kaUnavailable ? <HubliUnavailableNotice /> : null}
@@ -112,13 +108,7 @@ export function ResultsHome() {
       ) : loading ? (
         <Skeletons />
       ) : calls === 0 ? (
-        <div className="rounded-xl border bg-card p-4">
-          <div className="py-10 text-center space-y-3">
-            <p className="text-sm font-medium">No calls match these filters</p>
-            <p className="text-xs text-muted-foreground">Widen the date range or clear the filters.</p>
-            <Button size="sm" variant="outline" onClick={() => setValue(blank())}>Clear filters</Button>
-          </div>
-        </div>
+        <NoDataState reason="no_results" onClearFilters={() => setValue(blank())} />
       ) : (
         <>
           <Story outcomes={ready(outcomes) ? outcomes.data ?? [] : null} outcomesFailed={outcomes.isError} now={now.data} prev={prevReady && !prevFailed ? before.data : {}} deltaLabel={`vs ${fmtDate(prev.from)} – ${fmtDate(prev.to)}`} profiles={profiles}
@@ -211,10 +201,16 @@ function Story({ outcomes, outcomesFailed, now, prev, deltaLabel, profiles, prev
 
 function Skeletons() {
   return (
+    // Same blocks as the loaded page: summary, 4 headline tiles, the two funnels, the daily trend.
     <div className="space-y-5" role="status" aria-busy="true" aria-label="Loading results">
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}</div>
+      <Skeleton className="h-32 rounded-xl" />
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="space-y-3 bg-card p-4"><Skeleton className="h-3 w-24" /><Skeleton className="h-7 w-20" /><Skeleton className="h-3 w-32" /></div>
+        ))}
+      </div>
+      <div className="grid gap-3 lg:grid-cols-2"><Skeleton className="h-64 rounded-xl" /><Skeleton className="h-64 rounded-xl" /></div>
       <Skeleton className="h-80 rounded-xl" />
-      <Skeleton className="h-64 rounded-xl" />
     </div>
   );
 }
@@ -369,7 +365,7 @@ function CitySplit({ total, gzb, ka, loading, failed, onPick }: { total: number;
                 return (
                   <tr key={key} className="border-t">
                     <td className="px-4 py-2">
-                      <button type="button" onClick={() => onPick(key)} className="font-medium text-foreground hover:text-primary hover:underline">{CITY[key]}</button>
+                      <button type="button" onClick={() => onPick(key)} className="-mx-2 -my-1 rounded px-2 py-1 font-medium text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{CITY[key]}</button>
                       {missing ? <span className="block text-xs text-muted-foreground">Data missing</span> : null}
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">{fmtInt(calls)}</td>

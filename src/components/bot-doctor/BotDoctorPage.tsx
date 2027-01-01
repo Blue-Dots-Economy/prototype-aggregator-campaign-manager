@@ -10,6 +10,8 @@ import { CallDrawer } from "@/components/pilot-calls/CallDrawer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PageHeader } from "@/components/explain/PageHeader";
 import { fetchBotDoctor, type BotDoctorInput } from "@/lib/bot-doctor-campaign.functions";
 import type { DoctorIssue } from "@/lib/bot-doctor/campaign";
 import { fmtInt, fmtPct } from "@/lib/bot-doctor/format";
@@ -21,12 +23,12 @@ const PRIORITY_STYLE: Record<DoctorIssue["priority"], string> = {
   Mid: "border-chart-4/40 bg-chart-4/10 text-foreground",
   Low: "border-border bg-muted text-muted-foreground",
 };
-const control = "h-9 rounded-md border bg-background px-3 text-sm";
+const control = "h-11 rounded-md border bg-background px-3 text-sm sm:h-9";
 
 export function BotDoctorPage() {
   const [filters, setFilters] = useState<Required<BotDoctorInput>>(() => ({ ...lastDays(7), state: "all", program: "all" }));
   const [open, setOpen] = useState<string | null>(null);
-  const [call, setCall] = useState<{ program: "kkb" | "dkb"; callId: string } | null>(null);
+  const [call, setCall] = useState<{ program: "kkb" | "dkb"; callId: string; label: string } | null>(null);
   const fn = useServerFn(fetchBotDoctor);
   const valid = !!filters.from && !!filters.to && filters.from <= filters.to;
   const q = useQuery({
@@ -44,21 +46,18 @@ export function BotDoctorPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Bot Doctor</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Mistakes the bots make on calls, found by fixed rules on the call transcripts (no AI). KKB and DKB answered calls from the campaign data behind Results.
-          </p>
-        </div>
-        {q.isFetching && d ? <span className="text-xs text-muted-foreground" aria-live="polite">Updating…</span> : null}
-      </div>
+      <PageHeader
+        title="Bot Doctor"
+        purpose="Mistakes the bots make on calls, found by fixed rules on the call transcripts (no AI). KKB and DKB answered calls from the campaign data behind Results."
+        sources={["raya"]}
+        actions={q.isFetching && d ? <span className="text-xs text-muted-foreground" aria-live="polite">Updating…</span> : null}
+      />
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3">
         {[7, 14, 30].map((n) => {
           const r = lastDays(n);
           return (
-            <Button key={n} size="sm" variant={filters.from === r.from && filters.to === r.to ? "default" : "outline"} onClick={() => set(r)}>
+            <Button key={n} size="sm" className="min-h-11 sm:min-h-0" aria-pressed={filters.from === r.from && filters.to === r.to} variant={filters.from === r.from && filters.to === r.to ? "default" : "outline"} onClick={() => set(r)}>
               Last {n} days
             </Button>
           );
@@ -69,16 +68,28 @@ export function BotDoctorPage() {
         <label className="space-y-1 text-xs text-muted-foreground">To
           <input aria-label="To" type="date" className={cn(control, "block")} value={filters.to} min={filters.from} onChange={(e) => e.target.value && set({ to: e.target.value })} />
         </label>
-        <label className="space-y-1 text-xs text-muted-foreground">City
-          <select aria-label="City" className={cn(control, "block")} value={filters.state} onChange={(e) => set({ state: e.target.value as BotDoctorInput["state"] })}>
-            <option value="all">Both cities</option><option value="GZB">Ghaziabad</option><option value="KA">Hubli-Dharwad</option>
-          </select>
-        </label>
-        <label className="space-y-1 text-xs text-muted-foreground">Program
-          <select aria-label="Program" className={cn(control, "block")} value={filters.program} onChange={(e) => set({ program: e.target.value as BotDoctorInput["program"] })}>
-            <option value="all">KKB and DKB</option><option value="kkb">KKB (job seekers)</option><option value="dkb">DKB (employers)</option>
-          </select>
-        </label>
+        <div className="space-y-1 text-xs text-muted-foreground">
+          <span id="bd-city">City</span>
+          <Select value={filters.state} onValueChange={(v) => set({ state: v as BotDoctorInput["state"] })}>
+            <SelectTrigger aria-labelledby="bd-city" className={cn(control, "w-40")}><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Both cities</SelectItem>
+              <SelectItem value="GZB">Ghaziabad</SelectItem>
+              <SelectItem value="KA">Hubli-Dharwad</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1 text-xs text-muted-foreground">
+          <span id="bd-program">Program</span>
+          <Select value={filters.program} onValueChange={(v) => set({ program: v as BotDoctorInput["program"] })}>
+            <SelectTrigger aria-labelledby="bd-program" className={cn(control, "w-44")}><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">KKB and DKB</SelectItem>
+              <SelectItem value="kkb">KKB (job seekers)</SelectItem>
+              <SelectItem value="dkb">DKB (employers)</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {!valid ? (
@@ -124,9 +135,9 @@ export function BotDoctorPage() {
                     <tr>
                       <th className="px-4 py-2 font-medium">Problem</th>
                       <th className="px-4 py-2 font-medium">Priority</th>
-                      <th className="px-4 py-2 font-medium">Type</th>
+                      <th className="hidden px-4 py-2 font-medium sm:table-cell">Type</th>
                       <th className="px-4 py-2 text-right font-medium"><span className="inline-flex items-center gap-1">Calls<InfoTip label="Calls">Calls with this problem, and their share of the calls read.</InfoTip></span></th>
-                      <th className="px-4 py-2 font-medium">Most on</th>
+                      <th className="hidden px-4 py-2 font-medium sm:table-cell">Most on</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -134,17 +145,23 @@ export function BotDoctorPage() {
                       const isOpen = open === i.signature;
                       return (
                         <Fragment key={i.signature}>
-                          <tr tabIndex={0} className="cursor-pointer border-t hover:bg-muted/30 focus-visible:bg-muted/30 focus-visible:outline-none" onClick={() => setOpen(isOpen ? null : i.signature)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(isOpen ? null : i.signature); } }} aria-expanded={isOpen}>
+                          <tr className="cursor-pointer border-t hover:bg-muted/30" onClick={() => setOpen(isOpen ? null : i.signature)}>
                             <td className="px-4 py-2">
-                              <span className="flex items-start gap-2">
+                              {/* The row stays clickable for the mouse; the button is what keyboards and screen readers use. */}
+                              <button
+                                type="button"
+                                aria-expanded={isOpen}
+                                onClick={(e) => { e.stopPropagation(); setOpen(isOpen ? null : i.signature); }}
+                                className="flex min-h-11 w-full items-start gap-2 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
+                              >
                                 {isOpen ? <ChevronDown className="mt-0.5 size-4 shrink-0" aria-hidden /> : <ChevronRight className="mt-0.5 size-4 shrink-0" aria-hidden />}
                                 <span><span className="mr-2 font-mono text-xs text-muted-foreground">{i.id}</span>{i.title}</span>
-                              </span>
+                              </button>
                             </td>
                             <td className="px-4 py-2"><span className={cn("rounded border px-1.5 py-0.5 text-xs font-medium", PRIORITY_STYLE[i.priority])}>{i.priority}</span></td>
-                            <td className="px-4 py-2 text-muted-foreground">{i.category}</td>
+                            <td className="hidden px-4 py-2 text-muted-foreground sm:table-cell">{i.category}</td>
                             <td className="px-4 py-2 text-right tabular-nums">{fmtInt(i.calls)} <span className="text-muted-foreground">({fmtPct(i.of ? i.calls / i.of : 0, 1)})</span></td>
-                            <td className="px-4 py-2 text-muted-foreground">{i.bots[0]?.bot}</td>
+                            <td className="hidden px-4 py-2 text-muted-foreground sm:table-cell">{i.bots[0]?.bot}</td>
                           </tr>
                           {isOpen ? (
                             <tr className="border-t bg-muted/20">
@@ -162,7 +179,7 @@ export function BotDoctorPage() {
                                   <p className="mb-1 text-xs font-medium text-muted-foreground">Example calls</p>
                                   <div className="flex flex-wrap gap-2">
                                     {i.examples.map((e) => (
-                                      <Button key={e.callId} size="sm" variant="outline" onClick={() => setCall({ program: e.program as "kkb" | "dkb", callId: e.callId })}>
+                                      <Button key={e.callId} size="sm" variant="outline" onClick={() => setCall({ program: e.program as "kkb" | "dkb", callId: e.callId, label: `${i.id} · ${i.title}` })}>
                                         Open call {e.callId.slice(-6)}
                                       </Button>
                                     ))}
@@ -184,6 +201,7 @@ export function BotDoctorPage() {
             {d.bots.length === 0 ? (
               <p className="px-4 py-8 text-center text-sm text-muted-foreground">No calls read.</p>
             ) : (
+              <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
                   <tr><th className="px-4 py-2 font-medium">Bot</th><th className="px-4 py-2 text-right font-medium">Calls read</th><th className="px-4 py-2 text-right font-medium">With a problem</th><th className="px-4 py-2 text-right font-medium">Share</th></tr>
@@ -199,12 +217,13 @@ export function BotDoctorPage() {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </Section>
         </>
       )}
 
-      <CallDrawer program={call?.program ?? "kkb"} callId={call?.callId ?? null} open={!!call} onOpenChange={(o) => { if (!o) setCall(null); }} />
+      <CallDrawer program={call?.program ?? "kkb"} callId={call?.callId ?? null} label={call?.label} open={!!call} onOpenChange={(o) => { if (!o) setCall(null); }} />
     </div>
   );
 }

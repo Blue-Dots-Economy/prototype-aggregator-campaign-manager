@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PageHeader } from "@/components/explain/PageHeader";
-import { Panel } from "@/components/Panel";
+import { Section } from "@/components/results-home/KpiStrip";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { HubliUnavailableNotice } from "@/components/HubliUnavailableNotice";
 import { Button } from "@/components/ui/button";
@@ -82,8 +82,10 @@ export function CalendarPage({ month, onMonth }: { month: string; onMonth: (mont
   // Called campaigns still show when only the requests read fails; a note says planned and scheduled are missing.
   const failed = [kkb, dkb].find((q) => q.isError);
   const requestsFailed = requests.isError;
-  // The previous month's list stays as placeholder while the new month loads.
-  const loading = !kkb.data || !dkb.data || (!requests.data && !requestsFailed) || kkb.isPlaceholderData || dkb.isPlaceholderData;
+  // Skeleton only on first load. On a month change the previous month's list stays as placeholder,
+  // so the new month's grid shows dimmed (its days filter that list out) until its own list arrives.
+  const loading = !kkb.data || !dkb.data || (!requests.data && !requestsFailed);
+  const switching = kkb.isPlaceholderData || dkb.isPlaceholderData;
 
   return (
     <div className="space-y-4">
@@ -92,17 +94,17 @@ export function CalendarPage({ month, onMonth }: { month: string; onMonth: (mont
         purpose="Campaigns by day: requests waiting for review, scheduled batches and finished calls."
         toolbar={
           <div className="flex items-center gap-1">
-            <Button variant="outline" size="icon" className="size-8" aria-label="Previous month" onClick={() => onMonth(shiftMonth(month, -1))}>
+            <Button variant="outline" size="icon" className="size-10 sm:size-8" aria-label="Previous month" onClick={() => onMonth(shiftMonth(month, -1))}>
               <ChevronLeft className="size-4" />
             </Button>
             <span className="w-36 text-center text-sm font-medium" aria-live="polite">
               {monthTitle(month)}
             </span>
-            <Button variant="outline" size="icon" className="size-8" aria-label="Next month" onClick={() => onMonth(shiftMonth(month, 1))}>
+            <Button variant="outline" size="icon" className="size-10 sm:size-8" aria-label="Next month" onClick={() => onMonth(shiftMonth(month, 1))}>
               <ChevronRight className="size-4" />
             </Button>
             {month !== today.slice(0, 7) ? (
-              <Button variant="ghost" size="sm" onClick={() => onMonth(today.slice(0, 7))}>
+              <Button variant="ghost" size="sm" className="h-10 sm:h-8" onClick={() => onMonth(today.slice(0, 7))}>
                 Today
               </Button>
             ) : null}
@@ -137,8 +139,10 @@ export function CalendarPage({ month, onMonth }: { month: string; onMonth: (mont
               </AlertDescription>
             </Alert>
           ) : null}
-          <MonthGrid month={month} today={today} byDay={byDay} />
-          <Agenda byDay={byDay} today={today} />
+          <div aria-busy={switching} className={cn("space-y-4 transition-opacity", switching && "pointer-events-none opacity-60")}>
+            <MonthGrid month={month} today={today} byDay={byDay} />
+            <Agenda byDay={byDay} today={today} />
+          </div>
         </>
       )}
     </div>
@@ -272,7 +276,7 @@ function NeedsAttention({ rows, today }: { rows: RequestRow[]; today: string }) 
   if (!rows.length) return null;
   const shown = all ? rows : rows.slice(0, NEEDS_SHOWN);
   return (
-    <Panel title={`Needs attention (${rows.length})`}>
+    <Section title={`Needs attention (${rows.length})`} description="Requests still waiting for review whose day has come, or that have no day.">
       <ul className="divide-y">
         {shown.map((r) => {
           const day = requestDay(r);
@@ -306,7 +310,7 @@ function NeedsAttention({ rows, today }: { rows: RequestRow[]; today: string }) 
           {all ? "Show fewer" : `Show all ${rows.length}`}
         </Button>
       ) : null}
-    </Panel>
+    </Section>
   );
 }
 

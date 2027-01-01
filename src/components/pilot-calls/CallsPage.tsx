@@ -1,28 +1,40 @@
 // Pilot Calls page: every call in the campaign data (call_rows) for one program, city and date range,
 // newest first, 50 at a time. Clicking a row opens its transcript in a side sheet.
 import { useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { getRouteApi } from "@tanstack/react-router";
+import { PageHeader } from "@/components/explain/PageHeader";
+import { NoDataState } from "@/components/EmptyState";
 import { Section } from "@/components/results-home/KpiStrip";
 import { InfoTip } from "@/components/explain/InfoTip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CallDrawer } from "./CallDrawer";
+import { campaignOf, extraColumnsFor, fmtDay, statusesFor, type CallsSearch } from "./calls-view";
 import { fetchCallsList, CALLS_PAGE, type CallsCity, type CallsProgram, type CallsStatus } from "@/lib/calls-list.functions";
 import { lastDays } from "@/lib/results-home";
 import { cn } from "@/lib/utils";
 
 const fmtDur = (s: number | null) => { if (s == null) return "–"; const t = Math.round(s); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
-const control = "h-9 w-full rounded-md border bg-background px-3 text-sm";
+const control = "h-10 w-full rounded-md border bg-background px-3 text-sm sm:h-9";
+const STATUS_LABEL: Record<CallsStatus, string> = { all: "All calls", answered: "Answered", unanswered: "Not answered", applied: "Applied to a job" };
+const route = getRouteApi("/results_/calls");
 
 export function CallsPage() {
+  // Filters live in the page link, so a shared or reloaded link shows the same calls.
+  const search = route.useSearch();
+  const navigate = route.useNavigate();
   const initial = lastDays(30);
-  const [program, setProgram] = useState<CallsProgram>("kkb");
-  const [city, setCity] = useState<CallsCity>("Ghaziabad");
-  const [from, setFrom] = useState(initial.from);
-  const [to, setTo] = useState(initial.to);
-  const [status, setStatus] = useState<CallsStatus>("all");
-  const [open, setOpen] = useState<string | null>(null);
+  const program: CallsProgram = search.program ?? "kkb";
+  const city: CallsCity = search.city ?? "Ghaziabad";
+  const from = search.from ?? initial.from;
+  const to = search.to ?? initial.to;
+  const status: CallsStatus = search.status ?? "all";
+  const setSearch = (next: CallsSearch) => void navigate({ search: (prev) => ({ ...prev, ...next }), replace: true });
+  const [open, setOpen] = useState<{ id: string; label: string } | null>(null);
+  const extra = extraColumnsFor(program);
   const listFn = useServerFn(fetchCallsList);
   const valid = !!from && !!to && from <= to;
   const q = useInfiniteQuery({
@@ -37,50 +49,54 @@ export function CallsPage() {
   const rows = q.data?.pages.flatMap((p) => p.rows) ?? [];
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Calls</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Every bot call in the campaign data behind Results, newest first. Click a call to read its transcript.
-        </p>
-      </div>
-
-      <div className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
-        <label className="space-y-1 text-xs text-muted-foreground">Program
-          <select aria-label="Program" className={control} value={program} onChange={(e) => setProgram(e.target.value as CallsProgram)}>
-            <option value="kkb">KKB · job seekers</option><option value="dkb">DKB · employers</option>
-          </select>
-        </label>
-        <label className="space-y-1 text-xs text-muted-foreground">City
-          <select aria-label="City" className={control} value={city} onChange={(e) => setCity(e.target.value as CallsCity)}>
-            <option value="Ghaziabad">Ghaziabad</option><option value="Hubli-Dharwad">Hubli-Dharwad</option>
-          </select>
-        </label>
-        <label className="space-y-1 text-xs text-muted-foreground">From
-          <input aria-label="From" type="date" className={control} value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
-        </label>
-        <label className="space-y-1 text-xs text-muted-foreground">To
-          <input aria-label="To" type="date" className={control} value={to} min={from} onChange={(e) => setTo(e.target.value)} />
-        </label>
-        <label className="space-y-1 text-xs text-muted-foreground">Calls
-          <select aria-label="Calls" className={control} value={status} onChange={(e) => setStatus(e.target.value as CallsStatus)}>
-            <option value="all">All calls</option><option value="answered">Answered</option><option value="unanswered">Not answered</option><option value="applied">Applied to a job</option>
-          </select>
-        </label>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title="Calls"
+        purpose="Every bot call in the campaign data behind Results, newest first. Open a call to read its transcript."
+        toolbar={
+          <div className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
+            <label className="space-y-1 text-xs text-muted-foreground">Program
+              {/* DKB has no "Applied to a job", so switching to it resets that filter. */}
+              <select aria-label="Program" className={control} value={program} onChange={(e) => { const p = e.target.value as CallsProgram; setSearch({ program: p, status: statusesFor(p).includes(status) ? search.status : undefined }); }}>
+                <option value="kkb">KKB · job seekers</option><option value="dkb">DKB · employers</option>
+              </select>
+            </label>
+            <label className="space-y-1 text-xs text-muted-foreground">City
+              <select aria-label="City" className={control} value={city} onChange={(e) => setSearch({ city: e.target.value as CallsCity })}>
+                <option value="Ghaziabad">Ghaziabad</option><option value="Hubli-Dharwad">Hubli-Dharwad</option>
+              </select>
+            </label>
+            <label className="space-y-1 text-xs text-muted-foreground">From
+              <input aria-label="From" type="date" className={control} value={from} max={to} onChange={(e) => e.target.value && setSearch({ from: e.target.value })} />
+            </label>
+            <label className="space-y-1 text-xs text-muted-foreground">To
+              <input aria-label="To" type="date" className={control} value={to} min={from} onChange={(e) => e.target.value && setSearch({ to: e.target.value })} />
+            </label>
+            <label className="space-y-1 text-xs text-muted-foreground">Calls
+              <select aria-label="Calls" className={control} value={status} onChange={(e) => setSearch({ status: e.target.value as CallsStatus })}>
+                {statusesFor(program).map((v) => <option key={v} value={v}>{STATUS_LABEL[v]}</option>)}
+              </select>
+            </label>
+          </div>
+        }
+      />
 
       <Section
         flush
         title="Calls"
-        info="One row per call in the campaign data. Answered = the person picked up. Intent = the bot's 0-10 score of how interested the person was. Drop reason = why the call ended early, as the pipeline recorded it."
-        description={valid ? `${program.toUpperCase()}, ${city}, ${from} to ${to}. Showing ${rows.length.toLocaleString("en-IN")}${q.hasNextPage ? "+" : ""} calls.` : "Pick a valid date range."}
+        info={program === "kkb"
+          ? "One row per job seeker call in the campaign data. Answered = the person picked up. Intent = the bot's 0-10 score of how interested the person was. Drop reason = why the call ended early, as the pipeline recorded it."
+          : "One row per employer call in the campaign data. Answered = the employer picked up. Job status = what the employer said about the job they were called for."}
+        description={valid ? `${program.toUpperCase()} · ${city} · ${fmtDay(from)} – ${fmtDay(to)}. Showing ${rows.length.toLocaleString("en-IN")}${q.hasNextPage ? "+" : ""} calls.` : "Pick a From date on or before the To date."}
       >
         {!valid ? null : q.isPending ? <div className="p-4"><Skeleton className="h-64" /></div> : q.isError ? (
           <div className="flex items-center justify-between gap-3 p-4 text-sm text-destructive">
             <span>Calls could not load: {(q.error as Error).message}</span>
             <Button size="sm" variant="outline" onClick={() => void q.refetch()}>Try again</Button>
           </div>
-        ) : rows.length === 0 ? <p className="p-4 text-sm text-muted-foreground">No calls match these filters.</p> : (
+        ) : rows.length === 0 ? (
+          <div className="p-4"><NoDataState reason="no_results" onClearFilters={() => void navigate({ search: {}, replace: true })} /></div>
+        ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
@@ -89,16 +105,20 @@ export function CallsPage() {
                   <th className="px-4 py-2 font-medium">Campaign</th>
                   <th className="px-4 py-2 font-medium">Outcome</th>
                   <th className="px-4 py-2 font-medium text-right">Talk time</th>
-                  <th className="px-4 py-2 font-medium text-right"><span className="inline-flex items-center gap-1">Intent<InfoTip label="Intent">The bot's 0-10 score of how interested the person was. Blank when the call never reached that point.</InfoTip></span></th>
-                  <th className="px-4 py-2 font-medium">Drop reason</th>
-                  <th className="px-4 py-2 font-medium">Job status</th>
+                  {extra.includes("intent") ? <th className="px-4 py-2 font-medium text-right"><span className="inline-flex items-center gap-1">Intent<InfoTip label="Intent">The bot's 0-10 score of how interested the person was. Blank when the call never reached that point.</InfoTip></span></th> : null}
+                  {extra.includes("drop") ? <th className="px-4 py-2 font-medium">Drop reason</th> : null}
+                  {extra.includes("job") ? <th className="px-4 py-2 font-medium">Job status</th> : null}
+                  <th className="w-8 px-2 py-2"><span className="sr-only">Open</span></th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r, i) => (
-                  <tr key={`${r.call_id}-${i}`} tabIndex={0} aria-label={`Open call ${r.call_id}`} className="cursor-pointer border-t hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none" onClick={() => setOpen(r.call_id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(r.call_id); } }}>
-                    <td className="whitespace-nowrap px-4 py-2 tabular-nums">{r.campaign_date ?? "–"}</td>
-                    <td className="px-4 py-2">{[r.campaign_type, r.language, r.channel === "inbound" ? "inbound" : null].filter(Boolean).join(" · ") || "–"}</td>
+                {rows.map((r, i) => {
+                  const label = `${campaignOf(r)}, ${fmtDay(r.campaign_date)}`;
+                  const pick = () => setOpen({ id: r.call_id, label });
+                  return (
+                  <tr key={`${r.call_id}-${i}`} tabIndex={0} aria-label={`Open call ${r.call_id.slice(-6)}: ${label}`} className="group cursor-pointer border-t hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring" onClick={pick} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } }}>
+                    <td className="whitespace-nowrap px-4 py-2 tabular-nums">{fmtDay(r.campaign_date)}</td>
+                    <td className="px-4 py-2">{campaignOf(r)}</td>
                     <td className="px-4 py-2">
                       <span className={cn("inline-flex items-center gap-1.5")}>
                         <span className={cn("size-1.5 rounded-full", r.applied_to_job ? "bg-chart-3" : r.call_answered ? "bg-chart-1" : "bg-muted-foreground/40")} aria-hidden />
@@ -106,11 +126,13 @@ export function CallsPage() {
                       </span>
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">{fmtDur(r.call_duration_seconds)}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">{r.intent_score ?? "–"}</td>
-                    <td className="px-4 py-2 text-muted-foreground">{r.drop_reason || "–"}</td>
-                    <td className="px-4 py-2 text-muted-foreground">{r.job_status || "–"}</td>
+                    {extra.includes("intent") ? <td className="px-4 py-2 text-right tabular-nums">{r.intent_score ?? "–"}</td> : null}
+                    {extra.includes("drop") ? <td className="px-4 py-2 text-muted-foreground">{r.drop_reason || "–"}</td> : null}
+                    {extra.includes("job") ? <td className="px-4 py-2 text-muted-foreground">{r.job_status || "–"}</td> : null}
+                    <td className="px-2 py-2 text-muted-foreground"><ChevronRight aria-hidden className="size-4 transition-transform group-hover:translate-x-0.5" /></td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
             {q.hasNextPage ? (
@@ -123,7 +145,7 @@ export function CallsPage() {
           </div>
         )}
       </Section>
-      <CallDrawer program={program} callId={open} cityCampaign={city} open={!!open} onOpenChange={(o) => { if (!o) setOpen(null); }} />
+      <CallDrawer program={program} callId={open?.id ?? null} label={open?.label} cityCampaign={city} open={!!open} onOpenChange={(o) => { if (!o) setOpen(null); }} />
     </div>
   );
 }

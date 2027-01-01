@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { ArrowDown, Info } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import type { ArmCounts, WayRow } from "@/lib/district-extras.model";
 import type { Metric, RoleRow, TopGap, ZoneRow } from "@/lib/district-extras.functions";
@@ -43,7 +43,8 @@ export const DEFINE = {
 export type OpenNumber = (metric: Metric, title: string, expected?: number) => void;
 
 export function Tip({ text }: { text: string }) {
-  return <Tooltip><TooltipTrigger asChild><button type="button" aria-label={text} className="inline-flex shrink-0 align-middle text-muted-foreground/70 hover:text-foreground"><Info className="h-3.5 w-3.5" /></button></TooltipTrigger><TooltipContent className="max-w-xs text-xs leading-relaxed">{text}</TooltipContent></Tooltip>;
+  // Opens on tap, not hover, so it works on a phone. The ::after ring gives a 44px target there without moving the layout.
+  return <Popover><PopoverTrigger asChild><button type="button" aria-label={text} className="relative inline-flex shrink-0 align-middle rounded-sm text-muted-foreground/70 after:absolute after:-inset-[15px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:after:-inset-1"><Info className="h-3.5 w-3.5" /></button></PopoverTrigger><PopoverContent className="w-auto max-w-xs text-xs leading-relaxed">{text}</PopoverContent></Popover>;
 }
 
 export function SectionCard({ title, aside, children, className }: { title: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
@@ -60,10 +61,10 @@ export function SectionError({ text, retry }: { text: string; retry: () => void 
 }
 
 type Figure = { label: string; help: string; value?: number; prev?: number; tone?: string; metric?: Metric };
-/** A count that opens its records, when the page passes `onOpen`. */
+/** A count that opens its records, when the page passes `onOpen`. The ::after box makes a 44px tap target on phones without changing line height. */
 export function NumButton({ n, metric, title, onOpen, className }: { n: number; metric?: Metric; title: string; onOpen?: OpenNumber; className?: string }) {
   if (!onOpen || !metric) return <span className={className}>{fmt(n)}</span>;
-  return <button type="button" onClick={() => onOpen(metric, title, n)} title="What this number is made of" className={cn("rounded tabular-nums underline decoration-dotted decoration-muted-foreground/50 underline-offset-4 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}>{fmt(n)}</button>;
+  return <button type="button" onClick={() => onOpen(metric, title, n)} title="What this number is made of" className={cn("relative rounded tabular-nums after:absolute after:-inset-x-1 after:-inset-y-3 md:after:inset-0 underline decoration-dotted decoration-muted-foreground/50 underline-offset-4 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}>{fmt(n)}</button>;
 }
 
 /** Parth's cards as a flow, one tab at a time: who joined, then what they posted or published. The last card has

@@ -29,13 +29,14 @@ vi.mock("@tanstack/react-router", () => ({ Link: ({ children }: { children: Reac
 import { PilotCampaignPage } from "./PilotCampaignPage";
 
 describe("PilotCampaignPage", () => {
-  it("renders plan, KPIs, funnel, drop reasons and the honest per-call note", () => {
+  it("renders plan, KPIs, funnel and drop reasons, without an empty per-call section", () => {
     const html = renderToString(<PilotCampaignPage campaign="KKB_Hindi_Day24" date="2026-12-10" />);
     for (const t of [
       "Campaigns", "Dec 10, 2026", "KKB · Hindi · Day 24", "Finished", "Plan &amp; schedule", "Applied last month", "Wed · 10:00–18:00 Asia/Kolkata",
       "Connect rate", "40.0%", "Who we reached", "Funnel in people", "Shown jobs", "Biggest drop", "Why calls ended", "Hung up",
-      "Drop-cause insights", "Calls per day", "Needs the Raya call copy, which is empty in this project.",
+      "Drop-cause insights", "Calls per day",
     ]) expect(html, t).toContain(t);
+    expect(html).not.toContain("Per-call detail");
     expect(html).toContain("−550"); // 900 called -> 350 answered
     // One city's row reads only that city, not both cities' same-day runs.
     expect(aggFilters.at(-1)).toMatchObject({ campaign: "KKB_Hindi_Day24", state: "GZB" });

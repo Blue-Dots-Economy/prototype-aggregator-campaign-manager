@@ -19,6 +19,7 @@ vi.mock("@tanstack/react-query", () => ({ useQueries: ({ queries }: { queries: u
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn() }));
 vi.mock("@/lib/district-extras.functions", () => ({ fetchDistrictExtras: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({ Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
+vi.mock("@/auth/context", () => ({ useAuth: () => ({ session: null }) }));
 
 import { ResultsHome } from "./ResultsHome";
 

@@ -1,7 +1,7 @@
 // Pilot Campaign page: bluedotsdashboard's single-campaign page (breadcrumb, title + stage, plan &
 // schedule facts, KPI strip, pill nav, who we reached, why calls ended, calls per day) on this
 // app's data. Read-only. Per-call sections (retries, hours, per-bot, end stages, peers) need the
-// Raya call copy, which is empty here, so they show one muted panel instead of numbers.
+// Raya call copy, which is empty here, so the page leaves them out.
 import { useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
@@ -15,6 +15,7 @@ import { CampaignVerdict } from "@/components/campaigns/CampaignVerdict";
 import { CampaignVerdictDkb } from "@/components/campaigns/CampaignVerdictDkb";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import { callsPerDay, findCampaign, formatSchedule, funnel, type CampaignRow, fmtDay, fmtInt, fmtPct } from "@/lib/pilot-campaigns";
 import { applicationsOf, num, ratio } from "@/lib/results-home";
 import type { AggregatePayload } from "@/lib/snapshot.functions";
@@ -25,7 +26,6 @@ import { usePilotCampaignRows } from "./hooks";
 import { Section, StageBadge } from "./parts";
 
 const tooltipStyle = { contentStyle: { background: "var(--color-card)", border: "1px solid var(--color-border)", borderRadius: 8, fontSize: 12 } } as const;
-const RAYA_NOTE = "Needs the Raya call copy, which is empty in this project.";
 
 export function PilotCampaignPage({ campaign, date, program, region, channel, row }: { campaign: string; date?: string; program?: ProgramId; region?: string; channel?: "inbound" | "outbound"; row?: string }) {
   const ctx = useProgram();
@@ -58,14 +58,16 @@ export function PilotCampaignPage({ campaign, date, program, region, channel, ro
       <div className="space-y-4">
         <Crumbs label="Not found" />
         {kaUnavailable ? <HubliUnavailableNotice /> : null}
-        {requestsError ? <ErrorState title="Planned campaigns could not be loaded" message="This campaign may be one of them. Please try again." onRetry={refetch} /> : null}
-        <Panel>
-          <div className="py-8 text-center space-y-2">
-            <p className="text-sm font-medium">Campaign not found</p>
-            <p className="text-xs text-muted-foreground">It may belong to the other program, or not be in the list yet.</p>
-            <Link to="/results/campaigns" className="text-sm text-primary hover:underline">All campaigns</Link>
-          </div>
-        </Panel>
+        {/* Without the requests we can't tell "not found" from "planned", so only ask to retry. */}
+        {requestsError ? <ErrorState title="Planned campaigns could not be loaded" message="This campaign may be one of them. Please try again." onRetry={refetch} /> : (
+          <Panel>
+            <div className="py-8 text-center space-y-3">
+              <p className="text-sm font-medium">Campaign not found</p>
+              <p className="text-xs text-muted-foreground">It may belong to the other program, or not be in the list yet.</p>
+              <Button asChild variant="outline" size="sm"><Link to="/results/campaigns">All campaigns</Link></Button>
+            </div>
+          </Panel>
+        )}
       </div>
     );
   }
@@ -205,7 +207,6 @@ function Results({ config, c, data, channel }: { config: ProgramConfig; c: Campa
     { id: "reach", label: "Who we reached" },
     { id: "why-ended", label: "Why calls ended" },
     { id: "per-day", label: "Calls per day" },
-    { id: "per-call", label: "Per-call detail" },
   ];
 
   return (
@@ -230,7 +231,7 @@ function Results({ config, c, data, channel }: { config: ProgramConfig; c: Campa
 
       <nav aria-label="On this page" className="flex flex-wrap gap-2 text-sm">
         {parts.map((p, n) => (
-          <a key={p.id} href={`#${p.id}`} className="rounded-full border px-3 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">
+          <a key={p.id} href={`#${p.id}`} className="inline-flex min-h-11 items-center rounded-full border px-3 py-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0">
             {n + 1}. {p.label}
           </a>
         ))}
@@ -294,18 +295,12 @@ function Results({ config, c, data, channel }: { config: ProgramConfig; c: Campa
                   <Tooltip {...tooltipStyle} formatter={(v: number) => fmtInt(v)} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
                   <Bar dataKey="Answered" stackId="calls" fill="var(--color-chart-1)" />
-                  <Bar dataKey="Unanswered" name="Unanswered or not dialled" stackId="calls" fill="var(--color-muted)" />
+                  <Bar dataKey="Unanswered" name="Unanswered or not dialled" stackId="calls" fill="var(--color-muted-foreground)" fillOpacity={0.35} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           )}
           <p className="sr-only">{days.map((d) => `${fmtDay(d.date)}: ${d.Answered} answered, ${d.Unanswered} unanswered or not dialled.`).join(" ")}</p>
-        </Panel>
-      </Section>
-
-      <Section id="per-call" title="Per-call detail" description="Retries, calls by hour, results by bot, how far answered calls got, and the same bot's other campaigns.">
-        <Panel className="bg-muted/30">
-          <p className="text-sm text-muted-foreground">{RAYA_NOTE}</p>
         </Panel>
       </Section>
     </>

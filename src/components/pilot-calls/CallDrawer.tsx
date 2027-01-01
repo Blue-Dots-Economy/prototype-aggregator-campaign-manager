@@ -9,7 +9,7 @@ import { fetchCallDetail } from "@/lib/review.functions";
 import { normaliseTranscript } from "@/lib/transcript";
 import { cn } from "@/lib/utils";
 
-export function CallDrawer({ program, callId, cityCampaign, open, onOpenChange }: { program: "kkb" | "dkb"; callId: string | null; cityCampaign?: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function CallDrawer({ program, callId, label, cityCampaign, open, onOpenChange }: { program: "kkb" | "dkb"; callId: string | null; /** Campaign and date, shown as the title. */ label?: string; cityCampaign?: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   const detailFn = useServerFn(fetchCallDetail);
   const q = useQuery({
     queryKey: ["call-detail", program, callId, cityCampaign ?? null],
@@ -22,8 +22,11 @@ export function CallDrawer({ program, callId, cityCampaign, open, onOpenChange }
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
         <SheetHeader>
-          <SheetTitle className="font-display text-brand-navy">Call {callId}</SheetTitle>
-          <SheetDescription>{program.toUpperCase()} · transcript from the campaign data. Phone numbers are masked.</SheetDescription>
+          <SheetTitle className="font-display text-brand-navy">{label ?? "Call"}</SheetTitle>
+          <SheetDescription>
+            {program.toUpperCase()} · transcript from the campaign data. Phone numbers are masked.
+            {callId ? <span className="mt-1 block break-all font-mono text-[11px]">Call ID {callId}</span> : null}
+          </SheetDescription>
         </SheetHeader>
         <div className="mt-4 space-y-4 px-4 pb-6">
           {q.isPending ? <Skeleton className="h-64" /> : q.isError ? (

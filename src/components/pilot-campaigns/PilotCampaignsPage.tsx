@@ -6,7 +6,8 @@ import { Link } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { PageHeader } from "@/components/explain/PageHeader";
 import { Panel } from "@/components/Panel";
-import { ErrorState, LoadingState } from "@/components/EmptyState";
+import { ErrorState } from "@/components/EmptyState";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { HubliUnavailableNotice } from "@/components/HubliUnavailableNotice";
 import { Input } from "@/components/ui/input";
@@ -42,7 +43,7 @@ export function PilotCampaignsPage() {
                 type="button"
                 aria-pressed={programId === id}
                 onClick={() => setProgramId(id)}
-                className={cn("px-3 py-1.5 rounded transition-colors", programId === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+                className={cn("min-h-11 px-3 py-1.5 rounded transition-colors sm:min-h-0", programId === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
               >
                 {id.toUpperCase()}
               </button>
@@ -65,7 +66,7 @@ export function PilotCampaignsPage() {
             </div>
             <TabsList className="h-auto max-w-full flex-wrap justify-start gap-0.5 p-0.5">
               {TABS.map(([t, label]) => (
-                <TabsTrigger key={t} value={t} className="px-2.5 py-1 text-xs sm:text-sm">
+                <TabsTrigger key={t} value={t} className="min-h-11 px-2.5 py-1 text-xs sm:min-h-0 sm:text-sm">
                   {label}
                   {!loading ? <span className="ml-1.5 tabular-nums text-muted-foreground">{fmtInt(counts[t])}</span> : null}
                 </TabsTrigger>
@@ -83,7 +84,13 @@ export function PilotCampaignsPage() {
         <Alert><AlertDescription>Live Raya batches could not load ({liveError}), so Running may be incomplete.</AlertDescription></Alert>
       ) : null}
       <TabsContent value={tab} className="mt-0">
-        {loading ? <LoadingState /> : error ? (
+        {loading ? (
+          <Panel>
+            <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading campaigns">
+              {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+            </div>
+          </Panel>
+        ) : error ? (
           <ErrorState title="Campaigns could not be loaded" message="The campaign list is unavailable. Please try again." onRetry={refetch} />
         ) : (
           <Panel className="p-0 overflow-hidden">

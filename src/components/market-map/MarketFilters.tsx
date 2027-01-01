@@ -32,7 +32,8 @@ export function MarketFilters({
             onChange({ district: district as MarketSearch["district"], market: "", role: "" })
           }
         >
-          <SelectTrigger aria-label="District" className="h-8 w-auto gap-1.5 text-sm">
+          <SelectTrigger aria-label="District" className="h-auto min-h-11 w-auto gap-1.5 text-sm md:h-8 md:min-h-0">
+            <span className="text-xs text-muted-foreground">District</span>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -67,10 +68,11 @@ export function MarketFilters({
           <SelectTrigger
             aria-label="Kind of work"
             className={cn(
-              "h-8 w-auto max-w-64 gap-1.5 text-sm [&>span]:truncate",
+              "h-auto min-h-11 w-auto max-w-64 gap-1.5 text-sm md:h-8 md:min-h-0 [&>span]:truncate",
               role && "border-primary/50 bg-accent text-accent-foreground",
             )}
           >
+            <span className="shrink-0 text-xs text-muted-foreground">Work</span>
             <SelectValue />
           </SelectTrigger>
           <SelectContent className="max-h-96">

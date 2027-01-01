@@ -36,6 +36,10 @@ export function MarketsTable({ mv, search }: { mv: MarketView; search: MarketSea
             <MarketLink id={m.market_id} search={search}>
               {m.market}
             </MarketLink>
+            {/* Seekers and postings columns are hidden on a phone; show them here instead. */}
+            <div className="text-xs tabular-nums text-muted-foreground sm:hidden">
+              {fmtInt(m.seekers)} seekers · {fmtInt(m.demand)} {view.measure === "openings" ? "openings" : "postings"}
+            </div>
             <div className="max-w-64 truncate text-xs text-muted-foreground" title={m.localities}>
               {m.localities}
             </div>

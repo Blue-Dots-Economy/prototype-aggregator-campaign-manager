@@ -411,6 +411,7 @@ function Layers({ result, view, selected, onSelect }: Props) {
                   >
                     <b className="font-semibold text-brand-navy">
                       {m.market.replace(" and ", " & ")}
+                      <span className="sr-only">, {callText(m.call)}</span>
                     </b>
                     <span className="flex items-center gap-1.5 font-medium tabular-nums text-muted-foreground">
                       <i className="inline-block size-2 rounded-full bg-chart-4" />
@@ -439,13 +440,13 @@ function Legend({ view }: { view: View }) {
     </div>
   );
   return (
-    <div className="absolute bottom-3 left-3 z-10 grid w-56 gap-1 rounded-lg border bg-card p-3 text-xs text-muted-foreground shadow-sm">
+    <div className="absolute bottom-3 left-3 z-10 grid w-auto gap-1 sm:w-56 rounded-lg border bg-card p-3 text-xs text-muted-foreground shadow-sm">
       {row("bg-chart-4", "Seekers in the market")}
       {row(
         "bg-chart-1",
         view.measure === "openings" ? "Openings in the market" : "Job postings in the market",
       )}
-      <p className="mt-1 leading-snug">
+      <p className="mt-1 hidden leading-snug sm:block">
         Card edge: green more jobs, red more seekers. Click a card to open it.
       </p>
     </div>

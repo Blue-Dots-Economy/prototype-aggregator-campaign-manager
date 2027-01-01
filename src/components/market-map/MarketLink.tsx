@@ -7,7 +7,7 @@ export function MarketLink({
   id,
   search,
   children,
-  className = "font-medium text-foreground hover:text-primary hover:underline",
+  className = "font-medium text-primary underline-offset-4 hover:underline",
 }: {
   id: string;
   search: MarketSearch;

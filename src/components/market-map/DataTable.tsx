@@ -58,7 +58,7 @@ export function DataTable<T>({ columns, data, getRowId, caption, maxHeight, down
                 const Icon = !on ? ChevronsUpDown : sort!.desc ? ArrowDown : ArrowUp;
                 return (
                   <th key={idOf(c)} scope="col" aria-sort={!on ? "none" : sort!.desc ? "descending" : "ascending"} className={cn("whitespace-nowrap text-xs font-medium text-muted-foreground", cell(c))}>
-                    <button type="button" onClick={() => click(c)} className={cn("inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring", on && "text-foreground")}>
+                    <button type="button" onClick={() => click(c)} className={cn("inline-flex min-h-11 items-center gap-1 rounded-sm hover:text-foreground md:min-h-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring", on && "text-foreground")}>
                       {c.header}
                       <Icon className={cn("size-3.5", !on && "opacity-40")} aria-hidden />
                     </button>

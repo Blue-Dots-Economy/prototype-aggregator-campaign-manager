@@ -9,6 +9,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/EmptyState";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Table,
   TableBody,
@@ -89,7 +101,7 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
   const upsertFn = useServerFn(upsertAppUser);
   const activeFn = useServerFn(setAppUserActive);
 
-  const { data: users, isLoading, isError, error } = useQuery({
+  const { data: users, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["app-users"],
     queryFn: () => listFn(),
   });
@@ -98,6 +110,9 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
   const [editingEmail, setEditingEmail] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY);
   const [showPass, setShowPass] = useState(false);
+  // The target stays set while the dialog fades out, so its text never goes blank.
+  const [confirming, setConfirming] = useState<AppUser | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["app-users"] });
 
@@ -165,6 +180,18 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
     setOpen(true);
   };
 
+  if (isError) {
+    return (
+      <ErrorState
+        title="Users & Roles"
+        message={`Could not load users: ${error instanceof Error ? error.message : String(error)}`}
+        onRetry={() => void refetch()}
+      />
+    );
+  }
+
+  const hasLocked = (users ?? []).some((u) => u.locked);
+
   return (
     <Panel
       title="Users & Roles"
@@ -181,30 +208,24 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
           <TableHeader>
             <TableRow>
               <TableHead>Email</TableHead>
-              <TableHead>Name</TableHead>
+              <TableHead className="hidden md:table-cell">Name</TableHead>
               <TableHead>Role</TableHead>
-              <TableHead>District / Program</TableHead>
-              <TableHead>Node</TableHead>
-              <TableHead>Active</TableHead>
+              <TableHead className="hidden md:table-cell">District / Program</TableHead>
+              <TableHead className="hidden md:table-cell">Node</TableHead>
+              <TableHead className="hidden md:table-cell">Active</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {isLoading && (
-              <TableRow>
-                <TableCell colSpan={7} className="text-sm text-muted-foreground">
-                  Loading…
-                </TableCell>
-              </TableRow>
-            )}
-            {isError && (
-              <TableRow>
-                <TableCell colSpan={7} className="text-sm text-destructive">
-                  Could not load users: {error instanceof Error ? error.message : String(error)}
-                </TableCell>
-              </TableRow>
-            )}
-            {!isLoading && !isError && (users ?? []).length === 0 && (
+            {isLoading &&
+              Array.from({ length: 5 }, (_, i) => (
+                <TableRow key={i} aria-hidden>
+                  <TableCell colSpan={7}>
+                    <Skeleton className="h-5 w-full" />
+                  </TableCell>
+                </TableRow>
+              ))}
+            {!isLoading && (users ?? []).length === 0 && (
               <TableRow>
                 <TableCell colSpan={7} className="text-sm text-muted-foreground">
                   No users yet.
@@ -212,32 +233,41 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
               </TableRow>
             )}
             {(users ?? []).map((u) => (
-              <TableRow key={u.email} className={u.active ? "" : "opacity-60"}>
-                <TableCell className="font-mono text-xs">{u.email}</TableCell>
-                <TableCell className="text-sm">{u.name || "—"}</TableCell>
+              <TableRow key={u.email}>
+                <TableCell className="font-mono text-xs">
+                  <span className="break-all">{u.email}</span>
+                  {!u.active && (
+                    <Badge variant="outline" className="ml-2 font-sans text-[10px] text-muted-foreground">
+                      Inactive
+                    </Badge>
+                  )}
+                  {u.name && <div className="mt-0.5 font-sans text-xs text-muted-foreground md:hidden">{u.name}</div>}
+                </TableCell>
+                <TableCell className="hidden text-sm md:table-cell">{u.name || "—"}</TableCell>
                 <TableCell>
                   <Badge variant="secondary" className="bg-brand-soft text-brand">
                     {ROLE_OPTIONS.find((r) => r.value === u.role)?.label ?? u.role}
                   </Badge>
                 </TableCell>
-                <TableCell className="text-xs text-muted-foreground">
+                <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
                   {[u.district, u.program].filter(Boolean).join(" · ") || "—"}
                 </TableCell>
-                <TableCell className="text-xs text-muted-foreground">
+                <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
                   {[u.node_type, u.node_name].filter(Boolean).join(" · ") || "—"}
                 </TableCell>
-                <TableCell className="text-xs">{u.active ? "Yes" : "No"}</TableCell>
+                <TableCell className="hidden text-xs md:table-cell">{u.active ? "Yes" : "No"}</TableCell>
                 <TableCell className="text-right whitespace-nowrap">
                   {u.locked ? (
                     <span className="text-xs text-muted-foreground" title="Legacy and ecosystem logins can't be changed here.">Locked</span>
                   ) : (
                   <>
-                  <Button variant="ghost" size="sm" onClick={() => openEdit(u)}>
+                  <Button variant="ghost" size="sm" className="min-h-11 sm:min-h-0" onClick={() => openEdit(u)}>
                     Edit
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
+                    className="min-h-11 sm:min-h-0"
                     disabled={toggleActive.isPending}
                     onClick={() => {
                       if (confirmDeactivate && u.active) {
@@ -245,7 +275,9 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
                           toast.error("This is the last active admin. Make someone else admin first.");
                           return;
                         }
-                        if (!confirm(`Deactivate ${u.email}? They will not be able to sign in until reactivated.`)) return;
+                        setConfirming(u);
+                        setConfirmOpen(true);
+                        return;
                       }
                       toggleActive.mutate({ email: u.email, active: !u.active });
                     }}
@@ -260,6 +292,33 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
           </TableBody>
         </Table>
       </div>
+      {hasLocked && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Locked: legacy and ecosystem logins can't be changed here.
+        </p>
+      )}
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Deactivate this user?</AlertDialogTitle>
+            <AlertDialogDescription>
+              <span className="font-mono">{confirming?.email}</span> will not be able to sign in until reactivated.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (confirming) toggleActive.mutate({ email: confirming.email, active: false });
+              }}
+            >
+              Deactivate
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg">
