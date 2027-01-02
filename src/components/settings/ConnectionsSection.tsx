@@ -175,9 +175,9 @@ function ProgramConnections({ program }: { program: ProgramId }) {
             className="flex flex-wrap items-center gap-4 rounded-xl border bg-card px-4 py-3"
           >
             <div className="flex-1 min-w-[200px]">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Plug className="h-4 w-4 text-brand" />
-                <div className="font-medium">{c.name}</div>
+                <div className="min-w-0 break-words font-medium">{c.name}</div>
                 <StatusBadge status={c.status} enabled={c.enabled} lastError={c.last_error} />
               </div>
               <div className="mt-1 text-xs text-muted-foreground font-mono">

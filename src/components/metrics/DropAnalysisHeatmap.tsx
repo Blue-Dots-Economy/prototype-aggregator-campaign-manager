@@ -35,6 +35,8 @@ export function DropAnalysisHeatmap({ data, loading = false, error = false, onRe
 
   return (
     <div className="space-y-3">
+      {/* Wide grid: scrolls on its own on phone, not the whole page. */}
+      <div className="overflow-x-auto"><div className="min-w-max space-y-3 sm:min-w-0">
       {/* Header row */}
       <div
         className="grid items-end gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground"
@@ -132,6 +134,7 @@ export function DropAnalysisHeatmap({ data, loading = false, error = false, onRe
           );
         })}
       </div>
+      </div></div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-[11px] text-muted-foreground">
         <span>Click a bucket to see the raw reasons inside it.</span>

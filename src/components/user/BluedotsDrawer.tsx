@@ -70,13 +70,13 @@ export function NumberDrawer({ spec, onClose, instance, scope, names, areaLabel,
   return <Sheet open={!!spec} onOpenChange={o => { if (!o) { onClose(); setShowAll(false); } }}>
     <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl max-md:[&>button:first-child]:after:absolute max-md:[&>button:first-child]:after:-inset-3.5" onCloseAutoFocus={e => { const el = opener.current; opener.current = null; if (el && el !== document.body && el.isConnected) { e.preventDefault(); el.focus(); } }}>
       {spec && <>
-        <SheetHeader className="text-left">
+        <SheetHeader className="pr-8 text-left">
           <SheetDescription>{scopeText}</SheetDescription>
           <SheetTitle className="text-xl">{spec.title}: {d ? fmt(d.total) : spec.expected !== undefined ? fmt(spec.expected) : "…"}</SheetTitle>
         </SheetHeader>
         {NOTE[spec.metric] && <p className="mt-2 text-sm text-muted-foreground">{NOTE[spec.metric]}</p>}
         {q.isPending ? <p className="py-10 text-center text-sm text-muted-foreground"><LoaderCircle className="mr-2 inline h-4 w-4 animate-spin motion-reduce:animate-none" />Loading the records…</p>
-          : q.isError ? <p role="alert" className="py-10 text-center text-sm text-muted-foreground">Couldn't load the records. <Button variant="link" onClick={() => void q.refetch()}>Retry</Button></p>
+          : q.isError ? <p role="alert" className="py-10 text-center text-sm text-muted-foreground">Couldn't load the records. <Button variant="link" className="h-11 md:h-9" onClick={() => void q.refetch()}>Retry</Button></p>
           : d && <div className="mt-4 space-y-5">
             <Button variant="outline" className="h-11 md:h-9" onClick={download} disabled={!d.rows.length || saving}>{saving ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Download className="mr-2 h-4 w-4" />}Download these {fmt(d.rows.length)}</Button>
             {d.capped && <p className="text-xs text-muted-foreground">The download holds the {bySize ? "largest" : "newest"} {fmt(d.rows.length)} of {fmt(d.count)}.</p>}

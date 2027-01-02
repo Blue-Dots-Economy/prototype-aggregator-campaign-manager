@@ -524,7 +524,7 @@ function TranscriptReview() {
             <Label className="text-sm font-semibold">Overall call quality</Label>
             <div className="mt-2 flex items-center gap-1">
               {[1, 2, 3, 4, 5].map((n) => (
-                <button key={n} type="button" onClick={() => setRating(n)} className="rounded p-1 transition hover:scale-110" aria-label={`Rate ${n}`} aria-pressed={n <= rating}><Star className={cn("h-6 w-6", n <= rating ? "fill-amber-400 text-amber-400" : "text-muted-foreground")} /></button>
+                <button key={n} type="button" onClick={() => setRating(n)} className="rounded p-2.5 transition hover:scale-110 sm:p-1" aria-label={`Rate ${n}`} aria-pressed={n <= rating}><Star className={cn("h-6 w-6", n <= rating ? "fill-amber-400 text-amber-400" : "text-muted-foreground")} /></button>
               ))}
               <span className="ml-2 text-xs text-muted-foreground">{rating === 0 ? "Not rated" : rating === 1 ? "Very poor" : rating === 2 ? "Poor" : rating === 3 ? "Okay" : rating === 4 ? "Good" : "Excellent"}</span>
             </div>

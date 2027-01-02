@@ -78,7 +78,7 @@ export function ErrorState({ title, message, onRetry }: { title: string; message
     <Panel title={title}>
       <div role="alert" className="flex flex-col items-center gap-3 py-8 text-center">
         <p className="text-sm text-muted-foreground">{message}</p>
-        <Button variant="outline" size="sm" onClick={onRetry}>Retry</Button>
+        <Button variant="outline" size="sm" className="min-h-11 sm:min-h-0" onClick={onRetry}>Retry</Button>
       </div>
     </Panel>
   );

@@ -35,7 +35,7 @@ export function AccountMenu() {
       <DropdownMenuTrigger asChild>
         <button
           aria-label="Account menu"
-          className="inline-flex items-center gap-2 rounded-full border border-border bg-card py-1 pl-1.5 pr-3 text-sm transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full border sm:min-h-0 border-border bg-card py-1 pl-1.5 pr-3 text-sm transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand text-brand-foreground text-xs font-semibold">
             {initials}

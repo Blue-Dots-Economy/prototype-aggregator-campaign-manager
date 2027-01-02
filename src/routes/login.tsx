@@ -114,8 +114,8 @@ function LoginPage() {
           </div>)}
           <p id="own-help" className="text-xs text-muted-foreground">At least 8 characters. Nobody else can see it.</p>
           {ownError && <p id="own-error" role="alert" className="text-xs text-rose-600">{ownError}</p>}
-          <Button type="submit" className="w-full" disabled={pending}>{pending ? "Saving…" : "Save and sign in"}</Button>
-          <Button type="button" variant="ghost" className="w-full" disabled={pending} onClick={() => { setFirstTime(false); setPassword(""); }}>Back</Button>
+          <Button type="submit" className="h-11 w-full sm:h-9" disabled={pending}>{pending ? "Saving…" : "Save and sign in"}</Button>
+          <Button type="button" variant="ghost" className="h-11 w-full sm:h-9" disabled={pending} onClick={() => { setFirstTime(false); setPassword(""); }}>Back</Button>
         </form> : <form onSubmit={onSubmit} className="mt-6 space-y-4">
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-foreground" htmlFor="email">Email</label>
@@ -144,9 +144,9 @@ function LoginPage() {
           </div>
           {sessionExpired && <p id="login-error" role="alert" className="text-xs text-rose-600">{PILOT_SESSION_NOTICE}</p>}
           {error && !sessionExpired && (
-            <p id="login-error" role="alert" className="text-xs text-rose-600">{error === "unavailable" ? "Sign-in is not working right now. Your details may be correct, so try again in a few minutes." : "Not an authorised email, or wrong admin password."}</p>
+            <p id="login-error" role="alert" className="text-xs text-rose-600">{error === "unavailable" ? "Sign-in is not working right now. Your details may be correct, so try again in a few minutes." : "That email and password don't match a login."}</p>
           )}
-          <Button type="submit" className="w-full" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</Button>
+          <Button type="submit" className="h-11 w-full sm:h-9" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</Button>
           <p className="text-center text-xs text-muted-foreground">Forgot your password? Ask the person who gave you this login to reset it.</p>
         </form>}
       </div>

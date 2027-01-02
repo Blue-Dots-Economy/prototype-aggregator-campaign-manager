@@ -45,7 +45,7 @@ export function PeriodPicker<T extends string>({ value, periods, custom, label, 
           {QUICK.map(n => <button key={n} type="button" aria-pressed={isQuick(n)} onClick={() => pick(() => onCustom(quickRange(n, today)))} className={item(isQuick(n))}>Last {n} days</button>)}
         </div>
         <div className="p-1">
-          <Calendar mode="range" numberOfMonths={mobile ? 1 : 2} selected={draft} onSelect={setDraft} defaultMonth={draft?.from ?? toDate(today)} disabled={{ after: toDate(today) }} weekStartsOn={1} />
+          <Calendar className="[--cell-size:2.75rem] md:[--cell-size:2rem]" mode="range" numberOfMonths={mobile ? 1 : 2} selected={draft} onSelect={setDraft} defaultMonth={draft?.from ?? toDate(today)} disabled={{ after: toDate(today) }} weekStartsOn={1} />
           <div className="flex flex-wrap items-center justify-end gap-2 border-t px-3 py-2">
             <span className="mr-auto text-xs text-muted-foreground">{draftText}</span>
             <Button variant="ghost" size="sm" className="h-11 md:h-8" onClick={() => setOpen(false)}>Cancel</Button>

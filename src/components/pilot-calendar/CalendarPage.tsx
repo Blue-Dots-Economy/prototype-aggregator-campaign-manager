@@ -180,7 +180,7 @@ function Chip({ it }: { it: Item }) {
         title={`${name} (${c.program.toUpperCase()}): ${fmtInt(c.totalCalls)} rows uploaded, ${fmtPct(rate)} of them answered`}
       >
         <span className="block truncate font-medium text-accent-foreground">{name}</span>
-        <span className="tabular-nums text-muted-foreground">
+        <span className="block truncate tabular-nums text-muted-foreground">
           {fmtInt(c.totalCalls)} {c.totalCalls === 1 ? "row" : "rows"}, {fmtPct(rate)} answered · {c.program.toUpperCase()}
         </span>
       </Link>
@@ -211,7 +211,7 @@ function Chip({ it }: { it: Item }) {
 
 function MonthGrid({ month, today, byDay }: { month: string; today: string; byDay: Map<string, Item[]> }) {
   return (
-    <div className="hidden overflow-hidden rounded-xl border bg-border md:block">
+    <div className="hidden overflow-hidden rounded-xl border bg-border lg:block">
       <div className="grid grid-cols-7 gap-px">
         {WEEKDAYS.map((w) => (
           <div key={w} className="bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
@@ -323,7 +323,7 @@ function Agenda({ byDay, today, switching }: { byDay: Map<string, Item[]>; today
       <p className="rounded-xl border bg-card p-4 text-center text-sm text-muted-foreground">{switching ? "Loading…" : "No campaigns this month."}</p>
     );
   return (
-    <ol className="space-y-2 md:hidden">
+    <ol className="space-y-2 lg:hidden">
       {days.map((day) => (
         <li key={day} className="rounded-xl border bg-card p-2">
           <p className="mb-1 text-sm font-medium">

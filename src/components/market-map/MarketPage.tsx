@@ -42,7 +42,7 @@ export function MarketPage({ marketId, search }: { marketId: string; search: Mar
     <Link
       to="/results/market-map"
       search={s}
-      className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"
+      className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-primary md:min-h-0"
     >
       <ArrowLeft className="size-4" aria-hidden /> Market map
     </Link>
@@ -318,7 +318,7 @@ function Employers({
     {
       accessorKey: "employer",
       header: "Employer",
-      meta: { className: "min-w-48", sortFirst: "asc" },
+      meta: { className: "min-w-32 sm:min-w-48", sortFirst: "asc" },
     },
     {
       accessorKey: age === "30d" ? "postings_30d" : "postings",
@@ -335,13 +335,13 @@ function Employers({
     {
       accessorKey: "applications",
       header: "Applied",
-      meta: R,
+      meta: { ...R, className: "hidden sm:table-cell" },
       cell: ({ getValue }) => fmtInt(getValue<number>()),
     },
     {
       accessorKey: "accepted",
       header: "Accepted",
-      meta: R,
+      meta: { ...R, className: "hidden sm:table-cell" },
       cell: ({ getValue }) => fmtInt(getValue<number>()),
     },
   ];

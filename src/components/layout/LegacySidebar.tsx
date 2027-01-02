@@ -178,10 +178,13 @@ export function LegacySidebar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const programLocked = pathname === "/user-level-analysis";
 
+  // Samadhan logins open only People & Jobs and Users, so sheet status means nothing to them.
+  const showSheets = role !== "samadhan";
   const listFn = useServerFn(listConnections);
   const { data: conns, isError: connsError } = useQuery({
     queryKey: ["connections", programId],
     queryFn: () => listFn({ data: { program: programId } }),
+    enabled: showSheets,
   });
   const enabled = (conns ?? []).filter((c) => c.enabled);
   const allConnected = enabled.length > 0 && enabled.every((c) => c.status === "connected");
@@ -315,7 +318,7 @@ export function LegacySidebar() {
         </div>
       )}
 
-      <div className="mt-auto px-5 py-4 border-t border-sidebar-border text-[11px] opacity-85">
+      {showSheets && <div className="mt-auto px-5 py-4 border-t border-sidebar-border text-[11px] opacity-85">
         <div>
           {connsError ? (
             <span role="alert">Could not load sheet connections</span>
@@ -338,7 +341,7 @@ export function LegacySidebar() {
             </>
           )}
         </div>
-      </div>
+      </div>}
     </aside>
   );
 }

@@ -297,7 +297,7 @@ function ExportStagingPanel({ program }: { program: "kkb" | "dkb" }) {
             value={sheetUrl}
             onChange={(e) => setSheetUrl(e.target.value)}
             placeholder="https://docs.google.com/spreadsheets/d/…/edit"
-            className="mt-1 font-mono text-xs"
+            className="mt-1 font-mono text-base md:text-xs"
           />
         </div>
         <div>

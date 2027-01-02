@@ -16,9 +16,9 @@ export function PickMenu({ label, value, allLabel, options, onPick }: { label: s
         <span className={cn("text-xs text-muted-foreground", active && "text-primary/80")}>{label}</span><span className="truncate">{selected}</span><ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
       </Button>
     </PopoverTrigger>
-    <PopoverContent align="start" className="w-72 p-0">
+    <PopoverContent align="start" className="w-[min(18rem,calc(100vw-1rem))] p-0">
       <Command>
-        <CommandInput placeholder={`Find ${label.toLowerCase()}`} />
+        <CommandInput className="h-11 md:h-10" placeholder={`Find ${label.toLowerCase()}`} />
         <CommandList>
           <CommandEmpty>Nothing matches.</CommandEmpty>
           {[["all", allLabel] as [string, string], ...options].map(([id, name]) => <CommandItem key={id} value={`${name} ${id}`} onSelect={() => { onPick(id, name); setOpen(false); }}>

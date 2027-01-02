@@ -35,7 +35,7 @@ function CoordinatorLogin() {
           <p className="mt-1 text-sm text-muted-foreground">Sign in with a one-time code sent to your registered email — no password needed.</p>
         </div>
         <div className="mt-6">
-          <Button type="button" className="w-full" onClick={startCoordinatorLogin}>Sign in with email code</Button>
+          <Button type="button" className="h-11 w-full sm:h-9" onClick={startCoordinatorLogin}>Sign in with email code</Button>
         </div>
       </div>
     </div>

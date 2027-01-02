@@ -109,9 +109,9 @@ function ProgramAgents({ program }: { program: ProgramId }) {
             className="flex flex-wrap items-center gap-4 rounded-xl border bg-card px-4 py-3"
           >
             <div className="flex-1 min-w-[200px]">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Bot className="h-4 w-4 text-brand" />
-                <div className="font-medium">{a.name || "Unnamed agent"}</div>
+                <div className="min-w-0 break-words font-medium">{a.name || "Unnamed agent"}</div>
                 <Badge variant="outline" className="uppercase text-[10px]">{a.program}</Badge>
                 <StatusBadge status={a.status} lastError={a.last_error} />
               </div>

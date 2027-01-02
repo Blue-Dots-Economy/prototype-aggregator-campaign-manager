@@ -438,7 +438,7 @@ export function ProgramAnalytics({
                 <ResponsiveContainer>
                   <BarChart data={outcomes} margin={{ top: 10, right: 16, left: -10, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
-                    <XAxis dataKey="outcome" tick={{ fontSize: 10 }} stroke="var(--color-muted-foreground)" interval={0} angle={-15} textAnchor="end" height={50} />
+                    <XAxis dataKey="outcome" tick={{ fontSize: 10 }} stroke="var(--color-muted-foreground)" interval={0} angle={-35} textAnchor="end" height={70} />
                     <YAxis tick={{ fontSize: 11 }} stroke="var(--color-muted-foreground)" />
                     <Tooltip {...tooltipStyle} />
                     <Bar dataKey="count" fill="var(--color-chart-1)" radius={[4, 4, 0, 0]} />

@@ -22,13 +22,13 @@ export function CallDrawer({ program, callId, label, cityCampaign, open, onOpenC
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
-        <SheetHeader>
+        <SheetHeader className="pr-8">
           <SheetTitle className="font-display text-brand-navy">{label ?? "Call"}</SheetTitle>
           <SheetDescription>
             {program.toUpperCase()} · transcript from the campaign data. Phone numbers are masked.
                       </SheetDescription>
         </SheetHeader>
-        <div className="mt-4 space-y-4 px-4 pb-6">
+        <div className="mt-4 space-y-4 pb-6 sm:px-4">
           {q.isPending ? <Skeleton className="h-64" /> : q.isError ? (
             <div role="alert" className="flex items-center justify-between gap-3 text-sm text-destructive"><span>The transcript could not load.</span><Button size="sm" variant="outline" className="min-h-11 sm:min-h-0" onClick={() => void q.refetch()}>Try again</Button></div>
           ) : (
@@ -43,7 +43,7 @@ export function CallDrawer({ program, callId, label, cityCampaign, open, onOpenC
                     // Same rule as the review page: "Speaker 1" / "1" is the bot in some transcripts.
                     const bot = /bot|assistant|speaker 1/i.test(t.speaker) || t.speaker.trim() === "1";
                     return (
-                      <li key={i} className={cn("max-w-[85%] rounded-lg px-3 py-2 text-sm", bot ? "bg-accent text-accent-foreground" : "ml-auto bg-muted")}>
+                      <li key={i} className={cn("max-w-[85%] break-words rounded-lg px-3 py-2 text-sm", bot ? "bg-accent text-accent-foreground" : "ml-auto bg-muted")}>
                         <p className="mb-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{bot ? "Bot" : "Person"}{t.no_audio ? " · no audio" : ""}</p>
                         {t.content}
                       </li>

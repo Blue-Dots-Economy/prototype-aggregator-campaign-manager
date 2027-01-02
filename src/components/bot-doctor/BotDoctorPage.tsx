@@ -55,14 +55,14 @@ export function BotDoctorPage() {
       />
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3">
-        <div className="space-y-1 text-xs text-muted-foreground">
+        <div className="w-full space-y-1 text-xs text-muted-foreground sm:w-auto">
           <span>Dates</span>
-          <DateRangePicker value={{ from: filters.from, to: filters.to }} onChange={set} today={todayIst()} label="Dates" className="flex w-60" />
+          <DateRangePicker value={{ from: filters.from, to: filters.to }} onChange={set} today={todayIst()} label="Dates" className="flex w-full sm:w-60" />
         </div>
-        <div className="space-y-1 text-xs text-muted-foreground">
+        <div className="w-full space-y-1 text-xs text-muted-foreground sm:w-auto">
           <span id="bd-city">City</span>
           <Select value={filters.state} onValueChange={(v) => set({ state: v as BotDoctorInput["state"] })}>
-            <SelectTrigger aria-labelledby="bd-city" className={cn(control, "w-40")}><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-labelledby="bd-city" className={cn(control, "w-full sm:w-40")}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Both cities</SelectItem>
               <SelectItem value="GZB">Ghaziabad</SelectItem>
@@ -70,10 +70,10 @@ export function BotDoctorPage() {
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-1 text-xs text-muted-foreground">
+        <div className="w-full space-y-1 text-xs text-muted-foreground sm:w-auto">
           <span id="bd-program">Program</span>
           <Select value={filters.program} onValueChange={(v) => set({ program: v as BotDoctorInput["program"] })}>
-            <SelectTrigger aria-labelledby="bd-program" className={cn(control, "w-44")}><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-labelledby="bd-program" className={cn(control, "w-full sm:w-44")}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">KKB and DKB</SelectItem>
               <SelectItem value="kkb">KKB (job seekers)</SelectItem>
@@ -170,7 +170,7 @@ export function BotDoctorPage() {
                                   <p className="mb-1 text-xs font-medium text-muted-foreground">Example calls</p>
                                   <div className="flex flex-wrap gap-2">
                                     {i.examples.map((e) => (
-                                      <Button key={e.callId} size="sm" variant="outline" onClick={() => setCall({ program: e.program as "kkb" | "dkb", callId: e.callId, label: `${i.id} · ${i.title}` })}>
+                                      <Button key={e.callId} size="sm" variant="outline" className="min-h-11 sm:min-h-0" onClick={() => setCall({ program: e.program as "kkb" | "dkb", callId: e.callId, label: `${i.id} · ${i.title}` })}>
                                         Open call {e.callId.slice(-6)}
                                       </Button>
                                     ))}

@@ -200,7 +200,7 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
       description="Manage who can sign in and what each role can access."
     >
       <div className="mb-3 flex justify-end">
-        <Button className="bg-brand text-brand-foreground hover:bg-brand/90" onClick={openAdd}>
+        <Button className="h-11 bg-brand text-brand-foreground hover:bg-brand/90 md:h-9" onClick={openAdd}>
           Add user
         </Button>
       </div>
@@ -247,7 +247,7 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
                 </TableCell>
                 <TableCell className="hidden text-sm md:table-cell">{u.name || "—"}</TableCell>
                 <TableCell>
-                  <Badge variant="secondary" className="bg-brand-soft text-brand">
+                  <Badge variant="secondary" className="whitespace-normal bg-brand-soft text-brand">
                     {ROLE_OPTIONS.find((r) => r.value === u.role)?.label ?? u.role}
                   </Badge>
                 </TableCell>
@@ -258,11 +258,11 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
                   {[u.node_type, u.node_name].filter(Boolean).join(" · ") || "—"}
                 </TableCell>
                 <TableCell className="hidden text-xs md:table-cell">{u.active ? "Yes" : "No"}</TableCell>
-                <TableCell className="text-right whitespace-nowrap">
+                <TableCell className="text-right">
                   {u.locked ? (
                     <span className="text-xs text-muted-foreground" title="Legacy and ecosystem logins can't be changed here.">Locked</span>
                   ) : (
-                  <>
+                  <div className="flex flex-col items-end gap-1 sm:flex-row sm:justify-end">
                   <Button variant="ghost" size="sm" className="min-h-11 sm:min-h-0" aria-label={`Edit ${u.email}`} onClick={() => openEdit(u)}>
                     Edit
                   </Button>
@@ -287,7 +287,7 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
                   >
                     {u.active ? "Deactivate" : "Reactivate"}
                   </Button>
-                  </>
+                  </div>
                   )}
                 </TableCell>
               </TableRow>
@@ -336,7 +336,7 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
                 value={form.email}
                 disabled={!!editingEmail}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className="mt-1 font-mono text-xs"
+                className="mt-1 font-mono text-base md:text-xs"
                 placeholder="person@bluedots.com"
               />
             </div>
@@ -440,9 +440,9 @@ export function UsersRolesSection({ confirmDeactivate = false }: { confirmDeacti
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button variant="outline" className="h-11 md:h-9" onClick={() => setOpen(false)}>Cancel</Button>
             <Button
-              className="bg-brand text-brand-foreground hover:bg-brand/90"
+              className="h-11 bg-brand text-brand-foreground hover:bg-brand/90 md:h-9"
               disabled={save.isPending || !form.email.trim()}
               onClick={() => save.mutate()}
             >

@@ -92,7 +92,7 @@ function NavLink({
     <div>
       <div
         className={cn(
-          "flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors",
+          "flex min-h-11 items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors",
           active || groupActive
             ? "bg-accent text-accent-foreground"
             : "text-foreground/85 hover:bg-accent/70"
@@ -117,7 +117,7 @@ function NavLink({
             type="button"
             onClick={onToggle}
             aria-label={collapsed ? "Expand section" : "Collapse section"}
-            className="p-1 rounded-md hover:bg-accent/70 text-accent-foreground/70"
+            className="flex size-11 items-center justify-center rounded-md hover:bg-accent/70 text-accent-foreground/70"
           >
             {collapsed ? (
               <ChevronRight className="h-4 w-4" />
@@ -140,7 +140,7 @@ function NavLink({
                 onClick={onNavigate}
                 aria-current={childActive ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors",
+                  "flex min-h-11 items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors",
                   childActive
                     ? "bg-accent text-accent-foreground"
                     : "text-foreground/85 hover:bg-accent/70"
@@ -220,7 +220,7 @@ export function LegacyMobileNav() {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Open menu" className="md:hidden">
+        <Button variant="ghost" size="icon" aria-label="Open menu" className="size-11 md:hidden">
           <Menu className="h-5 w-5" />
         </Button>
       </SheetTrigger>
@@ -245,7 +245,7 @@ export function LegacyMobileNav() {
                 aria-pressed={programId === id}
                 aria-label={`Show ${id.toUpperCase()} program`}
                 className={cn(
-                  "flex-1 text-xs font-medium py-1.5 rounded-md uppercase tracking-wide transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+                  "flex-1 min-h-11 text-xs font-medium py-1.5 rounded-md uppercase tracking-wide transition-colors disabled:cursor-not-allowed disabled:opacity-40",
                   programId === id
                     ? "bg-background text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
@@ -293,7 +293,7 @@ export function LegacyMobileNav() {
                   aria-current={active ? "page" : undefined}
                   onClick={() => setOpen(false)}
                   className={cn(
-                    "flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors",
+                    "flex min-h-11 items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors",
                     active
                       ? "bg-accent text-accent-foreground"
                       : "text-foreground/85 hover:bg-accent/70"
@@ -314,7 +314,7 @@ export function LegacyMobileNav() {
               await logout();
               navigate({ to: "/login" });
             }}
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
           >
             <LogOut className="h-4 w-4" />
             Sign out

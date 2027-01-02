@@ -12,7 +12,7 @@ function NavRow({ item, onNavigate }: { item: PilotNavItem; onNavigate?: () => v
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+        "group flex items-center gap-2.5 rounded-md px-3 min-h-11 py-2 lg:min-h-0 lg:py-1.5 text-sm font-medium transition-colors",
         active
           ? "bg-sidebar-accent text-sidebar-accent-foreground"
           : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",

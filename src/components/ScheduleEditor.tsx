@@ -113,7 +113,7 @@ export function ScheduleEditor({
                 aria-pressed={on}
                 onClick={() => toggleDay(d.v)}
                 className={cn(
-                  "h-8 min-w-10 px-2 rounded-md text-xs font-medium border transition-colors",
+                  "h-11 min-w-11 px-2 rounded-md text-xs font-medium border transition-colors sm:h-8 sm:min-w-10",
                   on
                     ? "bg-brand text-brand-foreground border-brand"
                     : "bg-card text-foreground border-border hover:bg-muted",

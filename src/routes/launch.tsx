@@ -910,7 +910,7 @@ function LaunchWizard() {
                       });
                     }}
                     className={cn(
-                      "rounded-full border px-3 py-1 text-xs font-medium transition-colors flex items-center gap-1.5",
+                      "min-h-11 rounded-full border px-3 py-1 text-xs font-medium transition-colors flex items-center gap-1.5 sm:min-h-0",
                       active
                         ? "border-brand bg-brand text-brand-foreground hover:bg-brand/90"
                         : "border-border bg-card text-muted-foreground hover:bg-muted/40",

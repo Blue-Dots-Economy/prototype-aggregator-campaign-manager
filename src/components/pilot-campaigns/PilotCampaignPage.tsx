@@ -64,7 +64,7 @@ export function PilotCampaignPage({ campaign, date, program, region, channel, ro
             <div className="py-8 text-center space-y-3">
               <p className="text-sm font-medium">Campaign not found</p>
               <p className="text-xs text-muted-foreground">It may belong to the other program, or not be in the list yet.</p>
-              <Button asChild variant="outline" size="sm"><Link to="/results/campaigns">All campaigns</Link></Button>
+              <Button asChild variant="outline" size="sm" className="min-h-11 sm:min-h-0"><Link to="/results/campaigns">All campaigns</Link></Button>
             </div>
           </Panel>
         )}
@@ -123,7 +123,7 @@ export function PilotCampaignPage({ campaign, date, program, region, channel, ro
           <ErrorState title="Results could not be loaded" message={agg.data?.error ?? "Please try again."} onRetry={() => void agg.refetch()} />
         ) : !agg.data || agg.isPlaceholderData ? (
           <div className="space-y-4" role="status" aria-busy="true" aria-label="Loading results">
-            <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}</div>
+            <div className="grid gap-3 grid-cols-2 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}</div>
             <Skeleton className="h-80 rounded-xl" />
           </div>
         ) : (
@@ -143,7 +143,7 @@ export function PilotCampaignPage({ campaign, date, program, region, channel, ro
 function Crumbs({ label }: { label: string }) {
   return (
     <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-muted-foreground">
-      <Link to="/results/campaigns" className="hover:underline">Campaigns</Link>
+      <Link to="/results/campaigns" className="inline-flex min-h-11 items-center hover:underline sm:min-h-0">Campaigns</Link>
       <ChevronRight className="h-3 w-3" aria-hidden />
       <span className="truncate" aria-current="page">{label}</span>
     </nav>
@@ -210,7 +210,7 @@ function Results({ config, c, data, channel }: { config: ProgramConfig; c: Campa
 
   return (
     <>
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-3 grid-cols-2 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
         <MetricCard label="Calls" value={calls} sub={`${days.length} calling day${days.length === 1 ? "" : "s"}`} />
         <MetricCard label="Connect rate" value={connect == null ? "—" : connect * 100} format="percent" sub={dkb ? `${fmtInt(answered)} answered of all rows, dialled or not` : `${fmtInt(answered)} answered of calls dialled`} />
         {dkb ? (

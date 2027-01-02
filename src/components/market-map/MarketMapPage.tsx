@@ -137,7 +137,7 @@ function Loading() {
     <>
       <KpiRowSkeleton />
       <div className="grid gap-4 lg:grid-cols-3">
-        <PanelSkeleton className="h-[520px] lg:col-span-2" />
+        <PanelSkeleton className="h-[480px] sm:h-[520px] lg:col-span-2" />
         <PanelSkeleton />
       </div>
       <PanelSkeleton />

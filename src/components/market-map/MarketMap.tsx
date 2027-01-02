@@ -369,7 +369,7 @@ function Layers({
       rel(legend.current) ?? { l: 0, t: h - 200, r: 250, b: h },
       { l: w - 200, t: 0, r: w, b: phone ? 64 : 56 },
       { l: w - (phone ? 64 : 48), t: h - (phone ? 170 : 120), r: w, b: h },
-      { l: 0, t: 0, r: phone ? w * 0.42 : 240, b: phone ? 84 : 64 },
+      { l: 0, t: 0, r: phone ? w * 0.42 : 240, b: phone ? 128 : 64 },
     ];
     const blocked: Box[] = [
       ...opaque,

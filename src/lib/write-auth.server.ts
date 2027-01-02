@@ -123,7 +123,9 @@ export async function requireSamadhanManager(): Promise<{ email: string; distric
   const { sbForAuth } = await import("./db.server");
   const { data: actor, error } = await sbForAuth().from("app_users").select("role,active,district,password_hash,node_type").eq("email", email).maybeSingle();
   if (error || !actor || actor.active !== true || actor.role !== "samadhan") throw new Error("Unauthorized");
-  if (!actor.password_hash) throw new Error("Your login has no password yet, so it cannot manage users. Sign out and sign in again to create one. If you are not asked for one, ask a Blue Dots admin.");
+  if (!actor.password_hash) throw new Error(CREATE_PASSWORD_EMAILS.has(email)
+    ? "Your login has no password yet, so it cannot manage users. Sign out and sign in again to create one."
+    : "Your login has no password yet, so it cannot manage users. Ask a Blue Dots admin to set one in Settings, Users & Roles.");
   if (actor.node_type === TEMP_PASSWORD) throw new Error("Your password was reset. Sign out, sign in with the new one and set your own.");
   return { email, district: actor.district };
 }

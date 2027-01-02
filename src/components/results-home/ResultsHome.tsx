@@ -329,9 +329,9 @@ function RecentCampaigns({ rows, channel, loading, failed }: { rows: ReturnType<
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-xs text-muted-foreground"><tr className="text-left">
-              <th className="py-2 pr-4 font-medium">Date</th><th className="py-2 pr-4 font-medium">Campaign</th><th className="py-2 pr-4 font-medium">Where</th>
+              <th className="py-2 pr-4 font-medium">Date</th><th className="py-2 pr-4 font-medium">Campaign</th><th className="hidden py-2 pr-4 font-medium sm:table-cell">Where</th>
               <th className="py-2 pr-4 font-medium text-right">Rows uploaded</th><th className="py-2 pr-4 font-medium text-right">Answered (% of rows)</th>
-              <th className="py-2 pr-4 font-medium text-right">Engaged calls</th><th className="py-2 pr-4 font-medium text-right">High-intent calls</th><th className="py-2 font-medium text-right">Converted</th>
+              <th className="hidden py-2 pr-4 font-medium text-right sm:table-cell">Engaged calls</th><th className="hidden py-2 pr-4 font-medium text-right sm:table-cell">High-intent calls</th><th className="py-2 font-medium text-right">Converted</th>
             </tr></thead>
             <tbody>
               {rows.map((c, i) => (
@@ -340,11 +340,11 @@ function RecentCampaigns({ rows, channel, loading, failed }: { rows: ReturnType<
                   <td className="py-2 pr-4"><span className="text-xs font-medium text-muted-foreground mr-1.5">{c.program.toUpperCase()}</span>{c.campaignType ? (
                     <Link to="/results/campaigns/$campaign" params={{ campaign: c.campaignType }} search={{ program: c.program, date: c.campaignDate ?? undefined, region: c.region === "GZB" || c.region === "KA" ? c.region : undefined, channel: channel === "inbound" || channel === "outbound" ? channel : undefined, row: undefined }} className="inline-flex min-h-11 items-center hover:underline sm:min-h-0">{humanizeCampaignType(c.campaignType)}</Link>
                   ) : "Unnamed"}</td>
-                  <td className="py-2 pr-4 text-muted-foreground">{[c.region, c.language].filter(Boolean).join(" · ") || "–"}</td>
+                  <td className="hidden py-2 pr-4 text-muted-foreground sm:table-cell">{[c.region, c.language].filter(Boolean).join(" · ") || "–"}</td>
                   <td className="py-2 pr-4 text-right tabular-nums">{fmtInt(c.totalCalls)}</td>
                   <td className="py-2 pr-4 text-right tabular-nums">{fmtInt(c.answered)} <span className="text-xs text-muted-foreground">{fmtPct(ratio(c.answered, c.totalCalls))}</span></td>
-                  <td className="py-2 pr-4 text-right tabular-nums">{fmtInt(c.engaged)}</td>
-                  <td className="py-2 pr-4 text-right tabular-nums">{fmtInt(c.highIntent)}</td>
+                  <td className="hidden py-2 pr-4 text-right tabular-nums sm:table-cell">{fmtInt(c.engaged)}</td>
+                  <td className="hidden py-2 pr-4 text-right tabular-nums sm:table-cell">{fmtInt(c.highIntent)}</td>
                   <td className="py-2 text-right tabular-nums">{fmtInt(c.converted)}</td>
                 </tr>
               ))}

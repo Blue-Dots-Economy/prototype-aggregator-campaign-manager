@@ -65,7 +65,7 @@ export function WorkTable({
         onPick && !NO_ROLE.has(r.family) ? (
           <Button
             variant="link"
-            className="h-auto p-0 font-medium"
+            className="h-auto min-h-11 whitespace-normal p-0 text-left font-medium md:min-h-0"
             onClick={() => onPick(r.family)}
           >
             {r.family}
@@ -116,14 +116,14 @@ export function WorkTable({
           {
             accessorKey: "hardJobs",
             header: `Hard to fill${live}`,
-            meta: R,
+            meta: { ...R, className: "hidden md:table-cell" },
             // Rows with no job role are left out of the matching, so they have no count.
             cell: ({ row: { original: r } }) => (NO_ROLE.has(r.family) ? "–" : fmtInt(r.hardJobs ?? 0)),
           },
           {
             accessorKey: "stranded",
             header: `Seekers with no job near${live}`,
-            meta: R,
+            meta: { ...R, className: "hidden md:table-cell" },
             cell: ({ row: { original: r } }) => (NO_ROLE.has(r.family) ? "–" : fmtInt(r.stranded ?? 0)),
           },
         ] satisfies ColumnDef<Row>[])

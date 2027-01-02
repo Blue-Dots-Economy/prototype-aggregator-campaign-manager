@@ -122,7 +122,7 @@ function Row({ c, program }: { c: CampaignRow; program: ProgramId }) {
             to="/results/campaigns/$campaign"
             params={{ campaign: campaignParam(c) }}
             search={{ date: c.day ?? undefined, program, region: c.region === "GZB" || c.region === "KA" ? c.region : undefined, channel: undefined, row: c.key }}
-            className="rounded-sm font-medium text-foreground hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="flex min-h-11 items-center rounded-sm font-medium text-foreground sm:min-h-0 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <span className="line-clamp-2 break-words" title={c.name}>{c.name}</span>
           </Link>

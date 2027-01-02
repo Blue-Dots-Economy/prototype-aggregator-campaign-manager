@@ -592,9 +592,9 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <div className="mr-auto min-w-0">
         <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
-        <p className="mt-0.5 truncate text-sm text-muted-foreground">{scopeLabel} · {periodLabel}</p>
+        <p className="mt-0.5 line-clamp-2 break-words text-sm text-muted-foreground">{scopeLabel} · {periodLabel}</p>
       </div>
-      <Button variant="outline" size="sm" className={sizeBtn} onClick={() => void exportReport()} disabled={!reportReady || exporting} title={reportReady ? "Excel report: summary, both tables and Top jobs, with the filters below applied" : "Ready once all the numbers and names have loaded"}>{exporting ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none sm:mr-2" /> : <FileDown className="h-4 w-4 sm:mr-2" />}<span className="sr-only sm:not-sr-only">{exporting ? "Preparing…" : "Download report"}</span></Button>
+      <Button variant="outline" size="sm" className={cn(sizeBtn, "min-w-11")} onClick={() => void exportReport()} disabled={!reportReady || exporting} title={reportReady ? "Excel report: summary, both tables and Top jobs, with the filters below applied" : "Ready once all the numbers and names have loaded"}>{exporting ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none sm:mr-2" /> : <FileDown className="h-4 w-4 sm:mr-2" />}<span className="sr-only sm:not-sr-only">{exporting ? "Preparing…" : "Download report"}</span></Button>
     </div>
 
     {/* Filters: which area, which period, how people joined. Everything below follows them. */}
@@ -623,7 +623,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
       {crumbs.map((c, i) => <Fragment key={i}>{i > 0 && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}{c.go ? <button type="button" onClick={c.go} className="min-h-11 font-medium text-primary hover:underline md:min-h-0">{c.label}</button> : <span aria-current="page">{c.label}</span>}</Fragment>)}
     </nav>}
 
-    {extrasQ.isError && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{extras ? "Couldn't refresh; showing earlier numbers" : "Couldn't load the counts"}. <button type="button" className="font-medium underline" onClick={refreshAll}>Try again</button></p>}
+    {extrasQ.isError && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{extras ? "Couldn't refresh; showing earlier numbers" : "Couldn't load the counts"}. <button type="button" className="min-h-11 px-1 font-medium underline md:min-h-0" onClick={refreshAll}>Try again</button></p>}
 
     {roles ? topJobs : <>
     <div className={cn(extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
@@ -640,7 +640,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
         {allowed.length > 1 && <div role="group" aria-label="Break down by" className="inline-flex rounded-lg bg-muted p-0.5">
           {allowed.map(l => <button key={l} type="button" aria-pressed={level === l} onClick={() => setLevel(l)} className={cn("min-h-11 rounded-md px-3 text-xs font-semibold md:min-h-8", level === l ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{LEVEL_LABEL[l]}</button>)}
         </div>}
-        <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder={findLabel} aria-label={findLabel} className="h-11 w-full pl-7 text-xs sm:h-9 sm:w-64" /></label>
+        <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder={findLabel} aria-label={findLabel} className="h-11 w-full pl-7 text-base sm:h-9 sm:w-64 sm:text-xs" /></label>
       </div>
       {tableNote ? <div className="rounded-md border bg-card">{tableNote}</div> :
         <div className={cn("max-h-[70vh] overflow-auto rounded-md border bg-card", extrasQ.isFetching && "opacity-60 transition-opacity")}>

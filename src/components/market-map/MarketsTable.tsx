@@ -41,7 +41,7 @@ export function MarketsTable({ mv, search }: { mv: MarketView; search: MarketSea
             <div className="text-xs tabular-nums text-muted-foreground sm:hidden">
               {plural(m.seekers, "seeker")} · {plural(m.demand, demandWord(view, false))}
             </div>
-            <div className="max-w-64 truncate text-xs text-muted-foreground" title={m.localities}>
+            <div className="max-w-40 truncate text-xs sm:max-w-64 text-muted-foreground" title={m.localities}>
               {m.localities}
             </div>
             {marketTag(m.market_id) && (
@@ -111,7 +111,7 @@ export function MarketsTable({ mv, search }: { mv: MarketView; search: MarketSea
       />
       {empty > 0 && (
         <div className="border-t px-4 py-2">
-          <Button variant="ghost" size="sm" onClick={() => setShowEmpty((v) => !v)}>
+          <Button variant="ghost" size="sm" className="h-11 md:h-8" onClick={() => setShowEmpty((v) => !v)}>
             {showEmpty
               ? "Hide markets with no data"
               : `Show ${plural(empty, "market")} with no data`}

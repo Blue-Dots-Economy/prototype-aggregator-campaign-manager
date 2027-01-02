@@ -104,7 +104,7 @@ export function NorthStarMetrics({ program, m }: { program: string; m: Record<st
                     onBlur={(e) => commit(it.key, e.currentTarget, it.threshold)}
                     onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
                     placeholder="—"
-                    className="w-14 rounded border border-input bg-background px-1.5 py-0.5 text-right text-xs"
+                    className="w-16 rounded border border-input bg-background px-1.5 py-0.5 text-right text-base sm:w-14 sm:text-xs"
                   />
                 ) : it.threshold == null ? "—" : `${it.threshold}%`}
               </div>

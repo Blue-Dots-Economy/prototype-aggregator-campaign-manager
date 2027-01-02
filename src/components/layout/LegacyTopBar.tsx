@@ -24,7 +24,8 @@ export function LegacyTopBar() {
   const canDirectLaunch = session?.role === "admin" && !isResultsPilot(session?.email);
   const readOnly = isDistrictReadOnly(session?.role) || session?.role === "voicera";
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const isUserOverview = pathname === "/user-level-analysis";
+  // Samadhan logins open only People & Jobs and Users: no program, sync or concurrency there.
+  const isUserOverview = pathname === "/user-level-analysis" || session?.role === "samadhan";
   const sync = useSyncProgram(config.id);
   // The bar hides sync info on /user-level-analysis, so skip the read there.
   const query = useProgramSyncInfo(config.id, !isUserOverview);
@@ -39,10 +40,10 @@ export function LegacyTopBar() {
   const ago = lastSynced ? timeAgo(lastSynced) : "never";
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3 px-6 py-5 border-b bg-background">
+    <header className="flex flex-wrap items-center justify-between gap-3 px-3 py-3 sm:px-6 sm:py-5 border-b bg-background">
       <MobileNav />
       {!isUserOverview && (
-        <div>
+        <div className="hidden sm:block">
           <p className="text-sm text-muted-foreground">
             Here's how {config.label} is performing
           </p>
@@ -80,7 +81,7 @@ export function LegacyTopBar() {
               {isSyncing ? "Syncing…" : "Refresh"}
             </Button>}
             {canDirectLaunch && (
-              <Button asChild variant="outline" size="sm" className="gap-1.5">
+              <Button asChild variant="outline" size="sm" className="hidden gap-1.5 sm:inline-flex">
                 <Link to="/launch"><Upload className="h-4 w-4" /> Upload CSV</Link>
               </Button>
             )}

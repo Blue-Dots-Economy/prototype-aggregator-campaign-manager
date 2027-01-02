@@ -58,26 +58,26 @@ export function CallsPage() {
         purpose="Every bot call in the campaign data behind Results, newest first. Open a call to read its transcript."
         toolbar={
           <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3">
-            <div className="space-y-1 text-xs text-muted-foreground">
+            <div className="w-full space-y-1 text-xs text-muted-foreground sm:w-auto">
               <span>Program</span>
               {/* DKB has no "Applied to a job", so switching to it resets that filter. */}
               <SegmentedControl label="Program" size="md" value={program} className="flex"
                 onChange={(p) => setSearch({ program: p, status: statusesFor(p).includes(status) ? search.status : undefined })}
                 options={[["kkb", "KKB · job seekers"], ["dkb", "DKB · employers"]]} />
             </div>
-            <div className="space-y-1 text-xs text-muted-foreground">
+            <div className="w-full space-y-1 text-xs text-muted-foreground sm:w-auto">
               <span>City</span>
               <SegmentedControl label="City" size="md" value={city} className="flex" onChange={(c) => setSearch({ city: c })}
                 options={[["Ghaziabad", "Ghaziabad"], ["Hubli-Dharwad", "Hubli-Dharwad"]]} />
             </div>
-            <div className="space-y-1 text-xs text-muted-foreground">
+            <div className="w-full space-y-1 text-xs text-muted-foreground sm:w-auto">
               <span>Dates</span>
-              <DateRangePicker value={{ from, to }} onChange={(r) => setSearch(r)} today={todayIst()} label="Dates" className="flex w-60" />
+              <DateRangePicker value={{ from, to }} onChange={(r) => setSearch(r)} today={todayIst()} label="Dates" className="flex w-full sm:w-60" />
             </div>
-            <div className="space-y-1 text-xs text-muted-foreground">
+            <div className="w-full space-y-1 text-xs text-muted-foreground sm:w-auto">
               <span id="calls-status">Calls</span>
               <Select value={status} onValueChange={(v) => setSearch({ status: v as CallsStatus })}>
-                <SelectTrigger aria-labelledby="calls-status" className={cn(control, "w-48")}><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-labelledby="calls-status" className={cn(control, "w-full sm:w-48")}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {statusesFor(program).map((v) => <SelectItem key={v} value={v}>{STATUS_LABEL[v]}</SelectItem>)}
                 </SelectContent>
@@ -111,9 +111,9 @@ export function CallsPage() {
                   <th className="px-4 py-2 font-medium">Campaign</th>
                   <th className="px-4 py-2 font-medium">Outcome</th>
                   <th className="px-4 py-2 font-medium text-right">Talk time</th>
-                  {extra.includes("intent") ? <th className="px-4 py-2 font-medium text-right"><span className="inline-flex items-center gap-1">Intent<InfoTip label="Intent">The bot's 0-10 score of how interested the person was. Blank when the call never reached that point.</InfoTip></span></th> : null}
-                  {extra.includes("drop") ? <th className="px-4 py-2 font-medium">Drop reason</th> : null}
-                  {extra.includes("job") ? <th className="px-4 py-2 font-medium">Job status</th> : null}
+                  {extra.includes("intent") ? <th className="hidden px-4 py-2 font-medium text-right sm:table-cell"><span className="inline-flex items-center gap-1">Intent<InfoTip label="Intent">The bot's 0-10 score of how interested the person was. Blank when the call never reached that point.</InfoTip></span></th> : null}
+                  {extra.includes("drop") ? <th className="hidden px-4 py-2 font-medium sm:table-cell">Drop reason</th> : null}
+                  {extra.includes("job") ? <th className="hidden px-4 py-2 font-medium sm:table-cell">Job status</th> : null}
                   <th className="w-8 px-2 py-2"><span className="sr-only">Open</span></th>
                 </tr>
               </thead>
@@ -122,7 +122,7 @@ export function CallsPage() {
                   const label = `${campaignOf(r)}, ${fmtDay(r.campaign_date)}`;
                   const pick = () => setOpen({ id: r.call_id, label });
                   return (
-                  <tr key={`${r.call_id}-${i}`} tabIndex={0} aria-label={`Open call ${r.call_id.slice(-6)}: ${label}`} className="group cursor-pointer border-t hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring" onClick={pick} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } }}>
+                  <tr key={`${r.call_id}-${i}`} tabIndex={0} aria-label={`Open call ${r.call_id.slice(-6)}: ${label}`} className="group h-11 cursor-pointer border-t hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring" onClick={pick} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } }}>
                     <td className="whitespace-nowrap px-4 py-2 tabular-nums">{fmtDay(r.campaign_date)}</td>
                     <td className="px-4 py-2">{campaignOf(r)}</td>
                     <td className="px-4 py-2">
@@ -132,9 +132,9 @@ export function CallsPage() {
                       </span>
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">{fmtDur(r.call_duration_seconds)}</td>
-                    {extra.includes("intent") ? <td className="px-4 py-2 text-right tabular-nums">{r.intent_score ?? "–"}</td> : null}
-                    {extra.includes("drop") ? <td className="px-4 py-2 text-muted-foreground">{r.drop_reason || "–"}</td> : null}
-                    {extra.includes("job") ? <td className="px-4 py-2 text-muted-foreground">{r.job_status || "–"}</td> : null}
+                    {extra.includes("intent") ? <td className="hidden px-4 py-2 text-right tabular-nums sm:table-cell">{r.intent_score ?? "–"}</td> : null}
+                    {extra.includes("drop") ? <td className="hidden px-4 py-2 text-muted-foreground sm:table-cell">{r.drop_reason || "–"}</td> : null}
+                    {extra.includes("job") ? <td className="hidden px-4 py-2 text-muted-foreground sm:table-cell">{r.job_status || "–"}</td> : null}
                     <td className="px-2 py-2 text-muted-foreground"><ChevronRight aria-hidden className="size-4 transition-transform group-hover:translate-x-0.5" /></td>
                   </tr>
                   );

@@ -63,7 +63,7 @@ export function DataTable<T>({ columns, data, getRowId, caption, maxHeight, down
                 const on = sort?.id === idOf(c);
                 const Icon = !on ? ChevronsUpDown : sort!.desc ? ArrowDown : ArrowUp;
                 return (
-                  <th key={idOf(c)} scope="col" aria-sort={!on ? "none" : sort!.desc ? "descending" : "ascending"} className={cn("whitespace-nowrap text-xs font-medium text-muted-foreground", cell(c))}>
+                  <th key={idOf(c)} scope="col" aria-sort={!on ? "none" : sort!.desc ? "descending" : "ascending"} className={cn("sm:whitespace-nowrap text-xs font-medium text-muted-foreground", cell(c))}>
                     <button type="button" onClick={() => click(c)} className={cn("inline-flex min-h-11 items-center gap-1 rounded-sm hover:text-foreground md:min-h-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring", on && "text-foreground")}>
                       {c.header}
                       <Icon className={cn("size-3.5", !on && "opacity-40")} aria-hidden />
@@ -88,7 +88,7 @@ export function DataTable<T>({ columns, data, getRowId, caption, maxHeight, down
       </div>
       {rows.length ? (
         <div className="flex justify-end border-t px-4 py-2">
-          <Button variant="ghost" size="sm" onClick={save}><Download className="size-4" aria-hidden /> Download CSV</Button>
+          <Button variant="ghost" size="sm" className="h-11 md:h-8" onClick={save}><Download className="size-4" aria-hidden /> Download CSV</Button>
         </div>
       ) : <p className="px-4 py-6 text-center text-sm text-muted-foreground">No results</p>}
     </div>

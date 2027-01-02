@@ -147,7 +147,7 @@ export function AudioPlayer({ src, companyName, duration, datetime }: AudioPlaye
             onClick={() => setSpeedOpen((v) => !v)}
             aria-label={`Playback speed ${speed}x`}
             aria-expanded={speedOpen}
-            className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs font-medium hover:bg-muted"
+            className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs font-medium hover:bg-muted sm:min-h-0"
           >
             <Gauge className="h-3 w-3" />
             {speed}x
@@ -159,7 +159,7 @@ export function AudioPlayer({ src, companyName, duration, datetime }: AudioPlaye
                   key={s}
                   type="button"
                   onClick={() => { setSpeed(s); setSpeedOpen(false); }}
-                  className={cn("block w-full px-2 py-1 text-left text-xs hover:bg-muted", s === speed && "bg-muted font-semibold")}
+                  className={cn("block min-h-11 w-full px-2 py-1 text-left text-xs hover:bg-muted sm:min-h-0", s === speed && "bg-muted font-semibold")}
                 >
                   {s}x
                 </button>

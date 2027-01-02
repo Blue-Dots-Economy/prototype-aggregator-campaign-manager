@@ -111,7 +111,9 @@ function CompletedCampaigns() {
   const [view, setView] = useState<"list" | "calendar">("calendar");
   useEffect(() => {
     const saved = typeof window !== "undefined" ? window.localStorage.getItem("campaigns_view") : null;
-    if (saved === "list" || saved === "calendar") setView(saved);
+    // The calendar needs 720px, so a phone opens the list.
+    if (window.matchMedia("(max-width: 767px)").matches) setView("list");
+    else if (saved === "list" || saved === "calendar") setView(saved);
   }, []);
   useEffect(() => {
     if (typeof window !== "undefined") window.localStorage.setItem("campaigns_view", view);
@@ -155,7 +157,7 @@ function CompletedCampaigns() {
                 aria-pressed={view === opt.value}
                 onClick={() => setView(opt.value)}
                 className={cn(
-                  "px-3 py-1.5 rounded transition-colors",
+                  "min-h-11 px-3 py-1.5 rounded transition-colors sm:min-h-0",
                   view === opt.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -175,7 +177,7 @@ function CompletedCampaigns() {
                 aria-pressed={channel === opt.value}
                 onClick={() => setChannel(opt.value)}
                 className={cn(
-                  "px-3 py-1.5 rounded transition-colors",
+                  "min-h-11 px-3 py-1.5 rounded transition-colors sm:min-h-0",
                   channel === opt.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -209,9 +211,9 @@ function CompletedCampaigns() {
               <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">All campaigns</h3>
               {all.length > PAGE_SIZE && (
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <button onClick={() => setPage(Math.max(1, clampedPage - 1))} disabled={clampedPage <= 1} className="inline-flex items-center gap-0.5 rounded-md border border-border px-2 py-1 disabled:opacity-40 hover:bg-muted"><ChevronLeft className="h-3.5 w-3.5" /> Prev</button>
+                  <button onClick={() => setPage(Math.max(1, clampedPage - 1))} disabled={clampedPage <= 1} className="inline-flex min-h-11 items-center gap-0.5 rounded-md border border-border px-2 py-1 sm:min-h-0 disabled:opacity-40 hover:bg-muted"><ChevronLeft className="h-3.5 w-3.5" /> Prev</button>
                   <span className="tabular-nums">Page {clampedPage} of {pageCount}</span>
-                  <button onClick={() => setPage(Math.min(pageCount, clampedPage + 1))} disabled={clampedPage >= pageCount} className="inline-flex items-center gap-0.5 rounded-md border border-border px-2 py-1 disabled:opacity-40 hover:bg-muted">Next <ChevronRight className="h-3.5 w-3.5" /></button>
+                  <button onClick={() => setPage(Math.min(pageCount, clampedPage + 1))} disabled={clampedPage >= pageCount} className="inline-flex min-h-11 items-center gap-0.5 rounded-md border border-border px-2 py-1 sm:min-h-0 disabled:opacity-40 hover:bg-muted">Next <ChevronRight className="h-3.5 w-3.5" /></button>
                 </div>
               )}
             </div>
@@ -238,7 +240,7 @@ function CampaignCard({ campaign, successLabel, channel, highlighted }: { campai
         </div>
         <span className={cn(buttonVariants({ size: "sm" }), "shrink-0 gap-1.5 pointer-events-none")}>Review <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></span>
       </div>
-      <div className="mt-4 grid grid-cols-4 gap-2 text-xs">
+      <div className="mt-4 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
         <Metric label="Rows uploaded" value={campaign.totalCalls.toLocaleString("en-IN")} />
         <Metric label="Answered of rows" value={pct(campaign.answered, campaign.totalCalls)} />
         <Metric label="Engaged" value={campaign.engaged.toLocaleString("en-IN")} />
@@ -309,7 +311,7 @@ function LiveBatchesSection({ program, onOpen }: { program: "kkb" | "dkb"; onOpe
             )}
             <div className="relative w-56">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search batches" aria-label="Search live batches" className="pl-8 h-8 text-xs" />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search batches" aria-label="Search live batches" className="pl-8 h-11 text-base sm:h-8 sm:text-xs" />
             </div>
           </div>
         ) : null
@@ -406,7 +408,7 @@ function LiveBatchDetailDialog({ batch, program, onClose }: { batch: LiveBatch |
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-3xl">
-        <DialogHeader><DialogTitle className="flex items-center gap-3"><span>{batch?.batchName || "Batch"}</span>{batch && <Badge variant="outline" className={statusBadgeClass(status)}>{isRunning ? <><Radio className="mr-1 h-3 w-3" aria-hidden />Live</> : status || "—"}</Badge>}{canStop && <span className="ml-auto text-[11px] font-normal text-muted-foreground">{query.isFetching ? "Refreshing…" : `Updated ${agoSec}s ago`}</span>}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle className="flex flex-wrap items-center gap-x-3 gap-y-1 pr-8"><span className="min-w-0 break-all">{batch?.batchName || "Batch"}</span>{batch && <Badge variant="outline" className={statusBadgeClass(status)}>{isRunning ? <><Radio className="mr-1 h-3 w-3" aria-hidden />Live</> : status || "—"}</Badge>}{canStop && <span className="ml-auto text-[11px] font-normal text-muted-foreground">{query.isFetching ? "Refreshing…" : `Updated ${agoSec}s ago`}</span>}</DialogTitle></DialogHeader>
         {!batch ? null : (
           <div className="space-y-5">
             <div><div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground tabular-nums"><span>{estimated && dialed === 0 ? "No counts from Raya yet" : `${estimated ? "≈" : ""}${dialed} / ${total || "?"} dialed`}</span><span>{estimated ? "≈" : ""}{p}%</span></div><Progress value={p} className="h-2" /></div>

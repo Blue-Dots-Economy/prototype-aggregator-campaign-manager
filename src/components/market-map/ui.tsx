@@ -209,7 +209,7 @@ export function ErrorState({
         {message && <p className="max-w-md break-words text-sm text-muted-foreground">{message}</p>}
       </div>
       {onRetry && (
-        <Button variant="outline" size="sm" onClick={onRetry}>
+        <Button variant="outline" size="sm" className="h-11 md:h-8" onClick={onRetry}>
           <RotateCw className="h-4 w-4" /> Try again
         </Button>
       )}
