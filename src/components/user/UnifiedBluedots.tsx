@@ -311,7 +311,8 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   // Top jobs tab: kept in the link only, so the menu opens the page on Jobs or Job seekers.
   // The pilot has no Top jobs tab (job roles are its main table), so it never writes show=top back.
   const [roles, setRoles] = useState(link.tab === "top" && !pilot);
-  const [moreOpen, setMoreOpenState] = useState(() => link.tab === "seekers" || (() => { try { return typeof window !== "undefined" && window.sessionStorage.getItem("pj-pilot-more") === "1"; } catch { return false; } })());
+  // What the user last chose in this tab wins; a shared show=seekers link opens it in a fresh tab.
+  const [moreOpen, setMoreOpenState] = useState(() => { let kept: string | null = null; try { kept = typeof window === "undefined" ? null : window.sessionStorage.getItem("pj-pilot-more"); } catch { /* storage blocked */ } return kept ? kept === "1" : link.tab === "seekers"; });
   const setMoreOpen = (o: boolean) => { setMoreOpenState(o); try { window.sessionStorage.setItem("pj-pilot-more", o ? "1" : "0"); } catch { /* storage blocked */ } };
   const [source, setSource] = useState<Saved["source"]>(saved.source ?? "all");
   const lastStep = useRef<string | null>(null), fromBack = useRef(false);
@@ -685,7 +686,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
       {topJobs("Job roles")}
 
       <Collapsible open={moreOpen} onOpenChange={setMoreOpen} className="space-y-4 border-t pt-4">
-        <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 text-left text-lg font-semibold"><ChevronRight className={cn("h-4 w-4 transition-transform motion-reduce:transition-none", moreOpen && "rotate-90")} />More detail</CollapsibleTrigger>
+        <h2><CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 text-left text-lg font-semibold"><ChevronRight aria-hidden className={cn("h-4 w-4 transition-transform motion-reduce:transition-none", moreOpen && "rotate-90")} />More detail</CollapsibleTrigger></h2>
         <CollapsibleContent className="space-y-4">
           <div role="group" aria-label="Show" className="inline-flex rounded-lg bg-muted p-0.5">
             {([["seeker", "Job seekers"], ["provider", "Jobs"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className={cn("min-h-11 rounded-md px-3 text-sm font-semibold md:min-h-9", view === k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}

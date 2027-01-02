@@ -21,6 +21,8 @@ import { UnifiedBluedots } from "./UnifiedBluedots";
 const pilot = () => renderToString(<UnifiedBluedots district="Ghaziabad" layout="pilot" />);
 const atUrl = (search: string, getItem: (k: string) => string | null = () => null) => vi.stubGlobal("window", { location: { search, pathname: "/user-level-analysis", hash: "" }, sessionStorage: { getItem, setItem: () => {} }, history: { replaceState: () => {}, pushState: () => {} } });
 afterEach(() => vi.unstubAllGlobals());
+// The More detail button tag alone, so its aria-expanded is checked and no other control's.
+const moreBtn = (html: string) => html.match(/<button(?:(?!<button).)*?More detail<\/button>/)?.[0] ?? "";
 
 describe("People & Jobs, pilot layout", () => {
   it("pilot: header, tiles, roles, More detail, no tabs", () => {
@@ -55,5 +57,16 @@ describe("People & Jobs, pilot layout", () => {
     atUrl("?area=Nowhere&org=o3");
     const html = pilot();
     expect(html).toContain("Clear filters");
+  });
+  it("pilot: More detail stays closed after the user closed it, even with show=seekers", () => {
+    atUrl("?show=seekers", k => (k === "pj-pilot-more" ? "0" : null));
+    expect(moreBtn(pilot())).toContain('aria-expanded="false"');
+  });
+  it("pilot: a shared show=seekers link opens More detail", () => {
+    atUrl("?show=seekers");
+    expect(moreBtn(pilot())).toContain('aria-expanded="true"');
+  });
+  it("pilot: More detail is a heading for screen readers", () => {
+    expect(pilot()).toMatch(/<h2[^>]*><button[^>]*>.*?More detail<\/button><\/h2>/);
   });
 });
