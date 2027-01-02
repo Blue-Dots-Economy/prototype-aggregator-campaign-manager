@@ -134,11 +134,11 @@ export function WaysTable({ ways, view, open, note }: { ways: WayRow[]; view: "s
 }
 
 /** Top jobs and, on UP, Ghaziabad by zone, for the page's period; one zone pick drives both cards. */
-export function TopJobsSection({ data, gap, zoneGap, zones, zoneTop, showZones, loading, error, retry, periodLabel, note }: { data?: RoleRow[]; gap?: TopGap; zoneGap?: string | null; zones?: ZoneRow[] | null; zoneTop?: Record<string, RoleRow[]> | null; showZones: boolean; loading: boolean; error: boolean; retry: () => void; periodLabel: string; note?: string }) {
+export function TopJobsSection({ data, gap, zoneGap, zones, zoneTop, showZones, loading, error, retry, periodLabel, note, title = "Top jobs" }: { title?: string; data?: RoleRow[]; gap?: TopGap; zoneGap?: string | null; zones?: ZoneRow[] | null; zoneTop?: Record<string, RoleRow[]> | null; showZones: boolean; loading: boolean; error: boolean; retry: () => void; periodLabel: string; note?: string }) {
   const [zone, setZone] = useState<string | null>(null);
   const z = showZones ? zones : undefined;
   return <div className={cn("grid items-start gap-4", z && "lg:grid-cols-2")}>
-    <TopJobsCard data={data} gap={gap} zoneTop={showZones ? zoneTop : undefined} zone={zone} setZone={setZone} loading={loading} error={error} retry={retry} note={note} />
+    <TopJobsCard title={title} data={data} gap={gap} zoneTop={showZones ? zoneTop : undefined} zone={zone} setZone={setZone} loading={loading} error={error} retry={retry} note={note} />
     {z && <ZonesCard zones={z} gap={zoneGap} label={periodLabel} zone={zone} setZone={setZone} />}
   </div>;
 }
@@ -150,7 +150,7 @@ const ROLE_COLS = [
 ] as const;
 const ROLES_SHOWN = 10;
 /** One row per role: vacancies, the people who want it, and how many people are missing. */
-function TopJobsCard({ data, gap, zoneTop, zone, setZone, loading, error, retry, note }: { data?: RoleRow[]; gap?: TopGap; zoneTop?: Record<string, RoleRow[]> | null; zone: string | null; setZone: (z: string | null) => void; loading: boolean; error: boolean; retry: () => void; note?: string }) {
+function TopJobsCard({ title, data, gap, zoneTop, zone, setZone, loading, error, retry, note }: { title: string; data?: RoleRow[]; gap?: TopGap; zoneTop?: Record<string, RoleRow[]> | null; zone: string | null; setZone: (z: string | null) => void; loading: boolean; error: boolean; retry: () => void; note?: string }) {
   const [sort, setSort] = useState<(typeof ROLE_COLS)[number]["key"]>("vacancies");
   const [all, setAll] = useState(false);
   const picked = zoneTop && zone ? zone : null;
@@ -158,7 +158,7 @@ function TopJobsCard({ data, gap, zoneTop, zone, setZone, loading, error, retry,
   const rows = [...((picked ? zoneTop![picked] : data) ?? [])].sort((a, b) => by(b) - by(a) || b.vacancies - a.vacancies || a.role.localeCompare(b.role));
   // Zones with something to show in this view; the picked one stays so it can be switched off.
   const chips = zoneTop ? Object.keys(zoneTop).filter(k => zoneTop[k].length || k === picked) : [];
-  return <SectionCard title="Top jobs">
+  return <SectionCard title={title}>
     {chips.length > 0 && <div role="group" aria-label="Ghaziabad zone" className="flex flex-wrap gap-1.5 border-b px-4 py-2">
       {[[null, "All zones"] as const, ...chips.map(k => [k, k] as const)].map(([k, l]) => <button key={l} type="button" aria-pressed={picked === k} onClick={() => setZone(k)} className={cn("min-h-11 rounded-md border px-3 text-xs md:min-h-7", picked === k ? "border-foreground/60 font-semibold text-foreground" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
     </div>}

@@ -160,7 +160,7 @@ function AdminBluedots() {
     <SelectContent><SelectItem value="Ghaziabad">Uttar Pradesh</SelectItem><SelectItem value="Hubli-Dharwad">Karnataka (Hubli-Dharwad)</SelectItem></SelectContent>
   </Select>;
   // key: a fresh view per state, so filters from the other state never empty it.
-  return <UnifiedBluedots key={selected} district={selected} stateMenu={stateMenu} />;
+  return <UnifiedBluedots key={selected} district={selected} stateMenu={stateMenu} layout={isResultsPilot(session?.email) ? "pilot" : undefined} />;
 }
 
 function LiveBluedots() {
