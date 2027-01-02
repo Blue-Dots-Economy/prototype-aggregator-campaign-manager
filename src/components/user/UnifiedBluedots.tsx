@@ -28,13 +28,6 @@ import { districtTree } from "./district-tree";
 import { areaTotal, placedArms, placedQrArms } from "./placed-jobs";
 import { JOB_METRICS } from "@/lib/bluedots-records.model";
 import { QrButton, QrStatsCtx } from "./QrDetail";
-import { PageHeader } from "@/components/explain/PageHeader";
-import { ExplainContext } from "@/components/explain/ExplainContext";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { PilotTiles } from "./PilotTiles";
-import { glance } from "./pilot-people-jobs";
-import { NoDataState } from "@/components/EmptyState";
 
 /** One plain sentence on whether every record in the tables is counted somewhere on this page. */
 function coverageText(c: Coverage) {
@@ -266,14 +259,12 @@ const VIEW_LABEL: Record<View, string> = { provider: "Jobs", seeker: "Job seeker
 const LEVEL_LABEL: Record<Level, string> = { district: "District", org: "Organisation", coord: "Coordinator", qr: "QR code" };
 const levelWord = (l: Level) => l === "qr" ? "QR code" : LEVEL_LABEL[l].toLowerCase();
 
-export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = false, scopeKind = "district", scopeName: givenName, stateMenu, layout }: {
+export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = false, scopeKind = "district", scopeName: givenName, stateMenu }: {
   district: string; title?: string;
   /** UP JFC login: the server limits it to Ghaziabad + Noida coordinators. */ jfcArea?: boolean;
   scopeKind?: ScopeKind; /** Organisation or coordinator name for owner and coordinator logins. */ scopeName?: string;
   /** Admin's State picker, shown first in the toolbar. */ stateMenu?: ReactNode;
-  /** The Results pilot login: answer first, tiles, job roles, then More detail. Every other login keeps the tabs. */ layout?: "pilot";
 }) {
-  const pilot = layout === "pilot";
   const instance = instanceOf(district) ?? "UP";
   const jfcUp = jfcArea && instance === "UP";
   const storeKey = `bluedots_filters_${title}_${scopeKind}_${district}`;
@@ -309,11 +300,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const setLevel = (l: Level) => setGroup(l);
   const [view, setView] = useState<View>(saved.view ?? "provider");
   // Top jobs tab: kept in the link only, so the menu opens the page on Jobs or Job seekers.
-  // The pilot has no Top jobs tab (job roles are its main table), so it never writes show=top back.
-  const [roles, setRoles] = useState(link.tab === "top" && !pilot);
-  // What the user last chose in this tab wins; a shared show=seekers link opens it in a fresh tab.
-  const [moreOpen, setMoreOpenState] = useState(() => { let kept: string | null = null; try { kept = typeof window === "undefined" ? null : window.sessionStorage.getItem("pj-pilot-more"); } catch { /* storage blocked */ } return kept ? kept === "1" : link.tab === "seekers"; });
-  const setMoreOpen = (o: boolean) => { setMoreOpenState(o); try { window.sessionStorage.setItem("pj-pilot-more", o ? "1" : "0"); } catch { /* storage blocked */ } };
+  const [roles, setRoles] = useState(link.tab === "top");
   const [source, setSource] = useState<Saved["source"]>(saved.source ?? "all");
   const lastStep = useRef<string | null>(null), fromBack = useRef(false);
   // Back from this page's first entry fires popstate on the previous page: never write this page's filters into its link.
@@ -590,116 +577,16 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
     : live.loading && !orgs.length ? <div className="space-y-2 p-4" aria-label="Loading breakdown"><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-4/5" /></div>
     : null;
   // Jobs never depend on how job seekers joined, so that filter is off on the Jobs tab.
-  const jobsTab = !pilot && !roles && view === "provider";
+  const jobsTab = !roles && view === "provider";
   const sizeBtn = "h-11 md:h-9";
   // Organisation and coordinator from the bar, the same pick as clicking a table row.
   const coordOptions: [string, string][] = org ? (live.orgs.find(o => o.id === org.id)?.coordinators ?? []).filter(c => inArea(c, org.name)).map(c => [c.id, c.name]) : areaCoords.map(c => [c.id, c.name]);
   const orgPick = scopeKind === "district" && (orgs.length > 1 || org) ? <PickMenu label="Organisation" value={org?.id ?? "all"} allLabel="All" options={orgs.map(o => [o.id, o.name])} onPick={(id, name) => { if (id === "all") { setOrg(null); setCoord(null); reset(); } else goOrg({ id, name }); }} /> : null;
   const coordPick = scopeKind !== "coordinator" && (coordOptions.length > 1 || coord) ? <PickMenu label="Coordinator" value={coord?.id ?? "all"} allLabel="All" options={coordOptions} onPick={id => { if (id === "all") { setCoord(null); reset(); } else goCoord({ id, name: areaCoords.find(c => c.id === id)?.short ?? id }); }} /> : null;
-  const topJobs = (title?: string) => <TopJobsSection title={title} data={top?.topJobs} gap={top?.topGap} zoneGap={zoneGap} zones={top?.zones} zoneTop={top?.zoneTop} showZones={showZones} loading={topIds ? topQ.isPending : extrasQ.isPending || extrasQ.isPlaceholderData} error={topIds ? topQ.isError || namesFailed || (extrasQ.isError && !extras) : extrasQ.isError} retry={namesFailed ? live.retry : topIds && extras ? () => void topQ.refetch() : refreshAll} periodLabel={periodLabel} note={[scopeLabel !== baseLabel || area !== "all" ? `Covers ${scopeLabel} only.` : "", source !== "all" ? "Joined through changes the job seekers, not the vacancies." : ""].filter(Boolean).join(" ")} />;
+  const topJobs = <TopJobsSection data={top?.topJobs} gap={top?.topGap} zoneGap={zoneGap} zones={top?.zones} zoneTop={top?.zoneTop} showZones={showZones} loading={topIds ? topQ.isPending : extrasQ.isPending || extrasQ.isPlaceholderData} error={topIds ? topQ.isError || namesFailed || (extrasQ.isError && !extras) : extrasQ.isError} retry={namesFailed ? live.retry : topIds && extras ? () => void topQ.refetch() : refreshAll} periodLabel={periodLabel} note={[scopeLabel !== baseLabel || area !== "all" ? `Covers ${scopeLabel} only.` : "", source !== "all" ? "Joined through changes the job seekers, not the vacancies." : ""].filter(Boolean).join(" ")} />;
   const headline = (v: View) => <Headline view={v} today={P && (v === "provider"
         ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Vacancies open today" onOpen={openPage} className="font-medium text-foreground" /> {P.openings === 1 ? "vacancy" : "vacancies"} open <span className="whitespace-nowrap">today <Tip text={DEFINE.openPostsToday} /></span></p>
         : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.livePeople} metric="openProfiles" title="All live job seekers today" onOpen={openPage} className="font-medium text-foreground" /> live job {shownTotal!.open.livePeople === 1 ? "seeker" : "seekers"} today <span className="whitespace-nowrap">in all <Tip text={DEFINE.openProfilesToday} /></span></p>)} total={shownTotal} prev={shownPrev} days={days} unlinked={unlinkedShown} failed={(extrasQ.isError && !extras) || namesFailed} onOpen={openPage} />;
-  // Percent cells: red under 50% for every login but the pilot, whose page keeps red for falling numbers.
-  const shownVals: typeof vals = (...args) => { const out = vals(...args); return pilot ? out.map(v => v.pct ? { ...v, tone: undefined } : v) : out; };
-  const breakdown = <>
-    <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto text-base font-semibold">{VIEW_LABEL[view]} by {levelWord(level)}</h2>
-          <Button variant="link" size="sm" className={cn(sizeBtn, "px-1 text-xs")} aria-pressed={more} onClick={() => toggleMore(!more)}>{more ? "Show fewer details" : "Show more details"}</Button>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {allowed.length > 1 && <div role="group" aria-label="Break down by" className="inline-flex rounded-lg bg-muted p-0.5">
-            {allowed.map(l => <button key={l} type="button" aria-pressed={level === l} onClick={() => setLevel(l)} className={cn("min-h-11 rounded-md px-3 text-xs font-semibold md:min-h-8", level === l ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{LEVEL_LABEL[l]}</button>)}
-          </div>}
-          <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder={findLabel} aria-label={findLabel} className="h-11 w-full pl-7 text-base sm:h-9 sm:w-64 sm:text-xs" /></label>
-        </div>
-        {tableNote ? <div className="rounded-md border bg-card">{tableNote}</div> :
-          <div className={cn(pilot ? "overflow-x-auto rounded-xl border bg-card" : "max-h-[70vh] overflow-auto rounded-md border bg-card", extrasQ.isFetching && "opacity-60 transition-opacity")}>
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 z-20 bg-muted text-xs text-muted-foreground"><tr>
-                <th scope="col" className="sticky left-0 z-10 bg-muted px-3 py-2 text-left font-medium">{LEVEL_LABEL[level]}</th>
-                {shownVals(undefined, more, splitCols ? {} : undefined).map(v => <Head key={v.label} label={v.label} help={v.help} hl={v.key} />)}
-                {level === "qr" && <th scope="col" className="px-3 py-2"><span className="sr-only">QR code</span></th>}
-              </tr></thead>
-              <tbody>
-                <tr className="border-t bg-muted font-semibold"><td className="sticky left-0 z-10 bg-muted px-3 py-2.5">Total</td>{shownVals(shownTotal, more, splitCols ? splitOf(ways) : undefined).map(v => <Num key={v.label} v={v} onOpen={v.part ? openPart(v.part, "Total", ways, pageIds) : openPage} />)}{level === "qr" && <td />}</tr>
-                {entries.map(e => { const w = splitCols ? waysOf(e.a) : undefined; return <tr key={e.key} className="border-t hover:bg-muted/30">
-                  <td className="sticky left-0 z-10 min-w-[7.5rem] bg-card px-3 py-2.5 md:min-w-[12rem]">{e.onDrill ? <button type="button" onClick={e.onDrill} className={cn("min-h-11 text-left font-semibold underline decoration-muted-foreground/60 underline-offset-4 hover:decoration-current md:min-h-0", keyN(view, e.a.c) ? "text-primary" : "text-muted-foreground")}>{e.a.name}</button> : <span className={cn("font-medium", !keyN(view, e.a.c) && "text-muted-foreground")}>{e.a.name}</span>}{e.a.why && <p className="mt-0.5 max-w-xs text-xs font-normal text-muted-foreground">{e.a.why}</p>}</td>
-                  {shownVals(e.a.c, more, w && splitOf(w)).map(v => <Num key={v.label} v={v} onOpen={v.part ? openPart(v.part, e.a.name, w, e.a.ids, e.a.place ?? place) : openFor(e.a.name, e.a.ids, level === "qr", e.a.place ?? place)} />)}
-                  {level === "qr" && <td className="px-3 py-1.5 text-right">{e.qrCoord && <QrButton instance={instance} coordId={e.qrCoord} linkId={e.key} title={e.a.name} />}</td>}
-                </tr>; })}
-                {noEntries && <tr><td colSpan={shownVals(undefined, more, splitCols ? {} : undefined).length + 1 + Number(level === "qr")} className="px-3 py-6 text-center text-muted-foreground">{emptyText}</td></tr>}
-              </tbody>
-            </table>
-          </div>}
-        {gapsFor(view).map(t => <p key={t} className="text-xs text-muted-foreground">{t}</p>)}
-        <p className="text-xs text-muted-foreground">{level === "qr" ? "Press QR to see, copy or download a code." : `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} name to look inside it.`} Click any underlined number to see the people or jobs behind it, or a % to see how it is worked out.</p>
-      </div>
-  </>;
-  const about = <>
-    {/* How to read the page and what it counts, out of the way until asked for. */}
-    <details className="border-t text-xs leading-relaxed text-muted-foreground">
-      <summary className="flex min-h-11 cursor-pointer items-center font-medium text-foreground md:min-h-9">About these numbers</summary>
-      <div className="space-y-2 pb-3">
-        {!roles && <p>{level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link. ${DEFINE.noQr} Press QR to see, copy or download the code.` : "The counts in the rows add up to the Total; percentages are worked out per row. " + `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} to see what is under it. Click a number to see the records behind it.`}</p>}
-        <p>{readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST from Blue Dots. ` : ""}{extras?.coverage ? coverageText(extras.coverage) : ""}</p>
-      </div>
-    </details>
-    <NumberDrawer spec={drawer} onClose={() => setDrawer(null)} instance={instance} scope={scope} names={drawerNames} areaLabel={scopeLabel} periodLabel={periodLabel} sourceLabel={source === "all" ? undefined : SOURCE_LABEL[source]} readAt={extras?.readAt} />
-  </>;
-  const clearAll = () => { setFilters({ time: "last_15_days" }); setCustom({ from: "", to: "" }); setSource("all"); setArea("all"); setFind(""); setOrg(null); setCoord(null); reset(); };
-  const reportBtn = <Button variant="outline" size="sm" className={cn(sizeBtn, "min-w-11")} onClick={() => void exportReport()} disabled={!reportReady || exporting} title={reportReady ? "Excel report: summary, both tables and Top jobs, with the filters applied" : "Ready once all the numbers and names have loaded"}>{exporting ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none sm:mr-2" /> : <FileDown className="h-4 w-4 sm:mr-2" />}<span className="sr-only sm:not-sr-only">{exporting ? "Preparing…" : "Download report"}</span></Button>;
-  const periodPick = <span className="inline-flex items-center gap-2"><PeriodPicker value={filters.time} periods={PERIODS.filter((p): p is [Exclude<Filters["time"], "custom">, string] => p[0] !== "custom")} custom={custom} label={periodLabel} today={currentIstDate} active={filters.time !== "last_15_days"} onPeriod={t => setFilters({ time: t })} onCustom={r => { setCustom(r); setFilters({ time: "custom" }); }} /><Tip text={DEFINE.period} className="max-md:mx-2" /></span>;
-  const crumbNav = crumbs.length > 1 && <nav aria-label="Where you are" className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-base font-semibold">
-    {back && <Button variant="outline" size="sm" className={cn(sizeBtn, "mr-2")} onClick={back}><ChevronLeft className="mr-1 h-4 w-4" />Back</Button>}
-    {crumbs.map((c, i) => <Fragment key={i}>{i > 0 && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}{c.go ? <button type="button" onClick={c.go} className="min-h-11 font-medium text-primary hover:underline md:min-h-0">{c.label}</button> : <span aria-current="page">{c.label}</span>}</Fragment>)}
-  </nav>;
-
-  if (pilot) {
-    const lines = shownTotal ? glance(shownTotal, top?.topJobs, periodLabel) : [];
-    // Nothing joined and no jobs for the filters picked: say so once, with a way back.
-    const empty = !!shownTotal && activeCount > 0 && !shownTotal.seekers.signedUp && !shownTotal.employers.joined && !shownTotal.posts.periodLive;
-    // A picked organisation or coordinator shows as a chip; the X takes it away.
-    const chip = (label: string, name: string, remove: () => void) => <span className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 pl-2.5 text-[13px] md:min-h-9"><span className="text-xs text-primary/80">{label}</span><span className="max-w-[12rem] truncate">{name}</span><button type="button" aria-label={`Remove ${label}: ${name}`} onClick={remove} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-r-lg hover:bg-primary/15 md:min-h-9 md:min-w-9"><X className="h-3.5 w-3.5" aria-hidden /></button></span>;
-    return <ExplainContext.Provider value><TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError && !extras}><QrStatsCtx.Provider value={extras?.qrStats}><section className="space-y-6">
-      <PageHeader title={title} purpose={`How many people and jobs joined in ${scopeLabel}, and whether they match by job role.`} actions={reportBtn} toolbar={<div className="flex flex-wrap items-center gap-2">
-        {stateMenu}
-        {picker && <>{scopeKind !== "district" && scopeName && <span className="text-sm font-medium">{scopeName}</span>}<FilterMenu label="Area" value={area} options={areaOptions} onValueChange={goArea} /><Tip text={DEFINE.area} className="max-md:mx-2" /></>}
-        {periodPick}
-        <span className="inline-flex items-center gap-2"><FilterMenu label="Joined through" value={source} options={Object.entries(SOURCE_LABEL) as [typeof source, string][]} onValueChange={setSource} active={source !== "all"} note="Changes job seeker numbers only" /><Tip text={DEFINE.source} className="max-md:mx-2" /></span>
-        {org && chip("Organisation", org.name, () => { setOrg(null); setCoord(null); reset(); })}
-        {coord && chip("Coordinator", coord.name, () => { setCoord(null); reset(); })}
-        <span className="flex-1" />
-        {activeCount > 0 && <Button variant="ghost" size="sm" className={cn(sizeBtn, "text-xs text-muted-foreground")} onClick={clearAll}><X className="mr-1 h-3 w-3" />Clear ({activeCount})</Button>}
-      </div>} />
-
-      <p aria-live="polite" className="sr-only">{extrasQ.isFetching ? "Updating…" : ""}</p>
-      {extrasQ.isError && <Alert variant="destructive"><AlertDescription>{extras ? "Couldn't refresh; showing earlier numbers" : "Couldn't load the counts"}. <button type="button" className="min-h-11 px-1 font-medium underline md:min-h-0" onClick={refreshAll}>Try again</button></AlertDescription></Alert>}
-
-      {/* The answer first, in words, then the four numbers it rests on. */}
-      <div className={cn("space-y-4", extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
-        {empty ? <NoDataState reason="no_results" onClearFilters={clearAll} /> : <>{lines.length > 0 && <ul className="space-y-1 text-base leading-relaxed">{lines.map(l => <li key={l}>{l}</li>)}</ul>}
-        <PilotTiles total={shownTotal} prev={shownPrev} days={days} unlinked={unlinkedShown} failed={(extrasQ.isError && !extras) || namesFailed} onOpen={openPage} /></>}
-      </div>
-
-      {topJobs("Job roles")}
-
-      <Collapsible open={moreOpen} onOpenChange={setMoreOpen} className="space-y-4 border-t pt-4">
-        <h2><CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 text-left text-lg font-semibold"><ChevronRight aria-hidden className={cn("h-4 w-4 transition-transform motion-reduce:transition-none", moreOpen && "rotate-90")} />More detail</CollapsibleTrigger></h2>
-        <CollapsibleContent className="space-y-4">
-          <div role="group" aria-label="Show" className="inline-flex rounded-lg bg-muted p-0.5">
-            {([["seeker", "Job seekers"], ["provider", "Jobs"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className={cn("min-h-11 rounded-md px-3 text-sm font-semibold md:min-h-9", view === k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{l}</button>)}
-          </div>
-          {ways && <div className={cn(extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}><WaysTable ways={ways} view={view} open={w => openFor(w.name, w.keys, true)} note={leftOut(view)} /></div>}
-          {crumbNav}
-          {breakdown}
-        </CollapsibleContent>
-      </Collapsible>
-      {about}
-    </section></QrStatsCtx.Provider></FailedCtx.Provider></TooltipProvider></ExplainContext.Provider>;
-  }
-
   return <TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError && !extras}><QrStatsCtx.Provider value={extras?.qrStats}><section className="space-y-5">
     {/* Header: the page, what it shows, and the report. */}
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -738,14 +625,54 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
 
     {extrasQ.isError && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{extras ? "Couldn't refresh; showing earlier numbers" : "Couldn't load the counts"}. <button type="button" className="min-h-11 px-1 font-medium underline md:min-h-0" onClick={refreshAll}>Try again</button></p>}
 
-    {roles ? topJobs() : <>
+    {roles ? topJobs : <>
     <div className={cn(extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
       {headline(view)}
     </div>
     {ways && <div className={cn(extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}><WaysTable ways={ways} view={view} open={w => openFor(w.name, w.keys, true)} note={leftOut(view)} /></div>}
 
-    {breakdown}
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="mr-auto text-base font-semibold">{VIEW_LABEL[view]} by {levelWord(level)}</h2>
+        <Button variant="link" size="sm" className={cn(sizeBtn, "px-1 text-xs")} aria-pressed={more} onClick={() => toggleMore(!more)}>{more ? "Show fewer details" : "Show more details"}</Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {allowed.length > 1 && <div role="group" aria-label="Break down by" className="inline-flex rounded-lg bg-muted p-0.5">
+          {allowed.map(l => <button key={l} type="button" aria-pressed={level === l} onClick={() => setLevel(l)} className={cn("min-h-11 rounded-md px-3 text-xs font-semibold md:min-h-8", level === l ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{LEVEL_LABEL[l]}</button>)}
+        </div>}
+        <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder={findLabel} aria-label={findLabel} className="h-11 w-full pl-7 text-base sm:h-9 sm:w-64 sm:text-xs" /></label>
+      </div>
+      {tableNote ? <div className="rounded-md border bg-card">{tableNote}</div> :
+        <div className={cn("max-h-[70vh] overflow-auto rounded-md border bg-card", extrasQ.isFetching && "opacity-60 transition-opacity")}>
+          <table className="w-full text-sm">
+            <thead className="sticky top-0 z-20 bg-muted text-xs text-muted-foreground"><tr>
+              <th scope="col" className="sticky left-0 z-10 bg-muted px-3 py-2 text-left font-medium">{LEVEL_LABEL[level]}</th>
+              {vals(undefined, more, splitCols ? {} : undefined).map(v => <Head key={v.label} label={v.label} help={v.help} hl={v.key} />)}
+              {level === "qr" && <th scope="col" className="px-3 py-2"><span className="sr-only">QR code</span></th>}
+            </tr></thead>
+            <tbody>
+              <tr className="border-t bg-muted font-semibold"><td className="sticky left-0 z-10 bg-muted px-3 py-2.5">Total</td>{vals(shownTotal, more, splitCols ? splitOf(ways) : undefined).map(v => <Num key={v.label} v={v} onOpen={v.part ? openPart(v.part, "Total", ways, pageIds) : openPage} />)}{level === "qr" && <td />}</tr>
+              {entries.map(e => { const w = splitCols ? waysOf(e.a) : undefined; return <tr key={e.key} className="border-t hover:bg-muted/30">
+                <td className="sticky left-0 z-10 min-w-[7.5rem] bg-card px-3 py-2.5 md:min-w-[12rem]">{e.onDrill ? <button type="button" onClick={e.onDrill} className={cn("min-h-11 text-left font-semibold underline decoration-muted-foreground/60 underline-offset-4 hover:decoration-current md:min-h-0", keyN(view, e.a.c) ? "text-primary" : "text-muted-foreground")}>{e.a.name}</button> : <span className={cn("font-medium", !keyN(view, e.a.c) && "text-muted-foreground")}>{e.a.name}</span>}{e.a.why && <p className="mt-0.5 max-w-xs text-xs font-normal text-muted-foreground">{e.a.why}</p>}</td>
+                {vals(e.a.c, more, w && splitOf(w)).map(v => <Num key={v.label} v={v} onOpen={v.part ? openPart(v.part, e.a.name, w, e.a.ids, e.a.place ?? place) : openFor(e.a.name, e.a.ids, level === "qr", e.a.place ?? place)} />)}
+                {level === "qr" && <td className="px-3 py-1.5 text-right">{e.qrCoord && <QrButton instance={instance} coordId={e.qrCoord} linkId={e.key} title={e.a.name} />}</td>}
+              </tr>; })}
+              {noEntries && <tr><td colSpan={vals(undefined, more, splitCols ? {} : undefined).length + 1 + Number(level === "qr")} className="px-3 py-6 text-center text-muted-foreground">{emptyText}</td></tr>}
+            </tbody>
+          </table>
+        </div>}
+      {gapsFor(view).map(t => <p key={t} className="text-xs text-muted-foreground">{t}</p>)}
+      <p className="text-xs text-muted-foreground">{level === "qr" ? "Press QR to see, copy or download a code." : `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} name to look inside it.`} Click any underlined number to see the people or jobs behind it, or a % to see how it is worked out.</p>
+    </div>
     </>}
-    {about}
+    {/* How to read the page and what it counts, out of the way until asked for. */}
+    <details className="border-t text-xs leading-relaxed text-muted-foreground">
+      <summary className="flex min-h-11 cursor-pointer items-center font-medium text-foreground md:min-h-9">About these numbers</summary>
+      <div className="space-y-2 pb-3">
+        {!roles && <p>{level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link. ${DEFINE.noQr} Press QR to see, copy or download the code.` : "The counts in the rows add up to the Total; percentages are worked out per row. " + `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} to see what is under it. Click a number to see the records behind it.`}</p>}
+        <p>{readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST from Blue Dots. ` : ""}{extras?.coverage ? coverageText(extras.coverage) : ""}</p>
+      </div>
+    </details>
+    <NumberDrawer spec={drawer} onClose={() => setDrawer(null)} instance={instance} scope={scope} names={drawerNames} areaLabel={scopeLabel} periodLabel={periodLabel} sourceLabel={source === "all" ? undefined : SOURCE_LABEL[source]} readAt={extras?.readAt} />
   </section></QrStatsCtx.Provider></FailedCtx.Provider></TooltipProvider>;
 }

@@ -24,8 +24,6 @@ export function KpiTile({
   color = "var(--color-chart-1)",
   footnote,
   notReported,
-  deltaText,
-  deltaTone = "flat",
 }: {
   label: string;
   value: ReactNode;
@@ -39,9 +37,6 @@ export function KpiTile({
   color?: string;
   footnote?: ReactNode;
   notReported?: boolean;
-  /** Change as exact words (People & Jobs), shown instead of the percent. */
-  deltaText?: string;
-  deltaTone?: "up" | "down" | "flat";
 }) {
   const points = (series ?? []).filter((n) => Number.isFinite(n));
   const showSpark = !notReported && points.length >= 2;
@@ -64,7 +59,7 @@ export function KpiTile({
         ) : (
           <p className="whitespace-nowrap font-display text-xl font-bold tabular-nums text-brand-navy sm:text-2xl">{value}</p>
         )}
-        {!notReported && deltaText ? <TextDelta text={deltaText} tone={deltaTone} /> : !notReported && delta != null && Number.isFinite(delta) ? <Delta pct={delta} unit={deltaUnit} label={deltaLabel} /> : null}
+        {!notReported && delta != null && Number.isFinite(delta) ? <Delta pct={delta} unit={deltaUnit} label={deltaLabel} /> : null}
       </div>
       {footnote ? <p className="mt-1.5 text-xs text-muted-foreground">{footnote}</p> : null}
     </div>
@@ -81,17 +76,6 @@ function Sparkline({ points, color }: { points: number[]; color: string }) {
       <polygon points={`0,24 ${xy} 48,24`} fill={color} fillOpacity={0.15} />
       <polyline points={xy} fill="none" stroke={color} strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
     </svg>
-  );
-}
-
-function TextDelta({ text, tone }: { text: string; tone: "up" | "down" | "flat" }) {
-  const Icon = tone === "up" ? ArrowUpRight : ArrowDownRight;
-  const cls = tone === "flat" ? "text-muted-foreground" : tone === "up" ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400";
-  return (
-    <p className={cn("mt-0.5 flex items-center gap-1 text-xs tabular-nums", cls)}>
-      {tone === "flat" ? null : <Icon className="size-3.5 shrink-0" aria-hidden />}
-      <span>{text}</span>
-    </p>
   );
 }
 
