@@ -30,7 +30,7 @@ export function CallDrawer({ program, callId, label, cityCampaign, open, onOpenC
         </SheetHeader>
         <div className="mt-4 space-y-4 px-4 pb-6">
           {q.isPending ? <Skeleton className="h-64" /> : q.isError ? (
-            <div role="alert" className="flex items-center justify-between gap-3 text-sm text-destructive"><span title={(q.error as Error).message}>The transcript could not load.</span><Button size="sm" variant="outline" className="min-h-11 sm:min-h-0" onClick={() => void q.refetch()}>Try again</Button></div>
+            <div role="alert" className="flex items-center justify-between gap-3 text-sm text-destructive"><span>The transcript could not load.</span><Button size="sm" variant="outline" className="min-h-11 sm:min-h-0" onClick={() => void q.refetch()}>Try again</Button></div>
           ) : (
             <>
               {q.data?.call_recording_url ? <AudioPlayer src={q.data.call_recording_url} /> : null}

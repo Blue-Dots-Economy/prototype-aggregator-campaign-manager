@@ -90,7 +90,8 @@ export const listCampaignRequests = createServerFn({ method: "GET" })
     const client = await sb();
     const readPage = (from: number) => {
       let q = client.from("campaign_requests")
-        .select("id,created_at,updated_at,program,agent_id,agent_name,batch_name,campaign_day,campaign_date,campaign_type,region,language,city_campaign,channel,source,cohort_intent,cohort_filters,contact_count,schedule,concurrency,max_retries,retry_after_hrs,selected_statuses,requested_by,status,reviewer_email,batch_id,decline_reason,note")
+        // Only what the Calendar and Campaigns pages show: no reviewer emails, filters or agent ids to the browser.
+        .select("id,created_at,updated_at,program,agent_name,batch_name,campaign_day,campaign_date,campaign_type,region,language,city_campaign,channel,cohort_intent,contact_count,schedule,concurrency,max_retries,retry_after_hrs,requested_by,status,batch_id,decline_reason,note")
         .order("created_at", { ascending: false })
         .order("id");
       if (data?.status) q = q.eq("status", data.status);

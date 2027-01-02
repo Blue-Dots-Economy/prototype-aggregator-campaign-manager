@@ -23,7 +23,8 @@ export function useLiveRollup(instance: string, aggregatorId?: string, coordinat
   });
   useEffect(() => { if (query.hasNextPage && !query.isFetching && !query.isError) void query.fetchNextPage(); }, [query.hasNextPage, query.isFetching, query.isError, query.fetchNextPage]);
   const available = !!query.data && query.data.pages.every(p => p.available);
-  const orgs = query.data?.pages.flatMap(p => p.available ? p.orgs : []) ?? [];
+  // Pages are re-sorted on each read, so a sign-up between two pages can repeat an organisation: keep the first.
+  const orgs = [...new Map((query.data?.pages.flatMap(p => p.available ? p.orgs : []) ?? []).map(o => [o.id, o] as const)).values()];
   const first = query.data?.pages[0];
   return { ...query, fetching: query.isFetching, orgs, available, updatedAt: first?.available ? first.updatedAt : null, refreshing: refresh.isPending, refreshError: refresh.error?.message, refresh: () => refresh.mutate(), loading: query.isPending || (query.hasNextPage && !query.isError), retry: () => void query.refetch() };
 }

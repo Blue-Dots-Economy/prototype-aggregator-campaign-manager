@@ -42,9 +42,9 @@ export const DEFINE = {
 /** Open the records behind a number: the drawer of UnifiedBluedots. */
 export type OpenNumber = (metric: Metric, title: string, expected?: number) => void;
 
-export function Tip({ text }: { text: string }) {
+export function Tip({ text, className }: { text: string; className?: string }) {
   // Opens on tap, not hover, so it works on a phone. The ::after ring gives a 44px target there without moving the layout.
-  return <Popover><PopoverTrigger asChild><button type="button" aria-label={text} className="relative inline-flex shrink-0 align-middle rounded-sm text-muted-foreground/70 after:absolute after:-inset-[15px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:after:-inset-1"><Info className="h-3.5 w-3.5" /></button></PopoverTrigger><PopoverContent className="w-auto max-w-xs text-xs leading-relaxed">{text}</PopoverContent></Popover>;
+  return <Popover><PopoverTrigger asChild><button type="button" aria-label="What this means" className={cn("relative inline-flex shrink-0 align-middle rounded-sm text-muted-foreground/70 after:absolute after:-inset-[15px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:after:-inset-1", className)}><Info className="h-3.5 w-3.5" /></button></PopoverTrigger><PopoverContent className="w-auto max-w-xs text-xs leading-relaxed">{text}</PopoverContent></Popover>;
 }
 
 export function SectionCard({ title, aside, children, className }: { title: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
@@ -78,11 +78,11 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view, to
     : <span className="text-xs font-semibold text-red-600 dark:text-red-400">{fmt(n)} {text}</span>}<Tip text={DEFINE[metric]} /></span>;
   // No comparison on posts and vacancies: earlier posts that closed since cannot be counted, so any change would look too good.
   const cards: (Figure & { foot?: ReactNode })[] = view === "provider" ? [
-    { label: "MSMEs joined", help: DEFINE.joined, value: e?.joined, prev: pe?.joined, metric: "msmes", foot: e && call(e.joined - e.withLiveJob, "have no live job", "noLiveJob") },
+    { label: "MSMEs joined", help: DEFINE.joined, value: e?.joined, prev: pe?.joined, metric: "msmes", foot: e && call(e.joined - e.withLiveJob, e.joined - e.withLiveJob === 1 ? "has no live job" : "have no live job", "noLiveJob") },
     { label: "Job posts", help: DEFINE.periodLive, value: p?.periodLive, metric: "posts" },
     { label: "Vacancies", help: DEFINE.periodOpenings, value: p?.periodOpenings, metric: "vacancies", foot: today },
   ] : [
-    { label: "Job seekers joined", help: DEFINE.signedUp, value: s?.signedUp, prev: ps?.signedUp, metric: "seekers", foot: s && call(s.signedUp - s.usable, "have no usable profile", "noUsable") },
+    { label: "Job seekers joined", help: DEFINE.signedUp, value: s?.signedUp, prev: ps?.signedUp, metric: "seekers", foot: s && call(s.signedUp - s.usable, s.signedUp - s.usable === 1 ? "has no usable profile" : "have no usable profile", "noUsable") },
     { label: "Joined and live now", help: DEFINE.live, value: s?.live, prev: ps?.live, metric: "live", foot: <>{s && <p className="mt-1 text-xs text-muted-foreground"><span className="font-medium text-foreground tabular-nums">{fmt(s.usable)}</span> with a usable <span className="whitespace-nowrap">profile{s.live ? <span title={`${fmt(s.usable)} ÷ ${fmt(s.live)} of those live now`}> ({Math.round(s.usable / s.live * 100)}%)</span> : null} <Tip text={DEFINE.usable} /></span></p>}{today}</> },
     { label: "Applied", help: DEFINE.applied, value: s?.applied, metric: "applied" },
   ];
@@ -96,7 +96,7 @@ export function Headline({ total, prev, days, unlinked, failed, onOpen, view, to
         {f.foot}
       </div>)}
     </div>
-    {u && <p className="text-xs text-muted-foreground">Includes {fmt(view === "provider" ? u.employers.joined : u.seekers.signedUp)} {view === "provider" ? "MSMEs" : "people"} with no coordinator on record.</p>}
+    {u && <p className="text-xs text-muted-foreground">Includes {fmt(view === "provider" ? u.employers.joined : u.seekers.signedUp)} {(view === "provider" ? u.employers.joined : u.seekers.signedUp) === 1 ? (view === "provider" ? "MSME" : "person") : view === "provider" ? "MSMEs" : "people"} with no coordinator on record.</p>}
   </div>;
 }
 

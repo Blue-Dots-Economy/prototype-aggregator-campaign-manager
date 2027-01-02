@@ -20,7 +20,8 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export function validateCallsInput(d: CallsListInput): CallsListInput {
   if (d.program !== "kkb" && d.program !== "dkb") throw new Error("Invalid program");
   if (d.city !== "Ghaziabad" && d.city !== "Hubli-Dharwad") throw new Error("Invalid city");
-  if (!DAY.test(d.from) || !DAY.test(d.to) || d.from > d.to) throw new Error("Invalid dates");
+  const real = (x: string) => DAY.test(x) && Number.isFinite(Date.parse(`${x}T00:00:00Z`)) && new Date(`${x}T00:00:00Z`).toISOString().slice(0, 10) === x;
+  if (!real(d.from) || !real(d.to) || d.from > d.to) throw new Error("Invalid dates");
   const status = d.status ?? "all";
   if (!["all", "answered", "unanswered", "applied"].includes(status)) throw new Error("Invalid status");
   const offset = Math.max(0, Math.min(100_000, Math.floor(Number(d.offset ?? 0)) || 0));

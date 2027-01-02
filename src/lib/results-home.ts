@@ -147,13 +147,23 @@ export interface StoryInput {
 }
 
 const int = (n: number) => Math.round(n).toLocaleString("en-IN");
+/** "1 call", "2 calls". */
+const count = (n: number, one: string, many: string) => `${int(n)} ${Math.round(n) === 1 ? one : many}`;
+
+/** The page link: city, calls and dates. Anything unknown, impossible or in the future is dropped, so the page falls back to its defaults. */
+export type ResultsSearch = { city?: "GZB" | "KA"; calls?: "outbound" | "inbound"; from?: string; to?: string };
+export function resultsSearch(s: Record<string, unknown>, today = todayIst()): ResultsSearch {
+  const day = (d: unknown): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d && d <= today;
+  const dates = day(s.from) && day(s.to) && s.from <= s.to ? { from: s.from, to: s.to } : {};
+  return { ...(s.city === "GZB" || s.city === "KA" ? { city: s.city } : {}), ...(s.calls === "outbound" || s.calls === "inbound" ? { calls: s.calls } : {}), ...dates };
+}
 
 /** The period in plain sentences, one per step of the page; sentences about unknown or zero numbers are left out. */
 export function storySummary(i: StoryInput): string[] {
-  const out = [`The bots made ${int(i.calls)} calls and ${int(i.answered)} (${i.calls ? ((i.answered / i.calls) * 100).toFixed(1) : "0.0"}%) were answered; job seeker bots reached ${int(i.people)} different people.`];
-  if (i.kkbAnswered) out.push(`${int(i.engagedCalls)} job seeker calls became a real conversation, and ${int(i.highIntent)} people clearly want a job now.`);
-  out.push(i.applicationsKnown ? `${int(i.appliedPeople)} people applied to ${int(i.applications)} jobs on a call.` : `${int(i.appliedPeople)} people applied to a job on a call.`);
-  if (i.joined) out.push(`${int(i.joined)} people joined Blue Dots${i.joinedArea ? ` in ${i.joinedArea}` : ""}${i.joinedByCall ? `, ${int(i.joinedByCall)} of them through a bot call` : ""}.`);
-  if (i.jobsPosted) out.push(`${int(i.jobsPosted)} employers posted new jobs, with ${int(i.openings)} openings.`);
+  const out = [`The bots made ${count(i.calls, "call", "calls")} and ${int(i.answered)} (${i.calls ? ((i.answered / i.calls) * 100).toFixed(1) : "0.0"}%) ${i.answered === 1 ? "was" : "were"} answered; job seeker bots reached ${count(i.people, "person", "different people")}.`];
+  if (i.kkbAnswered) out.push(`${count(i.engagedCalls, "job seeker call", "job seeker calls")} became a real conversation, and ${count(i.highIntent, "person clearly wants", "people clearly want")} a job now.`);
+  out.push(i.applicationsKnown ? `${count(i.appliedPeople, "person", "people")} applied to ${count(i.applications, "job", "jobs")} on a call.` : `${count(i.appliedPeople, "person", "people")} applied to a job on a call.`);
+  if (i.joined) out.push(`${count(i.joined, "person", "people")} joined Blue Dots${i.joinedArea ? ` in ${i.joinedArea}` : ""}${i.joinedByCall ? `, ${int(i.joinedByCall)} of them through a bot call` : ""}.`);
+  if (i.jobsPosted) out.push(`${count(i.jobsPosted, "employer", "employers")} posted new jobs, with ${count(i.openings, "opening", "openings")}.`);
   return out;
 }

@@ -98,7 +98,7 @@ async function readRaw(instance: string) {
     let q = db.from("bluedot_aggregators").select("coordinator_org_id").eq("instance", instance).not("coordinator_org_id", "is", null);
     if (lastKey) q = q.gt("coordinator_org_id", lastKey);
     return q.order("coordinator_org_id").limit(size);
-  }).catch((error) => { console.error("Couldn't load the coordinator list; test accounts are not left out", { instance, error }); return []; });
+  }).catch((error) => { console.error("Couldn't load the coordinator list; test accounts are not left out", { instance, error }); return null; });
   const armsP = rpcRollupRows(db, { p_instance: instance });
   // Fills qrCache while the big tables load. Names are read through qrNames() below, which retries what failed here.
   const namesP = linksP.then(links => qrNames(instance, linkCoords(links)));
@@ -107,7 +107,7 @@ async function readRaw(instance: string) {
   const info = new Map(jobInfo.map(j => [j.item_id, j] as const));
   const postings = rawPostings.map(j => { const i = info.get(j.item_id); return { ...j, role: i?.role ?? null, employer: i?.employer ?? null, lat: i?.lat ?? null, lng: i?.lng ?? null }; });
   const armIds = ((arms.data ?? []) as { coordinator_org_id: string }[]).map(a => a.coordinator_org_id);
-  return { ...withoutTestAccounts({ users, profiles, applies, providers, postings }, known.map(k => k.coordinator_org_id), armIds), links, arms, at };
+  return { ...withoutTestAccounts({ users, profiles, applies, providers, postings }, (known ?? []).map(k => k.coordinator_org_id), armIds), links, arms, at, testsLeftOut: known !== null };
 }
 
 /** Coordinators placed in Ghaziabad or Noida: a QR district field or QR location there, or the place in the coordinator's or organisation's name.
@@ -145,7 +145,7 @@ async function scopedRows(instance: string, area: string[] | null | undefined, f
   const providers = raw.providers.filter(p => inArea(p.onboarded_by_org_id)).map(listed);
   const mine = new Set(providers.map(p => p.id));
   const coordIds = [...allArms].filter(inArea);
-  const coverage: Coverage | null = allowed ? null : coverageOf(raw.users, raw.providers, raw.postings, raw.profiles, allArms);
+  const coverage: Coverage | null = allowed ? null : { ...coverageOf(raw.users, raw.providers, raw.postings, raw.profiles, allArms), testsLeftOut: raw.testsLeftOut };
   return { raw, users, providers, postings: raw.postings, areaPostings: raw.postings.filter(j => mine.has(j.created_by)), coordIds, inArea, coverage };
 }
 /** Top jobs for a narrower area than the login's (a picked district, organisation or coordinator); `area` is already narrowed. */

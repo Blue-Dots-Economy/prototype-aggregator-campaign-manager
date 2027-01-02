@@ -101,6 +101,9 @@ export async function blueDotsScope(input: { instance: string; aggregatorId?: st
   const { data: actor, error } = await sbForAuth().from("app_users").select("role,district,node_name,active").eq("email", payload.email).eq("active", true).maybeSingle();
   if (error || !actor) throw new Error("Unauthorized");
   if (actor.role === "admin") return input;
+  // The Results pilot login reads People & Jobs like an admin: UP and Karnataka (Gaurav, 2027-01-02). Samadhan and JFC stay in their district.
+  const { isResultsPilot } = await import("@/auth/permissions");
+  if (isResultsPilot(payload.email)) return input;
   const instance = instanceOf(actor.district);
   if (!instance || instance !== input.instance) throw new Error("Unauthorized district");
   // A JFC login in UP reads only Ghaziabad and Noida coordinators: one named coordinator must be one of them, else every read is limited to them.

@@ -93,11 +93,11 @@ export function CallsPage() {
         info={program === "kkb"
           ? "One row per job seeker call in the campaign data. Answered = the person picked up. Intent = the bot's 0-10 score of how interested the person was. Drop reason = why the call ended early, as the pipeline recorded it."
           : "One row per employer call in the campaign data. Answered = the employer picked up. Job status = what the employer said about the job they were called for."}
-        description={valid ? `${program.toUpperCase()} · ${city} · ${fmtDay(from)} – ${fmtDay(to)}. Showing ${rows.length.toLocaleString("en-IN")}${q.hasNextPage ? "+" : ""} calls.` : "Pick a From date on or before the To date."}
+        description={valid ? `${program.toUpperCase()} · ${city} · ${fmtDay(from, from.slice(0, 4) !== to.slice(0, 4))} – ${fmtDay(to, from.slice(0, 4) !== to.slice(0, 4))}. Showing ${rows.length.toLocaleString("en-IN")}${q.hasNextPage ? "+" : ""} ${rows.length === 1 && !q.hasNextPage ? "call" : "calls"}.` : "Pick a From date on or before the To date."}
       >
-        {!valid ? null : q.isPending ? <div className="p-4"><Skeleton className="h-64" /></div> : q.isError ? (
+        {!valid ? null : q.isPending ? <div className="p-4"><Skeleton className="h-64" /></div> : q.isError && !q.data ? (
           <div className="flex items-center justify-between gap-3 p-4 text-sm text-destructive">
-            <span title={(q.error as Error).message}>Calls could not load. Check your connection and try again.</span>
+            <span>Calls could not load. Try again.</span>
             <Button size="sm" variant="outline" className="min-h-11 sm:min-h-0" onClick={() => void q.refetch()}>Try again</Button>
           </div>
         ) : rows.length === 0 ? (
@@ -127,7 +127,7 @@ export function CallsPage() {
                     <td className="px-4 py-2">{campaignOf(r)}</td>
                     <td className="px-4 py-2">
                       <span className={cn("inline-flex items-center gap-1.5")}>
-                        <span className={cn("size-1.5 rounded-full", r.applied_to_job ? "bg-chart-3" : r.call_answered ? "bg-chart-1" : "bg-muted-foreground/40")} aria-hidden />
+                        <span className={cn("size-1.5 rounded-full", r.applied_to_job ? "bg-emerald-600 dark:bg-emerald-400" : r.call_answered ? "bg-primary" : "bg-muted-foreground/40")} aria-hidden />
                         {(r.call_outcome && outcomeText(r.call_outcome)) || (r.call_answered ? "Answered" : "Not answered")}
                       </span>
                     </td>
@@ -144,8 +144,9 @@ export function CallsPage() {
             {q.hasNextPage ? (
               <div className="border-t p-3 text-center">
                 <Button variant="outline" size="sm" className="min-h-11 sm:min-h-0" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
-                  {q.isFetchingNextPage ? "Loading…" : `Load ${CALLS_PAGE} more`}
+                  {q.isFetchingNextPage ? "Loading…" : q.isFetchNextPageError ? "Try again" : `Load ${CALLS_PAGE} more`}
                 </Button>
+                {q.isFetchNextPageError && !q.isFetchingNextPage ? <p role="alert" className="mt-2 text-xs text-destructive">The next calls could not load.</p> : null}
               </div>
             ) : null}
           </div>

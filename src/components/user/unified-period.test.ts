@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customLabel, customRange } from "./UnifiedBluedots";
+import { customLabel, customRange, filtersFromSearch } from "./UnifiedBluedots";
 
 describe("custom period (By organisation)", () => {
   it("covers whole IST days and swaps dates typed the wrong way round", () => {
@@ -14,5 +14,17 @@ describe("custom period (By organisation)", () => {
     expect(customLabel("2026-12-01", "")).toBe("from 1 Dec 2026");
     expect(customLabel("", "2026-12-05")).toBe("until 5 Dec 2026");
     expect(customLabel("", "")).toBe("All time");
+  });
+});
+
+describe("custom dates from a link", () => {
+  it("drops days that do not exist or are in the future", () => {
+    expect(filtersFromSearch("?period=custom&from=2026-02-31&to=2026-03-05").custom).toBeUndefined();
+    expect(filtersFromSearch("?period=custom&from=2026-13-01&to=2026-12-31").custom).toBeUndefined();
+    expect(filtersFromSearch("?period=custom&from=2026-01-01&to=2999-01-01").custom).toBeUndefined();
+    expect(filtersFromSearch("?period=custom&from=2026-03-01&to=2026-03-05").custom).toEqual({ from: "2026-03-01", to: "2026-03-05" });
+    // A custom period left with no usable dates falls back to the default period, not All time.
+    expect(filtersFromSearch("?period=custom&from=2026-01-01&to=2999-01-01").time).toBeUndefined();
+    expect(filtersFromSearch("?period=custom&from=2026-03-01&to=2026-03-05").time).toBe("custom");
   });
 });

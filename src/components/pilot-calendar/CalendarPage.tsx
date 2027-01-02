@@ -67,7 +67,9 @@ export function CalendarPage({ month, onMonth }: { month: string; onMonth: (mont
   // A scheduled request whose calls are already in the results is that Called chip, not a second one.
   const ran = (r: RequestRow, day: string) => ((r.program === "dkb" ? dkb : kkb).data ?? []).some((c) =>
     c.campaignType === r.campaign_type && c.campaignDate?.slice(0, 10) === day && (!r.region || !c.region || c.region === r.region));
-  for (const r of requests.data ?? []) {
+  // While the month changes, requests (not keyed by month) would sit against the old month's calls: wait for the new list.
+  const switching = kkb.isPlaceholderData || dkb.isPlaceholderData;
+  for (const r of switching ? [] : requests.data ?? []) {
     const day = requestDay(r);
     const kind = requestKind(r);
     if (day && kind === "scheduled" && ran(r, day)) continue;
@@ -85,7 +87,6 @@ export function CalendarPage({ month, onMonth }: { month: string; onMonth: (mont
   // Skeleton only on first load. On a month change the previous month's list stays as placeholder,
   // so the new month's grid shows dimmed (its days filter that list out) until its own list arrives.
   const loading = !kkb.data || !dkb.data || (!requests.data && !requestsFailed);
-  const switching = kkb.isPlaceholderData || dkb.isPlaceholderData;
 
   return (
     <div className="space-y-4">
@@ -121,7 +122,7 @@ export function CalendarPage({ month, onMonth }: { month: string; onMonth: (mont
       {failed ? (
         <Alert variant="destructive">
           <AlertDescription className="flex items-center justify-between gap-3">
-            <span title={(failed.error as Error | null)?.message ?? undefined}>The calendar could not load. Try again in a moment.</span>
+            <span>The calendar could not load. Try again in a moment.</span>
             <Button size="sm" variant="outline" className="min-h-11 sm:min-h-0" onClick={() => { kkb.refetch(); dkb.refetch(); requests.refetch(); }}>
               Try again
             </Button>
@@ -135,13 +136,13 @@ export function CalendarPage({ month, onMonth }: { month: string; onMonth: (mont
             <Alert>
               <AlertDescription className="flex items-center justify-between gap-3">
                 <span>Campaign requests could not load, so planned and scheduled campaigns are missing. Called campaigns are shown.</span>
-                <Button size="sm" variant="outline" onClick={() => requests.refetch()}>Try again</Button>
+                <Button size="sm" variant="outline" className="min-h-11 sm:min-h-0" onClick={() => requests.refetch()}>Try again</Button>
               </AlertDescription>
             </Alert>
           ) : null}
           <div aria-busy={switching} className={cn("space-y-4 transition-opacity", switching && "pointer-events-none opacity-60")}>
             <MonthGrid month={month} today={today} byDay={byDay} />
-            <Agenda byDay={byDay} today={today} />
+            <Agenda byDay={byDay} today={today} switching={switching} />
           </div>
         </>
       )}
@@ -306,7 +307,7 @@ function NeedsAttention({ rows, today }: { rows: RequestRow[]; today: string }) 
         })}
       </ul>
       {rows.length > NEEDS_SHOWN ? (
-        <Button variant="link" size="sm" className="px-0" onClick={() => setAll((v) => !v)}>
+        <Button variant="link" size="sm" className="min-h-11 px-0 sm:min-h-0" onClick={() => setAll((v) => !v)}>
           {all ? "Show fewer" : `Show all ${rows.length}`}
         </Button>
       ) : null}
@@ -315,11 +316,11 @@ function NeedsAttention({ rows, today }: { rows: RequestRow[]; today: string }) 
 }
 
 /** Phones: the same month as a list of days that have something on them. */
-function Agenda({ byDay, today }: { byDay: Map<string, Item[]>; today: string }) {
+function Agenda({ byDay, today, switching }: { byDay: Map<string, Item[]>; today: string; switching: boolean }) {
   const days = agendaOrder([...byDay.keys()], today);
   if (!days.length)
     return (
-      <p className="rounded-xl border bg-card p-4 text-center text-sm text-muted-foreground">No campaigns this month.</p>
+      <p className="rounded-xl border bg-card p-4 text-center text-sm text-muted-foreground">{switching ? "Loading…" : "No campaigns this month."}</p>
     );
   return (
     <ol className="space-y-2 md:hidden">
@@ -330,7 +331,8 @@ function Agenda({ byDay, today }: { byDay: Map<string, Item[]>; today: string })
             {day === today ? <span className="ml-2 text-primary">Today</span> : null}
             {day < today ? <span className="ml-2 text-muted-foreground">Past</span> : null}
           </p>
-          <ul className="space-y-1">
+          {/* Called chips are links: 44px tall on a phone. */}
+          <ul className="space-y-1 [&_a]:flex [&_a]:min-h-11 [&_a]:flex-col [&_a]:justify-center">
             {(byDay.get(day) ?? []).map((it) => (
               <li key={keyOf(it)}>
                 <Chip it={it} />

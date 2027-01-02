@@ -1,5 +1,6 @@
 // My Blue Dots: one QR link's button, its detail dialog (counts, field completion, link) and PNG download.
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type RefObject } from "react";
+import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Copy, Download, LoaderCircle } from "lucide-react";
@@ -21,7 +22,7 @@ async function downloadQr(url: string, title: string) {
     a.href = dataUrl;
     a.download = `${title.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "qr"}.png`;
     document.body.appendChild(a); a.click(); a.remove();
-  } catch { /* ignore */ }
+  } catch (e) { console.error("QR download failed", e); toast.error("The QR code could not be made. Try again."); }
 }
 function qrDate(iso: string | null) {
   if (!iso) return "—";
@@ -63,12 +64,13 @@ export function QrButton({ instance, coordId, linkId, title }: { instance: strin
   const q = useQuery({ queryKey: ["coord-qrs", instance, coordId], queryFn: () => fn({ data: { instance, coordinatorId: coordId } }), enabled: open, staleTime: 5 * 60_000 });
   const qr = q.data?.find(r => r.linkId === linkId) ?? null;
   const missing = open && (q.isError || (!!q.data && !qr));
+  const btn = useRef<HTMLButtonElement>(null);
   return <>
-    <Button variant="outline" size="sm" className="h-11 px-2.5 text-xs md:h-7" aria-label={`QR code for ${title}`} title={missing ? "Couldn't load this QR code" : undefined} onClick={() => { setOpen(true); if (q.isError) void q.refetch(); }}>{open && q.isFetching ? <LoaderCircle className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : missing ? "Retry" : "QR"}</Button>
-    <QrDetailDialog qr={open ? qr : null} onClose={() => setOpen(false)} />
+    <Button ref={btn} variant="outline" size="sm" className="h-11 px-2.5 text-xs md:h-7" aria-label={missing ? `Retry loading the QR code for ${title}` : `QR code for ${title}`} title={missing ? "Couldn't load this QR code" : undefined} onClick={() => { setOpen(true); if (q.isError) void q.refetch(); }}>{open && q.isFetching ? <LoaderCircle className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : missing ? "Retry" : "QR"}</Button>
+    <QrDetailDialog qr={open ? qr : null} onClose={() => setOpen(false)} returnTo={btn} />
   </>;
 }
-function QrDetailDialog({ qr, onClose }: { qr: QrRow | null; onClose: () => void }) {
+function QrDetailDialog({ qr, onClose, returnTo }: { qr: QrRow | null; onClose: () => void; returnTo: RefObject<HTMLButtonElement | null> }) {
   const stats = useContext(QrStatsCtx)?.[qr?.linkId ?? ""];
   const [img, setImg] = useState<string | null>(null);
   useEffect(() => {
@@ -78,7 +80,7 @@ function QrDetailDialog({ qr, onClose }: { qr: QrRow | null; onClose: () => void
     return () => { alive = false; };
   }, [qr?.url]);
   return <Dialog open={!!qr} onOpenChange={o => { if (!o) onClose(); }}>
-    <DialogContent className="max-w-2xl">
+    <DialogContent className="max-w-2xl" onCloseAutoFocus={e => { if (returnTo.current) { e.preventDefault(); returnTo.current.focus(); } }}>
       {qr && <>
         <DialogHeader className="pr-6 text-left">
           <DialogDescription>{[qr.location, qr.eventDate ? `Event ${qrDate(qr.eventDate)}` : null].filter(Boolean).join(" · ")}{(qr.location || qr.eventDate) && " · "}<span className={cn(qr.status !== "live" && "text-red-600 dark:text-red-400")}>{qr.status === "live" ? "Code is live" : `Code is ${qr.status}`}</span></DialogDescription>

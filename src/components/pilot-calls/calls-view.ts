@@ -4,14 +4,16 @@ import type { CallRow, CallsCity, CallsProgram, CallsStatus } from "@/lib/calls-
 
 export type CallsSearch = { program?: CallsProgram; city?: CallsCity; from?: string; to?: string; status?: CallsStatus };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** A real calendar day: 2026-02-30 or 2026-13-01 from a link are not. */
+export const isDay = (d: unknown): d is string => typeof d === "string" && DAY.test(d) && Number.isFinite(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
 
 /** Keeps only values the server accepts; anything else falls back to the page default. */
 export function parseCallsSearch(s: Record<string, unknown>): CallsSearch {
   const out: CallsSearch = {};
   if (s.program === "kkb" || s.program === "dkb") out.program = s.program;
   if (s.city === "Ghaziabad" || s.city === "Hubli-Dharwad") out.city = s.city;
-  if (typeof s.from === "string" && DAY.test(s.from)) out.from = s.from;
-  if (typeof s.to === "string" && DAY.test(s.to)) out.to = s.to;
+  if (isDay(s.from)) out.from = s.from;
+  if (isDay(s.to)) out.to = s.to;
   if (typeof s.status === "string" && (statusesFor(out.program ?? "kkb") as string[]).includes(s.status)) out.status = s.status as CallsStatus;
   return out;
 }
@@ -26,8 +28,11 @@ export function extraColumnsFor(program: CallsProgram): Array<"intent" | "drop" 
   return program === "kkb" ? ["intent", "drop"] : ["job"];
 }
 
-export const fmtDay = (d: string | null) =>
-  d ? new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }) : "–";
+/** campaign_date is free text and can carry a time ("2026-12-17 10:00"): only its day is shown. `year` for ranges that cross a year. */
+export const fmtDay = (d: string | null, year = false) => {
+  const t = d ? Date.parse(`${d.slice(0, 10)}T00:00:00Z`) : NaN;
+  return Number.isFinite(t) ? new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" }) : d || "–";
+};
 
 export const campaignOf = (r: Pick<CallRow, "campaign_type" | "language" | "channel">) =>
   [r.campaign_type ? humanizeCampaignType(r.campaign_type) : null, r.language, r.channel === "inbound" ? "inbound" : null].filter(Boolean).join(" · ") || "–";

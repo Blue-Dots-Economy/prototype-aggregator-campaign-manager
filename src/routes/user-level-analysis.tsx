@@ -66,6 +66,7 @@ import { fetchMyBlueDotsLive } from "@/lib/my-blue-dots-live.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/auth/context";
+import { isResultsPilot } from "@/auth/permissions";
 import { UnifiedBluedots } from "@/components/user/UnifiedBluedots";
 import { useNavigate } from "@tanstack/react-router";
 
@@ -127,7 +128,8 @@ function MetricTile({
 
 function UserLevelAnalysis() {
   const { session } = useAuth();
-  if (session?.role === "admin") return <AdminBluedots />;
+  // Admins and the Results pilot login pick the state (UP or Karnataka); the server allows the pilot the same (blueDotsScope).
+  if (session?.role === "admin" || isResultsPilot(session?.email)) return <AdminBluedots />;
   if (session?.role === "owner" && session.district) {
     return <UnifiedBluedots district={session.district} scopeKind="owner" scopeName={session.nodeName ?? "Your organisation"} />;
   }

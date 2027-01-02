@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applicationsOf, storySummary, countsOf, dailyOf, instancesFor, istInstants, profileTotals, lastDays, movedRows, num, pctChange, pointsChange, previousRange, ratio, recentCampaigns, todayIst } from "./results-home";
+import { applicationsOf, resultsSearch, storySummary, countsOf, dailyOf, instancesFor, istInstants, profileTotals, lastDays, movedRows, num, pctChange, pointsChange, previousRange, ratio, recentCampaigns, todayIst } from "./results-home";
 import type { AggregatePayload } from "./snapshot.functions";
 
 const payload = (metrics: Record<string, number>, perDay: Array<Record<string, unknown>> = []) =>
@@ -106,5 +106,30 @@ describe("storySummary", () => {
     expect(s[2]).toBe("30 people applied to a job on a call.");
     expect(s.join(" ")).not.toContain("joined Blue Dots");
     expect(s.join(" ")).not.toContain("employers posted");
+  });
+});
+
+describe("one of each", () => {
+  it("says call, person, job and employer for 1", () => {
+    const s = storySummary({ calls: 1, answered: 1, people: 1, engagedCalls: 1, kkbAnswered: 1, highIntent: 1, appliedPeople: 1, applications: 1, applicationsKnown: true, joined: 1, joinedByCall: 1, jobsPosted: 1, openings: 1 });
+    expect(s).toEqual([
+      "The bots made 1 call and 1 (100.0%) was answered; job seeker bots reached 1 person.",
+      "1 job seeker call became a real conversation, and 1 person clearly wants a job now.",
+      "1 person applied to 1 job on a call.",
+      "1 person joined Blue Dots, 1 of them through a bot call.",
+      "1 employer posted new jobs, with 1 opening.",
+    ]);
+  });
+});
+
+describe("resultsSearch (page link)", () => {
+  it("keeps known values and drops bad ones", () => {
+    expect(resultsSearch({ city: "KA", calls: "inbound", from: "2026-12-01", to: "2026-12-07" }, "2026-12-31")).toEqual({ city: "KA", calls: "inbound", from: "2026-12-01", to: "2026-12-07" });
+    expect(resultsSearch({ city: "Lucknow", calls: "x" }, "2026-12-31")).toEqual({});
+    expect(resultsSearch({ from: "2026-02-31", to: "2026-03-05" }, "2026-12-31")).toEqual({});
+    expect(resultsSearch({ from: "2026-13-01", to: "2026-12-05" }, "2026-12-31")).toEqual({});
+    expect(resultsSearch({ from: "2026-12-07", to: "2026-12-01" }, "2026-12-31")).toEqual({});
+    expect(resultsSearch({ from: "2026-12-01", to: "2027-01-05" }, "2026-12-31")).toEqual({});
+    expect(resultsSearch({ from: "2026-12-01" }, "2026-12-31")).toEqual({});
   });
 });

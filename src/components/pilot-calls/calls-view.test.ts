@@ -24,3 +24,15 @@ describe("calls view", () => {
     expect(campaignOf({ campaign_type: null, language: null, channel: null })).toBe("–");
   });
 });
+
+describe("dates on the Calls page", () => {
+  it("drops impossible days from a link", () => {
+    expect(parseCallsSearch({ from: "2026-02-30", to: "2026-13-01" })).toEqual({});
+    expect(parseCallsSearch({ from: "2026-02-28", to: "2026-03-01" })).toEqual({ from: "2026-02-28", to: "2026-03-01" });
+  });
+  it("shows the day of a campaign date that carries a time", () => {
+    expect(fmtDay("2026-12-17 10:00")).toBe(fmtDay("2026-12-17"));
+    expect(fmtDay("2026-12-17")).not.toContain("Invalid");
+    expect(fmtDay("2026-12-17", true)).toContain("2026");
+  });
+});

@@ -25,7 +25,7 @@ import { useCampaignList, useKkbCallOutcomes, useProgramAggregates, type Overvie
 import type { AggregatePayload } from "@/lib/snapshot.functions";
 import { fetchDistrictExtras } from "@/lib/district-extras.functions";
 import {
-  applicationsOf, storySummary, countsOf, dailyOf, instancesFor, istInstants, profileTotals, lastDays, movedRows, num, pctChange, pointsChange, previousRange, ratio, recentCampaigns,
+  applicationsOf, storySummary, type ResultsSearch, countsOf, dailyOf, instancesFor, istInstants, profileTotals, lastDays, movedRows, num, pctChange, pointsChange, previousRange, ratio, recentCampaigns,
   type DayPoint, type Program, type Range,
 } from "@/lib/results-home";
 
@@ -51,8 +51,18 @@ function useScope(filters: Filters, enabled = true) {
   return { kkb, dkb, data: { kkb: kkb.data, dkb: dkb.data } as Partial<Record<Program, AggregatePayload>> };
 }
 
-export function ResultsHome() {
-  const [value, setValue] = useState<OverviewFilterValue>(blank);
+/** The filters from the page link; anything missing is the default (all cities, all calls, last 30 days). */
+const fromSearch = (s: ResultsSearch): OverviewFilterValue => ({ ...blank(), state: s.city ?? "all", channel: s.calls ?? "all", ...(s.from && s.to ? { dateFrom: s.from, dateTo: s.to } : {}) });
+const toSearch = (v: OverviewFilterValue): ResultsSearch => {
+  const b = blank();
+  return { city: v.state === "all" ? undefined : v.state, calls: v.channel === "all" ? undefined : v.channel, ...(v.dateFrom && v.dateTo && (v.dateFrom !== b.dateFrom || v.dateTo !== b.dateTo) ? { from: v.dateFrom, to: v.dateTo } : {}) };
+};
+
+/** With `search`/`onSearch` the filters live in the page link (Back and a shared link keep them); without, in local state. */
+export function ResultsHome({ search, onSearch }: { search?: ResultsSearch; onSearch?: (s: ResultsSearch) => void } = {}) {
+  const [local, setLocal] = useState<OverviewFilterValue>(blank);
+  const value = search ? fromSearch(search) : local;
+  const setValue = (v: OverviewFilterValue) => (onSearch ? onSearch(toSearch(v)) : setLocal(v));
   const range: Range = value.dateFrom && value.dateTo ? { from: value.dateFrom, to: value.dateTo } : lastDays(DEFAULT_DAYS);
   const prev = previousRange(range);
   const base = { state: value.state, channel: value.channel, campaignType: "all" };
@@ -72,7 +82,8 @@ export function ResultsHome() {
   const outcomes = useKkbCallOutcomes({ ...base, dateFrom: range.from, dateTo: range.to }, nowSettled);
 
   const profiles = useProfiles(value.state, range);
-  const loading = !now.kkb.data || !now.dkb.data;
+  // Numbers kept from the previous filters are not this view's: show loading instead of mixing two periods.
+  const loading = !now.kkb.data || !now.dkb.data || !!now.kkb.isPlaceholderData || !!now.dkb.isPlaceholderData;
   const failed = [now.kkb, now.dkb].find((q) => q.isError || q.data?.error);
   const updating = [now.kkb, now.dkb, before.kkb, before.dkb].some((q) => q.isFetching);
   const missing = [now.kkb.data?.missingSource, now.dkb.data?.missingSource].find(Boolean);
@@ -84,6 +95,7 @@ export function ResultsHome() {
   const prevReady = ready(before.kkb, before.dkb);
   // Both periods must hold the same sources, or the change figures compare different things.
   const prevFailed = anyFailed(before.kkb, before.dkb) || !!missing || !!before.kkb.data?.missingSource || !!before.dkb.data?.missingSource;
+  const prevFailedText = missing ? "This period is missing Hubli-Dharwad, so there is no comparison." : "The comparison period could not load. Refresh to try again.";
 
   return (
     <div className="space-y-4">
@@ -92,7 +104,7 @@ export function ResultsHome() {
         purpose={<>{fmtDate(range.from)} – {fmtDate(range.to)}{allCities ? "" : `, ${CITY[value.state as "GZB" | "KA"]}`}. Changes compare with {fmtDate(prev.from)} – {fmtDate(prev.to)}.</>}
         actions={<>
           {updating && !loading ? <span className="text-xs text-muted-foreground" aria-live="polite">Updating…</span> : null}
-          <Button asChild variant="outline" size="sm" className="min-h-10 sm:min-h-0"><Link to="/results/campaigns">Campaigns</Link></Button>
+          <Button asChild variant="outline" size="sm" className="min-h-11 sm:min-h-0"><Link to="/results/campaigns">Campaigns</Link></Button>
         </>}
         // Clearing the dates goes back to the last 30 days, which is what the page shows.
         toolbar={<OverviewFilters value={value} onChange={(v) => setValue(v.dateFrom || v.dateTo ? v : { ...v, dateFrom: blank().dateFrom, dateTo: blank().dateTo })} showChannel allowAllTime={false} defaultValue={blank()} />}
@@ -111,11 +123,11 @@ export function ResultsHome() {
       ) : loading ? (
         <Skeletons />
       ) : calls === 0 ? (
-        <NoDataState reason="no_results" onClearFilters={() => setValue(blank())} />
+        <NoDataState reason="no_results" onClearFilters={JSON.stringify(toSearch(value)) === "{}" ? undefined : () => setValue(blank())} />
       ) : (
         <>
           <Story outcomes={ready(outcomes) ? outcomes.data ?? [] : null} outcomesFailed={outcomes.isError} now={now.data} prev={prevReady && !prevFailed ? before.data : {}} deltaLabel={`vs ${fmtDate(prev.from)} – ${fmtDate(prev.to)}`} profiles={profiles}
-            prevReady={prevReady} prevFailed={prevFailed}
+            prevReady={prevReady} prevFailed={prevFailed} prevFailedText={prevFailedText}
             cities={allCities ? <CitySplit total={calls} gzb={gzb.data} ka={ka.data} loading={!ready(gzb.kkb, gzb.dkb, ka.kkb, ka.dkb)} failed={anyFailed(gzb.kkb, gzb.dkb, ka.kkb, ka.dkb)} onPick={(state) => setValue({ ...value, state })} /> : null}
             campaigns={<RecentCampaigns rows={recentCampaigns({ kkb: kkbList.data, dkb: dkbList.data })} channel={value.channel} loading={!ready(kkbList, dkbList)} failed={kkbList.isError || dkbList.isError} />} />
         </>
@@ -125,11 +137,11 @@ export function ResultsHome() {
 }
 
 /** Short on purpose: the answer first (sentences, 4 numbers, the two funnels, the trend, the campaigns), every other breakdown behind "More detail". */
-function Story({ outcomes, outcomesFailed, now, prev, deltaLabel, profiles, prevReady, prevFailed, cities, campaigns }: {
+function Story({ outcomes, outcomesFailed, now, prev, deltaLabel, profiles, prevReady, prevFailed, prevFailedText, cities, campaigns }: {
   /** null while loading. */
   outcomes: { outcome: string; n: number }[] | null; outcomesFailed: boolean;
   now: Partial<Record<Program, AggregatePayload>>; prev: Partial<Record<Program, AggregatePayload>>; deltaLabel: string;
-  profiles: ProfilesRead; prevReady: boolean; prevFailed: boolean; cities: React.ReactNode; campaigns: React.ReactNode;
+  profiles: ProfilesRead; prevReady: boolean; prevFailed: boolean; prevFailedText: string; cities: React.ReactNode; campaigns: React.ReactNode;
 }) {
   const kkb = now.kkb; const dkb = now.dkb;
   const k = kkb?.metrics; const d = dkb?.metrics;
@@ -174,7 +186,7 @@ function Story({ outcomes, outcomesFailed, now, prev, deltaLabel, profiles, prev
           <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
         </summary>
         <div className="space-y-3 border-t p-3 sm:p-4">
-          <WhatMoved now={now} prev={prev} ready={prevReady} failed={prevFailed} />
+          <WhatMoved now={now} prev={prev} ready={prevReady} failed={prevFailed} failedText={prevFailedText} />
           {cities}
           <div className="grid gap-3 lg:grid-cols-2">
             <CountList title="Why calls ended (KKB)" description="Drop reasons on job seeker calls that did not finish." rows={drops}
@@ -235,7 +247,7 @@ function KpiRow({ now, prev, kkbDaily, deltaLabel, profiles }: { now: Partial<Re
       <KpiTile {...common} label="Total calls" value={fmtInt(calls)} delta={pct(calls, pCalls)} color={COLORS.rows}
         footnote={`${fmtPct(ratio(answered, calls))} answered (${fmtInt(answered)})`}
         info={<>Every KKB call dialled in the selected dates, answered or not, test calls left out, plus every DKB row in those dates. KKB contacts not dialled are not counted; DKB rows are counted even when not dialled yet (a few percent in past data). The change compares with the same number of days just before.</>} />
-      <KpiTile {...common} label="People who applied" value={fmtInt(applied)} delta={pct(applied, num(pk, "appliedSeekers"))} series={spark((x) => x.applied)} color={COLORS.applied}
+      <KpiTile {...common} label="People who applied" value={fmtInt(applied)} delta={pct(applied, num(pk, "appliedSeekers"))} color={COLORS.applied}
         footnote={`${fmtPct(ratio(applied, num(k, "answeredSeekers")))} of ${fmtInt(num(k, "answeredSeekers"))} job seekers who answered`}
         info={<>Different people who applied to at least one job on a job seeker (KKB) call. Counted in people, not calls.</>} />
       <KpiTile {...common} label="Joined Blue Dots" value={profilesReady ? fmtInt(profiles.t.joined) : "–"}
@@ -252,7 +264,7 @@ function DailyChart({ daily }: { daily: DayPoint[] }) {
   return (
     <Section title="Daily trend" info="Each line is a daily total for both programs, counted in calls. Rows uploaded includes contacts not dialled yet, so it can be higher than Total calls. Applied or job posted = KKB calls with a submitted application plus DKB calls where a job was posted." description="Rows uploaded, answered, engaged and results per day, both programs.">
       {daily.length === 0 ? <p className="text-sm text-muted-foreground">No days with calls in this range.</p> : (
-        <div className="h-72">
+        <div className="h-72" role="img" aria-label={`Daily trend, ${daily.length} day${daily.length === 1 ? "" : "s"}: ${fmtInt(daily.reduce((t, d) => t + d.rows, 0))} rows uploaded, ${fmtInt(daily.reduce((t, d) => t + d.answered, 0))} answered.`}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={daily} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
@@ -277,17 +289,17 @@ function Delta({ cur, prev }: { cur: number | null; prev: number | null }) {
   return <span className={p == null || Math.round(p) === 0 ? "text-muted-foreground" : p > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}>{fmtDelta(p)}</span>;
 }
 
-function WhatMoved({ now, prev, ready, failed }: { now: Partial<Record<Program, AggregatePayload>>; prev: Partial<Record<Program, AggregatePayload>>; ready: boolean; failed: boolean }) {
+function WhatMoved({ now, prev, ready, failed, failedText }: { now: Partial<Record<Program, AggregatePayload>>; prev: Partial<Record<Program, AggregatePayload>>; ready: boolean; failed: boolean; failedText: string }) {
   const rows = useMemo(() => movedRows(now, prev), [now, prev]);
   return (
     <Section title="What moved" info="Each program now vs the same number of days just before. Connect rate change is in percentage points." description="Each program against the same number of days just before.">
-      {failed ? <p className="text-sm text-muted-foreground">The comparison period could not load. Refresh to try again.</p> : !ready ? <Skeleton className="h-24" /> : (
+      {failed ? <p className="text-sm text-muted-foreground">{failedText}</p> : !ready ? <Skeleton className="h-24" /> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-xs text-muted-foreground"><tr className="text-left">
-              <th className="py-2 pr-4 font-medium">Program</th><th className="py-2 pr-4 font-medium text-right">Calls</th><th className="py-2 pr-4 font-medium text-right">Change</th>
-              <th className="py-2 pr-4 font-medium text-right">Connect rate</th><th className="py-2 pr-4 font-medium text-right">Change</th>
-              <th className="py-2 pr-4 font-medium text-right">Main result</th><th className="py-2 font-medium text-right">Change</th>
+              <th className="py-2 pr-4 font-medium">Program</th><th className="py-2 pr-4 font-medium text-right">Calls</th><th className="py-2 pr-4 font-medium text-right">Change<span className="sr-only"> in calls</span></th>
+              <th className="py-2 pr-4 font-medium text-right">Connect rate</th><th className="py-2 pr-4 font-medium text-right">Change<span className="sr-only"> in connect rate</span></th>
+              <th className="py-2 pr-4 font-medium text-right">Main result</th><th className="py-2 font-medium text-right">Change<span className="sr-only"> in main result</span></th>
             </tr></thead>
             <tbody>
               {rows.map((r) => (
@@ -326,7 +338,7 @@ function RecentCampaigns({ rows, channel, loading, failed }: { rows: ReturnType<
                 <tr key={`${c.program}-${c.campaignType}-${c.campaignDate}-${c.region}-${i}`} className="border-t">
                   <td className="py-2 pr-4 whitespace-nowrap">{c.campaignDate ? fmtDate(c.campaignDate) : "–"}</td>
                   <td className="py-2 pr-4"><span className="text-xs font-medium text-muted-foreground mr-1.5">{c.program.toUpperCase()}</span>{c.campaignType ? (
-                    <Link to="/results/campaigns/$campaign" params={{ campaign: c.campaignType }} search={{ program: c.program, date: c.campaignDate ?? undefined, region: c.region === "GZB" || c.region === "KA" ? c.region : undefined, channel: channel === "inbound" || channel === "outbound" ? channel : undefined, row: undefined }} className="hover:underline">{humanizeCampaignType(c.campaignType)}</Link>
+                    <Link to="/results/campaigns/$campaign" params={{ campaign: c.campaignType }} search={{ program: c.program, date: c.campaignDate ?? undefined, region: c.region === "GZB" || c.region === "KA" ? c.region : undefined, channel: channel === "inbound" || channel === "outbound" ? channel : undefined, row: undefined }} className="inline-flex min-h-11 items-center hover:underline sm:min-h-0">{humanizeCampaignType(c.campaignType)}</Link>
                   ) : "Unnamed"}</td>
                   <td className="py-2 pr-4 text-muted-foreground">{[c.region, c.language].filter(Boolean).join(" · ") || "–"}</td>
                   <td className="py-2 pr-4 text-right tabular-nums">{fmtInt(c.totalCalls)}</td>
@@ -368,7 +380,7 @@ function CitySplit({ total, gzb, ka, loading, failed, onPick }: { total: number;
                 return (
                   <tr key={key} className="border-t">
                     <td className="px-4 py-2">
-                      <button type="button" onClick={() => onPick(key)} className="-mx-2 -my-1 rounded px-2 py-1 font-medium text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{CITY[key]}</button>
+                      <button type="button" onClick={() => onPick(key)} className="-mx-2 -my-1 inline-flex min-h-11 items-center rounded px-2 py-1 font-medium sm:min-h-0 text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{CITY[key]}</button>
                       {missing ? <span className="block text-xs text-muted-foreground">Data missing</span> : null}
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">{fmtInt(calls)}</td>
@@ -539,7 +551,7 @@ function Profiles({ p }: { p: ProfilesRead }) {
   const { loading, failed, t, v, where } = p;
   return (
     <Section title="Blue Dotted profiles" info="Counts from the Blue Dots app, the same read as People & Jobs, for people who joined in the selected dates." description={`Job seekers who joined Blue Dots in this range, ${where}. Same counts as People & Jobs.`}>
-      {failed ? <p className="text-sm text-muted-foreground">Profiles could not load: {(failed.error as Error | null)?.message ?? "unknown error"}</p> : loading ? <Skeleton className="h-24" /> : (
+      {failed ? <p className="text-sm text-muted-foreground">Profiles could not load. Refresh to try again.</p> : loading ? <Skeleton className="h-24" /> : (
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-6">
           <Tile label="Joined Blue Dots" info="Job seekers who created a Blue Dots account in the selected dates, any channel." value={fmtInt(t.joined)} sub="Unique job seekers" />
           <Tile label="Joined through a bot call" info="Of those, people whose account was created through a voice bot call." value={fmtInt(v.joined)} sub={`${fmtPct(ratio(v.joined, t.joined))} of everyone who joined`} />

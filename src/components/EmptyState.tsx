@@ -22,11 +22,10 @@ export function NoDataState({ reason = "no_connections", onClearFilters }: NoDat
             <FilterX className="h-6 w-6" />
           </div>
           <p className="text-sm text-muted-foreground max-w-md">
-            No calls match the current date or region filters. Try a different date range or
-            clear the filters to see all data.
+            No calls match the current filters. Try a different date range{onClearFilters ? " or clear the filters" : ""}.
           </p>
           {onClearFilters && (
-            <Button variant="outline" size="sm" onClick={onClearFilters}>
+            <Button variant="outline" size="sm" className="min-h-11 sm:min-h-0" onClick={onClearFilters}>
               Clear filters
             </Button>
           )}
