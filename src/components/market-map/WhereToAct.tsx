@@ -76,7 +76,7 @@ export function WhereToAct({ mv, search, fill }: { mv: MarketView; search: Marke
 
   return (
     <Panel
-      className={fill ? "flex max-h-[30%] min-h-0 shrink-0 flex-col" : undefined}
+      className={fill ? "flex max-h-[30%] min-h-24 flex-col" : undefined}
       title="What stands out"
       description={`${view.district}${mv.role ? ` · ${mv.role} only` : ""}, as the numbers stand now`}
     >

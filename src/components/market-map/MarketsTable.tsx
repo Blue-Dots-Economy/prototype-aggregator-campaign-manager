@@ -104,7 +104,7 @@ export function MarketsTable({ mv, search, fill }: { mv: MarketView; search: Mar
     >
       <DataTable
         download={`markets-${view.district}`}
-        columns={columns}
+        columns={fill ? narrow(columns) : columns}
         data={rows}
         getRowId={(m) => m.market_id}
         pinLast={(m) => m.isRest}
@@ -122,4 +122,11 @@ export function MarketsTable({ mv, search, fill }: { mv: MarketView; search: Mar
       )}
     </Panel>
   );
+}
+
+/** The one-screen column is narrow: the rate right after the call, and no × district (the call already says it). */
+function narrow<T>(columns: ColumnDef<T>[]): ColumnDef<T>[] {
+  const id = (c: ColumnDef<T>) => c.id ?? c.accessorKey;
+  const pick = (k: string) => columns.find((c) => id(c) === k)!;
+  return ["market", "call", "rate", "seekers", "demand"].map(pick);
 }

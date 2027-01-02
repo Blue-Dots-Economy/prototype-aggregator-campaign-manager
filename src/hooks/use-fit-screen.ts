@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-/** Laptop and up: wide and tall enough for a page to sit in one screen. Below this the page scrolls as before. */
-export const FIT_QUERY = "(min-width: 1024px) and (min-height: 720px)";
+/** Laptop and up (1280 wide: beside the sidebar, narrower screens are too cramped for side by side): wide and tall enough for a page to sit in one screen. Below this the page scrolls as before. */
+export const FIT_QUERY = "(min-width: 1280px) and (min-height: 760px)";
 /** Shortest a fitted page may get; a shorter window scrolls instead of squashing the tables. */
 const FLOOR = 560;
 

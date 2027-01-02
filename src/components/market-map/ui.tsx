@@ -124,7 +124,7 @@ export function PageHeader({
 }
 
 /** One headline number, a cell of KpiStrip (results-home). "fact" is the smaller size. */
-export function KpiCard({ label, value, footnote, size, loading }: { label: string; value: ReactNode; footnote?: ReactNode; size?: "fact"; loading?: boolean }) {
+export function KpiCard({ label, value, footnote, size, loading, compact }: { label: string; value: ReactNode; footnote?: ReactNode; size?: "fact"; loading?: boolean; /** One line of footnote, the rest on hover (the one-screen page). */ compact?: boolean }) {
   return (
     <div className="min-w-0 bg-card p-3">
       <p className={cn("line-clamp-2 font-medium text-muted-foreground", size === "fact" ? "text-xs" : "text-sm")}>{label}</p>
@@ -133,7 +133,7 @@ export function KpiCard({ label, value, footnote, size, loading }: { label: stri
       ) : (
         <p className={cn("mt-1 whitespace-nowrap font-display tabular-nums text-brand-navy", size === "fact" ? "text-lg font-semibold" : "text-xl font-bold sm:text-2xl")}>{value}</p>
       )}
-      {footnote ? <p className="mt-1.5 text-xs text-muted-foreground">{footnote}</p> : null}
+      {footnote ? <p className={cn("mt-1.5 text-xs text-muted-foreground", compact && "mt-0.5 line-clamp-1")} title={compact && typeof footnote === "string" ? footnote : undefined}>{footnote}</p> : null}
     </div>
   );
 }

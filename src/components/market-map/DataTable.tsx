@@ -56,7 +56,7 @@ export function DataTable<T>({ columns, data, getRowId, caption, maxHeight, down
   const cell = (c: ColumnDef<T>) => cn("px-3 py-1.5 first:pl-4 last:pr-4", c.meta?.align === "right" ? "text-right" : "text-left", c.meta?.className);
   return (
     <div className={cn(fill && "flex min-h-0 flex-1 flex-col")}>
-      <div className={cn("relative w-full overflow-auto", fill && "min-h-40 flex-1")} style={{ maxHeight }}>
+      <div className={cn("relative w-full overflow-auto", fill && "min-h-32 flex-1")} style={{ maxHeight }}>
         <table className="w-full text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead className="sticky top-0 z-10 bg-muted">

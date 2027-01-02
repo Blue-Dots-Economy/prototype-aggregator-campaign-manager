@@ -24,7 +24,7 @@ export function coverageNote(data: MarketData, mv: MarketView): string | null {
 }
 
 /** The district in four numbers: the rate, seekers, demand and how much of it could be placed. */
-export function MarketKpis({ data, mv }: { data: MarketData; mv: MarketView }) {
+export function MarketKpis({ data, mv, compact }: { data: MarketData; mv: MarketView; compact?: boolean }) {
   const { result: r, view, role } = mv;
   const fresh = r.markets.reduce((s, m) => s + (m[demandField(view.measure, "30d")] || 0), 0);
   const inst = instanceOf(view.district);
@@ -35,12 +35,14 @@ export function MarketKpis({ data, mv }: { data: MarketData; mv: MarketView }) {
     <KpiStrip>
       <KpiCard
         size="fact"
+        compact={compact}
         label={role ? `${rateLabel(view)} · ${role}` : rateLabel(view)}
         value={r.seekers ? fmt1(r.rate) : "–"}
         footnote={`${word} per 100 seekers across ${view.district}`}
       />
       <KpiCard
         size="fact"
+        compact={compact}
         label="Seekers on the map"
         value={fmtInt(r.seekers)}
         footnote={
@@ -53,6 +55,7 @@ export function MarketKpis({ data, mv }: { data: MarketData; mv: MarketView }) {
       />
       <KpiCard
         size="fact"
+        compact={compact}
         label={(view.measure === "openings" ? "Openings" : "Postings") + ageSuffix(view.age)}
         value={fmtInt(r.demand)}
         footnote={
@@ -63,6 +66,7 @@ export function MarketKpis({ data, mv }: { data: MarketData; mv: MarketView }) {
       />
       <KpiCard
         size="fact"
+        compact={compact}
         label="Profiles with a usable location"
         value={stateSeekers ? `${fmt1(stateSeekers.usable_pct)}%` : "–"}
         footnote={`across ${state}: share of live profiles that can be placed on the map`}

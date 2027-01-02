@@ -601,7 +601,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
     {/* Header: the page, what it shows, and the report. */}
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <div className="mr-auto min-w-0">
-        <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
+        <h1 className={cn("text-2xl font-bold", !fit && "sm:text-3xl")}>{title}</h1>
         <p className="mt-0.5 line-clamp-2 break-words text-sm text-muted-foreground">{scopeLabel} · {periodLabel}</p>
       </div>
       {fit && <Popover><PopoverTrigger asChild><Button variant="ghost" size="sm" className={cn(sizeBtn, "gap-1 text-xs text-muted-foreground")}><Info className="h-4 w-4" aria-hidden />About these numbers</Button></PopoverTrigger><PopoverContent align="end" className="w-96 space-y-2 text-xs leading-relaxed text-muted-foreground">{about}</PopoverContent></Popover>}
@@ -636,7 +636,7 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
 
     {extrasQ.isError && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{extras ? "Couldn't refresh; showing earlier numbers" : "Couldn't load the counts"}. <button type="button" className="min-h-11 px-1 font-medium underline md:min-h-0" onClick={refreshAll}>Try again</button></p>}
 
-    {roles ? (fit ? <div className="min-h-[240px] flex-1 overflow-auto">{topJobs}</div> : topJobs) : <>
+    {roles ? (fit ? <div className="min-h-40 flex-1 overflow-auto">{topJobs}</div> : topJobs) : <>
     {/* The numbers and how people joined side by side on wide screens, so the table below gets the height. */}
     <div className={cn("grid shrink-0 gap-4", fit && "lg:grid-cols-2 lg:items-start")}>
     <div className={cn(extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
@@ -656,8 +656,8 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
         </div>}
         <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder={findLabel} aria-label={findLabel} className="h-11 w-full pl-7 text-base sm:h-9 sm:w-64 sm:text-xs" /></label>
       </div>
-      {tableNote ? <div className={cn("rounded-md border bg-card", fit && "min-h-[240px] flex-1 overflow-auto")}>{tableNote}</div> :
-        <div className={cn("overflow-auto rounded-md border bg-card", fit ? "min-h-[240px] flex-1" : "max-h-[70vh]", extrasQ.isFetching && "opacity-60 transition-opacity")}>
+      {tableNote ? <div className={cn("rounded-md border bg-card", fit && "min-h-40 flex-1 overflow-auto")}>{tableNote}</div> :
+        <div className={cn("overflow-auto rounded-md border bg-card", fit ? "min-h-40 flex-1" : "max-h-[70vh]", extrasQ.isFetching && "opacity-60 transition-opacity")}>
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-20 bg-muted text-xs text-muted-foreground"><tr>
               <th scope="col" className="sticky left-0 z-10 bg-muted px-3 py-2 text-left font-medium">{LEVEL_LABEL[level]}</th>

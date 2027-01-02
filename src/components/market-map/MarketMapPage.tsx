@@ -102,7 +102,7 @@ function Overview({
   const note = coverageNote(data, mv);
   return (
     <>
-      <MarketKpis data={data} mv={mv} />
+      <MarketKpis data={data} mv={mv} compact={fit} />
       {!fit && note && <p className="text-sm text-muted-foreground">{note}</p>}
       {/* Map on the left; what stands out and the tables on the right, each scrolling inside its box. */}
       <div className={cn("grid gap-4", fit ? "min-h-0 flex-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]" : "lg:grid-cols-3 lg:items-start")}>
