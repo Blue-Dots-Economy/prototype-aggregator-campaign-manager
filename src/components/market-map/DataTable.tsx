@@ -19,7 +19,7 @@ export type ColumnDef<T> = {
   cell?: (c: { row: { original: T }; getValue: <V = any>() => V }) => ReactNode;
 };
 
-export function DataTable<T>({ columns, data, getRowId, caption, maxHeight, download, pinLast }: {
+export function DataTable<T>({ columns, data, getRowId, caption, maxHeight, download, pinLast, fill }: {
   columns: ColumnDef<T>[];
   data: T[];
   getRowId: (row: T) => string;
@@ -29,6 +29,8 @@ export function DataTable<T>({ columns, data, getRowId, caption, maxHeight, down
   download: string;
   /** Rows that stay at the bottom whatever the sort (the rest of the district). */
   pinLast?: (row: T) => boolean;
+  /** Take the height the parent column leaves and scroll inside it (the one-screen page). */
+  fill?: boolean;
 }) {
   const [sort, setSort] = useState<{ id: string; desc: boolean } | null>(null);
   const idOf = (c: ColumnDef<T>) => c.id ?? c.accessorKey ?? c.header;
@@ -53,8 +55,8 @@ export function DataTable<T>({ columns, data, getRowId, caption, maxHeight, down
     saveFile(toCsv({ name: download, columns: columns.map((c) => c.header), rows: rows.map((r) => columns.map((c) => csvValue(valueOf(c, r)))) }), `${download}.csv`, "text/csv");
   const cell = (c: ColumnDef<T>) => cn("px-3 py-1.5 first:pl-4 last:pr-4", c.meta?.align === "right" ? "text-right" : "text-left", c.meta?.className);
   return (
-    <div>
-      <div className="relative w-full overflow-auto" style={{ maxHeight }}>
+    <div className={cn(fill && "flex min-h-0 flex-1 flex-col")}>
+      <div className={cn("relative w-full overflow-auto", fill && "min-h-40 flex-1")} style={{ maxHeight }}>
         <table className="w-full text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead className="sticky top-0 z-10 bg-muted">

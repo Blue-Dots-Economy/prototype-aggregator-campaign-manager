@@ -28,11 +28,14 @@ export function WorkTable({
   mv,
   marketId,
   onPick,
+  fill,
 }: {
   data: MarketData;
   mv: MarketView;
   marketId?: string;
   onPick?: (family: string) => void;
+  /** Take the height the parent column leaves and scroll inside it (the one-screen page). */
+  fill?: boolean;
 }) {
   if (!data.families) return null;
   const { view, base } = mv;
@@ -132,6 +135,7 @@ export function WorkTable({
   return (
     <Panel
       flush
+      className={fill ? "flex min-h-0 flex-1 flex-col" : undefined}
       title={marketId ? "Kinds of work here" : "Kinds of work"}
       description={`▲ green: at least 2× the district's ${word} per seeker. ▼ red: half or less. Hard to fill = under 5 matching seekers within 10 km.`}
     >
@@ -141,7 +145,8 @@ export function WorkTable({
         data={rows}
         getRowId={(r) => r.family}
         caption="Seekers and jobs by kind of work"
-        maxHeight={480}
+        maxHeight={fill ? undefined : 480}
+        fill={fill}
       />
     </Panel>
   );

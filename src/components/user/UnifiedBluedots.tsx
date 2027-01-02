@@ -1,7 +1,8 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useFitScreen } from "@/hooks/use-fit-screen";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, X, Search, FileDown, LoaderCircle } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, X, Search, FileDown, Info, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PeriodPicker } from "./PeriodPicker";
@@ -579,6 +580,15 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   // Jobs never depend on how job seekers joined, so that filter is off on the Jobs tab.
   const jobsTab = !roles && view === "provider";
   const sizeBtn = "h-11 md:h-9";
+  // Laptop: the page fits one screen and only the tables scroll inside their boxes. Phones scroll as before.
+  const { ref: fitRef, height: fitHeight } = useFitScreen<HTMLElement>();
+  const fit = fitHeight != null;
+  const hint = `${level === "qr" ? "Press QR to see, copy or download a code." : `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} name to look inside it.`} Click any underlined number to see the people or jobs behind it, or a % to see how it is worked out.`;
+  // How to read the page and what it counts, out of the way until asked for.
+  const about = <>
+        {!roles && <p>{level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link. ${DEFINE.noQr} Press QR to see, copy or download the code.` : "The counts in the rows add up to the Total; percentages are worked out per row. " + `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} to see what is under it. Click a number to see the records behind it.`}</p>}
+        <p>{readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST from Blue Dots. ` : ""}{extras?.coverage ? coverageText(extras.coverage) : ""}</p>
+  </>;
   // Organisation and coordinator from the bar, the same pick as clicking a table row.
   const coordOptions: [string, string][] = org ? (live.orgs.find(o => o.id === org.id)?.coordinators ?? []).filter(c => inArea(c, org.name)).map(c => [c.id, c.name]) : areaCoords.map(c => [c.id, c.name]);
   const orgPick = scopeKind === "district" && (orgs.length > 1 || org) ? <PickMenu label="Organisation" value={org?.id ?? "all"} allLabel="All" options={orgs.map(o => [o.id, o.name])} onPick={(id, name) => { if (id === "all") { setOrg(null); setCoord(null); reset(); } else goOrg({ id, name }); }} /> : null;
@@ -587,13 +597,14 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
   const headline = (v: View) => <Headline view={v} today={P && (v === "provider"
         ? <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={P.openings} metric="openPosts" title="Vacancies open today" onOpen={openPage} className="font-medium text-foreground" /> {P.openings === 1 ? "vacancy" : "vacancies"} open <span className="whitespace-nowrap">today <Tip text={DEFINE.openPostsToday} /></span></p>
         : <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs"><NumButton n={shownTotal!.open.livePeople} metric="openProfiles" title="All live job seekers today" onOpen={openPage} className="font-medium text-foreground" /> live job {shownTotal!.open.livePeople === 1 ? "seeker" : "seekers"} today <span className="whitespace-nowrap">in all <Tip text={DEFINE.openProfilesToday} /></span></p>)} total={shownTotal} prev={shownPrev} days={days} unlinked={unlinkedShown} failed={(extrasQ.isError && !extras) || namesFailed} onOpen={openPage} />;
-  return <TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError && !extras}><QrStatsCtx.Provider value={extras?.qrStats}><section className="space-y-5">
+  return <TooltipProvider delayDuration={150}><FailedCtx.Provider value={extrasQ.isError && !extras}><QrStatsCtx.Provider value={extras?.qrStats}><section ref={fitRef} style={fit ? { height: fitHeight! } : undefined} className={fit ? "flex flex-col gap-3" : "space-y-5"}>
     {/* Header: the page, what it shows, and the report. */}
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <div className="mr-auto min-w-0">
         <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
         <p className="mt-0.5 line-clamp-2 break-words text-sm text-muted-foreground">{scopeLabel} · {periodLabel}</p>
       </div>
+      {fit && <Popover><PopoverTrigger asChild><Button variant="ghost" size="sm" className={cn(sizeBtn, "gap-1 text-xs text-muted-foreground")}><Info className="h-4 w-4" aria-hidden />About these numbers</Button></PopoverTrigger><PopoverContent align="end" className="w-96 space-y-2 text-xs leading-relaxed text-muted-foreground">{about}</PopoverContent></Popover>}
       <Button variant="outline" size="sm" className={cn(sizeBtn, "min-w-11")} onClick={() => void exportReport()} disabled={!reportReady || exporting} title={reportReady ? "Excel report: summary, both tables and Top jobs, with the filters below applied" : "Ready once all the numbers and names have loaded"}>{exporting ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none sm:mr-2" /> : <FileDown className="h-4 w-4 sm:mr-2" />}<span className="sr-only sm:not-sr-only">{exporting ? "Preparing…" : "Download report"}</span></Button>
     </div>
 
@@ -625,15 +636,18 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
 
     {extrasQ.isError && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{extras ? "Couldn't refresh; showing earlier numbers" : "Couldn't load the counts"}. <button type="button" className="min-h-11 px-1 font-medium underline md:min-h-0" onClick={refreshAll}>Try again</button></p>}
 
-    {roles ? topJobs : <>
+    {roles ? (fit ? <div className="min-h-[240px] flex-1 overflow-auto">{topJobs}</div> : topJobs) : <>
+    {/* The numbers and how people joined side by side on wide screens, so the table below gets the height. */}
+    <div className={cn("grid shrink-0 gap-4", fit && "lg:grid-cols-2 lg:items-start")}>
     <div className={cn(extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}>
       {headline(view)}
     </div>
     {ways && <div className={cn(extrasQ.isPlaceholderData && "opacity-60 transition-opacity")}><WaysTable ways={ways} view={view} open={w => openFor(w.name, w.keys, true)} note={leftOut(view)} /></div>}
+    </div>
 
-    <div className="space-y-3">
+    <div className={fit ? "flex min-h-0 flex-1 flex-col gap-3" : "space-y-3"}>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto text-base font-semibold">{VIEW_LABEL[view]} by {levelWord(level)}</h2>
+        <h2 className="mr-auto inline-flex items-center gap-1.5 text-base font-semibold">{VIEW_LABEL[view]} by {levelWord(level)}{fit && <Tip text={hint} />}</h2>
         <Button variant="link" size="sm" className={cn(sizeBtn, "px-1 text-xs")} aria-pressed={more} onClick={() => toggleMore(!more)}>{more ? "Show fewer details" : "Show more details"}</Button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -642,8 +656,8 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
         </div>}
         <label className="relative inline-flex w-full items-center sm:w-auto"><Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" /><Input value={find} onChange={e => setFind(e.target.value)} placeholder={findLabel} aria-label={findLabel} className="h-11 w-full pl-7 text-base sm:h-9 sm:w-64 sm:text-xs" /></label>
       </div>
-      {tableNote ? <div className="rounded-md border bg-card">{tableNote}</div> :
-        <div className={cn("max-h-[70vh] overflow-auto rounded-md border bg-card", extrasQ.isFetching && "opacity-60 transition-opacity")}>
+      {tableNote ? <div className={cn("rounded-md border bg-card", fit && "min-h-[240px] flex-1 overflow-auto")}>{tableNote}</div> :
+        <div className={cn("overflow-auto rounded-md border bg-card", fit ? "min-h-[240px] flex-1" : "max-h-[70vh]", extrasQ.isFetching && "opacity-60 transition-opacity")}>
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-20 bg-muted text-xs text-muted-foreground"><tr>
               <th scope="col" className="sticky left-0 z-10 bg-muted px-3 py-2 text-left font-medium">{LEVEL_LABEL[level]}</th>
@@ -662,17 +676,13 @@ export function UnifiedBluedots({ district, title = "People & Jobs", jfcArea = f
           </table>
         </div>}
       {gapsFor(view).map(t => <p key={t} className="text-xs text-muted-foreground">{t}</p>)}
-      <p className="text-xs text-muted-foreground">{level === "qr" ? "Press QR to see, copy or download a code." : `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} name to look inside it.`} Click any underlined number to see the people or jobs behind it, or a % to see how it is worked out.</p>
+      {!fit && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
     </>}
-    {/* How to read the page and what it counts, out of the way until asked for. */}
-    <details className="border-t text-xs leading-relaxed text-muted-foreground">
+    {!fit && <details className="border-t text-xs leading-relaxed text-muted-foreground">
       <summary className="flex min-h-11 cursor-pointer items-center font-medium text-foreground md:min-h-9">About these numbers</summary>
-      <div className="space-y-2 pb-3">
-        {!roles && <p>{level === "qr" ? `QR rows count the people and MSMEs who signed up through each QR link. ${DEFINE.noQr} Press QR to see, copy or download the code.` : "The counts in the rows add up to the Total; percentages are worked out per row. " + `Click ${level === "org" ? "an" : "a"} ${levelWord(level)} to see what is under it. Click a number to see the records behind it.`}</p>}
-        <p>{readTime(extras?.readAt) ? `Read ${readTime(extras?.readAt)} IST from Blue Dots. ` : ""}{extras?.coverage ? coverageText(extras.coverage) : ""}</p>
-      </div>
-    </details>
+      <div className="space-y-2 pb-3">{about}</div>
+    </details>}
     <NumberDrawer spec={drawer} onClose={() => setDrawer(null)} instance={instance} scope={scope} names={drawerNames} areaLabel={scopeLabel} periodLabel={periodLabel} sourceLabel={source === "all" ? undefined : SOURCE_LABEL[source]} readAt={extras?.readAt} />
   </section></QrStatsCtx.Provider></FailedCtx.Provider></TooltipProvider>;
 }

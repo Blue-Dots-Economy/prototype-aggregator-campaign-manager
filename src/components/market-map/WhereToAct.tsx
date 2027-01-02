@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { Panel } from "./ui";
 import { StatusBadge, type Tone } from "./ui";
 import { fmtInt, plural } from "./format";
@@ -10,7 +11,7 @@ import { MarketLink } from "./MarketLink";
 type Point = { key: string; tone: Tone; label: string; body: ReactNode };
 
 /** What stands out: where jobs wait for people, where people wait for jobs, and what to doubt. */
-export function WhereToAct({ mv, search }: { mv: MarketView; search: MarketSearch }) {
+export function WhereToAct({ mv, search, fill }: { mv: MarketView; search: MarketSearch; fill?: boolean }) {
   const { result: r, view } = mv;
   const word = demandWord(view);
   const link = (id: string, name: string) => (
@@ -75,12 +76,13 @@ export function WhereToAct({ mv, search }: { mv: MarketView; search: MarketSearc
 
   return (
     <Panel
+      className={fill ? "flex max-h-[30%] min-h-0 shrink-0 flex-col" : undefined}
       title="What stands out"
       description={`${view.district}${mv.role ? ` · ${mv.role} only` : ""}, as the numbers stand now`}
     >
       {points.length ? (
-        // Scrolls inside the panel at the height of the map beside it, so a long list never stretches the page.
-        <ul className="grid max-h-96 gap-2 overflow-y-auto pr-1 lg:max-h-[calc(clamp(520px,calc(100svh-17rem),600px)-5rem)]">
+        // Scrolls inside the panel, so a long list never stretches the page.
+        <ul className={cn("grid gap-2 overflow-y-auto pr-1", fill ? "min-h-0 flex-1" : "max-h-96")}>
           {points.map((p) => (
             <li key={p.key} className="space-y-1 rounded-lg border bg-muted/30 p-3">
               <StatusBadge tone={p.tone}>{p.label}</StatusBadge>

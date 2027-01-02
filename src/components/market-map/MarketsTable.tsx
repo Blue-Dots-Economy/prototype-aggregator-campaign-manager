@@ -14,7 +14,7 @@ import { MarketLink } from "./MarketLink";
 const R = { align: "right" } as const;
 
 /** Every market with its seekers, demand and rate; the rest of the district last. */
-export function MarketsTable({ mv, search }: { mv: MarketView; search: MarketSearch }) {
+export function MarketsTable({ mv, search, fill }: { mv: MarketView; search: MarketSearch; fill?: boolean }) {
   const { result: r, view } = mv;
   const [showEmpty, setShowEmpty] = useState(false);
   const empty = r.markets.filter((m) => !m.isRest && m.seekers === 0 && m.demand === 0).length;
@@ -98,6 +98,7 @@ export function MarketsTable({ mv, search }: { mv: MarketView; search: MarketSea
   return (
     <Panel
       flush
+      className={fill ? "flex min-h-0 flex-1 flex-col" : undefined}
       title="Markets"
       description={`${rateLabel(view)} in each market against the district's ${r.seekers ? fmt1(r.rate) : "–"}. Under 30 seekers is too few to call.`}
     >
@@ -108,6 +109,7 @@ export function MarketsTable({ mv, search }: { mv: MarketView; search: MarketSea
         getRowId={(m) => m.market_id}
         pinLast={(m) => m.isRest}
         caption={`Markets in ${view.district}`}
+        fill={fill}
       />
       {empty > 0 && (
         <div className="border-t px-4 py-2">
