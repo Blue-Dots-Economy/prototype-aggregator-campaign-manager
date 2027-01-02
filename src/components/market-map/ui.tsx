@@ -15,7 +15,7 @@ export function Panel({
   description,
   action,
   flush = false,
-  headingLevel = 3,
+  headingLevel = 2,
   className,
   children,
 }: {
@@ -24,7 +24,7 @@ export function Panel({
   action?: ReactNode;
   /** No padding: content (e.g. a DataTable) runs edge to edge; the title row keeps its padding. */
   flush?: boolean;
-  /** h3 under a SectionHeader (default), h2 when the panel is itself a section. */
+  /** h2 (default): on these pages every panel is a section under the page's h1. */
   headingLevel?: 2 | 3;
   className?: string;
   children: ReactNode;
@@ -251,4 +251,26 @@ export function PresentButton() {
       {on ? "Exit full screen" : "Present"}
     </Button>
   );
+}
+
+/** Keeps a failed map download (a stale chunk after a publish, a dropped network) from taking the whole page down. */
+export class MapBoundary extends React.Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(e: unknown) {
+    console.error("Market map could not load", e);
+  }
+  render() {
+    return this.state.failed ? (
+      <EmptyState
+        icon={Inbox}
+        title="The map could not load"
+        description="Reload the page to try again. The numbers and tables still work."
+      />
+    ) : (
+      this.props.children
+    );
+  }
 }

@@ -4,20 +4,21 @@ import { Map as MapIcon } from "lucide-react";
 import { KpiRowSkeleton } from "./ui";
 import { PageHeader, PresentButton } from "./ui";
 import { Panel } from "./ui";
-import { EmptyState, ErrorState, PanelSkeleton } from "./ui";
-import { dataUpTo, fmtDateTime, fmtInt } from "./format";
+import { EmptyState, ErrorState, MapBoundary, PanelSkeleton } from "./ui";
+import { dataUpTo, fmtDateTime, plural } from "./format";
 import { Button } from "@/components/ui/button";
 import { newestFor, type MarketData } from "./datasets";
 import { useMarketData } from "./hooks";
 import type { MarketSearch } from "./search";
 import { demandWord, useMarketView, type MarketView } from "./view";
+import { ageLabel } from "./lib/logic";
 import { MarketFilters } from "./MarketFilters";
 import { MarketKpis } from "./MarketKpis";
 import { MarketsTable } from "./MarketsTable";
 import { WhereToAct } from "./WhereToAct";
 import { WorkTable } from "./WorkTable";
 
-// Google Maps + turf (~400 KB): the numbers and tables show while the map loads.
+// MapLibre + turf (~1 MB): the numbers and tables show while the map loads.
 const MarketMap = React.lazy(() => import("./MarketMap").then((m) => ({ default: m.MarketMap })));
 
 type Props = { search: MarketSearch; onSearch: (next: MarketSearch) => void };
@@ -46,11 +47,8 @@ export function MarketMapPage({ search, onSearch }: Props) {
         }
       />
       {q.isError ? (
-        <ErrorState
-          title="Couldn't load the market numbers"
-          error={q.error}
-          onRetry={() => q.refetch()}
-        />
+        // The raw server message is internal wording: the console has it, the screen does not.
+        <ErrorState title="Couldn't load the market numbers" onRetry={() => q.refetch()} />
       ) : !q.data || !mv ? (
         // A role from the URL needs the kinds of work: never show all-roles numbers under it.
         <Loading />
@@ -81,12 +79,14 @@ function Overview({
     return (
       <EmptyState
         icon={MapIcon}
-        title={`No ${demandWord(view)} ${role ? `for ${role} ` : ""}in ${view.district}${view.age === "30d" ? " in the last 30 days" : ""}`}
+        title={`No ${demandWord(view)} ${role ? `for ${role} ` : ""}in ${view.district}${view.age === "all" ? "" : ` in the ${ageLabel(view.age).toLowerCase()}`}`}
         description="Every market would show 0, so there is nothing to compare."
         action={
-          <Button variant="outline" onClick={() => set(role ? { role: "" } : { age: "all" })}>
-            {role ? "Show all kinds of work" : "Show all live postings"}
-          </Button>
+          role || view.age !== "all" ? (
+            <Button variant="outline" onClick={() => set(role ? { role: "" } : { age: "all" })}>
+              {role ? "Show all kinds of work" : "Show all live postings"}
+            </Button>
+          ) : undefined
         }
       />
     );
@@ -101,16 +101,18 @@ function Overview({
           description={restNote(r, view)}
         >
           <div className="relative h-[480px] sm:h-[520px] lg:h-[clamp(520px,calc(100svh-17rem),600px)]">
-            <React.Suspense fallback={<div className="absolute inset-0 animate-pulse bg-muted" />}>
-              <MarketMap
-                result={r}
-                view={view}
-                selected=""
-                onSelect={(id) =>
-                  id && navigate({ to: "/results/market-map/$marketId", params: { marketId: id }, search })
-                }
-              />
-            </React.Suspense>
+            <MapBoundary>
+              <React.Suspense fallback={<div className="absolute inset-0 animate-pulse bg-muted" />}>
+                <MarketMap
+                  result={r}
+                  view={view}
+                  selected=""
+                  onSelect={(id) =>
+                    id && navigate({ to: "/results/market-map/$marketId", params: { marketId: id }, search })
+                  }
+                />
+              </React.Suspense>
+            </MapBoundary>
           </div>
         </Panel>
         <WhereToAct mv={mv} search={search} />
@@ -125,7 +127,7 @@ function Overview({
 function restNote(r: MarketView["result"], view: MarketView["view"]) {
   const rest = r.markets.find((m) => m.isRest);
   const extra = rest && (rest.seekers || rest.demand)
-    ? ` ${fmtInt(rest.seekers)} seekers and ${fmtInt(rest.demand)} ${demandWord(view)} sit outside every market circle, so they are in the totals but not on a card.`
+    ? ` ${plural(rest.seekers, "seeker")} and ${plural(rest.demand, demandWord(view, false))} sit outside every market circle, so they are in the totals but not on a card.`
     : "";
   return `Each card is one micro-market.${extra}`;
 }

@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { createPortal, flushSync } from "react-dom";
 import type { Feature, MultiPolygon, Polygon } from "geojson";
 import type { GeoJSONSource, Map as MlMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "./market-map.css";
 // The worker ships as its own file; maplibre looks for it next to its own module, which a bundler moves.
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import * as turf from "@turf/turf";
@@ -37,9 +38,9 @@ function tokenRgb(name: string, fallback: string): string {
   return `rgb(${r}, ${g}, ${b})`;
 }
 
-/** True while <html class="dark">; follows the toggle. */
+/** True while <html class="dark">; follows the toggle. Starts from the page, so a dark page never loads the light map first. */
 function useDark() {
-  const [dark, setDark] = useState(false);
+  const [dark, setDark] = useState(() => typeof document !== "undefined" && document.documentElement.classList.contains("dark"));
   useEffect(() => {
     const el = document.documentElement;
     const read = () => setDark(el.classList.contains("dark"));
@@ -68,6 +69,7 @@ export function MarketMap(props: Props) {
   const [type, setType] = useState<"roadmap" | "hybrid">("roadmap");
   const dark = useDark();
   const box = useRef<HTMLDivElement>(null);
+  const legend = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MlMap | null>(null);
   const [failed, setFailed] = useState(false);
   const styleUrl = dark ? STREETS.dark : STREETS.light;
@@ -76,6 +78,16 @@ export function MarketMap(props: Props) {
   useEffect(() => {
     let m: MlMap | undefined;
     let gone = false;
+    // A map whose style never arrives (map server blocked, offline) would stay a blank box: say so after 30 s.
+    // Once the style is in, slow tiles are fine.
+    let styled = false;
+    const fail = () => {
+      if (gone) return;
+      setFailed(true);
+      m?.remove(); // frees the drawing context straight away
+      m = undefined;
+    };
+    const slow = window.setTimeout(() => !styled && fail(), 30_000);
     import("maplibre-gl")
       .then((ml) => {
         if (gone || !box.current) return;
@@ -85,7 +97,8 @@ export function MarketMap(props: Props) {
           style: styleUrl,
           center: [77.45, 28.7],
           zoom: 9.5,
-          attributionControl: { compact: true },
+          // Credits always showing (OpenStreetMap and Esri ask for it); the cards keep clear of them.
+          attributionControl: { compact: false },
           cooperativeGestures: true,
           dragRotate: false,
           pitchWithRotate: false,
@@ -94,10 +107,17 @@ export function MarketMap(props: Props) {
         m.addControl(new ml.NavigationControl({ showCompass: false }), "bottom-right");
         m.on("error", (e) => {
           console.warn("Market map:", e.error?.message);
-          // Without its worker the map never draws anything: say so instead of a blank box.
-          if (/worker/i.test(e.error?.message ?? "") && !gone) setFailed(true);
+          // No worker, or no style before it loaded: nothing will ever show, so say so instead of a blank box.
+          // A failed tile, sprite or font (it names a source or tile) is never fatal.
+          const part = "sourceId" in e || "tile" in e;
+          if (/worker/i.test(e.error?.message ?? "") || (!styled && !part)) fail();
         });
-        m.once("load", () => !gone && setMap(m!));
+        m.once("style.load", () => {
+          styled = true;
+        });
+        m.once("load", () => {
+          if (!gone && m) setMap(m);
+        });
       })
       .catch((e) => {
         console.error("Market map could not start", e);
@@ -105,6 +125,7 @@ export function MarketMap(props: Props) {
       });
     return () => {
       gone = true;
+      clearTimeout(slow);
       m?.remove();
       setMap(null);
     };
@@ -124,16 +145,16 @@ export function MarketMap(props: Props) {
       <EmptyState
         icon={MapIcon}
         title="The map could not load"
-        description="This browser could not draw the map. The numbers and tables below still work."
+        description="The map could not be drawn here (no connection to the map tiles, or the browser cannot draw it). The numbers and tables still work."
       />
     );
   return (
     <>
       {/* maplibre sets position: relative on its own box, so the box fills a positioned wrapper. */}
-      <div className="absolute inset-0">
+      <div className="market-map absolute inset-0">
         <div ref={box} className="h-full w-full" aria-label={`Map of ${props.view.district}`} role="region" />
       </div>
-      {map ? <Layers {...props} map={map} satellite={type === "hybrid"} /> : null}
+      {map ? <Layers {...props} map={map} satellite={type === "hybrid"} legend={legend} /> : null}
       <div className="absolute right-3 top-3 z-10 rounded-lg bg-card shadow-sm">
         <Segmented
           label="Map type"
@@ -145,7 +166,7 @@ export function MarketMap(props: Props) {
           ]}
         />
       </div>
-      <Legend view={props.view} />
+      <Legend view={props.view} box={legend} />
     </>
   );
 }
@@ -153,7 +174,15 @@ export function MarketMap(props: Props) {
 const SRC = { sat: "mm-sat", fade: "mm-fade", outline: "mm-outline", zones: "mm-zones", pick: "mm-pick" } as const;
 const LAYERS = ["mm-sat", "mm-fade", "mm-outline", "mm-zones-halo", "mm-zones-line", "mm-pick-fill", "mm-pick-line"];
 
-function Layers({ result, view, selected, onSelect, map, satellite }: Props & { map: MlMap; satellite: boolean }) {
+function Layers({
+  result,
+  view,
+  selected,
+  onSelect,
+  map,
+  satellite,
+  legend,
+}: Props & { map: MlMap; satellite: boolean; legend: RefObject<HTMLDivElement | null> }) {
   const dark = useDark(); // token colours are read when layers are drawn, so redraw on a theme change
   const outline = OUTLINES.features.find((f) => f.properties.district === view.district) as Geom | undefined;
   const select = useRef(onSelect);
@@ -257,64 +286,114 @@ function Layers({ result, view, selected, onSelect, map, satellite }: Props & { 
   // Redraw the cards as the map moves: they follow their pins.
   const [, setMoveN] = useState(0);
   useEffect(() => {
-    const moved = () => setMoveN((n) => n + 1);
+    // Rendered in the same frame as the map, so cards and lines do not trail their pins while panning.
+    const moved = () => flushSync(() => setMoveN((n) => n + 1));
     map.on("move", moved);
     return () => {
       map.off("move", moved);
     };
   }, [map]);
 
-  // Cards are placed once per district and map size, after the map has been still for 250 ms. After that they
-  // never move relative to their pin: not on zoom or pan, and not when the filters or the selection change.
+  // Cards are placed again, 250 ms after the map stops, when the district, map size, zoom, chosen market, map type
+  // (the credits change), the pins in view or the view change. During a drag and when the filters change they keep
+  // their place relative to their pin. While a zoom runs the cards hide.
   const [stable, setStable] = useState({ key: "", n: 0 });
+  const [zooming, setZooming] = useState(false);
+  const markets = useRef(result.markets);
+  markets.current = result.markets;
   useEffect(() => {
     let t = 0;
     const settle = () => {
       clearTimeout(t);
       t = window.setTimeout(() => {
-        const c = map.getContainer();
-        const key = `${view.district}|${c.clientWidth}x${c.clientHeight}`;
+        const c = map.getContainer(),
+          w = c.clientWidth,
+          h = c.clientHeight;
+        const inView = markets.current
+          .filter((m) => {
+            if (m.isRest || m.lat == null) return false;
+            const p = map.project([m.lng!, m.lat]);
+            return p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h;
+          })
+          .map((m) => m.market_id)
+          .join(",");
+        // Any pan places them again too, so no card hangs off the edge or under a control after a drag.
+        const anchor = map.project([77.45, 28.7]); // any fixed point: it moves on screen exactly as far as the map
+        const pan = `${Math.round(anchor.x)},${Math.round(anchor.y)}`;
+        const key = `${view.district}|${w}x${h}|${map.getZoom().toFixed(2)}|${selected}|${satellite}|${inView}|${pan}`;
         setStable((s) => (s.key === key ? s : { key, n: s.n + 1 }));
+        setZooming(false);
       }, 250);
     };
+    const zoomStart = () => setZooming(true);
     settle();
     map.on("moveend", settle);
+    map.on("zoomstart", zoomStart);
     return () => {
       clearTimeout(t);
       map.off("moveend", settle);
+      map.off("zoomstart", zoomStart);
     };
-  }, [map, view.district]);
+  }, [map, view.district, selected, satellite]);
 
   // One card per market (name, seekers, jobs), placed by placeAll so nothing overlaps; joined to its pin by a right-angle line.
-  const layout = useMemo(() => {
+  const { layout, tried, hidden } = useMemo(() => {
     const out = new Map<string, { cx: number; cy: number; cw: number; path: string }>();
-    if (!stable.n) return out;
-    const markets = result.markets.filter((m) => !m.isRest && m.lat != null);
-    const order = [...markets].sort((a, b) => b.seekers + b.demand - (a.seekers + a.demand));
-    if (!order.length) return out;
+    const tried = new Set<string>();
+    let hidden = 0;
+    if (!stable.n) return { layout: out, tried, hidden };
     const c = map.getContainer(),
       w = c.clientWidth,
       h = c.clientHeight;
-    const items = order.map((m) => {
-      const p = map.project([m.lng!, m.lat!]);
-      return { id: m.market_id, name: m.market.replace(" and ", " & "), x: p.x, y: p.y };
-    });
-    // Things cards must not cover: the legend (bottom-left), the Map/Satellite switch (top-right), zoom buttons and credits (bottom-right).
-    const blocked: Box[] = [
-      { l: 0, t: h - 150, r: 250, b: h },
-      { l: w - 200, t: 0, r: w, b: 60 },
-      { l: w - 64, t: h - 120, r: w, b: h },
+    // Only markets whose pin is in view get a card (zoomed in, the others are off the map). The market the page
+    // is about goes first, so it always gets its card; then the biggest.
+    const items = result.markets
+      .filter((m) => !m.isRest && m.lat != null)
+      .sort((a, b) => Number(b.market_id === selected) - Number(a.market_id === selected) || b.seekers + b.demand - (a.seekers + a.demand))
+      .map((m) => {
+        const p = map.project([m.lng!, m.lat!]);
+        return { id: m.market_id, name: m.market.replace(" and ", " & "), x: p.x, y: p.y };
+      })
+      .filter((p) => p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h);
+    if (!items.length) return { layout: out, tried, hidden };
+    // Things cards must not cover, as drawn: the legend (bottom-left), the Map/Satellite switch (top-right), the
+    // zoom buttons (bottom-right), the map credits (bottom, they wrap when narrow) and the note's corner (top-left).
+    const phone = w < 640;
+    const at = c.getBoundingClientRect();
+    const rel = (el: Element | null | undefined): Box | null => {
+      const b = el?.getBoundingClientRect();
+      return b && b.width ? { l: b.left - at.left, t: b.top - at.top, r: b.right - at.left, b: b.bottom - at.top } : null;
+    };
+    const credits = rel(c.querySelector(".maplibregl-ctrl-attrib"));
+    const opaque: Box[] = [
+      rel(legend.current) ?? { l: 0, t: h - 200, r: 250, b: h },
+      { l: w - 200, t: 0, r: w, b: phone ? 64 : 56 },
+      { l: w - (phone ? 64 : 48), t: h - (phone ? 170 : 120), r: w, b: h },
+      { l: 0, t: 0, r: phone ? w * 0.42 : 240, b: phone ? 84 : 64 },
     ];
-    const boxes = placeAll(items, w, h, blocked);
+    const blocked: Box[] = [
+      ...opaque,
+      { l: 0, t: h - (phone ? 56 : 28), r: w, b: h },
+      ...(credits ? [{ ...credits, l: Math.min(credits.l, w - 64) }] : []),
+    ];
+    // A pin hidden under the legend, the switch or the zoom buttons gets no card, only its dot (which follows the
+    // map, so it shows as soon as a pan brings it out). The market the page is about always gets a card.
+    const under = (p: { x: number; y: number }) => opaque.slice(0, 3).some((z) => p.x >= z.l && p.x <= z.r && p.y >= z.t && p.y <= z.b);
+    const covered = new Set(items.filter((p) => p.id !== selected && under(p)).map((p) => p.id));
+    for (const p of items) if (!covered.has(p.id)) tried.add(p.id);
+    hidden = covered.size;
+    // Covered pins get no card, but lines still keep off them.
+    const boxes = placeAll(items, w, h, blocked, selected || undefined, covered);
     for (const p of items) {
-      const b = boxes.get(p.id)!;
+      const b = boxes.get(p.id);
+      if (!b) continue; // no room for this card at this size: its pin stays, and the note says so
       const path = leader(p.x, p.y, b)
         .map(([x1, y1, x2, y2], k) => `${k ? "" : `M${x1 - p.x} ${y1 - p.y} `}L${x2 - p.x} ${y2 - p.y}`)
         .join(" ");
       out.set(p.id, { cx: b.l - p.x, cy: b.t - p.y, cw: b.r - b.l, path });
     }
-    return out;
-    // Runs when `stable` changes (new district or map size), reading the current map and markets.
+    return { layout: out, tried, hidden };
+    // Runs when `stable` changes (see above), reading the current map, markets and selection.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, stable.key, stable.n]);
   // Current numbers on the fixed positions; a market not laid out yet waits for the next settle.
@@ -324,9 +403,47 @@ function Layers({ result, view, selected, onSelect, map, satellite }: Props & { 
     const d = map.project([m.lng!, m.lat]);
     return [{ m, ...l, x: d.x, y: d.y }];
   });
+  // Markets in view with no card: their dot follows the map (so a pan brings a covered one out at once), and it can
+  // be clicked. The note counts only the ones not hidden under a control.
+  const dots = result.markets.filter((m) => !m.isRest && m.lat != null && !layout.has(m.market_id));
+  const left = dots.filter((m) => tried.has(m.market_id));
+  // No jobs in the district for these filters: there is no call to show, so the cards do not name one.
+  const noRate = result.demand === 0;
 
   return createPortal(
-    <div className="pointer-events-none absolute inset-0 z-[1] overflow-hidden">
+    <div className={cn("pointer-events-none absolute inset-0 z-[1] overflow-hidden transition-opacity", zooming && "opacity-0")}>
+      {(left.length > 0 || hidden > 0) && (
+        <p className="absolute left-3 top-3 max-w-[38%] rounded-md bg-card/95 px-2 py-1 text-xs text-muted-foreground shadow-sm sm:max-w-56">
+          {left.length > 0 && (
+            <>
+              {left.length === 1 ? "1 market has" : `${left.length} markets have`} no room for a card. Select{" "}
+              {left.length === 1 ? "its pin" : "a pin"} to open it.{" "}
+            </>
+          )}
+          {hidden > 0 && `${hidden === 1 ? "1 market is" : `${hidden} markets are`} under the legend or buttons: drag the map to see ${hidden === 1 ? "it" : "them"}.`}
+        </p>
+      )}
+      {dots.map((m) => {
+        const d = map.project([m.lng!, m.lat!]);
+        return (
+          <button
+            key={m.market_id}
+            type="button"
+            title={m.market}
+            aria-label={`${m.market}: ${fmtInt(m.seekers)} seekers, ${fmtInt(m.demand)} ${demandWord(view)}`}
+            // A 12 px dot with a 44 px tap area around it.
+            className={cn(
+              "pointer-events-auto absolute -ml-1.5 -mt-1.5 size-3 rounded-full border-2 border-card bg-brand-navy shadow after:absolute after:-inset-4 after:content-[''] focus-visible:outline-2 focus-visible:outline-ring",
+              selected && m.market_id !== selected && "opacity-40",
+            )}
+            style={{ left: d.x, top: d.y }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect(m.market_id);
+            }}
+          />
+        );
+      })}
       {placed.map(({ m, x, y, cx, cy, cw, path }) => {
         const on = m.market_id === selected;
         const tone = callTone(m.call);
@@ -351,7 +468,7 @@ function Layers({ result, view, selected, onSelect, map, satellite }: Props & { 
             />
             <button
               type="button"
-              title={`${m.market}: ${callText(m.call)}`}
+              title={noRate ? m.market : `${m.market}: ${callText(m.call)}`}
               className={cn(
                 "pointer-events-auto absolute grid content-center gap-0.5 overflow-hidden whitespace-nowrap rounded-lg border border-l-4 bg-card px-2.5 text-left text-xs shadow-sm transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-ring",
                 tone === "success" && "border-l-emerald-600 dark:border-l-emerald-400",
@@ -368,13 +485,13 @@ function Layers({ result, view, selected, onSelect, map, satellite }: Props & { 
             >
               <b className="font-semibold text-brand-navy">
                 {m.market.replace(" and ", " & ")}
-                <span className="sr-only">, {callText(m.call)}</span>
+                {noRate ? null : <span className="sr-only">, {callText(m.call)}</span>}
               </b>
               <span className="flex items-center gap-1.5 font-medium tabular-nums text-muted-foreground">
-                <i className="inline-block size-2 rounded-full bg-chart-4" />
+                <i className="inline-block size-2 rounded-full bg-[var(--brand-dot)]" />
                 {fmtInt(m.seekers)}
                 <span className="sr-only"> seekers,</span>
-                <i className="ml-1 inline-block size-2 rounded-full bg-chart-1" />
+                <i className="ml-1 inline-block size-2 rounded-full bg-amber-500 dark:bg-amber-400" />
                 {fmtInt(m.demand)}
                 <span className="sr-only"> {demandWord(view)}</span>
               </span>
@@ -387,7 +504,9 @@ function Layers({ result, view, selected, onSelect, map, satellite }: Props & { 
   );
 }
 
-function Legend({ view }: { view: View }) {
+// Seekers blue and jobs amber (fixed, not a chart token: those change with the pilot theme): neither is the green
+// or red that marks a card's call.
+function Legend({ view, box }: { view: View; box: RefObject<HTMLDivElement | null> }) {
   const row = (cls: string, text: string) => (
     <div className="flex items-center gap-2">
       <i className={cn("inline-block size-2.5 shrink-0 rounded-full", cls)} />
@@ -395,15 +514,20 @@ function Legend({ view }: { view: View }) {
     </div>
   );
   return (
-    <div className="absolute bottom-3 left-3 z-10 grid w-auto gap-1 sm:w-56 rounded-lg border bg-card p-3 text-xs text-muted-foreground shadow-sm">
+    // Sits above the map credits (bottom strip), so both stay readable.
+    <div
+      ref={box}
+      className="absolute bottom-16 left-3 z-10 grid w-auto gap-1 rounded-lg border bg-card p-3 text-xs text-muted-foreground shadow-sm sm:bottom-12 sm:w-56"
+    >
       <p className="font-medium text-foreground">{ageLabel(view.age)}</p>
-      {row("bg-chart-4", "Seekers in the market")}
+      {row("bg-[var(--brand-dot)]", "Seekers in the market")}
       {row(
-        "bg-chart-1",
+        "bg-amber-500 dark:bg-amber-400",
         view.measure === "openings" ? "Openings in the market" : "Job postings in the market",
       )}
       <p className="mt-1 hidden leading-snug sm:block">
-        Card edge: green = at least 2× the district's jobs per seeker, red = half or less, grey = under 30 seekers or a new hub. Click a card to open it.
+        Card edge: green = at least 2× the district's jobs per seeker, red = half or less, grey = near the district
+        rate, under 30 seekers, or a new hub. Click a card to open it.
       </p>
     </div>
   );

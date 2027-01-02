@@ -44,7 +44,16 @@ export const callTone = (c: Call): Tone =>
 
 /** Plain words for a call, as the badges and tables show it. */
 export const callText = (c: Call) =>
-  c === "Demand hotspot" ? "Well above district" : c === "Supply pocket" ? "Well below district" : callLabel(c);
+  c === "Demand hotspot"
+    ? "Well above district"
+    : c === "Supply pocket"
+      ? "Well below district"
+      : c === "Thin data"
+        ? "Under 30 seekers"
+        : callLabel(c);
+
+/** One name for the rate on every screen: "Postings per 100 seekers" or "Openings per 100 seekers". */
+export const rateLabel = (v: View) => `${v.measure === "openings" ? "Openings" : "Postings"} per 100 seekers`;
 
 export const demandWord = (v: View, plural = true) =>
   v.measure === "openings" ? (plural ? "openings" : "opening") : plural ? "postings" : "posting";

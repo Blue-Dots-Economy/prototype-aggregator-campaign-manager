@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import { saveFile, toCsv } from "@/lib/district-dashboard.export";
 import { cn } from "@/lib/utils";
 
+// The file shows what the screen shows: one decimal at most, never 3.3333333.
+const csvValue = (v: string | number | null) => (v == null ? "" : typeof v === "number" ? Math.round(v * 10) / 10 : v);
+
 type Meta = { align?: "right"; className?: string; sortFirst?: "asc" | "desc" };
 export type ColumnDef<T> = {
   id?: string;
@@ -16,7 +19,7 @@ export type ColumnDef<T> = {
   cell?: (c: { row: { original: T }; getValue: <V = any>() => V }) => ReactNode;
 };
 
-export function DataTable<T>({ columns, data, getRowId, caption, maxHeight, download }: {
+export function DataTable<T>({ columns, data, getRowId, caption, maxHeight, download, pinLast }: {
   columns: ColumnDef<T>[];
   data: T[];
   getRowId: (row: T) => string;
@@ -24,12 +27,14 @@ export function DataTable<T>({ columns, data, getRowId, caption, maxHeight, down
   maxHeight?: number;
   /** File name without .csv. */
   download: string;
+  /** Rows that stay at the bottom whatever the sort (the rest of the district). */
+  pinLast?: (row: T) => boolean;
 }) {
   const [sort, setSort] = useState<{ id: string; desc: boolean } | null>(null);
   const idOf = (c: ColumnDef<T>) => c.id ?? c.accessorKey ?? c.header;
   const valueOf = (c: ColumnDef<T>, row: T) => (c.accessorFn ? c.accessorFn(row) : (row[c.accessorKey!] as string | number | null));
   const by = sort && columns.find((c) => idOf(c) === sort.id);
-  const rows = by
+  const sorted = by
     ? [...data].sort((a, b) => {
         const x = valueOf(by, a), y = valueOf(by, b);
         if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1; // missing values last either way
@@ -37,6 +42,7 @@ export function DataTable<T>({ columns, data, getRowId, caption, maxHeight, down
         return sort!.desc ? -r : r;
       })
     : data;
+  const rows = pinLast ? [...sorted.filter((r) => !pinLast(r)), ...sorted.filter(pinLast)] : sorted;
   // First click: big numbers or A to Z first; second: reversed; third: back to the given order.
   const click = (c: ColumnDef<T>) => {
     const id = idOf(c);
@@ -44,7 +50,7 @@ export function DataTable<T>({ columns, data, getRowId, caption, maxHeight, down
     setSort((s) => (s?.id !== id ? { id, desc: first } : s.desc === first ? { id, desc: !first } : null));
   };
   const save = () =>
-    saveFile(toCsv({ name: download, columns: columns.map((c) => c.header), rows: rows.map((r) => columns.map((c) => valueOf(c, r) ?? "")) }), `${download}.csv`, "text/csv");
+    saveFile(toCsv({ name: download, columns: columns.map((c) => c.header), rows: rows.map((r) => columns.map((c) => csvValue(valueOf(c, r)))) }), `${download}.csv`, "text/csv");
   const cell = (c: ColumnDef<T>) => cn("px-3 py-1.5 first:pl-4 last:pr-4", c.meta?.align === "right" ? "text-right" : "text-left", c.meta?.className);
   return (
     <div>

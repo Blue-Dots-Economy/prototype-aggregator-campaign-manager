@@ -26,7 +26,8 @@ async function readInstance(instance: Instance) {
     }, 1000, 1000),
   ]);
   const live = [...seekers, ...jobs].map(toItem);
-  // Applications count whatever the item's status is today, so look up the pins of those no longer live.
+  // Applications count whatever the item's status is today, so look up the pins of those no longer live
+  // (and the employer name, so applications to an old test posting stay out too).
   const have = new Set(live.map((i) => i.id));
   const missing = [...new Set(actions.flatMap((a) => [a.source_item_id, a.target_item_id]))].filter((id) => id && !have.has(id));
   const chunks = Array.from({ length: Math.ceil(missing.length / 100) }, (_, i) => missing.slice(i * 100, i * 100 + 100));
@@ -34,7 +35,7 @@ async function readInstance(instance: Instance) {
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(6, chunks.length) }, async () => {
     while (next < chunks.length) {
-      const { data, error } = await db.from("bluedot_items").select("item_id,instance,item_type,lat,lng,is_default_geo,created_at").eq("instance", instance).in("item_id", chunks[next++]);
+      const { data, error } = await db.from("bluedot_items").select("item_id,instance,item_type,lat,lng,is_default_geo,created_at,jobProviderName:item_state->>jobProviderName").eq("instance", instance).in("item_id", chunks[next++]);
       if (error) throw new Error(error.message);
       past.push(...((data ?? []) as unknown as RawItem[]).map(toItem));
     }

@@ -758,9 +758,9 @@ export const OUTLINES = outlines as Outlines;
 // In its own module: route search validation imports it, and that code is in every page's bundle.
 export { DISTRICTS } from "./districts";
 
-/** "Job hub (upcoming) · Low confidence" for the markets that carry a type, else null. */
+/** "Job hub (upcoming) · location approximate" for the markets that carry a type, else null. */
 export function marketTag(id: string): string | null {
   const c = CENTRES.find((x) => x.market_id === id);
   if (!c?.kind) return null;
-  return `${c.kind}${c.upcoming ? " (upcoming)" : ""} · centre ${c.confidence?.toLowerCase()} confidence`;
+  return `${c.kind}${c.upcoming ? " (upcoming)" : ""}${c.confidence === "Low" ? " · location approximate" : ""}`;
 }

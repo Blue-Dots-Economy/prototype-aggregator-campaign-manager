@@ -14,5 +14,5 @@ export function dataUpTo(newest: string | null, now = Date.now()): string {
   if (!newest) return "";
   const days = Math.floor((now - Date.parse(newest)) / 86_400_000);
   const base = `Data up to ${new Date(newest).toLocaleDateString("en-IN", { ...IST, day: "numeric", month: "short", year: "numeric" })}`;
-  return days > 2 ? `${base}: nothing new for ${days} days, so recent blue dots may be missing.` : `${base}.`;
+  return days > 2 ? `${base}: nothing new for ${days} days, so the newest sign-ups and job posts may be missing.` : `${base}.`;
 }

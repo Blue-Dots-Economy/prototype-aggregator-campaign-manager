@@ -7,22 +7,22 @@ import { DataTable } from "./DataTable";
 import { KpiCard, KpiStrip } from "./ui";
 import { PageHeader, PresentButton } from "./ui";
 import { Panel } from "./ui";
-import { EmptyState, ErrorState, PanelSkeleton } from "./ui";
+import { EmptyState, ErrorState, MapBoundary, PanelSkeleton } from "./ui";
 import { StatusBadge } from "./ui";
-import { dataUpTo, fmtInt } from "./format";
+import { dataUpTo, fmtInt, plural } from "./format";
 import { newestFor, type MarketData } from "./datasets";
 import { useMarketData } from "./hooks";
 import type { EmployerRow } from "./lib/families";
 import { flowsFor, type Link as FlowLink, type MarketFlows } from "./lib/flows";
-import { ageSuffix, demandField, fmt1, showPileWarning, type MarketResult } from "./lib/logic";
+import { ageLabel, ageSuffix, demandField, fmt1, showPileWarning, type MarketResult } from "./lib/logic";
 import { CENTRES, DISTRICTS, marketTag } from "./markets";
 import type { MarketSearch } from "./search";
-import { callText, callTone, useMarketView, type MarketView } from "./view";
+import { callText, callTone, rateLabel, useMarketView, type MarketView } from "./view";
 import { MarketFilters } from "./MarketFilters";
 import { MarketLink } from "./MarketLink";
 import { WorkTable } from "./WorkTable";
 
-// Google Maps + turf (~400 KB): the numbers and tables show while the map loads.
+// MapLibre + turf (~1 MB): the numbers and tables show while the map loads.
 const MarketMap = React.lazy(() => import("./MarketMap").then((m) => ({ default: m.MarketMap })));
 
 const R = { align: "right" } as const;
@@ -52,11 +52,8 @@ export function MarketPage({ marketId, search }: { marketId: string; search: Mar
     return (
       <div className="space-y-4">
         <PageHeader eyebrow={back} title="Market" />
-        <ErrorState
-          title="Couldn't load the market numbers"
-          error={q.error}
-          onRetry={() => q.refetch()}
-        />
+        {/* The raw server message is internal wording: the console has it, the screen does not. */}
+        <ErrorState title="Couldn't load the market numbers" onRetry={() => q.refetch()} />
       </div>
     );
   // A role from the URL needs the kinds of work: never show all-roles numbers under it.
@@ -113,17 +110,26 @@ function Market({
   const tag = [marketTag(m.market_id), m.localities].filter(Boolean).join(" — ");
   const of = mv.role ? ` · ${mv.role}` : "";
   const fresher = dataUpTo(newestFor(data.newest, view.district));
+  // No jobs in the whole district for these filters: there is no rate to compare against.
+  const noRate = r.demand === 0;
+  const title = m.isRest ? `Rest of ${view.district}` : m.market;
+  // The next page's own head sets its title, so nothing to restore here.
+  React.useEffect(() => {
+    document.title = `${title} | Blue Dots Dashboard`;
+  }, [title]);
+  // Filters replace the history entry, as on the map page, so Back goes back to the map.
   const set = (patch: Partial<MarketSearch>) =>
     navigate({
       to: "/results/market-map/$marketId",
       params: { marketId: m.market_id },
       search: { ...search, ...patch },
+      replace: true,
     });
   return (
     <div className="space-y-4">
       <PageHeader
         eyebrow={back}
-        title={m.isRest ? `Rest of ${view.district}` : m.market}
+        title={title}
         description={
           (tag || mv.role || fresher) && (
             <>
@@ -146,7 +152,7 @@ function Market({
         }
         actions={
           <>
-            {m.isRest ? null : <StatusBadge tone={callTone(m.call)}>{callText(m.call)}</StatusBadge>}
+            {m.isRest || noRate ? null : <StatusBadge tone={callTone(m.call)}>{callText(m.call)}</StatusBadge>}
             <PresentButton />
           </>
         }
@@ -165,31 +171,37 @@ function Market({
           footnote={view.age === "all" ? `${fmtInt(fresh)} added in the last 30 days` : undefined}
         />
         <KpiCard
-          label={`Per 100 seekers${of}`}
+          label={`${rateLabel(view)}${of}`}
           value={m.seekers ? fmt1(m.rate) : "–"}
           footnote={`district: ${r.seekers ? fmt1(r.rate) : "–"}`}
         />
         <KpiCard
-          label="Against the district"
-          value={m.isRest || !m.seekers ? "–" : `${fmt1(m.index)}×`}
-          footnote="2× or more = more jobs; half or less = more seekers"
+          label="× district"
+          value={m.isRest || !m.seekers || noRate ? "–" : `${fmt1(m.index)}×`}
+          footnote={
+            noRate
+              ? "No jobs in the district for these filters, so nothing to compare"
+              : "2× or more = well above district; half or less = well below"
+          }
         />
       </KpiStrip>
       <div className={sideBySide ? "grid gap-4 lg:grid-cols-3 lg:items-start" : "space-y-4"}>
         <Panel flush className={sideBySide ? "lg:col-span-2" : undefined} title="Where it is">
           <div className="relative h-[360px] sm:h-[420px] lg:h-[480px]">
-            <React.Suspense fallback={<div className="absolute inset-0 animate-pulse bg-muted" />}>
-              <MarketMap
-                result={r}
-                view={view}
-                selected={m.market_id}
-                onSelect={(id) =>
-                  id &&
-                  id !== m.market_id &&
-                  navigate({ to: "/results/market-map/$marketId", params: { marketId: id }, search })
-                }
-              />
-            </React.Suspense>
+            <MapBoundary>
+              <React.Suspense fallback={<div className="absolute inset-0 animate-pulse bg-muted" />}>
+                <MarketMap
+                  result={r}
+                  view={view}
+                  selected={m.market_id}
+                  onSelect={(id) =>
+                    id &&
+                    id !== m.market_id &&
+                    navigate({ to: "/results/market-map/$marketId", params: { marketId: id }, search })
+                  }
+                />
+              </React.Suspense>
+            </MapBoundary>
           </div>
         </Panel>
         {flows && <Applications flows={flows} mv={mv} search={search} wide={!sideBySide} />}
@@ -234,15 +246,19 @@ function Applications({
       x.isRest ? `Rest of ${mv.view.district}` : x.market,
     ]),
   );
-  const side = (title: string, f: MarketFlows, local: string) => (
+  const side = (title: string, f: MarketFlows, local: string, rest: string) => {
+    // Markets beyond the top 4 get one line, so the lines on screen add up to the total.
+    const more = f.placed.slice(4);
+    const moreN = more.reduce((n, l) => n + l.n, 0);
+    return (
     <section className="space-y-1.5">
-      <h4 className="text-sm font-semibold text-brand-navy">{title}</h4>
+      <h3 className="text-sm font-semibold text-brand-navy">{title}</h3>
       {!f.total ? (
         <p className="text-sm text-muted-foreground">No applications yet.</p>
       ) : (
         <>
           <p className="text-sm text-muted-foreground">
-            {fmtInt(f.total)} applications · {fmtInt(f.local)} {local}
+            {plural(f.total, "application")} · {fmtInt(f.local)} {local}
             {f.accepted ? ` · ${fmtInt(f.accepted)} accepted` : ""}
           </p>
           <ul className="space-y-1">
@@ -255,26 +271,32 @@ function Applications({
               </li>
             ))}
           </ul>
+          {moreN > 0 && (
+            <p className="text-xs text-muted-foreground">
+              + {fmtInt(moreN)} in {plural(more.length, "other market")}
+            </p>
+          )}
           {f.unplaced > 0 && (
             <p className="text-xs text-muted-foreground">
-              + {fmtInt(f.unplaced)} from outside these markets or with no usable location
+              + {fmtInt(f.unplaced)} {rest}
             </p>
           )}
         </>
       )}
     </section>
-  );
+    );
+  };
   return (
     <Panel
       title="Applications"
       // Applications are not split by kind of work: say so under a picked one.
-      description={[mv.role ? "All kinds of work" : "", mv.view.age === "30d" ? "All time, not only the last 30 days" : ""].filter(Boolean).join(". ") || undefined}
+      description={[mv.role ? "All kinds of work" : "", mv.view.age !== "all" ? `All time, not only the ${ageLabel(mv.view.age).toLowerCase()}` : ""].filter(Boolean).join(". ") || undefined}
     >
       <div
         className={wide ? "grid gap-4 sm:grid-cols-2" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-1"}
       >
-        {side("Where seekers here applied", flows.out, "in this market")}
-        {side("Who applied to jobs here", flows.in, "from this market")}
+        {side("Where seekers here applied", flows.out, "in this market", "to jobs outside these markets or with no usable location")}
+        {side("Who applied to jobs here", flows.in, "from this market", "from seekers outside these markets or with no usable location")}
       </div>
     </Panel>
   );

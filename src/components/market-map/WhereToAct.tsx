@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Panel } from "./ui";
 import { StatusBadge, type Tone } from "./ui";
-import { fmtInt } from "./format";
+import { fmtInt, plural } from "./format";
 import { demandField, fmt1, showPileWarning } from "./lib/logic";
 import type { MarketSearch } from "./search";
 import { demandWord, type MarketView } from "./view";
@@ -36,15 +36,15 @@ export function WhereToAct({ mv, search }: { mv: MarketView; search: MarketSearc
     points.push({
       key: "pocket",
       tone: "danger",
-      label: "Fewest jobs per seeker",
+      label: "Many seekers, few jobs",
       body: (
         <>
-          {link(r.pocket.market_id, r.pocket.market)} has {fmtInt(r.pocket.seekers)} seekers and
-          only {fmtInt(r.pocket.demand)} {word}, under half the district rate.
+          {link(r.pocket.market_id, r.pocket.market)} has {plural(r.pocket.seekers, "seeker")} and
+          only {fmtInt(r.pocket.demand)} {demandWord(view, r.pocket.demand !== 1)}, half the district rate or less.
         </>
       ),
     });
-  for (const m of r.markets.filter(showPileWarning))
+  for (const m of r.markets.filter((x) => !x.isRest && showPileWarning(x)))
     points.push({
       key: `pile-${m.market_id}`,
       tone: "warning",
@@ -74,7 +74,10 @@ export function WhereToAct({ mv, search }: { mv: MarketView; search: MarketSearc
   }
 
   return (
-    <Panel title="What stands out" description={`${view.district}, as the numbers stand now`}>
+    <Panel
+      title="What stands out"
+      description={`${view.district}${mv.role ? ` · ${mv.role} only` : ""}, as the numbers stand now`}
+    >
       {points.length ? (
         // Scrolls inside the panel at the height of the map beside it, so a long list never stretches the page.
         <ul className="grid max-h-96 gap-2 overflow-y-auto pr-1 lg:max-h-[calc(clamp(520px,calc(100svh-17rem),600px)-5rem)]">

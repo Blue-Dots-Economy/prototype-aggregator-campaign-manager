@@ -153,6 +153,8 @@ export function computeDistrict(
   const results: MarketResult[] = rows.map((m) => {
     const d = m[field] || 0;
     const rate = m.seekers ? (100 * d) / m.seekers : 0;
+    // The call uses the same rounded × district the screen shows, so the badge and the number always agree.
+    // With no jobs anywhere in the district every market sits at its rate (0), so none is called a pocket.
     const index = districtRate ? round1(rate / districtRate) : 0;
     return {
       ...m,
@@ -163,7 +165,7 @@ export function computeDistrict(
       call:
         upcoming.has(m.market_id) && !m.postings
           ? "Upcoming"
-          : callFor(m.seekers, index, m.market_id),
+          : callFor(m.seekers, districtRate ? index : 1, m.market_id),
       pile: cells && m.seekers ? round1((100 * (peak.get(m.market_id) ?? 0)) / m.seekers) : null,
       isRest: isRest(m.market_id),
     };

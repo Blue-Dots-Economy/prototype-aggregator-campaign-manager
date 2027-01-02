@@ -8,7 +8,7 @@ import { fmtInt, plural } from "./format";
 import { ageSuffix, fmt1, showPileWarning, type MarketResult } from "./lib/logic";
 import { marketTag } from "./markets";
 import type { MarketSearch } from "./search";
-import { callText, callTone, type MarketView } from "./view";
+import { callText, callTone, demandWord, rateLabel, type MarketView } from "./view";
 import { MarketLink } from "./MarketLink";
 
 const R = { align: "right" } as const;
@@ -25,7 +25,8 @@ export function MarketsTable({ mv, search }: { mv: MarketView; search: MarketSea
       : r.markets.filter((m) => m.isRest || m.seekers > 0 || m.demand > 0);
   const columns: ColumnDef<MarketResult>[] = [
     {
-      accessorKey: "market",
+      id: "market",
+      accessorFn: (m) => (m.isRest ? `Rest of ${view.district}` : m.market),
       header: "Market",
       meta: { className: "min-w-40", sortFirst: "asc" },
       cell: ({ row: { original: m } }) =>
@@ -38,7 +39,7 @@ export function MarketsTable({ mv, search }: { mv: MarketView; search: MarketSea
             </MarketLink>
             {/* Seekers and postings columns are hidden on a phone; show them here instead. */}
             <div className="text-xs tabular-nums text-muted-foreground sm:hidden">
-              {fmtInt(m.seekers)} seekers · {fmtInt(m.demand)} {view.measure === "openings" ? "openings" : "postings"}
+              {plural(m.seekers, "seeker")} · {plural(m.demand, demandWord(view, false))}
             </div>
             <div className="max-w-64 truncate text-xs text-muted-foreground" title={m.localities}>
               {m.localities}
@@ -51,7 +52,7 @@ export function MarketsTable({ mv, search }: { mv: MarketView; search: MarketSea
     },
     {
       id: "call",
-      header: "Call",
+      header: "Against district",
       accessorFn: (m) => (m.isRest ? "" : callText(m.call)),
       cell: ({ row: { original: m } }) =>
         m.isRest ? null : (
@@ -78,14 +79,17 @@ export function MarketsTable({ mv, search }: { mv: MarketView; search: MarketSea
       cell: ({ getValue }) => fmtInt(getValue<number>()),
     },
     {
-      accessorKey: "rate",
-      header: "Per 100 seekers",
+      id: "rate",
+      // No seekers: no rate (blank in the file too), not a rate of 0.
+      accessorFn: (m) => (m.seekers ? m.rate : null),
+      header: rateLabel(view),
       meta: R,
       // No seekers: there is no rate, not a rate of 0.
       cell: ({ row: { original: m } }) => (m.seekers ? fmt1(m.rate) : "–"),
     },
     {
-      accessorKey: "index",
+      id: "index",
+      accessorFn: (m) => (m.isRest || !m.seekers ? null : m.index),
       header: "× district",
       meta: { ...R, className: "hidden lg:table-cell" },
       cell: ({ row: { original: m } }) => (m.isRest ? "" : m.seekers ? `${fmt1(m.index)}×` : "–"),
@@ -95,13 +99,14 @@ export function MarketsTable({ mv, search }: { mv: MarketView; search: MarketSea
     <Panel
       flush
       title="Markets"
-      description={`Jobs per 100 seekers in each market against the district's ${r.seekers ? fmt1(r.rate) : "–"}. Under 30 seekers is too few to call.`}
+      description={`${rateLabel(view)} in each market against the district's ${r.seekers ? fmt1(r.rate) : "–"}. Under 30 seekers is too few to call.`}
     >
       <DataTable
         download={`markets-${view.district}`}
         columns={columns}
         data={rows}
         getRowId={(m) => m.market_id}
+        pinLast={(m) => m.isRest}
         caption={`Markets in ${view.district}`}
       />
       {empty > 0 && (

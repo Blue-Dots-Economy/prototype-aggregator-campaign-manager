@@ -1,9 +1,9 @@
 import { KpiCard, KpiStrip } from "./ui";
-import { fmtInt } from "./format";
+import { fmtInt, plural } from "./format";
 import { instanceOf, STATE_NAME, type MarketData } from "./datasets";
-import { demandField, fmt1 } from "./lib/logic";
+import { ageSuffix, demandField, fmt1 } from "./lib/logic";
 import type { MarketView } from "./view";
-import { demandWord } from "./view";
+import { demandWord, rateLabel } from "./view";
 
 /** The district in four numbers: the rate, seekers, demand and how much of it could be placed. */
 export function MarketKpis({ data, mv }: { data: MarketData; mv: MarketView }) {
@@ -24,7 +24,7 @@ export function MarketKpis({ data, mv }: { data: MarketData; mv: MarketView }) {
       <KpiStrip>
         <KpiCard
           size="fact"
-          label={role ? `Jobs per 100 seekers · ${role}` : "Jobs per 100 seekers"}
+          label={role ? `${rateLabel(view)} · ${role}` : rateLabel(view)}
           value={r.seekers ? fmt1(r.rate) : "–"}
           footnote={`${word} per 100 seekers across ${view.district}`}
         />
@@ -42,7 +42,7 @@ export function MarketKpis({ data, mv }: { data: MarketData; mv: MarketView }) {
         />
         <KpiCard
           size="fact"
-          label={view.measure === "openings" ? "Openings" : "Job postings"}
+          label={(view.measure === "openings" ? "Openings" : "Postings") + ageSuffix(view.age)}
           value={fmtInt(r.demand)}
           footnote={
             view.age === "all"
@@ -52,17 +52,17 @@ export function MarketKpis({ data, mv }: { data: MarketData; mv: MarketView }) {
         />
         <KpiCard
           size="fact"
-          label="Seekers placed on map"
+          label="Profiles with a usable location"
           value={stateSeekers ? `${fmt1(stateSeekers.usable_pct)}%` : "–"}
-          footnote={`of live profiles in the ${state} project; the rest can't be placed on the map`}
+          footnote={`across ${state}: share of live profiles that can be placed on the map`}
         />
       </KpiStrip>
       {(stateSeekers || statePosts) && (
         <p className="text-sm text-muted-foreground">
-          {fmtInt(unplaced(statePosts))} live postings and {fmtInt(unplaced(stateSeekers))} seekers
-          in {state} have no usable location and are not on the map.
+          {plural(unplaced(statePosts), "live posting")} and {plural(unplaced(stateSeekers), "seeker")} in{" "}
+          {state} have no usable location and are not on the map.
           {(statePosts?.outside_district || stateSeekers?.outside_district)
-            ? ` ${fmtInt(statePosts?.outside_district ?? 0)} postings and ${fmtInt(stateSeekers?.outside_district ?? 0)} seekers are placed outside the districts shown. `
+            ? ` ${plural(statePosts?.outside_district ?? 0, "posting")} and ${plural(stateSeekers?.outside_district ?? 0, "seeker")} are placed outside the districts shown. `
             : " "}
           Many of the pins that are shown mark where people signed up, not where they live.
         </p>

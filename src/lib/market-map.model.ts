@@ -62,8 +62,12 @@ export function familyOf(text: string): string {
   return f;
 }
 
-/** Openings of a posting: the first number of 1-6 digits in the free text (longer runs are phone numbers), 1 when there is none, at most 50. */
-export const openingsOf = (positions: Text) => Math.min(Number(/(?<![0-9])[0-9]{1,6}(?![0-9])/.exec(positions ?? "")?.[0] ?? 1), OPENINGS_CAP);
+/** Free text without phone numbers: Indian mobiles (with or without +91, split 5 + 5), landlines with an STD code, and any run of 10+ digits. */
+const noPhones = (t: string) =>
+  t.replace(/(?:\+?91[\s-]?)?(?<![0-9])[6-9][0-9]{4}[\s-]?[0-9]{5}(?![0-9])|(?<![0-9])0[0-9]{2,4}[\s-][0-9]{6,8}(?![0-9])|[0-9]{10,}/g, " ");
+
+/** Openings of a posting: the first number of 1-6 digits in the free text once phone numbers are removed, 1 when there is none, at most 50. */
+export const openingsOf = (positions: Text) => Math.min(Number(/(?<![0-9])[0-9]{1,6}(?![0-9])/.exec(noPhones(positions ?? ""))?.[0] ?? 1), OPENINGS_CAP);
 
 type Pt = readonly [number, number];
 const RINGS = OUTLINES.features.map((f) => {
@@ -127,12 +131,18 @@ const COMPANY_WORDS = new RegExp(`${B}(m/s|ms|pvt|private|ltd|limited|corp|corpo
 const TEST_EMPLOYER = new RegExp(`^(test${E}|abcd$|xyz|dummy)|test (company|organi[sz]ation)`, "u");
 /** Display name and merge key ("V R L Limited" = "Vrl"); null for test postings and postings without a name. */
 /** True for a test posting's employer name. */
-export const isTestEmployer = (raw: string) => TEST_EMPLOYER.test(raw.trim().replace(/\s+/g, " ").toLowerCase());
+export const isTestEmployer = (raw: string) => TEST_EMPLOYER.test(noPhones(raw).replace(/\s+/g, " ").trim().toLowerCase());
 export function employerOf(raw: string): { name: string; key: string } | null {
-  const low = raw.trim().replace(/\s+/g, " ").toLowerCase();
-  if (!low || TEST_EMPLOYER.test(low)) return null;
+  // A phone number typed into the name never reaches the screen or the CSV.
+  const clean = noPhones(raw).replace(/\s+/g, " ").trim();
+  const low = clean.toLowerCase();
+  if (!/[\p{L}\p{N}]/u.test(low) || TEST_EMPLOYER.test(low)) return null;
   const key = low.replace(COMPANY_WORDS, "").replace(/[^a-z0-9]/g, "") || low; // a name in Hindi or Kannada keeps itself as key
-  return { name: low.replace(/[\p{L}\p{M}\p{N}]+/gu, (w) => w[0].toUpperCase() + w.slice(1)), key };
+  // Short words typed in capitals stay so (SBI, V R L) inside a mixed-case name; a name typed all in capitals,
+  // and every other word, gets a capital first letter only.
+  const shouty = clean === clean.toUpperCase();
+  const name = clean.replace(/[\p{L}\p{M}\p{N}]+/gu, (w) => (!shouty && w.length <= 4 && w === w.toUpperCase() ? w : w[0].toUpperCase() + w.slice(1).toLowerCase()));
+  return { name, key };
 }
 
 type Counts = Pick<MarketRow, "seekers" | "postings" | "postings_recent" | "openings" | "openings_recent" | "postings_30d" | "openings_30d">;
@@ -155,7 +165,8 @@ export function buildMarketData(live: Item[], past: Item[], actions: RawAction[]
   const onMap: Item[] = [];
 
   // Test postings ("test company", "dummy") count nowhere, not only in the employer table.
-  live = live.filter((i) => !(i.job && isTestEmployer(i.employer)));
+  const tests = new Set([...live, ...past].filter((i) => i.job && isTestEmployer(i.employer)).map((i) => `${i.inst}|${i.id}`));
+  live = live.filter((i) => !tests.has(`${i.inst}|${i.id}`));
   for (const i of live) {
     if (i.at > (newestAt[i.inst] ?? 0)) { newestAt[i.inst] = i.at; newest[i.inst] = i.createdAt; }
     const kind = i.job ? "Job postings" : "Seekers";
@@ -182,7 +193,7 @@ export function buildMarketData(live: Item[], past: Item[], actions: RawAction[]
 
   return {
     markets: withEmptyMarkets([...markets.values()]), coverage: [...coverage.values()], cells: [...cells.values()], families: [...fams.values()],
-    pool: poolOf(onMap), flows: flowsOf([...live, ...past], actions, now), employers: employersOf(onMap, actions, now),
+    pool: poolOf(onMap), flows: flowsOf([...live, ...past], actions, now, tests), employers: employersOf(onMap, actions, now),
     computedAt: new Date(now).toISOString(), newest,
   };
 }
@@ -216,12 +227,13 @@ function poolOf(items: Item[]): PoolRow[] {
 }
 
 /** Applications from the seeker's market to the job's market; cancelled ones are left out. */
-function flowsOf(items: Item[], actions: RawAction[], now: number): FlowRow[] {
+function flowsOf(items: Item[], actions: RawAction[], now: number, tests: Set<string>): FlowRow[] {
   const at = new Map(items.map((i) => [`${i.inst}|${i.id}`, i]));
   const place = (i?: Item) => (!i ? "unknown" : i.bad ?? i.market ?? "outside");
   const out = new Map<string, FlowRow>();
   for (const a of actions) {
     if (!a.action_status || a.action_status === "cancelled" || a.source_item_type !== SEEKER || a.target_item_type !== JOB) continue;
+    if (tests.has(`${a.instance}|${a.target_item_id}`)) continue; // applications to test postings count nowhere either
     const s = at.get(`${a.instance}|${a.source_item_id}`), j = at.get(`${a.instance}|${a.target_item_id}`);
     const district = s?.district ?? j?.district;
     if (!district) continue;

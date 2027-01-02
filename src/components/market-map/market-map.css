@@ -1,0 +1,28 @@
+/* MapLibre's own controls, matched to the app. Plain CSS on purpose: maplibre-gl.css is unlayered, so
+   Tailwind utilities (in a layer) cannot override it. */
+@media (max-width: 639px) {
+  .market-map .maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+}
+.dark .market-map .maplibregl-ctrl-group,
+.dark .market-map .maplibregl-ctrl-attrib {
+  background: var(--card);
+  color: var(--foreground);
+}
+.dark .market-map .maplibregl-ctrl-attrib a {
+  color: var(--foreground);
+}
+.dark .market-map .maplibregl-ctrl-group button + button {
+  border-top-color: var(--border);
+}
+.dark .market-map .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+/* From sm up the credits stay right of the legend (which is 14rem wide at left 0.75rem). */
+@media (min-width: 640px) {
+  .market-map .maplibregl-ctrl-bottom-right {
+    max-width: calc(100% - 16rem);
+  }
+}

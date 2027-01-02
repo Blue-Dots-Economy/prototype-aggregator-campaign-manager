@@ -19,7 +19,9 @@ describe("market map model", () => {
   });
   it("reads openings from free text", () => {
     expect(["5-10, call 9876543210", "10000000000", "abc", null, "0"].map(openingsOf)).toEqual([5, 1, 1, 1, 0]);
-    expect(["call 9876543210", "need 80", "Call 98765 43210"].map(openingsOf)).toEqual([1, 50, 50]);
+    expect(["call 9876543210", "need 80", "Call 98765 43210"].map(openingsOf)).toEqual([1, 50, 1]);
+    expect(["+91 9876543210", "+91-9876543210", "3 posts, +91 98765-43210"].map(openingsOf)).toEqual([1, 1, 3]);
+    expect(["5-10 9876543210", "10 98765 43210", "10 20 30"].map(openingsOf)).toEqual([5, 10, 10]);
   });
   it("sorts text into the first matching kind of work, on whole words where the rule says so", () => {
     expect(["", "it support", "with", "ac mechanic", "हाईस्कूल", "astronaut"].map(familyOf)).toEqual(["Not stated", "IT & software", "Other", "Mechanic, auto & AC", "Studied, no trade stated", "Other"]);
@@ -36,6 +38,25 @@ describe("market map model", () => {
   it("merges employer spellings and drops test and nameless postings", () => {
     expect(employerOf("V R L Limited")?.key).toBe(employerOf("Vrl")?.key);
     expect([employerOf("Test Company"), employerOf(" "), employerOf("Testing Labs")?.name]).toEqual([null, null, "Testing Labs"]);
+  });
+  it("keeps phone numbers out of employer names and keeps acronyms", () => {
+    expect(employerOf("Ramesh Kirana 98765 43210")?.name).toBe("Ramesh Kirana");
+    expect(employerOf("+91 9876543210")).toBeNull();
+    expect(employerOf("SBI life INSURANCE")?.name).toBe("SBI Life Insurance");
+    expect(employerOf("SHRI BALAJI ENTERPRISES")?.name).toBe("Shri Balaji Enterprises");
+    expect(employerOf("abcd 9876543210")).toBeNull();
+  });
+  it("leaves a test posting with a phone number in its name out of the counts", () => {
+    const d = buildMarketData([raw("t1", { item_type: JOB, role: "Fitter", jobProviderName: "abcd 9876543210" })].map(toItem), [], [], NOW);
+    expect(d.markets.find((m) => m.market_id === "GZB-01")?.postings ?? 0).toBe(0);
+  });
+  it("leaves applications to a test posting that is no longer live out of the flows", () => {
+    const d = buildMarketData([raw("s1")].map(toItem), [raw("t0", { item_type: JOB, role: "Fitter", jobProviderName: "Test Company" })].map(toItem), [apply("s1", "t0")], NOW);
+    expect(d.flows).toEqual([]);
+  });
+  it("leaves applications to test postings out of the flows", () => {
+    const d = buildMarketData([raw("s1"), raw("t1", { item_type: JOB, role: "Fitter", jobProviderName: "Test Company" })].map(toItem), [], [apply("s1", "t1")], NOW);
+    expect(d.flows).toEqual([]);
   });
   it("counts live items on the map, keeps the unplaced in coverage, and traces applications", () => {
     const live = [

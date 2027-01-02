@@ -32,6 +32,17 @@ describe("market map logic (unchanged from micro-market-map)", () => {
     openings_30d: 0,
   });
 
+  it("calls on the same rounded × district the screen shows", () => {
+    const v = { district: "Ghaziabad", measure: "postings", age: "all" } as const;
+    const r = computeDistrict([m("GZB-01", 100, 54), m("GZB-02", 100, 146)], null, v);
+    expect(r.markets.find((x) => x.market_id === "GZB-01")).toMatchObject({ index: 0.5, call: "Supply pocket" });
+  });
+  it("calls no market a pocket when the district has no jobs at all", () => {
+    const v = { district: "Ghaziabad", measure: "postings", age: "all" } as const;
+    const r = computeDistrict([m("GZB-01", 100, 0), m("GZB-02", 100, 0)], null, v);
+    expect(r.markets.map((x) => x.call)).toEqual(["Near district rate", "Near district rate"]);
+    expect(r.pocket).toBeNull();
+  });
   it("calls hotspots, pockets and thin markets against the district rate", () => {
     const r = computeDistrict(
       [m("GZB-01", 100, 40), m("GZB-02", 200, 10), m("GZB-03", 10, 30), m("GZB-REST", 50, 5)],

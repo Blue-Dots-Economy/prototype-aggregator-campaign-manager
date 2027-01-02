@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { MarketData } from "./datasets";
 import { familyTotals, NO_ROLE } from "./lib/families";
 import { ageSuffix, fmt1 } from "./lib/logic";
-import { demandWord, type MarketView } from "./view";
+import { demandWord, rateLabel, type MarketView } from "./view";
 
 type Row = {
   family: string;
@@ -89,8 +89,10 @@ export function WorkTable({
       cell: ({ getValue }) => fmtInt(getValue<number>()),
     },
     {
-      accessorKey: "rate",
-      header: "Per 100 seekers",
+      id: "rate",
+      // No seekers: no rate (blank in the file too), not a rate of 0.
+      accessorFn: (r) => (r.seekers ? r.rate : null),
+      header: rateLabel(view),
       meta: R,
       cell: ({ row: { original: r } }) => {
         const short = base.rate && r.seekers >= 30 && r.rate >= 2 * base.rate;
@@ -102,6 +104,9 @@ export function WorkTable({
             }
           >
             {r.seekers ? fmt1(r.rate) : "–"}
+            {/* Not colour alone: an arrow, and words for screen readers. */}
+            {short ? <span aria-hidden> ▲</span> : over ? <span aria-hidden> ▼</span> : null}
+            {short ? <span className="sr-only"> (well above district)</span> : over ? <span className="sr-only"> (well below district)</span> : null}
           </span>
         );
       },
@@ -128,7 +133,7 @@ export function WorkTable({
     <Panel
       flush
       title={marketId ? "Kinds of work here" : "Kinds of work"}
-      description={`Green: at least 2× the district's ${word} per seeker. Red: half or less. Hard to fill = under 5 matching seekers within 10 km.`}
+      description={`▲ green: at least 2× the district's ${word} per seeker. ▼ red: half or less. Hard to fill = under 5 matching seekers within 10 km.`}
     >
       <DataTable
         download={`kinds-of-work-${marketId ?? view.district}`}
