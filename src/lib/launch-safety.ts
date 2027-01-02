@@ -54,6 +54,14 @@ export function languageMismatch(lang: BotLanguage | null, region: LaunchRegion 
   return (lang === "Hindi") !== (region === "GZB");
 }
 
+const STARTED = new Set(["running", "scheduled", "processing", "in_progress", "in progress", "active", "started", "live", "stopping", "completed", "finished"]);
+const NOT_STARTED = new Set(["created", "draft", "new", "ready"]);
+/** What a batch's Raya status says about a start whose reply was lost. Names that can mean either ("pending", "queued") stay unknown. */
+export function startOutcome(status: string | null): "started" | "not_started" | "unknown" {
+  if (status && STARTED.has(status)) return "started";
+  return status && NOT_STARTED.has(status) ? "not_started" : "unknown";
+}
+
 export type LaunchCapacity = { ok: true } | { ok: false; reason: string };
 
 /** Server gate: refuse a start that would push the shared Raya pool past its cap. */

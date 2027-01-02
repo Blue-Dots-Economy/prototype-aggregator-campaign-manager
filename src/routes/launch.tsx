@@ -10,6 +10,7 @@ import {
   rayaStartBatch,
   rayaStopBatch,
   rayaFindBatchByName,
+  rayaBatchStatus,
   validateContacts,
 } from "@/lib/raya.functions";
 import { listProgramAgents } from "@/lib/agents.functions";
@@ -50,7 +51,7 @@ import { cn } from "@/lib/utils";
 import { loadSeekersAsync, type Seeker } from "@/lib/my-blue-dots-live.functions";
 import { buildCohort, type CohortIntent, type ConfidenceBand } from "@/lib/cohort";
 import { createMasterBatch, type MasterFilters } from "@/lib/master-cohort.functions";
-import { detectRegionFromFilename, languageMismatch, languageOf, parseCsv } from "@/lib/launch-safety";
+import { detectRegionFromFilename, languageMismatch, languageOf, parseCsv, startOutcome } from "@/lib/launch-safety";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { rayaLaunchRefusal } from "@/lib/raya-launch-policy";
@@ -114,6 +115,10 @@ function LaunchWizard() {
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [recordWarning, setRecordWarning] = useState<string | null>(null);
   const [startPending, setStartPending] = useState(false);
+  // The start got no clear answer: calls may be running.
+  const [startUnknown, setStartUnknown] = useState(false);
+  const [checkingStart, setCheckingStart] = useState(false);
+  const [leftOutCount, setLeftOutCount] = useState(0);
   const [createUncertain, setCreateUncertain] = useState(false);
   const [requested, setRequested] = useState(false);
   const [requesting, setRequesting] = useState(false);
@@ -134,6 +139,7 @@ function LaunchWizard() {
   const findBatchFn = useServerFn(rayaFindBatchByName);
   const startBatchFn = useServerFn(rayaStartBatch);
   const stopBatchFn = useServerFn(rayaStopBatch);
+  const batchStatusFn = useServerFn(rayaBatchStatus);
   const recordBatchFn = useServerFn(recordLaunchedBatch);
   const submitRequestFn = useServerFn(submitCampaignRequest);
   const createMasterBatchFn = useServerFn(createMasterBatch);
@@ -324,21 +330,54 @@ function LaunchWizard() {
     }
   }, [validateFn]);
 
+  const markStarted = (id: string, status: string, logRows?: number) => {
+    startedBatchRef.current = id;
+    setStartStatus(status);
+    setStartUnknown(false);
+    setStartPending(false);
+    setLaunchError(null);
+    try {
+      appendLaunchLog({
+        date: new Date().toISOString(),
+        program,
+        file: file?.name ?? batchName,
+        rows: logRows ?? report?.valid ?? 0,
+        status: "appended",
+        batchId: id,
+      });
+    } catch {
+      setRecordWarning("The batch started, but the local launch log could not be saved. Do not start it again.");
+    }
+    toast.success(`Batch launched · ${id}`);
+    refreshUsage();
+  };
+
+  /** After a start without a clear answer: ask Raya what the batch is doing before saying anything about it. */
+  const checkStart = async (id: string, reason: string, logRows?: number) => {
+    setCheckingStart(true);
+    let status: string | null = null;
+    try { status = (await batchStatusFn({ data: { agentId, batchId: id } })).status; } catch { /* stays unknown */ }
+    setCheckingStart(false);
+    const outcome = startOutcome(status);
+    if (outcome === "started") return markStarted(id, status!, logRows);
+    setStartUnknown(outcome === "unknown");
+    setStartPending(outcome === "not_started");
+    setLaunchError(outcome === "not_started"
+      ? `${reason}\nRaya shows batch ${id} as not started. Use Retry start.`
+      : `${reason}\nCalls may have started for batch ${id}${status ? ` (Raya shows it as "${status}")` : ""}. Check again, or stop it. Do not launch these people in a new batch until you know.`);
+  };
+
   const startCreatedBatch = async (id: string, logRows?: number) => {
     if (startedBatchRef.current === id || startingBatchRef.current === id) return;
-    if (usageUnknown) {
-      setLaunchError("Concurrency usage is unknown. Use Refresh concurrency before starting this batch.");
-      setStartPending(true);
-      return;
-    }
-    if (typeof available === "number" && concurrency > available) {
-      setLaunchError(`Only ${available} concurrency available — reduce concurrency or stop a running batch before retrying.`);
-      setStartPending(true);
-      return;
-    }
+    const notNow = (message: string) => { setLaunchError(message); setStartPending(true); };
+    if (usageUnknown) return notNow("Concurrency usage is unknown. Use Refresh concurrency before starting this batch.");
+    if (!linesValid) return notNow(`Lines must be a whole number from 1 to ${SERVER_LINE_CAP}.`);
+    if (!schedule.days.length || schedule.startTime >= schedule.endTime) return notNow("Pick at least one day and an end time after the start.");
+    if (typeof available === "number" && concurrency > available) return notNow(`Only ${available} concurrency available — reduce concurrency or stop a running batch before retrying.`);
     setLaunching(true);
     setLaunchError(null);
     setStartPending(false);
+    setStartUnknown(false);
     startingBatchRef.current = id;
     try {
       const started: any = await startBatchFn({
@@ -356,29 +395,15 @@ function LaunchWizard() {
           selectedStatuses: selectedStatuses.length ? selectedStatuses : ["Pending"],
         },
       });
-      startedBatchRef.current = id;
-      const status = started?.status ?? started?.batch?.status ?? "started";
-      setStartStatus(String(status));
-      appendLaunchLog({
-        date: new Date().toISOString(),
-        program,
-        file: file?.name ?? batchName,
-        rows: logRows ?? report?.valid ?? 0,
-        status: "appended",
-        batchId: id,
-      });
-      toast.success(`Batch launched · ${id}`);
-      refreshUsage();
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : "Start failed";
-      if (startedBatchRef.current === id) {
-        setRecordWarning("The batch started, but the local launch log could not be saved. Do not start it again.");
-        setStartPending(false);
-      } else {
-        setLaunchError(`${msg}\nBatch ${id} was created but not started. Use Retry start to resume without creating a duplicate batch.`);
+      if (started?.refused) {
+        setLaunchError(`${started.refused}\nBatch ${id} was created but not started. Use Retry start to resume without creating a duplicate batch.`);
         setStartPending(true);
+        toast.error(String(started.refused).split("\n")[0]);
+        return;
       }
-      toast.error(msg.split("\n")[0]);
+      markStarted(id, String(started?.status ?? started?.batch?.status ?? "started"), logRows);
+    } catch (e) {
+      await checkStart(id, e instanceof Error ? e.message : "No answer to the start.", logRows);
     } finally {
       startingBatchRef.current = null;
       setLaunching(false);
@@ -546,9 +571,10 @@ function LaunchWizard() {
       if (source === "pick") {
         if (pickCount === 0) { toast.error("Pick an audience first."); setLaunching(false); return; }
         reconcileCreate = true;
-        const created = await createMasterBatchFn({ data: { filters: pickFilters(), agentId, batchName } });
+        const created = await createMasterBatchFn({ data: { filters: pickFilters(), agentId, batchName, leaveOutRepeats } });
         const id = created.batchId;
         setBatchId(id);
+        setLeftOutCount(created.leftOut);
         try {
           await recordBatchFn({ data: { batchId: id, program, agentId, agentName, batchName, campaignDay, campaignDate, campaignType, language: regionInfo.language, cityCampaign: regionInfo.city, region: launchRegion, inputRows: [] } });
         } catch (e) { recordFailed(e); }
@@ -562,8 +588,8 @@ function LaunchWizard() {
         return;
       }
       reconcileCreate = true;
-      const created = await createBatchFn({ data: { agentId, batchName, contacts } }) as
-        | { ok: true; batchId: string; contactsInserted?: number; totalRows?: number; message?: string }
+      const created = await createBatchFn({ data: { agentId, batchName, contacts, leaveOutRepeats } }) as
+        | { ok: true; batchId: string; leftOut: string[]; contactsInserted?: number; totalRows?: number; message?: string }
         | { ok: false; batchId: null; validation: { message: string; totalRows?: number; validRows?: number; invalidRows?: number; errors: Array<{ row?: number; field?: string; message?: string; value?: any }> } };
 
       if (!created.ok) {
@@ -580,6 +606,10 @@ function LaunchWizard() {
 
       const id = created.batchId;
       setBatchId(id);
+      // The server may have left out people called since this page checked: they must not be recorded as called.
+      const leftOut = new Set(created.leftOut);
+      const sent = contacts.filter((c) => !leftOut.has(String(c.contact_phone).replace(/\D+/g, "").slice(-10)));
+      setLeftOutCount(contacts.length - sent.length);
       // Persist campaign metadata for the staging export to join on later.
       try {
         await recordBatchFn({
@@ -595,13 +625,13 @@ function LaunchWizard() {
             language: regionInfo.language,
             cityCampaign: regionInfo.city,
             region,
-            inputRows: contacts,
+            inputRows: sent,
           },
         });
       } catch (e) {
         recordFailed(e);
       }
-      await startCreatedBatch(id, contacts.length);
+      await startCreatedBatch(id, sent.length);
     } catch (e) {
       let msg = e instanceof Error ? e.message : "Launch failed";
       if (reconcileCreate) {
@@ -657,6 +687,9 @@ function LaunchWizard() {
     try {
       await stopBatchFn({ data: { batchId } });
       setStopped(true);
+      setStartStatus((v) => v ?? "stopped");
+      setStartUnknown(false);
+      setLaunchError(null);
       toast.success("Campaign stopped");
       refreshUsage();
     } catch (e) {
@@ -978,6 +1011,12 @@ function LaunchWizard() {
               </label>
             </div>
           )}
+          {!(source === "upload" && (report?.calledBeforeCount ?? 0) > 0) && (
+            <label className="mt-4 flex max-w-3xl items-center gap-2 text-xs">
+              <Checkbox checked={leaveOutRepeats} onCheckedChange={(v) => setLeaveOutRepeats(v === true)} />
+              Leave them out: people who were in a campaign created in the last 7 days. Checked again at launch.
+            </label>
+          )}
           {source === "upload" && report?.calledBeforeError && (
             <p className="mt-3 max-w-3xl text-xs text-amber-700 dark:text-amber-400">Could not check earlier calls: {report.calledBeforeError}</p>
           )}
@@ -1039,6 +1078,17 @@ function LaunchWizard() {
                 <Check className="h-4 w-4" /> Batch created · <span className="font-mono">{batchId}</span>
               </div>
             )}
+            {batchId && leftOutCount > 0 && (
+              <p className="text-sm text-muted-foreground">Left out {leftOutCount.toLocaleString("en-IN")} {leftOutCount === 1 ? "person" : "people"} who {leftOutCount === 1 ? "was" : "were"} in a campaign created in the last 7 days.</p>
+            )}
+            {startPending && batchId && !launching && (
+              <div className="space-y-4 rounded-md border p-3">
+                <p className="text-sm text-muted-foreground">The people and the bot of this batch are fixed. Lines and schedule can still change. For another list or bot, use Start over.</p>
+                {windowEnded && <p className="text-sm text-amber-700 dark:text-amber-400">Today's calling window has ended. Pick a new day or time here.</p>}
+                <div className="max-w-40"><NumberField label="Concurrency" value={concurrency} onChange={setConcurrency} min={1} max={SERVER_LINE_CAP} /></div>
+                <ScheduleEditor value={schedule} onChange={setSchedule} />
+              </div>
+            )}
             {startPending && batchId && !launching && (
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -1060,10 +1110,17 @@ function LaunchWizard() {
                 <Check className="h-4 w-4" /> Status: {stopped ? "stopped" : startStatus}
               </div>
             )}
-            {startStatus && batchId && !stopped && (
-              <Button variant="outline" className="gap-1.5 text-red-700" disabled={stopping} onClick={() => setStopOpen(true)}>
-                {stopping && <Loader2 className="h-4 w-4 animate-spin" />} Stop campaign
-              </Button>
+            {(startStatus || startUnknown) && batchId && !stopped && (
+              <div className="flex flex-wrap items-center gap-2">
+                {startUnknown && !launching && (
+                  <Button type="button" variant="outline" className="gap-1.5" disabled={checkingStart || stopping} onClick={() => void checkStart(batchId, "The start got no clear answer.")}>
+                    <RefreshCw className={cn("h-4 w-4", checkingStart && "animate-spin")} /> Check again
+                  </Button>
+                )}
+                <Button variant="outline" className="gap-1.5 text-red-700" disabled={stopping} onClick={() => setStopOpen(true)}>
+                  {stopping && <Loader2 className="h-4 w-4 animate-spin" />} Stop campaign
+                </Button>
+              </div>
             )}
             <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
               <AlertDialogContent>
@@ -1072,7 +1129,7 @@ function LaunchWizard() {
                   <AlertDialogDescription asChild>
                     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                       <dt className="text-muted-foreground">People</dt>
-                      <dd>{(source === "cohort" ? cohortContacts.length : source === "pick" ? pickCount : uploadRows.length).toLocaleString("en-IN")}</dd>
+                      <dd>{(source === "cohort" ? cohortContacts.length : source === "pick" ? pickCount : uploadRows.length).toLocaleString("en-IN")}{leaveOutRepeats ? ", minus anyone in a campaign created in the last 7 days" : ""}</dd>
                       <dt className="text-muted-foreground">Lines</dt><dd>{concurrency} of {cap}</dd>
                       <dt className="text-muted-foreground">Window</dt><dd>{dayLabels(schedule.days)}, {schedule.startTime} to {schedule.endTime} IST</dd>
                       <dt className="text-muted-foreground">Retries</dt><dd>{maxRetries}, {retryAfterHrs} hrs apart</dd>
@@ -1115,7 +1172,7 @@ function LaunchWizard() {
       )}
 
       <div className="flex items-center justify-between">
-        <Button variant="outline" onClick={back} disabled={step === 0 || launching}>
+        <Button variant="outline" onClick={back} disabled={step === 0 || launching || !!batchId}>
           <ChevronLeft className="mr-1 h-4 w-4" /> Back
         </Button>
         {step < STEPS.length - 1 ? (
@@ -1123,7 +1180,7 @@ function LaunchWizard() {
             Next <ChevronRight className="ml-1 h-4 w-4" />
           </Button>
         ) : (
-          <Button variant="outline" disabled={launching || requesting} onClick={() => { nameTouched.current = false; if (campaignType) setBatchName(campaignType); fileValidationRef.current++; setStep(0); setBatchId(null); setStartStatus(null); setStartPending(false); setCreateUncertain(false); setValidating(false); setFile(null); setParsed(null); setReport(null); setRequested(false); setLaunchError(null); setRecordWarning(null); setSource("upload"); setStopped(false); setLeaveOutRepeats(true); setScheduleNote(null); nextDayFn({ data: { program } }).then((r) => setCampaignDay(r.next)).catch(() => {}); }}>
+          <Button variant="outline" disabled={launching || requesting || checkingStart || stopping || startUnknown} onClick={() => { nameTouched.current = false; if (campaignType) setBatchName(campaignType); fileValidationRef.current++; setStep(0); setBatchId(null); setStartStatus(null); setStartPending(false); setStartUnknown(false); setLeftOutCount(0); setCreateUncertain(false); setValidating(false); setFile(null); setParsed(null); setReport(null); setRequested(false); setLaunchError(null); setRecordWarning(null); setSource("upload"); setStopped(false); setLeaveOutRepeats(true); setScheduleNote(null); nextDayFn({ data: { program } }).then((r) => setCampaignDay(r.next)).catch(() => {}); }}>
             Start over
           </Button>
         )}

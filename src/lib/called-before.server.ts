@@ -3,6 +3,22 @@ import { createClient } from "@supabase/supabase-js";
 
 export interface CalledBefore { phone: string; batchId: string; at: string }
 
+/** The last 10 digits, the form launched_batch_inputs stores. */
+const tenDigits = (v: unknown) => String(v ?? "").replace(/\D+/g, "").slice(-10);
+
+/** The contacts without anyone who was in a batch of the last 7 days. Runs right before a batch is created, so an earlier check in the page cannot be stale. */
+export async function leaveOutRecentlyCalled<T extends Record<string, unknown>>(contacts: T[]): Promise<{ contacts: T[]; leftOut: string[] }> {
+  let recent: Set<string>;
+  try {
+    recent = new Set((await findCalledBefore(contacts.map((c) => tenDigits(c.contact_phone)))).map((c) => c.phone));
+  } catch (e) {
+    throw new Error(`Could not check who was called in the last 7 days (${e instanceof Error ? e.message : "unknown error"}). Try again, or untick "Leave them out" on Review.`);
+  }
+  const kept = contacts.filter((c) => !recent.has(tenDigits(c.contact_phone)));
+  if (!kept.length) throw new Error("Everyone in this audience was in a campaign created in the last 7 days. Nobody was called.");
+  return { contacts: kept, leftOut: [...recent] };
+}
+
 const PAGE = 1000;
 const CHUNK = 500;
 const ID_CHUNK = 200; // keeps the .in() URL short however many recent batches there are

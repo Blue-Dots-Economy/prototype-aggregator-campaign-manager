@@ -4,6 +4,7 @@ import { CENTRES, OUTLINES, type Centre } from "@/components/market-map/markets"
 import { instanceOf, withEmptyMarkets, type CoverageRow, type Instance, type MarketData } from "@/components/market-map/datasets";
 import { NO_ROLE, type EmployerRow, type FamilyRow, type PoolRow } from "@/components/market-map/lib/families";
 import type { FlowRow } from "@/components/market-map/lib/flows";
+import { noPhones } from "./no-phones";
 import { OPENINGS_CAP, type CellRow, type District, type MarketRow } from "@/components/market-map/lib/logic";
 
 export const SEEKER = "profile_1.0", JOB = "job_posting_1.0";
@@ -61,10 +62,6 @@ export function familyOf(text: string): string {
   }
   return f;
 }
-
-/** Free text without phone numbers: Indian mobiles (with or without +91, split 5 + 5), landlines with an STD code, and any run of 10+ digits. */
-const noPhones = (t: string) =>
-  t.replace(/(?:\+?91[\s-]?)?(?<![0-9])[6-9][0-9]{4}[\s-]?[0-9]{5}(?![0-9])|(?<![0-9])0[0-9]{2,4}[\s-][0-9]{6,8}(?![0-9])|[0-9]{10,}/g, " ");
 
 /** Openings of a posting: the first number of 1-6 digits in the free text once phone numbers are removed, 1 when there is none, at most 50. */
 export const openingsOf = (positions: Text) => Math.min(Number(/(?<![0-9])[0-9]{1,6}(?![0-9])/.exec(noPhones(positions ?? ""))?.[0] ?? 1), OPENINGS_CAP);

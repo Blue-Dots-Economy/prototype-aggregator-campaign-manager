@@ -50,7 +50,7 @@ export const previewMasterCohort = createServerFn({ method: "POST" })
 // Server-side create: resolve+enrich via RPC, then create the Raya batch — the
 // contact list never travels to the browser (avoids the large-payload 502).
 export const createMasterBatch = createServerFn({ method: "POST" })
-  .inputValidator((d: { filters: MasterFilters; agentId: string; batchName: string }) => d)
+  .inputValidator((d: { filters: MasterFilters; agentId: string; batchName: string; leaveOutRepeats?: boolean }) => d)
   .handler(async ({ data }) => {
     const { requireAdmin } = await import("./write-auth.server");
     await requireAdmin();
@@ -64,9 +64,14 @@ export const createMasterBatch = createServerFn({ method: "POST" })
     const { data: res, error } = await client.rpc("pick_resolve", { ...rpcArgs(data.filters), _lim: data.filters.limit ?? null });
     if (error) throw new Error(error.message);
     const p = (res ?? {}) as { contacts?: Array<Record<string, string>>; enrichedCount?: number };
-    const contacts = Array.isArray(p.contacts) ? p.contacts : [];
+    let contacts = Array.isArray(p.contacts) ? p.contacts : [];
     if (contacts.length === 0) throw new Error("No contacts matched the filters.");
     await assertRayaLaunchAllowed({ agentId: data.agentId, batchName: data.batchName, region: data.filters.region, contacts });
+    let leftOut: string[] = [];
+    if (data.leaveOutRepeats) {
+      const { leaveOutRecentlyCalled } = await import("./called-before.server");
+      ({ contacts, leftOut } = await leaveOutRecentlyCalled(contacts));
+    }
 
     const r = (await rayaFetch("/batch", {
       method: "POST",
@@ -86,5 +91,5 @@ export const createMasterBatch = createServerFn({ method: "POST" })
     } catch (e) {
       console.error("createMasterBatch: recording batch inputs failed", e);
     }
-    return { ok: true as const, batchId: String(rawId), count: contacts.length, enrichedCount: Number(p.enrichedCount ?? 0) };
+    return { ok: true as const, batchId: String(rawId), count: contacts.length, leftOut: leftOut.length, enrichedCount: Number(p.enrichedCount ?? 0) };
   });

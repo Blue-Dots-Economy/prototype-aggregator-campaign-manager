@@ -1,6 +1,7 @@
 // My Blue Dots, second layer: the records behind each number, Top jobs and Ghaziabad zones.
 // Pure functions over the rows the extras read already holds; no names or mobiles of job seekers ever leave here.
 import { hasFullLocation } from "./job-location";
+import { shownText } from "./no-phones";
 import { placeFromPoint, roleGroup, splitOpenings, splitRoles, GZB, ZONES, ZONE_UNKNOWN, NEARBY } from "./district-dashboard.model";
 import { hasJobRole, profileChecks, v2DateInScope } from "./bluedots-v2.model";
 import { sourceOf, type ExtrasPosting, type ExtrasProfile, type ExtrasProvider, type ExtrasUser } from "./district-extras.model";
@@ -16,6 +17,7 @@ export function usableProfile(p: ExtrasProfile): boolean {
 }
 
 // ---------- Top jobs ----------
+const addName = (names: Set<string>, raw: string) => { const n = shownText(raw).toLowerCase(); if (n) names.add(n); };
 export type RoleRow = { role: string; vacancies: number; /** MSMEs with an open post for the role. */ msmes: number; seekers: number; names: string[] };
 /** Employers' openings and job seekers' wanted roles, merged into role groups. A post naming several roles shares its openings equally. */
 export function topJobs(posts: { created_by: string; role?: string | null; positions: number | null }[], profiles: { created_by: string; role_wanted_raw: string | null }[]): RoleRow[] {
@@ -24,14 +26,14 @@ export function topJobs(posts: { created_by: string; role?: string | null; posit
   for (const j of posts) {
     const parts = splitRoles(j.role).map(raw => [raw, roleGroup(raw)] as const).filter((x): x is readonly [string, string] => !!x[1]);
     const shares = splitOpenings(Math.max(0, Number(j.positions ?? 0)), parts.length);
-    parts.forEach(([raw, g], i) => { const r = get(g); r.vacancies += shares[i]; r.msmes.add(j.created_by); r.names.add(raw.trim().toLowerCase()); });
+    parts.forEach(([raw, g], i) => { const r = get(g); r.vacancies += shares[i]; r.msmes.add(j.created_by); addName(r.names, raw); });
   }
   for (const p of profiles) for (const raw of splitRoles(p.role_wanted_raw)) {
     const g = roleGroup(raw);
     if (!g) continue;
     const r = get(g);
     r.seekers.add(p.created_by);
-    r.names.add(raw.trim().toLowerCase());
+    addName(r.names, raw);
   }
   return [...rows].map(([role, r]) => ({ role, vacancies: r.vacancies, msmes: r.msmes.size, seekers: r.seekers.size, names: [...r.names].sort() }));
 }
@@ -95,7 +97,7 @@ export function recordsFor(metric: Metric, d: { users: ExtrasUser[]; profiles: P
       const live = (byUser.get(u.id) ?? []).filter(p => p.lifecycle_status === "live");
       if (!live.length) continue;
       const best = live.find(usableProfile) ?? live[0], c = profileChecks(best);
-      out.push({ id: u.id, arm, qr: u.onboarded_source_id ?? null, via: u.onboarded_via ?? null, day: ist(u.created_at), cells: { "Job seeker": shortRef(u.id), Joined: ist(u.created_at) || "—", "Live profiles": live.length, "Job role wanted": best.role_wanted_raw?.trim() || "—", Usable: usableProfile(best) ? "Yes" : "No", Missing: [!c.location && "location", !c.role && "job role", !c.education && "education", !c.experience && "experience"].filter(Boolean).join(", ") || "—" } });
+      out.push({ id: u.id, arm, qr: u.onboarded_source_id ?? null, via: u.onboarded_via ?? null, day: ist(u.created_at), cells: { "Job seeker": shortRef(u.id), Joined: ist(u.created_at) || "—", "Live profiles": live.length, "Job role wanted": shownText(best.role_wanted_raw) || "—", Usable: usableProfile(best) ? "Yes" : "No", Missing: [!c.location && "location", !c.role && "job role", !c.education && "education", !c.experience && "experience"].filter(Boolean).join(", ") || "—" } });
     }
   } else {
     const prov = new Map(d.providers.map(p => [p.id, p] as const));
@@ -109,7 +111,7 @@ export function recordsFor(metric: Metric, d: { users: ExtrasUser[]; profiles: P
         const live = posts.some(j => j.lifecycle_status === "live");
         if ((metric === "withLive" && !live) || (metric === "noLiveJob" && live)) continue;
         const name = posts.find(j => j.employer?.trim())?.employer?.trim();
-        out.push({ id: p.id, arm, qr: p.onboarded_source_id ?? null, via: p.onboarded_via ?? null, day: ist(p.created_at), cells: { MSME: name || "Name not given", Joined: ist(p.created_at) || "—", "Joined through": SOURCE[p.onboarded_via ?? ""] ?? (p.onboarded_via || "—"), "Job post": live ? "Open" : posts.length ? "Not live yet or closed" : "None", "Live posts": posts.filter(j => j.lifecycle_status === "live").length } });
+        out.push({ id: p.id, arm, qr: p.onboarded_source_id ?? null, via: p.onboarded_via ?? null, day: ist(p.created_at), cells: { MSME: shownText(name) || "Name not given", Joined: ist(p.created_at) || "—", "Joined through": SOURCE[p.onboarded_via ?? ""] ?? (p.onboarded_via || "—"), "Job post": live ? "Open" : posts.length ? "Not live yet or closed" : "None", "Live posts": posts.filter(j => j.lifecycle_status === "live").length } });
       }
     } else {
       for (const j of d.postings) {
@@ -120,7 +122,7 @@ export function recordsFor(metric: Metric, d: { users: ExtrasUser[]; profiles: P
         if (arm === null || !p) continue;
         const pay = j.salary_min != null || j.salary_max != null ? [j.salary_min, j.salary_max].filter(v => v != null).map(v => Number(v).toLocaleString("en-IN")).join("–") : "";
         const missing = [!hasJobRole(j.role) && "job role", !hasFullLocation(j) && "full location", !(Number(j.positions ?? 0) > 0) && "how many needed", !pay && "pay", !j.employer?.trim() && "company name"].filter(Boolean).join(", ");
-        out.push({ id: j.item_id, arm, qr: p.onboarded_source_id ?? null, via: p.onboarded_via ?? null, day: ist(j.created_at), cells: { MSME: j.employer?.trim() || "Name not given", "Job role": j.role?.trim() || "—", Vacancies: Math.max(0, Number(j.positions ?? 0)), Pay: pay || "—", Posted: ist(j.created_at) || "—", Missing: missing || "—", Listing: listingUrl(j.item_id) } });
+        out.push({ id: j.item_id, arm, qr: p.onboarded_source_id ?? null, via: p.onboarded_via ?? null, day: ist(j.created_at), cells: { MSME: shownText(j.employer) || "Name not given", "Job role": shownText(j.role) || "—", Vacancies: Math.max(0, Number(j.positions ?? 0)), Pay: pay || "—", Posted: ist(j.created_at) || "—", Missing: missing || "—", Listing: listingUrl(j.item_id) } });
       }
     }
   }

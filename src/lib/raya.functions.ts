@@ -21,7 +21,7 @@ export interface RayaSchedule {
 // ---------- createBatch ----------
 export const rayaCreateBatch = createServerFn({ method: "POST" })
   .inputValidator(
-    (data: { agentId: string; batchName: string; contacts: RayaContact[] }) => {
+    (data: { agentId: string; batchName: string; contacts: RayaContact[]; leaveOutRepeats?: boolean }) => {
       if (!data.agentId) throw new Error("Missing agent id for this program. Set it in Settings.");
       if (!data.batchName) throw new Error("Missing batch name.");
       if (!Array.isArray(data.contacts) || data.contacts.length === 0)
@@ -33,7 +33,13 @@ export const rayaCreateBatch = createServerFn({ method: "POST" })
     const { requireAdmin } = await import("./write-auth.server");
     await requireAdmin();
     const { createRayaBatch } = await import("./raya-launch.server");
-    return createRayaBatch(data);
+    let contacts = data.contacts, leftOut: string[] = [];
+    if (data.leaveOutRepeats) {
+      const { leaveOutRecentlyCalled } = await import("./called-before.server");
+      ({ contacts, leftOut } = await leaveOutRecentlyCalled(contacts));
+    }
+    const created = await createRayaBatch({ ...data, contacts });
+    return created.ok ? { ...created, leftOut } : created;
   });
 
 // ---------- startBatch ----------
@@ -64,8 +70,28 @@ export const rayaStartBatch = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { requireAdmin } = await import("./write-auth.server");
     await requireAdmin();
-    const { startRayaBatch } = await import("./raya-launch.server");
-    return startRayaBatch(data);
+    const { startRayaBatch, StartUnknownError } = await import("./raya-launch.server");
+    try {
+      return await startRayaBatch(data);
+    } catch (e) {
+      // A refusal is returned, not thrown, so the page knows that anything thrown (also a lost reply) may have started.
+      if (e instanceof StartUnknownError) throw e;
+      return { refused: e instanceof Error ? e.message : "Start failed" };
+    }
+  });
+
+/** Raya's status of one batch of an agent; null when the batch is not in its list. */
+export const rayaBatchStatus = createServerFn({ method: "GET" })
+  .inputValidator((data: { agentId: string; batchId: string }) => {
+    if (!data.agentId || !data.batchId) throw new Error("Agent and batch id are required.");
+    return data;
+  })
+  .handler(async ({ data }): Promise<{ status: string | null }> => {
+    const { requireAdmin } = await import("./write-auth.server");
+    await requireAdmin();
+    const { listAllAgentBatches } = await import("./raya-api");
+    const item = (await listAllAgentBatches(data.agentId, 100, 20)).find((b) => String(b?.id ?? b?.batch_id ?? b?.batchId ?? "") === data.batchId);
+    return { status: item?.status ? String(item.status).toLowerCase().trim() : null };
   });
 
 // ---------- listAgents ----------

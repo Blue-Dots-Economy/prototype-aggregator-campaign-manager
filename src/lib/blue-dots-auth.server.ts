@@ -48,7 +48,9 @@ export async function campaignReadScope<T extends object>(input: T): Promise<T> 
   if (actor) {
     if (actor.active !== true) throw new Error("Unauthorized");
     if (actor.role === "voicera") return voiceraScope(input);
-    if (actor.role === "hhh" || actor.role === "samadhan" || (actor.role === "jfc" && instanceOf(actor.district) === "UP")) return ghaziabadScope(input);
+    // Samadhan has People & Jobs and Users only (see ROLE_ROUTES): no campaign numbers, calls or transcripts.
+    if (actor.role === "samadhan") throw new Error("Unauthorized");
+    if (actor.role === "hhh" || (actor.role === "jfc" && instanceOf(actor.district) === "UP")) return ghaziabadScope(input);
     return input;
   }
   const { data: reviewer, error: reviewerError } = await client.from("reviewers").select("email").eq("email", email).maybeSingle();

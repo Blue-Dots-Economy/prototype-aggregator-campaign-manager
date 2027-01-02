@@ -146,6 +146,9 @@ function withLaunchLock<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
+/** Raya gave no clear answer to a start (5xx, timeout, lost connection): calls may be running. */
+export class StartUnknownError extends Error {}
+
 /** Shared server implementation behind rayaStartBatch; authorization stays in its caller. */
 export async function startRayaBatch(data: StartRayaBatchInput): Promise<Record<string, any>> {
   // Check the client's fields and the stored batch context separately, so neither can mask the other.
@@ -168,8 +171,13 @@ export async function startRayaBatch(data: StartRayaBatchInput): Promise<Record<
     if (typeof data.retryAfterHrs === "number") body.retry_after_hrs = data.retryAfterHrs;
     body.concurrency = data.concurrency;
     body.selected_statuses = data.selectedStatuses && data.selectedStatuses.length ? data.selectedStatuses : ["Pending"];
-    return (await rayaFetch(`/batch/${encodeURIComponent(data.batchId)}/start`, {
-      method: "POST", json: body,
-    })) as Record<string, any>;
+    try {
+      return (await rayaFetch(`/batch/${encodeURIComponent(data.batchId)}/start`, {
+        method: "POST", json: body,
+      })) as Record<string, any>;
+    } catch (e) {
+      if (e instanceof RayaApiError && e.status < 500) throw e;
+      throw new StartUnknownError(e instanceof Error ? e.message : "No answer from Raya");
+    }
   });
 }
